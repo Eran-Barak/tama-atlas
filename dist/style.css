@@ -4057,3 +4057,32 @@ html[data-theme="dark"] .hero .featured img {
     filter: none;
   }
 }
+/* My Lab Tama Search */
+.lab-tabs {
+  flex-wrap: wrap;
+}
+.lab-row h3 {
+  margin: 16px 0 6px;
+}
+.lab-row h3 small {
+  font-weight: 500;
+  color: var(--muted, #5b6b66);
+  font-size: 0.8rem;
+}
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 7px;
+}
+.lab-tama.lab-exclusive {
+  border-color: #b78ad6;
+  background: #f7f0fc;
+}
+.lab-note .text-link {
+  margin-left: 4px;
+}
+@media print {
+  .lab-tabs {
+    display: none;
+  }
+}

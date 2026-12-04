@@ -1082,6 +1082,18 @@ const ANSWERS = [
         ['my lab', 'special food', 'connect'],
       ],
       [
+        'mylab-search',
+        'How do I find Tamas on My Lab?',
+        'Collect food in the Egg Hunt, then take it on a Tama Search. The field and the food you bring decide who you meet. See the <button type="button" class="text-link" data-action="lab-search" data-field="land">Tama Search table</button>.',
+        ['tama search', 'egg hunt', 'find', 'rare'],
+      ],
+      [
+        'mylab-special-food',
+        'When can my Neon Planets get Special Food?',
+        'Only while your current Tama is an adult. Accepting it starts a new egg. Raise the baby on the planet shown under Special Food › Raising and feed the Special Food once as a Kid and once as a Young. The result is likely, not guaranteed.',
+        ['special food', 'gene', 'docking', 'neon', 'exclusive'],
+      ],
+      [
         'mylab-garden',
         'How many Tamas fit in the Lab garden?',
         'Six. Only adults can be released there, a seventh swaps with one already inside, and released Tamas cannot come back.',
