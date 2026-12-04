@@ -1,0 +1,13 @@
+{
+  "name": "tama-atlas",
+  "private": true,
+  "description": "Unofficial fan guide to Tamagotchi Paradise",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "offline": "node tools/build-offline.mjs",
+    "links": "node tools/check-links.mjs --quick"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

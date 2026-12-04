@@ -10,7 +10,8 @@ Not affiliated with or endorsed by Bandai. Tamagotchi and its characters, names 
 | --- | --- |
 | `dist/` | The website. These files go online. |
 | `tools/` | Helper scripts (Node 18 or newer). |
-| `wrangler.jsonc` | Tells Cloudflare to serve `dist/` as a static site. |
+| `wrangler.toml` | Tells Cloudflare to serve `dist/` as a static site. |
+| `package.json` | Makes Cloudflare's build install a current copy of its deploy tool. |
 | `CHANGES.md` | What changed from the original guide. |
 
 ## Publishing

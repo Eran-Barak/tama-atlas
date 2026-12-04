@@ -1,0 +1,7 @@
+# Cloudflare settings: serve the files in dist/ as a static site.
+name = "tama-atlas"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./dist"
+not_found_handling = "404-page"
