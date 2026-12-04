@@ -1092,7 +1092,7 @@ function myLabSteps(g) {
       esc(labelField(g.field)) +
       '</b>, and raise an adult.',
     'Choose <b>Connection › Send Food</b> on My Lab. On Neon, open <b>Connection › Special Food › Get Food</b>. Accepting starts a new egg. Choose whether the current adult goes to its field or to the My Lab garden.',
-    'Check <b>Special Food › Raising</b> on Neon. Raise the new baby on the displayed planet. Feed the indicated food from <b>Meal › Food</b> once during Kid and again during Young.',
+    'Check <b>Special Food › Raising</b> on Neon. Raise the new baby on the displayed planet. Feed the indicated food from <b>Meal › Food</b> once during Kid and again during Young. Once the Tama becomes an adult, the Special Food no longer appears under Raising.',
   ];
 }
 function routeDetail(id, routeIndex) {
@@ -1251,6 +1251,7 @@ function routeDetail(id, routeIndex) {
     tail +=
       '<div class="note">On the original English screens the Flap and Chirp names are swapped. Follow the food cell and sprite shown here.</div>';
   if (NEEDS[id] && (r.kind === 'Adult' || r.kind === 'Secret')) tail = needsNote(id) + tail;
+  tail += labSearchNote(id);
   const actions =
     '<div class="route-actions">' +
     action('save', saved.has(id) ? '★ Saved character' : '☆ Save character', 'bookmark', selected(saved.has(id))) +
@@ -1296,7 +1297,7 @@ function listSources(keys) {
 }
 function showSources(modelOnly = false) {
   if (modelOnly) {
-    showSheet('Model sources', listSources(['faq', 'faqjp', 'original', 'jade', 'glacier', 'neon', 'shinako', 'labproduct', 'mylab']));
+    showSheet('Model sources', listSources(['faq', 'faqjp', 'original', 'jade', 'glacier', 'neon', 'shinako', 'labproduct', 'labjp', 'mylab', 'labsearch']));
     return;
   }
   showSheet(
@@ -1314,7 +1315,7 @@ function showSources(modelOnly = false) {
       '<h3>Food cells and artwork</h3>' +
       listSources(['cosmicChart', 'huntManual', 'itemWiki', 'pointTable', 'cooking', 'foodArt', 'forestReport']) +
       '<p class="sheet-p">Food sprites are from the English item catalog and the Japanese food list. The field, planet, food and care icons come from Neo_Mametchi’s illustrated growth charts. Use View illustrated chart on any growth route to see its credited diagram. The original-shell and Jade overviews are also available there. Game artwork © Bandai.</p><h3>Minigames, daily timing and space travel</h3><p class="sheet-p">The Play &amp; care guide uses Bandai’s English handheld manuals. The illustrated solutions credit Cyanic. The Lab ranks and travel chart credit Neo_Mametchi and the Tamagotchi Collectors contributors. Each reference opens alongside its interactive guide.</p><h3>Official model and care sources</h3>' +
-      listSources(['faq', 'faqjp', 'how', 'original', 'jade', 'glacier', 'neon', 'mylab', 'labproduct', 'shinako', 'peach']) +
+      listSources(['faq', 'faqjp', 'how', 'original', 'jade', 'glacier', 'neon', 'mylab', 'labproduct', 'labjp', 'labsearch', 'labreview', 'shinako', 'peach']) +
       '<div class="note">Product photos and character artwork © Bandai. Individual character cards link to their Bandai profile and in-game sprite reference. This is an independent guide.</div>',
   );
 }
@@ -1426,17 +1427,18 @@ function showEditions() {
     'Special editions & My Lab',
     '<div class="edition"><img src="art/models/purple-sky-takepara-shinako.webp" alt="Glitter Purple Sky collaboration shell"><div><h3>TAKEPARA &amp; SHINAKO</h3><p>Purple Sky in a glitter shell with a matching lanyard and a special raising guide. Every field, adult route, and the Yayacorntchi secret follow Purple Sky.</p>' +
       packed('open-model', 'id', 'purple', 'Open Purple Sky chart', 'text-link') +
-      '</div></div><div class="edition"><img src="art/models/neon-planets.webp" alt="Neon Planets handheld"><div><h3>Premium Sets</h3><p>Orange Tropics, White Glacier, and Neon Planets have Japanese Premium Sets that bundle the corresponding handheld with a soft case. Select the matching model for its full chart.</p></div></div><div class="edition"><img src="art/models/my-lab-tamagotchi.webp" alt="My Lab Tamagotchi"><div><h3>My Lab Tamagotchi</h3><p>Search for 150+ Tamas, craft items, play 20+ minigames, and simulate combinations. My Lab has a research log and garden in place of a handheld’s egg-to-adult chart. It takes three AAA batteries.</p></div></div><h3>What My Lab adds</h3><p class="sheet-p">All seven handhelds can receive crafted items and playdate. Neon Planets can also receive Special Food and release adults into the six-place My Lab garden. Releasing an adult there is permanent.</p><div class="compare-actions">' +
-      action('gene-list', 'Explore Neon gene routes', 'primary') +
+      '</div></div><div class="edition"><img src="art/models/neon-planets.webp" alt="Neon Planets handheld"><div><h3>Premium Sets</h3><p>Orange Tropics, White Glacier, and Neon Planets have Japanese Premium Sets that bundle the corresponding handheld with a soft case. Select the matching model for its full chart.</p></div></div><div class="edition"><img src="art/models/my-lab-tamagotchi.webp" alt="My Lab Tamagotchi"><div><h3>My Lab Tamagotchi</h3><p>Released in Japan on November 7, 2026 for ¥9,900. A larger home unit with a horizontal screen and three AAA batteries. It has a research log and garden in place of a handheld’s egg-to-adult chart: you meet Tamas there, you do not raise them.</p></div></div><h3>How My Lab plays</h3><ul class="sheet-list"><li><b>Egg Hunt and Tama Search.</b> Collect food in the Egg Hunt, then take it to a field on a Tama Search. The field and the food decide which of the 150+ Tamas you meet.</li><li><b>Docking Simulator.</b> Pick three Tamas registered in the research log and preview what their offspring could look like. A saved result is what Neon Planets receives as Special Food.</li><li><b>Minigames and crafting.</b> 20+ minigames earn Gotchi Points, which buy materials for toys and planet decorations. Items you send also stay in My Lab.</li><li><b>Garden.</b> Holds six Tamas. A Neon Planets adult released there cannot return.</li></ul><h3>What each handheld can do with My Lab</h3><p class="sheet-p">All seven handhelds can receive crafted items and play with Tamas in the garden; a match there can produce an egg on the handheld. Only Neon Planets can also receive Special Food and release adults into the garden. My Lab never sends a Tama to a handheld.</p><p class="sheet-p">Special Food arrives only while your Neon Tama is an adult. Accepting it starts a new egg, and the current adult goes to its field or to the garden. Raising the new baby as instructed can produce the simulated Tama, but it is not guaranteed.</p><div class="compare-actions">' +
+      packed('lab-search', 'field', 'land', 'Tama Search table', 'primary') +
+      action('gene-list', 'Neon gene routes', 'text-link') +
       '</div>' +
-      refs('shinako', 'glacier', 'neon', 'labproduct', 'mylab'),
+      refs('shinako', 'glacier', 'neon', 'labproduct', 'labjp', 'mylab', 'labsearch', 'labreview'),
   );
 }
 function showGenes(fid = null) {
   const list = ATLAS.genes.filter((g) => !fid || g.field === fid);
   showSheet(
     'Neon gene routes',
-    '<p class="sheet-p">The community chart identifies 22 additional adult routes tied to genes. Choose a planet, then open a portrait to see its Young branch and the My Lab Special Food instructions.</p><div class="route-tabs">' +
+    '<p class="sheet-p">The community chart identifies 22 additional adult routes tied to genes. Choose a planet, then open a portrait to see its Young branch and the My Lab Special Food instructions. My Lab also shows where each one turns up in its <button type="button" class="text-link" data-action="lab-search" data-field="land">Tama Search</button>.</p><div class="route-tabs">' +
       packed('gene-list', 'field', 'all', 'All 22', 'choice' + (!fid ? ' active' : ''), selected(!fid)) +
       ['cosmic', 'newtama', 'tama']
         .map((f) => packed('gene-list', 'field', f, HABITATS[f].short, 'choice' + (fid === f ? ' active' : ''), selected(fid === f)))
@@ -1516,8 +1518,9 @@ document.addEventListener('click', (e) => {
   if (
     sheet.open &&
     sheet.contains(a) &&
-    ['detail', 'editions', 'care', 'gene-list', 'model-info', 'source-item'].includes(d.action) &&
-    !(d.action === 'gene-list' && d.field)
+    ['detail', 'editions', 'care', 'gene-list', 'model-info', 'source-item', 'lab-search'].includes(d.action) &&
+    !(d.action === 'gene-list' && d.field) &&
+    !(d.action === 'lab-search' && sheetBody.querySelector('.lab-tabs'))
   ) {
     sheetHistory.push({ html: sheetBody.innerHTML, id: state.detail, route: state.detailRoute, scroll: sheet.scrollTop });
   }
@@ -1699,6 +1702,9 @@ document.addEventListener('click', (e) => {
       state.right = MODELS.find((m) => m.id !== state.left && (m.id === 'neon' || state.left === 'neon')).id;
       state.compareLayout = 'pair';
       updateView('compare');
+      return;
+    case 'lab-search':
+      showTamaSearch(d.field);
       return;
     case 'gene-list':
       showGenes(d.field && d.field !== 'all' ? d.field : null);

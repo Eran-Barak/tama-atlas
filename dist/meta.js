@@ -253,6 +253,21 @@ const SOURCES = {
     'Gene Meal, Food Transfer and the Garden. See the simulation and connection chapters.',
     'https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_mylab_IS_EN.pdf',
   ],
+  labjp: [
+    'Bandai · My Lab Tamagotchi (Japanese)',
+    'Release date, price, Egg Hunt and Tama Search, Docking Simulator and compatible handhelds.',
+    'https://tamagotchi-official.com/jp/item/01_1800/',
+  ],
+  labsearch: [
+    'Neo_Mametchi · My Lab Tama Search and exclusives',
+    'Which Tamas each field and food turns up in Tama Search, rare events, and the 22 My Lab exclusives.',
+    'https://neomametchi-logs.freeforums.net/',
+  ],
+  labreview: [
+    'Yorokobino · My Lab and Paradise compared (Japanese)',
+    'Community review: what each handheld can exchange with My Lab, Special Food timing and the garden.',
+    'https://bday-gift.com/yorokobino/mylab-tamagotchi',
+  ],
   labproduct: [
     'Bandai · My Lab Tamagotchi',
     'Research gameplay, battery count, search, crafting and minigames.',
