@@ -1,6 +1,11 @@
-# Cloudflare settings: serve the files in dist/ as a static site.
+# Cloudflare settings: serve the files in dist/ as a static site at tamaatlas.com.
 name = "tama-atlas"
 compatibility_date = "2026-11-01"
+
+# Attach the site to the domain. Cloudflare creates the DNS record and certificate.
+routes = [
+  { pattern = "tamaatlas.com", custom_domain = true }
+]
 
 [assets]
 directory = "./dist"
