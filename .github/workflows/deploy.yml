@@ -1,6 +1,9 @@
 # Publishes the site to Cloudflare whenever main changes.
 # Needs one repository secret: CLOUDFLARE_API_TOKEN (Settings > Secrets and variables > Actions).
-# Until that secret exists, the workflow runs and skips the deploy.
+# Until that secret exists, the workflow checks the settings and skips the deploy.
+#
+# This repository uses Git's SHA-256 format. Older checkout actions and Cloudflare's own
+# Git builds cannot fetch it, so the code is fetched here with a plain "git clone".
 name: Deploy to Cloudflare
 
 on:
@@ -18,8 +21,19 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 6bff2ec6837a9e951def86df4290a862
     steps:
-      - uses: actions/checkout@v4
+      - name: Get the code
+        run: |
+          git --version
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+          git log -1 --format='%H %s'
+
+      - name: Check the Cloudflare settings (no upload)
+        run: |
+          node --version
+          npx --yes wrangler@4 deploy --dry-run
 
       - name: Check for the Cloudflare token
         id: token
@@ -33,14 +47,8 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v4
-        if: steps.token.outputs.present == 'true'
-        with:
-          node-version: 22
-
       - name: Deploy with Wrangler
         if: steps.token.outputs.present == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 6bff2ec6837a9e951def86df4290a862
         run: npx --yes wrangler@4 deploy
