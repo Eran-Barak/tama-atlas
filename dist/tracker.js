@@ -1,0 +1,1392 @@
+'use strict';
+// My Tama raising tracker, collection progress, quick answers and small shortcuts.
+// Runs alongside app.js and uses its helpers at call time.
+
+const RUN_KEY = 'paradise-my-tama-v1',
+  RAISED_KEY = 'paradise-raised-v1',
+  CALL_MS = 15 * 60 * 1000;
+const STAGES = ['baby', 'kid', 'young', 'adult'];
+const STAGE_NAMES = { baby: 'Baby', kid: 'Kid', young: 'Young', adult: 'Adult' };
+const STAGE_LENGTH = { baby: 'Baby takes about an hour awake', kid: 'Kid usually lasts 24–28 hours', young: 'Young lasts about 24 hours' };
+const COLLECT_KINDS = ['Adult', 'Secret', 'Gene', 'Alternate'];
+const COUNTERS = { mistakes: 'Care mistakes', hunger: 'Full Hunger refills', happy: 'Full Happy refills' };
+let run = null,
+  raised = new Set(),
+  goalOffer = null;
+const draft = { model: '', field: '', target: '', stage: 'baby' };
+
+function validRun(r) {
+  return (
+    Boolean(r) &&
+    typeof r === 'object' &&
+    MODELS.some((m) => m.id === r.model && m.fields.includes(r.field)) &&
+    STAGES.includes(r.stage) &&
+    Object.keys(COUNTERS).every((k) => Number.isInteger(r[k]) && r[k] >= 0)
+  );
+}
+try {
+  const stored = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+  if (validRun(stored)) run = stored;
+  const list = JSON.parse(localStorage.getItem(RAISED_KEY) || '[]');
+  if (Array.isArray(list)) raised = new Set(list.filter((id) => Object.hasOwn(ATLAS.names, id)));
+} catch {}
+function saveRun() {
+  try {
+    if (run) localStorage.setItem(RUN_KEY, JSON.stringify(run));
+    else localStorage.removeItem(RUN_KEY);
+  } catch {}
+}
+function saveRaised() {
+  try {
+    localStorage.setItem(RAISED_KEY, JSON.stringify([...raised]));
+  } catch {}
+}
+
+/* ---------- Collection ---------- */
+function collectibleRoute(id, mid) {
+  return groups.get(id).find((r) => COLLECT_KINDS.includes(r.kind) && compatible(r, mid));
+}
+function collectibleIds(mid) {
+  return allIds.filter((id) => collectibleRoute(id, mid));
+}
+function collectionProgress(mid) {
+  const ids = collectibleIds(mid);
+  return { done: ids.filter((id) => raised.has(id)).length, total: ids.length };
+}
+function collectionBar(mid) {
+  const { done, total } = collectionProgress(mid),
+    where = mid === 'all' ? 'all seven models' : modelsById[mid].name;
+  const left = total - done;
+  return (
+    '<div class="collection-bar"><div class="collection-text"><strong>Raised ' +
+    done +
+    ' of ' +
+    total +
+    '</strong><span>adults on ' +
+    esc(where) +
+    '</span></div>' +
+    '<div class="collection-track" role="progressbar" aria-valuemin="0" aria-valuemax="' +
+    total +
+    '" aria-valuenow="' +
+    done +
+    '" aria-label="Adults raised on ' +
+    esc(where) +
+    '"><i style="width:' +
+    (total ? Math.round((done / total) * 100) : 0) +
+    '%"></i></div>' +
+    '<div class="collection-actions">' +
+    (left
+      ? action('my-surprise', 'Surprise me', 'bookmark', 'title="Open a random adult you have not raised yet"')
+      : '<span class="collection-done">Collection complete!</span>') +
+    '<label class="control collection-filter"><span class="sr-only">Collection filter</span><select data-my-change="raisedFilter">' +
+    choice('all', 'Show everyone', state.raisedFilter === 'all') +
+    choice('todo', 'Not raised yet', state.raisedFilter === 'todo') +
+    choice('done', 'Raised', state.raisedFilter === 'done') +
+    '</select></label></div></div>'
+  );
+}
+function raisedButton(id) {
+  const on = raised.has(id);
+  return action('my-raised', on ? '✓ Raised' : 'Mark as raised', 'bookmark', selected(on));
+}
+function toggleRaised(id, button) {
+  const on = !raised.has(id);
+  if (on) raised.add(id);
+  else raised.delete(id);
+  saveRaised();
+  if (button) {
+    button.textContent = on ? '✓ Raised' : 'Mark as raised';
+    button.setAttribute('aria-pressed', String(on));
+  }
+  if (on) celebrate();
+  if (state.view === 'characters') renderPage();
+  broadcast(nm(id) + (on ? ' added to' : ' removed from') + ' your collection');
+}
+function surprise() {
+  const mid =
+    state.view === 'characters' && state.indexModel !== 'all' ? state.indexModel : state.view === 'characters' ? 'all' : state.model;
+  const left = collectibleIds(mid).filter((id) => !raised.has(id));
+  if (!left.length) return;
+  const id = left[Math.floor(Math.random() * left.length)],
+    r = collectibleRoute(id, mid);
+  openDetail({ id, field: r.field || undefined, br: r.branch ?? undefined, tier: r.tier ?? undefined });
+}
+
+/* ---------- Tracker state ---------- */
+function runField() {
+  return ATLAS.fields[run.field];
+}
+function runBranch() {
+  return run.branch == null ? null : runField().branches[run.branch];
+}
+function runPortrait() {
+  if (run.stage === 'adult' && run.result) return run.result;
+  if (run.stage === 'young' && run.branch != null) return runBranch().id;
+  return run.stage === 'baby' ? ATLAS.baby : runField().kid;
+}
+function goalRoute() {
+  return run.target ? groups.get(run.target)?.find((r) => r.kind === 'Adult' && r.field === run.field) || null : null;
+}
+function since(ts) {
+  const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min ago';
+  const h = Math.floor(m / 60);
+  if (h < 48) return h + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') + ' ago';
+  return Math.floor(h / 24) + ' days ago';
+}
+function clock(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function startRun() {
+  const m = modelsById[draft.model] || modelsById[state.model];
+  const field = m.fields.includes(draft.field) ? draft.field : m.start;
+  const goal = draft.target ? groups.get(draft.target)?.find((r) => r.kind === 'Adult' && r.field === field) : null;
+  const stage = ['baby', 'kid', 'young'].includes(draft.stage) ? draft.stage : 'baby',
+    now = Date.now();
+  run = {
+    model: m.id,
+    field,
+    stage,
+    born: now,
+    stageStart: now,
+    branch: goal && stage !== 'young' ? goal.branch : null,
+    target: goal ? draft.target : '',
+    mistakes: 0,
+    hunger: 0,
+    happy: 0,
+    callEnds: 0,
+    callDone: false,
+    result: '',
+  };
+  goalOffer = null;
+  saveRun();
+}
+function setStage(stage) {
+  run.stage = stage;
+  run.stageStart = Date.now();
+  run.callEnds = 0;
+  run.callDone = false;
+  if (stage !== 'adult') run.result = '';
+  saveRun();
+}
+
+/* ---------- Tracker page ---------- */
+function branchPicker(label) {
+  const fid = run.field,
+    f = runField();
+  const buttons = chartBranches(fid)
+    .map((i) => {
+      const b = f.branches[i],
+        family = familyAt(fid, i);
+      return packed(
+        'my-branch',
+        'index',
+        i,
+        nimg(b.id) +
+          '<span><strong>' +
+          esc(nm(b.id)) +
+          '</strong><small>' +
+          esc(family ? family.cell + ' cell' : 'No leading cell') +
+          '</small></span>',
+        'tama-branch' + (run.branch === i ? ' active' : ''),
+        selected(run.branch === i),
+      );
+    })
+    .join('');
+  return '<div class="tama-branches" role="group" aria-label="' + esc(label) + '">' + buttons + '</div>';
+}
+function counter(key) {
+  const value = run[key],
+    pips =
+      key === 'mistakes'
+        ? ''
+        : '<span class="tama-pips" aria-hidden="true">' +
+          [0, 1, 2, 3, 4].map((i) => '<i' + (i < value ? ' class="on"' : '') + '></i>').join('') +
+          '</span>';
+  return (
+    '<div class="tama-counter"><span class="tama-counter-label">' +
+    careImage(key) +
+    '<span>' +
+    COUNTERS[key] +
+    pips +
+    '</span></span>' +
+    '<div class="tama-stepper">' +
+    packed('my-dec', 'key', key, '−', '', 'aria-label="One fewer: ' + COUNTERS[key] + '"' + (value ? '' : ' disabled')) +
+    '<output aria-label="' +
+    COUNTERS[key] +
+    '">' +
+    value +
+    '</output>' +
+    packed('my-inc', 'key', key, '+', '', 'aria-label="Add one: ' + COUNTERS[key] + '"') +
+    '</div></div>'
+  );
+}
+function goalStatus() {
+  const r = goalRoute();
+  if (!r) return '';
+  const f = runField(),
+    b = f.branches[r.branch],
+    family = familyAt(run.field, r.branch),
+    name = nm(run.target);
+  const m = run.mistakes,
+    h = run.hunger,
+    p = run.happy,
+    tier = r.tier;
+  let tone = 'ok',
+    text = '';
+  const cell = family ? 'the ' + family.cell + ' cell' : 'no leading food cell (pellets or a tie)';
+  const peach = ['orange', 'white'].includes(run.model) ? ' A Golden Peach removes one.' : '';
+  if (run.stage === 'young' && run.branch != null && run.branch !== r.branch) {
+    tone = 'lost';
+    text = name + ' comes from ' + nm(b.id) + ', so it is out of reach this generation.';
+  } else if (tier === 0 && m > 0) {
+    tone = 'lost';
+    text = name + ' needs zero care mistakes.' + (peach || ' It is out of reach this generation.');
+  } else if (tier === 1 && m > 1) {
+    tone = 'lost';
+    text = name + ' allows one care mistake at most.' + peach;
+  } else if (tier === 2 && m > 5) {
+    tone = 'lost';
+    text = name + ' allows five care mistakes at most.' + peach;
+  } else if (run.stage === 'baby') text = 'Next: during Kid, lead with ' + cell + ' to get ' + nm(b.id) + '.';
+  else if (run.stage === 'kid' && run.branch !== r.branch) {
+    tone = 'warn';
+    text = 'This goal needs ' + nm(b.id) + '. Lead with ' + cell + '.';
+  } else if (tier === 0) {
+    if (run.stage === 'kid') text = 'Keep care mistakes at zero. Refills start counting in Young.';
+    else if (h >= 5 && p >= 5) text = 'On track. Keep care mistakes at zero until it evolves.';
+    else {
+      const needH = Math.max(0, 5 - h),
+        needP = Math.max(0, 5 - p);
+      tone = 'warn';
+      text =
+        'Still needed: ' +
+        [needH ? needH + ' full Hunger' : '', needP ? needP + ' full Happy' : ''].filter(Boolean).join(' and ') +
+        (needH + needP === 1 ? ' refill' : ' refills') +
+        ', with zero care mistakes.';
+    }
+  } else if (tier === 1) {
+    if (m === 1) text = 'On track. No more care mistakes.';
+    else if (run.stage === 'young' && h >= 5 && p >= 5) {
+      tone = 'warn';
+      text = 'Zero mistakes with five refills of both gives ' + nm(b.adults[0]) + ' instead. Make exactly one care mistake.';
+    } else text = 'On track. Make one care mistake, or keep either refill count under five.';
+  } else if (tier === 2) {
+    if (m < 2) {
+      tone = 'warn';
+      text = 'Needs ' + (2 - m) + ' more care mistake' + (2 - m === 1 ? '' : 's') + ' (two to five in total).';
+    } else text = 'On track with ' + m + ' care mistakes. Stop at five.';
+  } else {
+    if (m < 6) {
+      tone = 'warn';
+      text = 'Needs ' + (6 - m) + ' more care mistake' + (6 - m === 1 ? '' : 's') + ' (six or more in total).';
+    } else text = 'On track with ' + m + ' care mistakes.';
+  }
+  return (
+    '<div class="tama-goal ' +
+    tone +
+    '">' +
+    imgButton(run.target, run.field, r.branch, r.tier, '<span class="portrait">' + nimg(run.target) + '</span>', 'tama-goal-art') +
+    '<div><small>Goal · ' +
+    esc(TIERS[tier].title) +
+    '</small><strong>' +
+    esc(name) +
+    '</strong><p>' +
+    esc(text) +
+    '</p></div>' +
+    action('my-clear-goal', 'Remove', 'text-link', 'aria-label="Remove goal"') +
+    '</div>'
+  );
+}
+function predictionCard() {
+  const b = runBranch();
+  if (!b) return '';
+  const t = predictedTier(run.mistakes, run.hunger, run.happy),
+    id = b.adults[t];
+  return (
+    '<h3>Heading for</h3>' +
+    imgButton(
+      id,
+      run.field,
+      run.branch,
+      t,
+      '<span class="portrait">' +
+        nimg(id) +
+        '</span><span><small>If it evolved now</small><strong>' +
+        esc(nm(id)) +
+        '</strong><span class="tier">' +
+        TIERS[t].title +
+        '</span>' +
+        careBadges(t) +
+        '</span>',
+      'predicted-result ' + TIERS[t].tone,
+    )
+  );
+}
+function timerPanel() {
+  const baby = run.stage === 'baby';
+  const title = baby ? 'Cell timer' : 'Care-call timer';
+  let body;
+  if (run.callDone) {
+    body = baby
+      ? '<p class="tama-timer-done">15 minutes are up. Check Tama Cell for a new cell.</p><div class="tama-row">' +
+        action('my-call-clear', 'OK', 'primary') +
+        '</div>'
+      : '<p class="tama-timer-done">Time’s up. Did the call go unanswered?</p><div class="tama-row">' +
+        action('my-call-missed', 'Yes, add a care mistake', 'primary') +
+        action('my-call-clear', 'No, I answered', 'bookmark') +
+        '</div>';
+  } else if (run.callEnds) {
+    body =
+      '<div class="tama-clock" id="tama-clock" role="timer" aria-live="off">' +
+      clock(run.callEnds - Date.now()) +
+      '</div><div class="tama-row">' +
+      action('my-call-clear', 'Cancel', 'bookmark') +
+      '</div>';
+  } else {
+    body =
+      '<p>' +
+      (baby
+        ? 'A new cell arrives after 15 minutes awake in one field.'
+        : 'Start it when your Tama calls with an empty meter. Answer before it ends to stay clean, or let it run out to take a care mistake.') +
+      '</p><div class="tama-row">' +
+      action('my-call-start', 'Start 15-minute timer', 'bookmark') +
+      '</div>';
+  }
+  return '<section class="tama-panel tama-timer"><h3>' + title + '</h3>' + body + alertRow() + '</section>';
+}
+function stagePanel() {
+  const f = runField(),
+    fid = run.field,
+    b = runBranch();
+  const cellName = fieldCellName(fid),
+    kid = nm(f.kid);
+  if (run.stage === 'baby') {
+    return (
+      '<section class="tama-panel"><h3>Grow four ' +
+      esc(cellName) +
+      's</h3><p>Keep Babymarutchi in the <b>' +
+      esc(titleField(fid)) +
+      '</b>. Every 15 minutes awake adds one cell, and four bring up the growth prompt.</p>' +
+      '<div class="tama-row">' +
+      action('my-advance', 'It became ' + esc(kid), 'primary') +
+      '</div></section>' +
+      timerPanel()
+    );
+  }
+  if (run.stage === 'kid') {
+    const meal =
+      run.branch == null
+        ? ''
+        : quickMeal(fid, run.branch) + '<p class="tama-links">' + foodLink(fid, run.branch, 'All foods for this cell') + '</p>';
+    return (
+      '<section class="tama-panel"><h3>Which food cell are you feeding?</h3><p>The cell type with the most completed cells when Kid ends picks the Young.</p>' +
+      branchPicker('Planned Young') +
+      meal +
+      '</section>' +
+      '<section class="tama-panel"><h3>Care so far</h3><p>Care mistakes count from Kid onward.</p>' +
+      counter('mistakes') +
+      '</section>' +
+      timerPanel() +
+      '<div class="tama-row tama-next">' +
+      action('my-advance', b ? 'It became ' + esc(nm(b.id)) : 'It evolved into a Young', 'primary') +
+      '</div>'
+    );
+  }
+  if (run.stage === 'young') {
+    const picker = b
+      ? '<details class="fold"><summary>Got a different Young?</summary>' + branchPicker('Your Young') + '</details>'
+      : '<h3>Which Young is it?</h3>' + branchPicker('Your Young');
+    return (
+      '<section class="tama-panel"><h3>Care counts</h3><p>Tap as things happen. Check Tama Cell on the device if you lose count.</p>' +
+      counter('mistakes') +
+      counter('hunger') +
+      counter('happy') +
+      '</section>' +
+      '<section class="tama-panel">' +
+      predictionCard() +
+      picker +
+      '</section>' +
+      timerPanel() +
+      '<div class="tama-row tama-next">' +
+      action('my-advance', 'It evolved into an adult', 'primary') +
+      '</div>'
+    );
+  }
+  const id = run.result,
+    r = id ? collectibleRoute(id, run.model) : null;
+  return (
+    '<section class="tama-panel tama-finish"><span class="portrait">' +
+    (id ? nimg(id) : '') +
+    '</span><h3>You raised ' +
+    esc(id ? nm(id) : 'an adult') +
+    '!</h3><p>It’s in your collection now. Adults stay until you breed or start a new egg from <b>Lab Mode › Help › New Tama</b>.</p>' +
+    (id && typeof NEEDS !== 'undefined' && NEEDS[id] ? needsNote(id) : '') +
+    '<div class="tama-row">' +
+    action('my-new', 'Start the next generation', 'primary') +
+    (r ? imgButton(id, r.field, r.branch, r.tier, 'Open its page', 'bookmark') : '') +
+    '</div></section>'
+  );
+}
+function startForm() {
+  const m = modelsById[draft.model] || modelsById[state.model];
+  const fid = m.fields.includes(draft.field) ? draft.field : m.start,
+    f = ATLAS.fields[fid];
+  draft.model = m.id;
+  draft.field = fid;
+  if (draft.target && !f.branches.some((b) => b.adults.includes(draft.target))) draft.target = '';
+  const goals = chartBranches(fid)
+    .map((i) => {
+      const b = f.branches[i],
+        family = familyAt(fid, i);
+      return (
+        '<optgroup label="' +
+        esc(nm(b.id) + ' · ' + (family ? family.cell + ' cell' : 'no leading cell')) +
+        '">' +
+        b.adults.map((id, t) => choice(id, nm(id) + ' · ' + TIERS[t].short, draft.target === id)).join('') +
+        '</optgroup>'
+      );
+    })
+    .join('');
+  return (
+    '<section class="tama-panel"><h2>Start tracking</h2><div class="tama-form">' +
+    '<label class="control"><span>Your model</span><select data-my-change="model">' +
+    attrModelOptions(m.id) +
+    '</select></label>' +
+    '<label class="control"><span>' +
+    (m.id === 'neon' ? 'Planet' : 'Field') +
+    '</span><select data-my-change="field">' +
+    m.fields.map((x) => choice(x, labelField(x) + (x === m.start ? ' · starting' : ' · unlocks later'), x === fid)).join('') +
+    '</select></label>' +
+    '<label class="control"><span>Goal (optional)</span><select data-my-change="target">' +
+    choice('', 'No goal, see who I get', !draft.target) +
+    goals +
+    '</select></label>' +
+    '<label class="control"><span>Stage right now</span><select data-my-change="stage">' +
+    ['baby', 'kid', 'young'].map((s) => choice(s, s === 'baby' ? 'Egg or Baby' : STAGE_NAMES[s], draft.stage === s)).join('') +
+    '</select></label>' +
+    '</div><div class="tama-row">' +
+    action('my-start', 'Start tracking', 'primary') +
+    '</div></section>'
+  );
+}
+function myTamaPage() {
+  state.raisedFilter ??= 'all';
+  const head = intro(
+    'Raising tracker',
+    'My Tama',
+    'Tap along while you play. The guide counts your care and shows which adult you’re heading for.',
+  );
+  const foot =
+    dataPanel() +
+    '<div class="tama-foot">' +
+    action('my-answers', 'Quick answers', 'text-link') +
+    '<a class="text-link" href="#characters/' +
+    esc(run ? run.model : state.model) +
+    '">My collection</a></div>';
+  if (!run)
+    return '<div class="tama-page">' + head + startForm() + '<p class="tama-privacy">Saved on this device only.</p>' + foot + '</div>';
+  const m = modelsById[run.model],
+    fid = run.field,
+    index = STAGES.indexOf(run.stage);
+  const offer =
+    goalOffer && goalOffer.target !== run.target
+      ? '<div class="note tama-offer">Switch to a new run aiming for <b>' +
+        esc(nm(goalOffer.target)) +
+        '</b>? This replaces the current one.<div class="tama-row">' +
+        action('my-offer-yes', 'Start new run', 'primary') +
+        action('my-offer-no', 'Keep current', 'bookmark') +
+        '</div></div>'
+      : '';
+  const stepper =
+    '<ol class="tama-stages" aria-label="Growth stages">' +
+    STAGES.map(
+      (s, i) =>
+        '<li' + (i < index ? ' class="done"' : i === index ? ' class="now" aria-current="step"' : '') + '>' + STAGE_NAMES[s] + '</li>',
+    ).join('') +
+    '</ol>';
+  const head2 =
+    '<section class="tama-card"><div class="tama-now"><span class="portrait" style="--tile:' +
+    HABITATS[fid].tone +
+    '">' +
+    nimg(runPortrait()) +
+    '</span><div><div class="overline">' +
+    esc(m.name) +
+    ' · ' +
+    esc(titleField(fid)) +
+    '</div><h2>' +
+    esc(nm(runPortrait())) +
+    '</h2>' +
+    '<p class="muted">' +
+    STAGE_NAMES[run.stage] +
+    ' since ' +
+    since(run.stageStart) +
+    (STAGE_LENGTH[run.stage] ? ' · ' + STAGE_LENGTH[run.stage] : '') +
+    '</p></div></div>' +
+    stepper +
+    '</section>';
+  const tools =
+    '<div class="tama-foot">' +
+    (index > 0 && run.stage !== 'adult' ? action('my-back', 'Back one stage', 'text-link') : '') +
+    (run.stage !== 'adult' && !run.target ? action('my-pick-goal', 'Set a goal', 'text-link') : '') +
+    action('my-reset', 'Reset tracker', 'text-link') +
+    '</div>';
+  return (
+    '<div class="tama-page">' + head + offer + head2 + (run.stage === 'adult' ? '' : goalStatus()) + stagePanel() + tools + foot + '</div>'
+  );
+}
+function homeTamaCard() {
+  const { done, total } = collectionProgress(state.model);
+  const progress =
+    '<a class="tama-progress" href="#characters/' +
+    esc(state.model) +
+    '"><span>Collection</span><span class="collection-track" aria-hidden="true"><i style="width:' +
+    (total ? Math.round((done / total) * 100) : 0) +
+    '%"></i></span><b>' +
+    done +
+    ' / ' +
+    total +
+    '</b></a>';
+  if (!run)
+    return (
+      '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="tama-egg" aria-hidden="true"></span><span><small>My Tama</small><strong>Track the Tama you’re raising</strong></span><b>Start</b></a>' +
+      progress +
+      todayRow() +
+      '</div>'
+    );
+  const bits = [STAGE_NAMES[run.stage]];
+  if (run.stage === 'kid' || run.stage === 'young') bits.push(run.mistakes + ' care mistake' + (run.mistakes === 1 ? '' : 's'));
+  if (run.callEnds && !run.callDone) bits.push('timer running');
+  if (run.callDone) bits.push('timer finished');
+  return (
+    '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="portrait" style="--tile:' +
+    HABITATS[run.field].tone +
+    '">' +
+    nimg(runPortrait()) +
+    '</span><span><small>My Tama · ' +
+    esc(modelsById[run.model].name) +
+    '</small><strong>' +
+    esc(nm(runPortrait())) +
+    ' · ' +
+    esc(bits.join(' · ')) +
+    '</strong></span><b>Open</b></a>' +
+    progress +
+    todayRow() +
+    '</div>'
+  );
+}
+function showResultPicker() {
+  const b = runBranch(),
+    f = runField(),
+    t = predictedTier(run.mistakes, run.hunger, run.happy);
+  const options = b.adults
+    .map((id, i) =>
+      packed(
+        'my-result',
+        'id',
+        id,
+        nimg(id) + '<span>' + esc(nm(id)) + '<small class="tier">' + TIERS[i].short + (i === t ? ' · predicted' : '') + '</small></span>',
+        'special-button' + (i === t ? ' predicted' : ''),
+      ),
+    )
+    .join('');
+  const others = [];
+  const secret = ATLAS.specials.find((s) => s.field === run.field && modelsById[run.model].name === s.model);
+  if (secret) others.push(secret.id);
+  ATLAS.genes.filter((g) => run.model === 'neon' && g.field === run.field && g.branch === b.id).forEach((g) => others.push(g.id));
+  const extra = others.length
+    ? '<h3>Special results</h3><div class="special-list">' +
+      others.map((id) => packed('my-result', 'id', id, nimg(id) + '<span>' + esc(nm(id)) + '</span>', 'special-button')).join('') +
+      '</div>'
+    : '';
+  showSheet(
+    'Who did you get?',
+    '<p class="sheet-p">Pick the adult that appeared. It goes into your collection.</p><div class="special-list">' +
+      options +
+      '</div>' +
+      extra,
+  );
+}
+function showGoalPicker() {
+  const fid = run.field,
+    f = runField();
+  const list = chartBranches(fid)
+    .filter((i) => run.stage !== 'young' || run.branch == null || run.branch === i)
+    .map((i) => {
+      const b = f.branches[i];
+      return (
+        '<h3>' +
+        esc(nm(b.id)) +
+        '</h3><div class="special-list">' +
+        b.adults
+          .map((id, t) =>
+            packed(
+              'my-goal',
+              'id',
+              id,
+              nimg(id) + '<span>' + esc(nm(id)) + '<small class="tier">' + TIERS[t].short + '</small></span>',
+              'special-button',
+            ),
+          )
+          .join('') +
+        '</div>'
+      );
+    })
+    .join('');
+  showSheet('Choose a goal', '<p class="sheet-p">The tracker will tell you what this adult still needs.</p>' + list);
+}
+function refreshTama(focus) {
+  saveRun();
+  if (state.view === 'tama' || state.view === 'growth') renderPage();
+  if (focus) {
+    const el = guide.querySelector(focus);
+    if (el) el.focus({ preventScroll: true });
+  }
+}
+function trackGoal(id) {
+  const r = groups.get(id).find((x) => x.kind === 'Adult');
+  if (!r) return;
+  const route = groups.get(id)[state.detailRoute]?.kind === 'Adult' ? groups.get(id)[state.detailRoute] : r;
+  const mid = modelForFood(route.field);
+  closeSheet();
+  if (
+    run &&
+    run.stage !== 'adult' &&
+    run.field === route.field &&
+    (run.stage !== 'young' || run.branch == null || run.branch === route.branch)
+  ) {
+    run.target = id;
+    if (run.stage !== 'young') run.branch = route.branch;
+    goalOffer = null;
+    saveRun();
+  } else if (run && run.stage !== 'adult') {
+    goalOffer = { model: mid, field: route.field, target: id };
+  } else {
+    Object.assign(draft, { model: mid, field: route.field, target: id, stage: 'baby' });
+    startRun();
+  }
+  updateView('tama');
+}
+function trackerClick(a) {
+  const d = a.dataset;
+  switch (d.action) {
+    case 'my-start':
+      startRun();
+      refreshTama('[data-action="my-advance"]');
+      broadcast('Tracking started');
+      return;
+    case 'my-branch':
+      run.branch = Number(d.index);
+      refreshTama('[data-action="my-branch"][data-index="' + d.index + '"]');
+      return;
+    case 'my-inc':
+    case 'my-dec': {
+      const key = d.key;
+      if (!Object.hasOwn(COUNTERS, key)) return;
+      run[key] = Math.max(0, run[key] + (d.action === 'my-inc' ? 1 : -1));
+      refreshTama('[data-action="' + d.action + '"][data-key="' + key + '"]:not(:disabled)');
+      const b = run.stage === 'young' ? runBranch() : null;
+      broadcast(
+        COUNTERS[key] + ': ' + run[key] + (b ? '. Heading for ' + nm(b.adults[predictedTier(run.mistakes, run.hunger, run.happy)]) : ''),
+      );
+      return;
+    }
+    case 'my-call-start':
+      run.callEnds = Date.now() + CALL_MS;
+      run.callDone = false;
+      if (alertOn) unlockAudio();
+      refreshTama('[data-action="my-call-clear"]');
+      return;
+    case 'my-call-clear':
+      run.callEnds = 0;
+      run.callDone = false;
+      refreshTama('[data-action="my-call-start"]');
+      restoreTitle();
+      return;
+    case 'my-call-missed':
+      run.mistakes += 1;
+      run.callEnds = 0;
+      run.callDone = false;
+      refreshTama('[data-action="my-call-start"]');
+      restoreTitle();
+      broadcast('Care mistakes: ' + run.mistakes);
+      return;
+    case 'my-advance':
+      if (run.stage === 'baby') {
+        setStage('kid');
+        refreshTama('[data-action="my-advance"]');
+        window.scrollTo(0, 0);
+      } else if (run.stage === 'kid') {
+        if (run.branch == null) {
+          broadcast('Choose the Young it became first');
+          guide.querySelector('.tama-branch')?.focus();
+          return;
+        }
+        setStage('young');
+        refreshTama('[data-action="my-advance"]');
+        window.scrollTo(0, 0);
+      } else if (run.stage === 'young') {
+        if (run.branch == null) {
+          broadcast('Choose your Young first');
+          guide.querySelector('.tama-branch')?.focus();
+          return;
+        }
+        showResultPicker();
+      }
+      return;
+    case 'my-result':
+      if (!Object.hasOwn(ATLAS.names, d.id)) return;
+      closeSheet();
+      setStage('adult');
+      run.result = d.id;
+      raised.add(d.id);
+      saveRaised();
+      refreshTama('[data-action="my-new"]');
+      window.scrollTo(0, 0);
+      celebrate();
+      broadcast('You raised ' + nm(d.id));
+      return;
+    case 'my-new':
+      Object.assign(draft, { model: run.model, field: run.field, target: '', stage: 'baby' });
+      run = null;
+      refreshTama('[data-action="my-start"]');
+      window.scrollTo(0, 0);
+      return;
+    case 'my-back': {
+      const i = STAGES.indexOf(run.stage);
+      if (i > 0) setStage(STAGES[i - 1]);
+      refreshTama('[data-action="my-advance"]');
+      return;
+    }
+    case 'my-reset':
+      Object.assign(draft, { model: run.model, field: run.field, target: run.target, stage: 'baby' });
+      run = null;
+      goalOffer = null;
+      refreshTama('[data-action="my-start"]');
+      broadcast('Tracker reset');
+      return;
+    case 'my-pick-goal':
+      showGoalPicker();
+      return;
+    case 'my-goal': {
+      const r = groups.get(d.id)?.find((x) => x.kind === 'Adult' && x.field === run.field);
+      if (!r) return;
+      closeSheet();
+      run.target = d.id;
+      if (run.stage !== 'young') run.branch = r.branch;
+      refreshTama('.tama-goal-art');
+      return;
+    }
+    case 'my-clear-goal':
+      run.target = '';
+      refreshTama('[data-action="my-pick-goal"]');
+      return;
+    case 'my-offer-yes':
+      Object.assign(draft, { ...goalOffer, stage: 'baby' });
+      startRun();
+      refreshTama('[data-action="my-advance"]');
+      return;
+    case 'my-offer-no':
+      goalOffer = null;
+      refreshTama();
+      return;
+    case 'my-track':
+      trackGoal(state.detail);
+      return;
+    case 'my-raised':
+      toggleRaised(state.detail, a);
+      return;
+    case 'my-surprise':
+      surprise();
+      return;
+    case 'my-answers':
+      showAnswers();
+      return;
+    case 'my-alert':
+      alertOn = !alertOn;
+      try {
+        localStorage.setItem(ALERT_KEY, alertOn ? '1' : '0');
+      } catch {}
+      if (alertOn) {
+        unlockAudio();
+        beep();
+        if ('Notification' in window && Notification.permission === 'default') {
+          try {
+            Promise.resolve(Notification.requestPermission())
+              .then(() => refreshTama('[data-action="my-alert"]'))
+              .catch(() => {});
+          } catch {}
+        }
+      }
+      refreshTama('[data-action="my-alert"]');
+      broadcast(alertOn ? 'Timer alerts on' : 'Timer alerts off');
+      return;
+    case 'my-backup':
+      downloadBackup();
+      return;
+    case 'my-restore-yes':
+      applyRestore();
+      return;
+    case 'my-restore-no':
+      pendingRestore = null;
+      backupMessage('');
+      return;
+    case 'my-answer':
+      showAnswers(d.id);
+      return;
+  }
+}
+document.addEventListener('change', (e) => {
+  const key = e.target.dataset.myChange;
+  if (!key) return;
+  if (key === 'raisedFilter') {
+    state.raisedFilter = e.target.value;
+    state.page = 0;
+    renderPage();
+    guide.querySelector('[data-my-change="raisedFilter"]')?.focus({ preventScroll: true });
+    return;
+  }
+  draft[key] = e.target.value;
+  if (key === 'model') {
+    draft.field = '';
+    draft.target = '';
+  }
+  if (key === 'field') draft.target = '';
+  renderPage();
+  guide.querySelector('[data-my-change="' + key + '"]')?.focus({ preventScroll: true });
+});
+setInterval(() => {
+  if (!run || !run.callEnds) return;
+  if (run.callDone) {
+    if (!document.title.startsWith('Time')) document.title = 'Time’s up · My Tama';
+    return;
+  }
+  const left = run.callEnds - Date.now();
+  if (left > 0) {
+    const el = document.getElementById('tama-clock');
+    if (el) el.textContent = clock(left);
+    document.title = clock(left) + ' · My Tama timer';
+    return;
+  }
+  run.callDone = true;
+  saveRun();
+  timerFinished();
+  if (state.view === 'tama' || state.view === 'growth') renderPage();
+  document.title = 'Time’s up · My Tama';
+  broadcast(run.stage === 'baby' ? 'Cell timer finished' : 'Care-call timer finished');
+}, 1000);
+
+/* ---------- Celebration ---------- */
+function celebrate() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  box.setAttribute('aria-hidden', 'true');
+  const colors = ['#f6a5b5', '#79c3a9', '#e4c55a', '#a4c3ec', '#af96c6', '#ffb37a'];
+  for (let i = 0; i < 36; i++) {
+    const piece = document.createElement('i');
+    piece.style.cssText =
+      'left:' +
+      Math.random() * 100 +
+      '%;background:' +
+      colors[i % colors.length] +
+      ';animation-delay:' +
+      (Math.random() * 0.35).toFixed(2) +
+      's;animation-duration:' +
+      (1.1 + Math.random() * 0.9).toFixed(2) +
+      's;transform:rotate(' +
+      Math.round(Math.random() * 360) +
+      'deg)';
+    box.appendChild(piece);
+  }
+  (sheet.open ? sheet : document.body).appendChild(box);
+  setTimeout(() => box.remove(), 2400);
+}
+
+/* ---------- Quick answers ---------- */
+const FAQ_URL = 'https://tamagotchi-official.com/us/series/paradise/faq/';
+const ANSWERS = [
+  [
+    'Setup and settings',
+    [
+      [
+        'lab-mode',
+        'How do I open Lab Mode?',
+        'Press and hold the zoom dial. Minigames, the shop, settings and Help live there.',
+        ['lab', 'menu', 'dial', 'settings'],
+      ],
+      [
+        'time',
+        'How do I change the time or the volume?',
+        'Open <b>Lab Mode › Settings</b>, then choose <b>Time</b> or <b>Sound</b>.',
+        ['clock', 'date', 'sound', 'mute', 'volume'],
+      ],
+      [
+        'clock',
+        'How do I see the clock?',
+        'Wake the screen from standby, or leave the Tama Space view open for a while.',
+        ['time', 'watch'],
+      ],
+      [
+        'language',
+        'Can I change the language later?',
+        'Only by resetting the device. It supports English, French, Spanish, German, Portuguese, Italian, Japanese, Simplified Chinese and Korean.',
+        ['languages', 'reset', 'english', 'japanese'],
+      ],
+      [
+        'battery',
+        'How long do batteries last?',
+        'A fresh pair of AAA batteries gives about 10 hours of play. The device is not waterproof, and lost data cannot be recovered.',
+        ['batteries', 'aaa', 'waterproof', 'data', 'save'],
+      ],
+    ],
+  ],
+  [
+    'Care and growth',
+    [
+      [
+        'perfect',
+        'Why didn’t I get the perfect-care adult?',
+        'Zero care mistakes is only half of it. During Young you also need five full Hunger refills and five full Happy refills. <a href="#tama" data-dismiss-sheet>Count them in My Tama</a>.',
+        ['perfect', 'refills', 'hunger', 'happy', 'wrong adult'],
+        true,
+      ],
+      [
+        'mistake',
+        'What counts as a care mistake?',
+        'A call from an empty Hunger or Happy meter that goes unanswered for about 15 minutes. Mistakes add up from Kid through Young and cannot be undone, except with a Golden Peach on Orange Tropics and White Glacier.',
+        ['care mistake', 'call', '15 minutes', 'golden peach'],
+        true,
+      ],
+      [
+        'default-young',
+        'Why did I get the fourth Young?',
+        'No single food cell was ahead when Kid ended. Pellets add no food points, and a tie between cell types also gives the default Young.',
+        ['pellets', 'tie', 'sprout', 'float', 'rocky', 'mech', 'default'],
+        true,
+      ],
+      [
+        'new-egg',
+        'My Tama died. How do I get a new egg?',
+        'Hold <b>C</b> and press <b>A</b>, then choose <b>New Egg</b>.',
+        ['death', 'dead', 'died', 'egg', 'tama star', 'restart'],
+      ],
+      [
+        'breed',
+        'How do I breed or start the next generation?',
+        'After raising an adult, open <b>Lab Mode › Help › New Tama</b>. One device is enough to breed.',
+        ['breeding', 'new tama', 'generation', 'marry'],
+      ],
+      [
+        'released',
+        'Can I still care for Tamas I released?',
+        'No. A Tama Field holds four released Tamas, or eight after the expansion on Orange Tropics, White Glacier and Neon Planets. When it is full, the earliest one leaves.',
+        ['release', 'field', 'expansion', 'eight', 'four'],
+      ],
+      [
+        'sleep',
+        'When does my Tama sleep?',
+        'You can wake it from 6:00 AM and it wakes on its own at 10:00 AM. You can put it to bed from 7:00 PM and it sleeps on its own at 10:00 PM. <a href="#play/' +
+          '{model}' +
+          '/timing" data-dismiss-sheet>See daily timing</a>.',
+        ['sleep', 'wake', 'bedtime', 'night', 'morning'],
+        true,
+      ],
+    ],
+  ],
+  [
+    'Connecting',
+    [
+      [
+        'connect',
+        'Which devices can connect?',
+        'Every Tamagotchi Paradise shell connects with every other one and with in-store Lab Tamas. Paradise does not connect to Tamagotchi Uni, Original or Connection, and Uni download codes do not work.',
+        ['connection', 'uni', 'link', 'compatible', 'dock'],
+      ],
+      [
+        'link-games',
+        'Why can’t I find the two-player minigames?',
+        'Link minigames need Orange Tropics, White Glacier or Neon Planets on both sides. They are not on Pink Land, Blue Water, Purple Sky or Jade Forest.',
+        ['hockey', 'shooting', 'link play', 'two player', 'multiplayer'],
+      ],
+      [
+        'items',
+        'Can I send any item to any shell?',
+        'Almost. Items and characters that arrived with Jade Forest cannot be sent to or scanned on Pink Land, Blue Water or Purple Sky.',
+        ['gift', 'trade', 'items', 'jade'],
+      ],
+      [
+        'secret',
+        'How do I get my shell’s secret adult?',
+        'During the Young stage, use <b>Playdate</b> with two different Paradise versions. Gifts do not count, and the default fourth Young cannot become the secret adult.',
+        [
+          'secret',
+          'exclusive',
+          'playdate',
+          'chodracotchi',
+          'mermarintchi',
+          'yayacorntchi',
+          'tatsutchi',
+          'manapatchi',
+          'hobohorntchi',
+          'mimimimitchi',
+        ],
+        true,
+      ],
+    ],
+  ],
+  [
+    'Codes and shop',
+    [
+      [
+        'sale',
+        'When are the shop sales?',
+        'Food and Snacks are 50% off on the 5th, 15th and 25th. Toys (play equipment) and Deco items are 50% off on the 10th, 20th and 30th. Sales follow the date set on your Tamagotchi.',
+        ['sale', 'discount', 'half price', 'cheap', '50%', 'bargain'],
+      ],
+      [
+        'stars',
+        'Does anything special happen on certain days?',
+        'Shooting stars may appear at night on days that are multiples of seven. Birthdays, New Year and Christmas can bring special events too.',
+        ['shooting star', 'event', 'birthday', 'christmas', 'new year', 'calendar'],
+      ],
+      [
+        'shop-code',
+        'Can I reuse a SHOP CODE?',
+        'Yes. Once unlocked, the item stays in the shop, and the same code works on any Paradise shell.',
+        ['code', 'shop', 'password'],
+      ],
+      [
+        'shop-code-fail',
+        'I entered a SHOP CODE and nothing arrived',
+        'Check the code for typos, make sure you have enough Gotchi Points, and free up item storage if it is full.',
+        ['code', 'not working', 'gotchi points', 'storage'],
+      ],
+      [
+        'lab-code',
+        'Can I reuse a LAB CODE?',
+        'Yes. See what it unlocked under <b>Lab Log › Microscope › Collection</b>.',
+        ['code', 'lab log', 'microscope'],
+      ],
+    ],
+  ],
+  [
+    'My Lab Tamagotchi',
+    [
+      [
+        'mylab-connect',
+        'What does My Lab connect to?',
+        'Any Paradise shell, but not in-store Lab Tamas or another My Lab. Special Food and the Lab need a Neon Planets shell.',
+        ['my lab', 'special food', 'connect'],
+      ],
+      [
+        'mylab-garden',
+        'How many Tamas fit in the Lab garden?',
+        'Six. Only adults can be released there, a seventh swaps with one already inside, and released Tamas cannot come back.',
+        ['garden', 'release', 'six'],
+      ],
+      [
+        'mylab-items',
+        'Can I send items or points back to My Lab?',
+        'No. Items only travel from My Lab to Paradise, and Gotchi Points do not transfer.',
+        ['items', 'gotchi points', 'transfer'],
+      ],
+      [
+        'mylab-case',
+        'My case blocks the connection',
+        'Take off the star-shaped dial part of the Paradise case before docking.',
+        ['case', 'dial', 'dock', 'star'],
+      ],
+    ],
+  ],
+];
+function answerText(html) {
+  return html.replace('{model}', state.model);
+}
+function showAnswers(openId) {
+  const body = ANSWERS.map(
+    ([group, items]) =>
+      '<h3>' +
+      group +
+      '</h3>' +
+      items
+        .map(
+          ([id, q, a, , community]) =>
+            '<details class="fold answer" id="answer-' +
+            id +
+            '"' +
+            (id === openId ? ' open' : '') +
+            '><summary>' +
+            esc(q) +
+            '</summary><p>' +
+            answerText(a) +
+            (community ? ' <span class="answer-tag">Community-tested</span>' : '') +
+            '</p></details>',
+        )
+        .join(''),
+  ).join('');
+  showSheet(
+    'Quick answers',
+    '<p class="sheet-p">Short answers to the questions players ask most. Unmarked answers come from Bandai.</p>' +
+      body +
+      '<div class="source-links">' +
+      sourceLink(FAQ_URL, 'Bandai · Paradise FAQ') +
+      sourceLink(SALE_URL, 'Bandai · Lab research note 12 (Japanese)') +
+      '</div>',
+  );
+  if (openId) {
+    const el = document.getElementById('answer-' + openId);
+    if (el) {
+      el.scrollIntoView({ block: 'center' });
+      el.querySelector('summary').focus({ preventScroll: true });
+    }
+  }
+}
+function answerMatches(query) {
+  const out = [];
+  for (const [group, items] of ANSWERS)
+    for (const [id, q, a, keys] of items) {
+      const rank = Math.min(
+        matchRank(query, [q, id, ...keys]),
+        query.length > 3 && searchKey(a.replace(/<[^>]+>/g, ' ')).includes(query) ? 2 : 3,
+      );
+      if (rank < 3)
+        out.push({
+          rank,
+          title: q,
+          detail: 'Quick answer · ' + group,
+          image: '<span class="answer-mark" aria-hidden="true">?</span>',
+          attr: 'data-action="my-answer" data-id="' + id + '"',
+        });
+    }
+  return out;
+}
+
+/* ---------- Shortcuts ---------- */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || sheet.open) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+  e.preventDefault();
+  const field = guide.querySelector('#hero-query,[data-input="guide-query"],[data-input="query"]');
+  if (field) {
+    field.focus();
+    field.select?.();
+    return;
+  }
+  location.hash = '#search';
+  requestAnimationFrame(() => guide.querySelector('[data-input="guide-query"]')?.focus());
+});
+
+/* ---------- Today: shop sales and sky events (Bandai Lab research note 12) ---------- */
+const SALE_URL = 'https://tamagotchi-official.com/jp/news/01_1347/';
+const SALES = { food: 'Food and Snacks', toys: 'Toys and Deco items' };
+function saleKind(day) {
+  return [5, 15, 25].includes(day) ? 'food' : [10, 20, 30].includes(day) ? 'toys' : '';
+}
+function todayNote(now = new Date()) {
+  const kind = saleKind(now.getDate());
+  let text;
+  if (kind) text = '<b>Sale today.</b> ' + SALES[kind] + ' are 50% off in the Lab shop.';
+  else {
+    const next = new Date(now);
+    let days = 0;
+    do {
+      next.setDate(next.getDate() + 1);
+      days++;
+    } while (!saleKind(next.getDate()) && days < 12);
+    text = 'Next shop sale ' + (days === 1 ? 'tomorrow' : 'in ' + days + ' days') + ': ' + SALES[saleKind(next.getDate())] + '.';
+  }
+  if (now.getDate() % 7 === 0) text += ' Shooting stars may appear tonight.';
+  return text;
+}
+function todayRow() {
+  return (
+    '<button type="button" class="tama-today" data-action="my-answer" data-id="sale"><span>Today</span><span>' +
+    todayNote() +
+    '</span></button>'
+  );
+}
+
+/* ---------- Timer alerts ---------- */
+const ALERT_KEY = 'paradise-timer-alert';
+let alertOn = false,
+  audioContext = null;
+try {
+  alertOn = localStorage.getItem(ALERT_KEY) === '1';
+} catch {}
+function restoreTitle() {
+  document.title = slugView[state.view] + ' · Tamagotchi Paradise Field Guide';
+}
+function unlockAudio() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    audioContext = audioContext || new Ctx();
+    if (audioContext.state === 'suspended') audioContext.resume();
+  } catch {}
+}
+function beep() {
+  try {
+    unlockAudio();
+    if (!audioContext) return;
+    const start = audioContext.currentTime;
+    [0, 0.26, 0.52].forEach((offset, i) => {
+      const tone = audioContext.createOscillator(),
+        gain = audioContext.createGain();
+      tone.type = 'square';
+      tone.frequency.value = i === 2 ? 1175 : 880;
+      gain.gain.setValueAtTime(0.0001, start + offset);
+      gain.gain.exponentialRampToValueAtTime(0.1, start + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.2);
+      tone.connect(gain);
+      gain.connect(audioContext.destination);
+      tone.start(start + offset);
+      tone.stop(start + offset + 0.22);
+    });
+  } catch {}
+}
+function timerFinished() {
+  try {
+    navigator.vibrate?.([180, 90, 180]);
+  } catch {}
+  if (!alertOn) return;
+  beep();
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const baby = run.stage === 'baby';
+  const title = baby ? 'Cell timer finished' : 'Care-call timer finished';
+  const options = {
+    body: baby ? 'Check Tama Cell for a new cell.' : '15 minutes are up. Did the call go unanswered?',
+    tag: 'tama-timer',
+    icon: 'art/icons/icon-192.png',
+  };
+  const direct = () => {
+    try {
+      new Notification(title, options);
+    } catch {}
+  };
+  if (navigator.serviceWorker && navigator.serviceWorker.controller)
+    navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, options)).catch(direct);
+  else direct();
+}
+function alertRow() {
+  const blocked = alertOn && 'Notification' in window && Notification.permission === 'denied';
+  const note = !alertOn
+    ? 'Sound and a notification when the timer ends.'
+    : blocked
+      ? 'Notifications are blocked in your browser settings, so you’ll get the sound only.'
+      : 'You’ll get a sound and a notification. Keep this page open in a tab.';
+  return (
+    '<div class="tama-alert">' +
+    action('my-alert', alertOn ? 'Alerts on' : 'Alerts off', 'bookmark', selected(alertOn)) +
+    '<small>' +
+    note +
+    '</small></div>'
+  );
+}
+
+/* ---------- Backup and restore ---------- */
+const BACKUP_KEYS = [
+  RUN_KEY,
+  RAISED_KEY,
+  ALERT_KEY,
+  'paradise-field-guide-favorites-v1',
+  'paradise-preferred-model',
+  'paradise-travel-v1',
+  'paradise-theme',
+  'paradise-start-dismissed',
+];
+let pendingRestore = null;
+function dataPanel() {
+  return (
+    '<details class="fold tama-data"><summary>Back up or move my data</summary><p>Your tracker, collection and saved characters live in this browser only. Download a backup to keep them safe, or to carry them to another phone or computer.</p>' +
+    '<div class="tama-row">' +
+    action('my-backup', 'Download backup', 'bookmark') +
+    '<label class="bookmark tama-file">Restore from a file<input type="file" accept=".json,application/json" data-my-file class="sr-only"></label></div><div id="backup-message" role="status"></div></details>'
+  );
+}
+function backupMessage(html) {
+  const box = document.getElementById('backup-message');
+  if (box) box.innerHTML = html;
+}
+function downloadBackup() {
+  const data = {};
+  try {
+    for (const key of BACKUP_KEYS) {
+      const value = localStorage.getItem(key);
+      if (value != null) data[key] = value;
+    }
+  } catch {}
+  const day = new Date().toISOString().slice(0, 10);
+  const file = JSON.stringify({ app: 'tama-atlas', version: 1, exported: new Date().toISOString(), data }, null, 1);
+  const url = URL.createObjectURL(new Blob([file], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'tama-atlas-backup-' + day + '.json';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  backupMessage('<p class="note">Backup downloaded as tama-atlas-backup-' + day + '.json.</p>');
+}
+function readBackup(file) {
+  if (!file) return;
+  if (file.size > 300000) {
+    backupMessage('<p class="note">That file is too large to be a Tama Atlas backup. Nothing was changed.</p>');
+    return;
+  }
+  file
+    .text()
+    .then((text) => {
+      const parsed = JSON.parse(text);
+      if (!parsed || parsed.app !== 'tama-atlas' || !parsed.data || typeof parsed.data !== 'object') throw new Error('format');
+      const entries = Object.entries(parsed.data).filter(
+        ([key, value]) => BACKUP_KEYS.includes(key) && typeof value === 'string' && value.length < 100000,
+      );
+      if (!entries.length) throw new Error('empty');
+      let count = 0;
+      try {
+        const list = JSON.parse(parsed.data[RAISED_KEY] || '[]');
+        if (Array.isArray(list)) count = list.length;
+      } catch {}
+      const when =
+        typeof parsed.exported === 'string' && !Number.isNaN(Date.parse(parsed.exported))
+          ? new Date(parsed.exported).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+          : 'an unknown date';
+      pendingRestore = entries;
+      backupMessage(
+        '<div class="note">Backup from ' +
+          esc(when) +
+          ' with ' +
+          count +
+          ' raised adult' +
+          (count === 1 ? '' : 's') +
+          '. Restoring replaces what is saved in this browser.<div class="tama-row">' +
+          action('my-restore-yes', 'Restore now', 'primary') +
+          action('my-restore-no', 'Cancel', 'bookmark') +
+          '</div></div>',
+      );
+    })
+    .catch(() => {
+      pendingRestore = null;
+      backupMessage('<p class="note">That file is not a Tama Atlas backup. Nothing was changed.</p>');
+    });
+}
+function applyRestore() {
+  if (!pendingRestore) return;
+  try {
+    for (const [key, value] of pendingRestore) localStorage.setItem(key, value);
+  } catch {
+    backupMessage('<p class="note">This browser would not save the backup. Nothing was changed.</p>');
+    return;
+  }
+  location.reload();
+}
+document.addEventListener('change', (e) => {
+  if (e.target.matches && e.target.matches('[data-my-file]')) {
+    readBackup(e.target.files[0]);
+    e.target.value = '';
+  }
+});
