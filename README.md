@@ -1,0 +1,2 @@
+# tama-atlas
+Tamagotchi Guide
