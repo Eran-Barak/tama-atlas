@@ -38,17 +38,34 @@ jobs:
       - name: Check for the Cloudflare token
         id: token
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NAMED_RIGHT: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NAMED_CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          NAMED_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN }}
+          NAMED_CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          NAMED_API_TOKEN: ${{ secrets.API_TOKEN }}
+          SAVED_AS_VARIABLE: ${{ vars.CLOUDFLARE_API_TOKEN }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+          # Report which names hold a value. Values are never printed.
+          found=""
+          [ -n "$NAMED_RIGHT" ] && found="CLOUDFLARE_API_TOKEN"
+          [ -z "$found" ] && [ -n "$NAMED_CF_API_TOKEN" ] && found="CF_API_TOKEN"
+          [ -z "$found" ] && [ -n "$NAMED_CLOUDFLARE_TOKEN" ] && found="CLOUDFLARE_TOKEN"
+          [ -z "$found" ] && [ -n "$NAMED_CLOUDFLARE_API_KEY" ] && found="CLOUDFLARE_API_KEY"
+          [ -z "$found" ] && [ -n "$NAMED_API_TOKEN" ] && found="API_TOKEN"
+          if [ -n "$SAVED_AS_VARIABLE" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN is saved as a variable, not a secret. Move it to Repository secrets."
+          fi
+          if [ -z "$found" ]; then
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No CLOUDFLARE_API_TOKEN secret yet, so the deploy was skipped."
+            echo "::notice::No Cloudflare token secret found in this repository's Actions secrets, so the deploy was skipped."
           else
             echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "name=$found" >> "$GITHUB_OUTPUT"
+            echo "::notice::Using the secret named $found."
           fi
 
       - name: Deploy with Wrangler
         if: steps.token.outputs.present == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN || secrets.CLOUDFLARE_TOKEN || secrets.CLOUDFLARE_API_KEY || secrets.API_TOKEN }}
         run: npx --yes wrangler@4 deploy
