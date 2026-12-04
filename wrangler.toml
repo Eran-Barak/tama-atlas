@@ -1,5 +1,6 @@
 # Cloudflare settings: serve the files in dist/ as a static site at tamaatlas.com.
-name = "tama-atlas"
+# The Worker that serves tamaatlas.com. It was created by a dashboard upload, hence the name.
+name = "weathered-queen-958c"
 compatibility_date = "2026-11-01"
 
 # Attach the site to the domain. Cloudflare creates the DNS record and certificate.

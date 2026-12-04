@@ -91,6 +91,15 @@ jobs:
           echo "::notice title=Token check as a user token::$(check https://api.cloudflare.com/client/v4/user/tokens/verify)"
           echo "::notice title=Token check as an account token::$(check "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")"
 
+          # A saved value that Cloudflare does not accept is treated like a missing token:
+          # skip the deploy with a warning, so pushes do not fail until a real token is saved.
+          ok_user=$(curl -sS -m 20 -H "Authorization: Bearer $token" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r '.success' 2>/dev/null)
+          ok_account=$(curl -sS -m 20 -H "Authorization: Bearer $token" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" | jq -r '.success' 2>/dev/null)
+          if [ "$ok_user" != "true" ] && [ "$ok_account" != "true" ]; then
+            echo "::warning title=Deploy skipped::Cloudflare does not accept the saved token, so nothing was published. Save a valid token as CLOUDFLARE_API_TOKEN to turn on automatic publishing."
+            exit 0
+          fi
+
           export CLOUDFLARE_API_TOKEN="$token"
           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
           status=${PIPESTATUS[0]}
