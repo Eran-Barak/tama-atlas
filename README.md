@@ -15,7 +15,7 @@ Not affiliated with or endorsed by Bandai. Tamagotchi and its characters, names 
 
 ## Publishing
 
-Cloudflare builds from this repository. A push to `main` publishes the site.
+A push to `main` runs the GitHub Actions workflow in `.github/workflows/deploy.yml`, which publishes `dist/` to Cloudflare with Wrangler. It needs one repository secret, `CLOUDFLARE_API_TOKEN`. Without it the workflow skips the deploy.
 
 ## Updating the guide
 
