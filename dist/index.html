@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173f3d">
+<meta name="description" content="Explore all seven Tamagotchi Paradise models, compare their fields and planets, and find character routes, minigame solutions, sleep times and travel rewards. Track the Tama you are raising and your collection.">
+<title>Tamagotchi Paradise Field Guide</title>
+<link rel="canonical" href="https://tamaatlas.com/">
+<meta property="og:url" content="https://tamaatlas.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tamagotchi Paradise Field Guide">
+<meta property="og:description" content="Growth charts, food cells, minigame solutions and character routes for all seven Tamagotchi Paradise models.">
+<meta property="og:image" content="https://tamaatlas.com/art/social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://tamaatlas.com/art/social-card.png">
+<link rel="apple-touch-icon" href="art/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="art/characters/mametchi.png">
+<link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{var t=localStorage.getItem('paradise-theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){document.documentElement.dataset.theme='light'}</script>
+<link rel="stylesheet" href="style.css">
+<script defer src="meta.js"></script>
+<script defer src="data.js"></script>
+<script defer src="food-data.js"></script>
+<script defer src="foods.js"></script>
+<script defer src="food-sources.js"></script>
+<link rel="stylesheet" href="play.css">
+<link rel="stylesheet" href="tracker.css">
+<link rel="manifest" href="manifest.webmanifest">
+<script defer src="play-data.js"></script>
+<script defer src="play.js"></script>
+<script defer src="search.js"></script>
+<script defer src="tracker.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to guide</a>
+<header class="masthead">
+ <div class="wrap topbar">
+  <a class="brand" href="#growth" aria-label="Tamagotchi Paradise field guide home"><span class="brand-egg" aria-hidden="true"><i></i></span><span>Tama<span class="brand-second"> Atlas</span></span></a>
+  <nav class="navigation" aria-label="Guide sections">
+   <a href="#growth" data-nav="growth"><span class="nav-symbol grid-symbol" aria-hidden="true"></span>Growth<span class="desktop-label"> charts</span></a>
+   <a href="#foods" data-nav="foods"><span class="nav-symbol bowl-symbol" aria-hidden="true"></span>Food<span class="desktop-label"> cells</span></a>
+   <a href="#play" data-nav="play"><span class="nav-symbol play-symbol" aria-hidden="true"></span>Play<span class="desktop-label"> &amp; care</span></a>
+   <a href="#tama" data-nav="tama"><span class="nav-symbol egg-symbol" aria-hidden="true"></span>My Tama</a>
+   <a href="#compare" data-nav="compare"><span class="nav-symbol compare-symbol" aria-hidden="true"></span>Compare<span class="desktop-label"> models</span></a>
+   <a href="#characters" data-nav="characters"><span class="nav-symbol search-symbol" aria-hidden="true"></span>Characters</a>
+  </nav>
+  <a class="search-guide-link" href="#search" data-nav="search"><span class="nav-symbol search-symbol" aria-hidden="true"></span>Search guide</a>
+ </div>
+</header>
+<main id="content" class="wrap" tabindex="-1">
+ <div id="guide"><div class="loading">Opening your field guide…</div></div>
+ <noscript><p>This is an unofficial fan guide to Tamagotchi Paradise with growth charts, food cells, minigame solutions and a raising tracker for all seven models. Turn on JavaScript to use it.</p></noscript>
+</main>
+<footer class="wrap footer"><span>Independent Tamagotchi Paradise guide · Updated December 3, 2026</span><span class="footer-actions"><button type="button" class="text-link" data-action="my-answers">Quick answers</button><button type="button" class="text-link" id="theme-toggle" aria-pressed="false">Dark mode</button><button type="button" class="text-link" data-action="sources">Sources &amp; credits</button></span></footer>
+<dialog id="sheet" aria-labelledby="sheet-title"><div id="sheet-content"></div></dialog>
+<div class="sr-only" role="status" aria-live="polite" id="notice"></div>
+<script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body></html>
