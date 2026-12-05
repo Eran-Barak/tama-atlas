@@ -50,7 +50,11 @@ No zip uploads are needed any more.
 - My Lab facts in the Special editions sheet (release Nov 7, 2026, ¥9,900; Egg Hunt, Docking Simulator, garden, Special Food timing), two Quick answers, three new sources.
 - Details in `CHANGES.md`.
 
-## 6. Do not break
+## 6. Fun features (Dec 5)
+
+`dist/fun.js` and `dist/fun.css`: Tama of the day (home card), Who’s that Tama? quiz (`fun-quiz`), sticker book with badges (`fun-stickers`), and `growthStrip()`, used on character pages. The quiz best streak is saved as `paradise-quiz-best-v1` and is included in backups and device sync.
+
+## 7. Do not break
 
 - Browser-storage keys starting with `paradise-` (for example `paradise-my-tama-v1`). Renaming them wipes visitors' saved data.
 - The unofficial-fan-site notice and source credits.
