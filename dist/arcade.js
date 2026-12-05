@@ -15,6 +15,7 @@ const arcade = {
   ufo: 0, // perfect UFO shuffles
   eggs: 0,
   pets: 0,
+  seen: '', // the day the Fun zone was last opened, for the dot on its tab
 };
 (() => {
   try {
@@ -22,6 +23,7 @@ const arcade = {
     if (!s || typeof s !== 'object') return;
     const n = (v, max = 1e6) => (Number.isInteger(v) && v >= 0 ? Math.min(v, max) : 0);
     arcade.sound = s.sound === true;
+    if (typeof s.seen === 'string') arcade.seen = s.seen.slice(0, 10);
     if (s.puzzle && typeof s.puzzle.day === 'string' && Array.isArray(s.puzzle.guesses))
       arcade.puzzle = {
         day: s.puzzle.day,
@@ -178,6 +180,7 @@ const GAMES = [
   ['stickers', 'Sticker book', 'Your collection, field by field, with badges.', ['collection', 'badges', 'album']],
 ];
 function openGame(id) {
+  markFunSeen();
   stopTimers();
   switch (id) {
     case 'mystery':
@@ -283,7 +286,7 @@ const gameTile = ([id, title, text]) =>
       tileArt(id) +
       '</span><span class="arc-tile-text"><strong>' +
       title +
-      '</strong><small>' +
+      '</strong><small class="sr-only">' +
       text +
       '</small><em>' +
       esc(tileStat(id)) +
@@ -347,7 +350,7 @@ let factIndex = -1;
 function factCard() {
   if (factIndex < 0) factIndex = textHash(dayKey()) % FACTS.length;
   return (
-    '<section class="arc-fact"><h2>Did you know?</h2><p id="arc-fact-text">' +
+    '<section class="arc-fact"><h2>' + ic('bulb') + ' Did you know?</h2><p id="arc-fact-text">' +
     esc(FACTS[factIndex]) +
     '</p>' +
     action('arc-fact', 'Another fact', 'text-link') +
@@ -357,12 +360,16 @@ function factCard() {
 function funPage() {
   return (
     '<div class="arc-page">' +
-    intro('Fun zone', 'Games &amp; extras', 'Play with the guide’s characters. Scores save on this device and everything works offline.') +
-    '<div class="arc-grid">' +
-    GAMES.map(gameTile).join('') +
+    intro('Fun zone', 'Games &amp; extras', 'Quick games with your Tamas. They work offline.', 'star') +
+    '<div class="arc-daily">' +
+    funDaily() +
+    '</div><div class="arc-grid">' +
+    GAMES.filter(([id]) => id !== 'mystery')
+      .map(gameTile)
+      .join('') +
     '</div>' +
     factCard() +
-    '<section class="arc-shelf"><h2>Trophies</h2>' +
+    '<section class="arc-shelf"><h2>' + ic('trophy') + ' Trophies</h2>' +
     trophyShelf() +
     '</section><div class="arc-page-foot">' +
     soundButton() +
@@ -370,18 +377,81 @@ function funPage() {
   );
 }
 // Compact strip for the home page.
+// The Fun zone banner near the top of the home page: today's puzzle first, then five quick games.
+function todayPuzzle() {
+  return arcade.puzzle && arcade.puzzle.day === dayKey() ? arcade.puzzle : null;
+}
+function funDaily(tag) {
+  const st = todayPuzzle(),
+    done = !!(st && st.done),
+    streak = arcade.stats.streak;
+  const inner =
+    '<span class="arc-art art-mystery" aria-hidden="true">' +
+    tileArt('mystery') +
+    '</span><span class="fun-daily-text"><b>' +
+    (done ? (st.won ? 'Solved in ' + st.guesses.length + ' of ' + PUZZLE_TRIES : 'Missed today') : 'Mystery Tama #' + puzzleNumber()) +
+    '</b><small>' +
+    (done ? 'New puzzle tomorrow' : 'Today’s puzzle · ' + PUZZLE_TRIES + ' guesses') +
+    '</small></span>' +
+    (streak > 1 ? '<span class="fun-streak" title="Puzzle streak">' + ic('flame') + streak + '<span class="sr-only"> day streak</span></span>' : '') +
+    '<span class="fun-cta">' +
+    (done ? 'View' : 'Play') +
+    '</span>';
+  return tag === 'a' ? '<a class="fun-daily" href="#fun/mystery">' + inner + '</a>' : packed('arc-open', 'game', 'mystery', inner, 'fun-daily');
+}
 function funStrip() {
-  const p = arcade.puzzle && arcade.puzzle.day === dayKey() && arcade.puzzle.done;
-  const chip = (id, label, note) =>
-    packed('arc-open', 'game', id, '<span class="arc-art art-' + id + '" aria-hidden="true">' + tileArt(id) + '</span><span><b>' + label + '</b><small>' + note + '</small></span>', 'fun-chip');
+  const mini = (id, label) =>
+    packed('arc-open', 'game', id, '<span class="arc-art art-' + id + '" aria-hidden="true">' + tileArt(id) + '</span><span>' + label + '</span>', 'fun-mini');
   return (
-    '<section class="fun-strip" aria-labelledby="fun-strip-title"><div class="fun-strip-head"><h2 id="fun-strip-title">Fun zone</h2><a class="text-link" href="#fun">All games</a></div><div class="fun-chips">' +
-    chip('mystery', 'Mystery Tama', p ? 'Done for today' : 'Today’s puzzle') +
-    chip('match', 'Memory match', 'Find the pairs') +
-    chip('trivia', 'Growth trivia', '10 questions') +
-    chip('egg', 'Mystery egg', 'What to raise next') +
+    '<section class="fun-banner" aria-labelledby="fun-banner-title"><div class="fun-banner-head"><h2 id="fun-banner-title">' +
+    ic('star') +
+    ' Fun zone</h2><a class="fun-all" href="#fun">All ' +
+    GAMES.length +
+    ' games ' +
+    ic('arrow') +
+    '</a></div>' +
+    funDaily() +
+    '<div class="fun-minis">' +
+    mini('quiz', 'Who’s that?') +
+    mini('match', 'Memory') +
+    mini('trivia', 'Trivia') +
+    mini('you', 'Which Tama?') +
+    mini('egg', 'Egg') +
     '</div></section>'
   );
+}
+// A slim invitation at the foot of the other pages.
+function funPromo() {
+  const st = todayPuzzle();
+  // Once today's puzzle is done, point to the other games instead.
+  const card =
+    st && st.done
+      ? '<a class="fun-daily" href="#fun"><span class="arc-art art-match" aria-hidden="true">' +
+        tileArt('match') +
+        '</span><span class="fun-daily-text"><b>Take a break</b><small>Memory, trivia, UFOs and more</small></span><span class="fun-cta">Play</span></a>'
+      : funDaily('a');
+  return '<aside class="fun-promo" aria-label="Fun zone"><p>' + ic('star') + ' Fun zone</p>' + card + '<a class="fun-all" href="#fun">All ' + GAMES.length + ' games ' + ic('arrow') + '</a></aside>';
+}
+// After a game closes, show the fresh puzzle result wherever today's card is on the page.
+function refreshFunDaily() {
+  document.querySelectorAll('main .fun-promo').forEach((el) => {
+    el.outerHTML = funPromo();
+  });
+  document.querySelectorAll('main .fun-banner .fun-daily, main .arc-daily .fun-daily').forEach((el) => {
+    el.outerHTML = funDaily();
+  });
+}
+document.getElementById('sheet').addEventListener('close', refreshFunDaily);
+// The dot on the Fun tab shows until the Fun zone has been opened today.
+function markFunSeen() {
+  if (arcade.seen === dayKey()) return;
+  arcade.seen = dayKey();
+  saveArcade();
+  paintFunDot();
+}
+function paintFunDot() {
+  const dot = document.querySelector('.nav-dot');
+  if (dot) dot.hidden = arcade.seen === dayKey();
 }
 
 /* ---------- Mystery Tama (daily puzzle) ---------- */

@@ -76,6 +76,16 @@ Dark mode used to be one filter that inverted the whole page and then inverted p
 - To convert one colour by hand: `node tools/build-dark.mjs --color '#f0cf58'`.
 - Checked by comparing screenshots of the old and new dark mode with pictures hidden on every page and sheet: under 0.6% of pixels differ (text edges), apart from the parts deliberately changed. Light mode is pixel-identical.
 
+### Look and wording (Dec 5, afternoon)
+
+The owner asked for two things: make the Fun zone easy to find, and cut the reading. Keep both in mind for anything new.
+
+- **Icons** live in one sprite at the top of `dist/index.html` (`<symbol id="i-name">`, 24 × 24 line art). In scripts use `ic('name')`. Names: growth, food, play, egg, star, compare, faces, search, clock, moon, sun, sunrise, sunset, heart, alert, planet, gift, book, trophy, flame, help, cards, flag, ufo, image, share, info, arrow, check, list, swap, tag, pin, sparkle, dice, target, smile, drop, calendar, chart, bulb, pencil, sound.
+- **Buttons get icons by action**: `ACTION_ICONS` in `app.js` maps a `data-action` to an icon, so every button made with `action()` picks it up.
+- **Writing style**: one short line under a page title (`intro(label, title, line, icon)`). Rules and tips go in `facts([[icon, html], …])`; add `'chips'` for pill-shaped facts. Step-by-step goes in `<ol class="steps">` (three or four words plus one small line each). Anything longer goes inside `more('Label', html)`, which is closed until tapped. Do not add paragraphs to pages.
+- **Navigation** is in `dist/ui.css` (the old rules were removed from `style.css` and `arcade.css`). Seven tabs with Fun highlighted. Below 941 px the logo row scrolls away and the tab row sticks (`.masthead { top: -56px }` uses the logo row's height, so change them together).
+- **Fun zone entry points**: the Fun tab, `funStrip()` (the banner under the home hero), `funPromo()` (foot of every other page) and the footer link. `.nav-dot` on the tab shows until the Fun zone is opened that day (`arcade.seen`).
+
 ## 7. Do not break
 
 - `dist/dark.css` is generated. Change colours in the other stylesheets and run `node tools/build-offline.mjs`.

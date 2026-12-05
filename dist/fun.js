@@ -340,7 +340,7 @@ function stickerBody(scope) {
     done +
     '</b> of ' +
     total +
-    ' stickers</p><h3>Badges</h3>' +
+    ' stickers</p><h3>' + ic('trophy') + ' Badges</h3>' +
     badgeList() +
     groupsHtml +
     '</div>'

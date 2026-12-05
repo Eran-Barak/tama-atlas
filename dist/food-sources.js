@@ -13,7 +13,7 @@ function huntSites(item) {
 }
 function sourceLinkToFinder(fid, label, method = 'all') {
   const model = modelForFood(fid);
-  return '<a class="food-link" data-dismiss-sheet href="#find-food/' + model + '/' + fid + '/' + method + '">' + esc(label) + '</a>';
+  return '<a class="food-link" data-dismiss-sheet href="#find-food/' + model + '/' + fid + '/' + method + '">' + ic('pin') + ' ' + esc(label) + '</a>';
 }
 function foodGuideTabs() {
   const prefix = '#foods/' + state.model + '/' + state.field + '/' + state.branch;
@@ -172,7 +172,8 @@ function foodFinder() {
     intro(
       'Feeding guide',
       'Find food',
-      'Choose where you want to look, or search for a food by its menu or chart name. Open a food for directions, its recipe, or its shop price.',
+      'Search a food, or browse by place. Tap one for its recipe or price.',
+      'pin',
     ) +
     foodGuideTabs() +
     modelCards() +

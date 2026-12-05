@@ -63,7 +63,7 @@ function neutralInstruction(fid) {
   return (
     'Feed ' +
     defaultMeal(fid) +
-    ' throughout Kid for zero food-cell points. A tie between the leading completed cell types also gives this Young.'
+    ' only as a Kid (0 points). A tie for the lead also gives this Young.'
   );
 }
 function kidFoodInstruction(fid, index) {
@@ -71,7 +71,7 @@ function kidFoodInstruction(fid, index) {
   return family
     ? 'During Kid, make <b>' +
         esc(familyTitle(family)) +
-        '</b> the type with the most completed cells. Each cell takes 5 points from that same category.'
+        '</b> your most-filled cell. 5 points of that type = 1 cell.'
     : neutralInstruction(fid);
 }
 function chartFoodRow(fid, item, family) {
@@ -217,7 +217,7 @@ function fieldFoodKey(fid) {
     '<section class="field-food-key"><div class="step-head"><h3>Kid foods by Young branch</h3>' +
     sourceLinkToFinder(fid, 'Find food by source') +
     '</div>' +
-    '<p>Five points of the same type fill one cell. Tap a food for its location or recipe.</p>' +
+    '<p>5 points of one type = 1 cell. Tap a food for where to get it.</p>' +
     '<div class="chart-food-grid">' +
     cards +
     '</div><p class="neutral-key"><b>' +
@@ -539,7 +539,8 @@ function foods() {
     intro(
       'Feeding guide',
       'Food cells',
-      'Choose a model and a desired adult to see what to feed during Kid and which care conditions produce that character.',
+      'Pick an adult. See what to feed.',
+      'food',
     ) +
     foodGuideTabs() +
     modelCards() +
@@ -551,7 +552,14 @@ function foods() {
     fieldTabs(m) +
     '</div><div class="food-toolbar">' +
     foodTargetControl(f) +
-    '<p>Five points in one category fill one cell. The type with the most completed cells when Kid ends determines the Young.</p></div><div class="chart-body">' +
+    facts(
+      [
+        ['food', '<b>5 points</b> of one type = 1 cell'],
+        ['trophy', 'Most cells when Kid ends picks the Young'],
+      ],
+      'chips',
+    ) +
+    '</div><div class="chart-body">' +
     familyChoices(fid) +
     targetRoute(f, b) +
     main +

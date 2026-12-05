@@ -190,7 +190,7 @@ function guideSearchPage() {
   const options = choice('all', 'All seven models', state.searchScope === 'all') + attrModelOptions(state.searchScope);
   return (
     '<div class="lookup-page">' +
-    intro('Field guide', 'Search the guide', 'Find a character’s raising route, a food’s location, or the controls for a game.') +
+    intro('Field guide', 'Search the guide', 'Characters, foods and games.', 'search') +
     '<div class="lookup-controls"><label class="control"><span>Character, food, game or question</span><input type="search" data-input="guide-query" value="' +
     esc(state.searchQuery) +
     '" placeholder="Enter a name" autocomplete="off"></label>' +
