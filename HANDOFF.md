@@ -1,94 +1,178 @@
 # Handoff: Tama Atlas (tamaatlas.com)
 
-State as of December 5, 2026 (US Eastern). Read this before acting.
+State as of December 5, 2026, 3 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
 
 Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Cloudflare dashboard-assistant audit the owner relayed on Dec 5 UTC; not independently confirmed. **[Unknown]** nobody could read it.
 
-## 1. Status
+## 1. What this is
 
-- **The site is live** at <https://tamaatlas.com> and <https://www.tamaatlas.com>. [Verified: both load the guide, no redirect.]
-- Backup address: <https://tama-atlas.eran-barak.workers.dev>. It loads for the owner, but a Cloudflare Access app covers the workers.dev hostname, so ordinary visitors may get a login page there. Treat it as owner-only. [Cloudflare]
-- **Automatic publishing works.** Every push to `main` runs `.github/workflows/deploy.yml`, which deploys `dist/` with Wrangler. [Verified: deploys on Dec 5 UTC at 02:55, 02:56 and 03:31.]
+Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth charts, food, minigame answers, a raising tracker, and a Fun zone of small games. It is a static site (plain HTML, CSS and JavaScript, no framework, no build step beyond one script) with a tiny Cloudflare Worker for device sync.
 
-## 2. How to publish
+- Live: <https://tamaatlas.com> and <https://www.tamaatlas.com>. [Verified Dec 5]
+- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `79e8796`.
+- Every push to `main` publishes the site automatically in about a minute.
+
+## 2. Start here
+
+1. Get the repository with push access (in a Claude cloud session: add the repo `Eran-Barak/tama-atlas` with push access, then `git clone`).
+2. Read this file, then skim `CHANGES.md` (the full list of what was built and fixed).
+3. Start the test copy: `node tools/dev-server.mjs` (port 8766).
+4. Make the change in `dist/`. Run `node tools/build-offline.mjs`. Run `python3 tools/check-site.py` and wait for `problems: 0`.
+5. Commit, push to `main`, then confirm the deploy (section 4).
+
+## 3. Working with the owner
+
+- The owner is not a developer and mostly uses a phone or tablet. Explain in plain words, keep replies short, and say what changed for visitors, not which files changed.
+- The owner expects finished work to be **published**, not left as a draft. Test, push, verify, then report.
+- What they have asked for, repeatedly: accuracy with sources ("deepest research"), fun and interactive features, the Fun zone easy to find, **less text and more icons**. Section 7 has the rules that came out of this.
+- They test on real devices and report what they see (the UFO giveaway bug came from that). Take such reports literally and reproduce them.
+- Anything that changes the live domain, DNS or Cloudflare settings needs their explicit yes first.
+- Never ask them to paste a token into chat (section 9).
+
+## 4. Publish and verify
 
 1. Edit files in `dist/`.
-2. Run `node tools/build-offline.mjs`. It rebuilds `dist/dark.css` (the dark theme) and restamps `sw.js` so returning visitors get the update. The deploy workflow runs it again as a safety net.
-3. Commit and push to `main`. The deploy finishes in about a minute.
-4. Check the result: the `deploy` check run's annotations. A token problem shows as a warning and the run still reports success, so read the annotations, not just the green tick. A healthy run shows "Token check as an account token" with `success: true`.
+2. Run `node tools/build-offline.mjs`. It rebuilds `dist/dark.css` (the dark theme) and restamps `dist/sw.js` so returning visitors get the update. The deploy workflow runs it again as a safety net.
+3. Commit and push to `main` (`git -c push.negotiate=true push origin main` is what worked from the cloud session).
+4. Check the `deploy` check run and **read its annotations**, not just the green tick: `gh api repos/Eran-Barak/tama-atlas/commits/<sha>/check-runs`, then `gh api repos/Eran-Barak/tama-atlas/check-runs/<id>/annotations`. A healthy run shows `Token check as a user token` with `"success":true,"status":"active"`. The line `Token check as an account token` says invalid; that is expected for this token. A real token problem shows up as a warning while the run still says success.
+5. Confirm the live site by fetching a changed file (for example `https://tamaatlas.com/ui.css`). Web fetch tools cache a URL for about 15 minutes, so fetch a file you have not fetched recently.
 
-No zip uploads are needed any more.
+The cloud session's shell has no general internet access (git and `gh` work; package installs may be refused, so use what is installed). Use the web fetch tool for live checks.
 
-## 3. Cloudflare setup
+## 5. Testing
+
+Three tools are in the repository. They need Python Playwright with Chromium, which Claude's cloud sessions have.
+
+- `node tools/dev-server.mjs [port]`: the site on localhost, with the Worker's `/api/*` running and sync kept in memory.
+- `python3 tools/check-site.py [port]`: opens every page, sheet and game in light and dark at 320, 390 and 1280 px wide. Reports script errors, sideways overflow, unnamed buttons, unlabelled fields, repeated ids and broken pictures. About eight minutes. Must end with `problems: 0`.
+- `python3 tools/check-ufo.py [touch|mouse|keys] [light|dark]`: plays 24 rounds of UFO shuffle and fails if one UFO is drawn differently before the pick.
+
+Other checks that were done by hand-written scripts and are worth repeating when you touch those areas:
+
+- **Layout at many widths** (320 to 1920) for the top bar: one row of tabs, nothing clipped or overlapping.
+- **Dark mode**: screenshots of old and new versions side by side. For a change to the dark-theme tool, compare every page with pictures hidden; differences should be text edges only.
+- **Game logic**: all 144 outcomes of Which Tama are you? map to a real route; the daily puzzle never equals the Tama of the day; Flags and UFO practice replay the pattern sheets exactly.
+- **Device sync** round trip through the local Worker, including the newest storage keys.
+
+Only Chromium is available in the cloud session. **Nothing has been tested in Safari on a real iPhone or iPad** by an agent; the owner was asked to look and has not reported back on the latest changes (section 10).
+
+## 6. How the site is put together
+
+**Files**
+
+- `dist/index.html`: the shell. Holds the icon sprite, the top bar, the footer and the script order. `dist/404.html` is a separate plain page.
+- Data: `meta.js` (models, fields, care tiers), `data.js` (`ATLAS`: fields, branches, names, special routes, notes), `food-data.js`, `play-data.js` (minigames, Flags and UFO patterns, travel, day windows).
+- Pages: `app.js` (routing, home and growth, characters, compare, sheets, shared helpers), `foods.js`, `food-sources.js`, `play.js`, `tracker.js` (My Tama, quick answers, backup and device sync), `search.js`, `lab.js` (My Lab Tama Search).
+- Fun and extras: `fun.js` (silhouette quiz, sticker book, badges, Tama of the day), `arcade.js` (Fun zone hub, daily puzzle, memory, trivia, egg, banner and promo), `practice.js` (Flags and UFO practice), `journey.js` (evolution celebration, diary, planet level, missions, Tama clock, petting), `extras.js` (Which Tama are you?, My Tama card picture, parade).
+- Styles: `style.css`, `play.css`, `tracker.css`, `fun.css`, `arcade.css`, `journey.css`, `extras.css`, `ui.css` (icons, top bar, Fun banner, short-text helpers). `dark.css` is **generated**.
+- `dist/sw.js`: offline copy; its lists are generated. `dist/art/`: sprites, charts, photos.
+- `worker/index.js`, `wrangler.toml`, `.github/workflows/deploy.yml`, `tools/`.
+
+**How it runs**
+
+- Classic scripts loaded with `defer`; they share globals. Order in `index.html` matters: data files, then page scripts, `fun.js`, `arcade.js`, `practice.js`, `journey.js`, `extras.js`, and `app.js` last.
+- Hash routing: `#growth` (home), `#foods`, `#find-food`, `#play/<model>/<tab>`, `#tama`, `#fun`, `#fun/<game>`, `#compare`, `#characters`, `#search`. `renderPage()` in `app.js` draws the page.
+- One `<dialog id="sheet">` shows every sheet and game: `showSheet(title, html)`, `closeSheet()`, with Back support.
+- Clicks are delegated by `data-action`. Prefixes route to handlers: `arc-` to `arcadeClick` (then `practiceClick`, `extrasClick`), `jr-` to `journeyClick`, `my-` and `fun-` in `tracker.js` and `fun.js`.
+- Games read the guide's own data, so a data correction flows into the games automatically. The daily puzzle is picked from the date (puzzle #1 is December 5, 2026), so it is the same for everyone with no server.
+
+**Saved data (browser storage)**. Never rename these keys; renaming wipes visitors' data. `BACKUP_KEYS` in `tracker.js` lists what backups and device sync carry.
+
+`paradise-my-tama-v1`, `paradise-raised-v1`, `paradise-timer-alert`, `paradise-field-guide-favorites-v1`, `paradise-preferred-model`, `paradise-travel-v1`, `paradise-theme`, `paradise-start-dismissed`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound, puzzle state, last Fun zone visit), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions).
+
+## 7. Design rules that came from the owner
+
+**Fun zone must be easy to find.** Entry points: the highlighted Fun tab, `funStrip()` (banner under the home hero, with today's puzzle), `funPromo()` (foot of every other page), and the footer link. A dot on the tab (`.nav-dot`) shows until the Fun zone is opened that day (`arcade.seen`).
+
+**Less text, more icons.** A friend of the owner said there was too much to read.
+
+- One short line under a page title: `intro(label, title, line, icon)`.
+- Rules and tips: `facts([[icon, html], …])`; add `'chips'` for pill shapes.
+- Steps: `<ol class="steps">`, three or four words plus one small line each.
+- Anything longer: `more('Label', html)`, closed until tapped. Do not delete facts; fold them.
+- Do not add paragraphs to pages. Measure with sentence words per page if in doubt (main pages went from 969 to 653 on Dec 5).
+
+**Icons.** One sprite at the top of `dist/index.html` (`<symbol id="i-name">`, 24 × 24 line art, drawn for this site). In scripts use `ic('name')`. Buttons made with `action()` get an icon from `ACTION_ICONS` in `app.js`. Names: growth, food, play, egg, star, compare, faces, search, clock, moon, sun, sunrise, sunset, heart, alert, planet, gift, book, trophy, flame, help, cards, flag, ufo, image, share, info, arrow, check, list, swap, tag, pin, sparkle, dice, target, smile, drop, calendar, chart, bulb, pencil, sound.
+
+**Navigation** is in `dist/ui.css`. Seven tabs, Fun last and highlighted. Below 941 px the logo row scrolls away and the tab row sticks: `.masthead { top: -56px }` (and `-52px` on phones) equals the logo row's height, so change them together.
+
+**Dark mode.**
+
+- `dist/dark.css` is made by `tools/build-dark.mjs` from the light stylesheets. Never edit it by hand. Write light colours; each gets a dark twin.
+- A rule starting with `html[data-theme="dark"]` is a hand-written exception; its colours are used as written.
+- Class `lit` means "same in both themes", with everything inside: the home banner, Flags and UFO scenes, drawn eggs, planet globe, Tama clock dot. If a script rewrites an element's `className`, it must keep `lit`.
+- A colour set from a script must go through `toneVars('tile', hex)` so it gets its dark twin.
+- Pictures are never filtered, so sprites keep true colours. Printing uses the light look.
+
+**No giveaways in games.** Nothing may single out one answer before the player chooses: no hover or focus colours on secret choices, and never put keyboard focus on an answer when a question starts (focus the group instead). Hover styles on answer buttons are limited to real pointers. `tools/check-ufo.py` guards the UFO game.
+
+**Accuracy.** Every fact should trace to a source already credited in the guide (Bandai pages, the Neo_Mametchi and Cyanic chart sheets in `dist/art/`, and named community sites). Where sources disagree, the guide says so in a note. Mark community-reported numbers as such.
+
+## 8. Lessons from this round (avoid repeating)
+
+- Scripts share one global scope. A new helper named `tone` clashed with a local variable and broke two pages; the site check caught it. Give helpers distinctive names and run `check-site.py` after every scripted edit.
+- A game id becomes the CSS class `art-<id>`. The id `card` collided with an existing `.art-card`; it is `mycard` now.
+- Old patched-over CSS is worth replacing, not patching again. The top bar was rebuilt in `ui.css` and the old rules deleted.
+- A hover or focus highlight that seems harmless can read as a hint in a guessing game (the UFO report).
+- After a deploy, the fetch cache can show the previous version for 15 minutes.
+
+## 9. Cloudflare setup
 
 - Account ID `6bff2ec6837a9e951def86df4290a862`, Free plan. Workers subdomain `eran-barak`.
-- **One Worker: `tama-atlas`**, recreated by the owner on Dec 5 UTC. Mostly static assets from `dist/`. Since Dec 5 it also runs `worker/index.js`, which answers only `/api/*` (`run_worker_first`), for device sync.
-- **Device sync:** KV namespace `tama-atlas-sync` (id `8fb8ddc7d5114427989a2eafc275ad40`, binding `SYNC`). `POST /api/sync` stores a backup under an 8-character code for 24 hours; `POST /api/sync/claim` returns it once and deletes it. Only keys starting with `paradise-` are kept, at most 300 KB. Free-plan KV allows about 1,000 writes a day, which caps codes at roughly that many a day. There is no per-visitor rate limit yet. The older Workers `weathered-queen-958c`, `rough-mouse-8467` and the first `tama-atlas` were deleted.
+- **One Worker: `tama-atlas`.** Mostly static assets from `dist/`. `worker/index.js` answers only `/api/*` (`run_worker_first`), for device sync.
+- **Device sync:** KV namespace `tama-atlas-sync` (id `8fb8ddc7d5114427989a2eafc275ad40`, binding `SYNC`). `POST /api/sync` stores a backup under an 8-character code for 24 hours; `POST /api/sync/claim` returns it once and deletes it. Limits: 300 KB per request, 20 keys, 100 KB per value, keys must match `paradise-…`. Free-plan KV allows about 1,000 writes a day. There is no per-visitor rate limit yet.
 - `wrangler.toml`: Worker `tama-atlas`, script `worker/index.js`, KV binding `SYNC`, assets from `./dist`, `404.html` for missing pages, `workers_dev = true`, and two **custom domains**: `tamaatlas.com` and `www.tamaatlas.com`. Do not add route patterns for these hostnames; they would conflict.
-- DNS for `tamaatlas.com`: two proxied `AAAA … 100::` records (apex and www). These are the normal Worker custom-domain placeholders. Do not change them. No MX, SPF, DMARC or CAA. [Cloudflare]
-- Zone settings: SSL Full, Always Use HTTPS on, minimum TLS 1.2, HSTS 6 months with includeSubDomains (enabled Dec 5 UTC, no preload), 0-RTT on, Early Hints on. [Cloudflare]
-- Rulesets on the zone: a Dynamic Redirect ruleset (version 4, last edited Dec 5 03:05 UTC, when the redirect loop was fixed) and a rate-limit ruleset. **Their rule bodies are [Unknown]**; the audit token could not read them. The loop is gone, so whatever is there now works.
+- Backup address <https://tama-atlas.eran-barak.workers.dev> loads for the owner, but a Cloudflare Access app covers that hostname, so ordinary visitors may get a login page. Treat it as owner-only. [Cloudflare]
+- DNS for `tamaatlas.com`: two proxied `AAAA … 100::` records (apex and www), the normal Worker custom-domain placeholders. Do not change them. No MX, SPF, DMARC or CAA. [Cloudflare]
+- Zone settings: SSL Full, Always Use HTTPS on, minimum TLS 1.2, HSTS 6 months with includeSubDomains (no preload), 0-RTT on, Early Hints on. [Cloudflare]
+- Rulesets on the zone: a Dynamic Redirect ruleset and a rate-limit ruleset. **Their rule bodies are [Unknown]**; the audit token could not read them. An earlier redirect loop is fixed.
 - The account has a second zone that is the owner's personal email domain. It is not part of this project; leave it alone.
+- Cloudflare's own Git build was disconnected on Dec 5 UTC; only the GitHub workflow deploys. [Verified]
+- The repository uses Git's SHA-256 object format. A plain `git clone` works; `actions/checkout@v4` does not, so the workflow clones by hand.
 
-### Token
+**Token rules**
 
-- GitHub repository secret `CLOUDFLARE_API_TOKEN` holds a working token (prefix `cfut_`, 53 characters), made from the "Edit Cloudflare Workers" template with DNS edit for tamaatlas.com. It verifies on the account endpoint, not the user endpoint; that is expected.
-- The token exposed in an earlier screenshot no longer exists in Cloudflare. The account token list now holds only "Cloudflare Resource Tagging System", which belongs to Cloudflare. Do not delete it.
-- Cloudflare's own Git build (Workers Builds) was disconnected on Dec 5 UTC; only the GitHub workflow deploys. [Verified: no Workers Builds check on later pushes.]
-- Rules: never ask the owner to paste a token into chat; never put one in the repository, a file or a log. Tokens go only into GitHub's repository-secret box.
+- The GitHub repository secret `CLOUDFLARE_API_TOKEN` holds a working token. See section 4 for what a healthy deploy log looks like.
+- Never ask the owner to paste a token into chat. Never put one in the repository, a file or a log. Tokens go only into GitHub's repository-secret box. If a token is ever shown in a screenshot or message, do not use or repeat it; ask the owner to replace it.
+- The Cloudflare account's token list holds "Cloudflare Resource Tagging System", which belongs to Cloudflare. Do not delete it.
+- The repository is public. Keep the owner's email address, user IDs and personal-domain details out of it.
 
-## 4. Open items, in order
+## 10. Open items, in order
 
-1. **Decide on the Access app** `tama-atlas - Cloudflare Workers`. It only guards the workers.dev hostname; the real domains are public, which is intended. Remove it if the backup link should be public too.
-2. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
-3. **Content follow-ups** (unchanged): attention-needs rates are missing for Tropical, Ice and Neon-only characters; `tools/check-links.mjs` has never run with full internet access; notifications and add-to-home-screen are untested on a real phone.
-4. **Rights:** the guide uses Bandai's names and artwork and credited community charts, and is labelled unofficial. Keep the notice and credits.
+1. **Wait for the owner's phone check.** They were asked to look at the latest version in Safari: the dark mode rebuild, the sticky tab bar, the UFO fix, and "Share picture" on the My Tama card. No report yet. Fix whatever they find first.
+2. **Two design choices they may want reversed** (they were told): the Fun banner sits above the My Tama card on the home page, and the Fun tab is the last tab.
+3. **More text trimming, if they ask.** Left alone on purpose: the 33 Quick answers, the Sources and credits sheet, the Care thresholds sheet, model detail sheets. `404.html` is plain and light-only.
+4. **Access app** on the workers.dev hostname: remove it only if the backup link should be public. Needs the owner's yes.
+5. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
+6. **Device sync has no rate limit.** Fine at current traffic; add one if codes get abused.
+7. `tools/check-links.mjs` has never run with full internet access. Notifications and add-to-home-screen are untested on a real phone.
 
-## 5. Recent content changes (Dec 4)
+## 11. Known gaps in the data
 
-- My Lab Tama Search table (`dist/lab.js`): eight fields × four foods, rare-event Tamas, the 22 My Lab exclusives. From Neo_Mametchi's My Lab sheets. Character pages link to it.
-- My Lab facts in the Special editions sheet (release Nov 7, 2026, ¥9,900; Egg Hunt, Docking Simulator, garden, Special Food timing), two Quick answers, three new sources.
-- Details in `CHANGES.md`.
+Checked December 5, 2026: all 198 names match Bandai's list; charts, food tables, Flags, UFO and Matching patterns, Lab ranks, souvenirs and sleep windows match the chart sheets; release dates and prices match Bandai; planet levels and unlocks match the Tamagotchi Wiki. Details and the two disputed Tamagotchi Planet notes are in `CHANGES.md`.
 
-## 6. Fun features (Dec 5)
+Still unpublished anywhere that could be found:
 
-`dist/fun.js` and `dist/fun.css`: Tama of the day (home card), Who’s that Tama? quiz (`fun-quiz`), sticker book with badges (`fun-stickers`), and `growthStrip()`, used on character pages. The quiz best streak is saved as `paradise-quiz-best-v1` and is included in backups and device sync.
+- Hunger and Happy drain rates for Tropical, Ice and Neon-only characters.
+- Full level-by-level unlock lists for Orange, White and Neon (the level ladder shows only confirmed unlocks).
+- An English release date for My Lab (the guide lists the Japanese one, November 7, 2026).
+- The Tamagotchi Wiki lists Jade Forest's third field as Sky; Bandai's FAQ says Land then Water. The guide follows Bandai.
 
-### Fun zone and My Tama extras (Dec 5, later)
+## 12. Do not break
 
-- `dist/arcade.js` (hub at `#fun`, daily puzzle, memory match, trivia, mystery egg, sounds), `dist/practice.js` (Flags and UFO practice), `dist/arcade.css`. Games open with `openGame(id)` or by link: `#fun/mystery`, `#fun/match`, `#fun/trivia`, `#fun/flags`, `#fun/ufo`, `#fun/egg`, `#fun/quiz`, `#fun/stickers`. Buttons use `data-action="arc-…"`, handled by `arcadeClick`.
-- `dist/journey.js`, `dist/journey.css`: evolution celebration, generations diary, planet level and missions, stage timer, Tama clock, home-banner sky, petting. Buttons use `data-action="jr-…"`, handled by `journeyClick`.
-- `dist/extras.js`, `dist/extras.css`: Which Tama are you? (`#fun/you`), the My Tama card picture (`#fun/mycard`, drawn on a canvas, never uploaded) and the logo-tap parade. Handled by `extrasClick`.
-- The daily puzzle is picked from the date, so it is the same for everyone and needs no server. Puzzle #1 is December 5, 2026.
-- Everything in the games is generated from the guide's own data (`ATLAS`, `FLAG_SETS`, `UFO_PATTERNS` and so on), so a data correction flows into the games automatically.
-- New storage keys: `paradise-arcade-v1`, `paradise-history-v1`, `paradise-planet-v1`. All three are in `BACKUP_KEYS`, so backups and device sync carry them.
-- Script order in `index.html` matters: `fun.js`, `arcade.js`, `practice.js`, `journey.js`, `extras.js`, then `app.js`.
+- `dist/dark.css` and the lists in `dist/sw.js` are generated. Run `node tools/build-offline.mjs`.
+- Browser-storage keys starting with `paradise-`.
+- The unofficial-fan-site notice and source credits. The guide uses Bandai's names and artwork and credited community charts.
+- The DNS records and custom domains in section 9.
 
-### Dark mode (rebuilt Dec 5)
+## 13. What happened, by commit
 
-Dark mode used to be one filter that inverted the whole page and then inverted pictures back, which washed out yellow and red sprites. It is now a generated stylesheet, so pictures are untouched.
+- `8367684`, `ab38a5d`, `2a69a2e` (Dec 4, late): the goal card shows the adult actually coming; care mistakes and full Hunger and Happy refills cap at six.
+- `a6bbf34` (Dec 5, all times US Eastern): silhouette quiz, sticker book with badges, Tama of the day, growth strips.
+- `f7038a9`: Fun zone (daily puzzle, memory, trivia, Flags and UFO practice, egg), evolution celebration, diary, planet tracker, Tama clock; second data check.
+- `f8d1323`: dark mode rebuilt as a generated stylesheet with true sprite colours.
+- `0be6851`: Which Tama are you?, My Tama card picture, hidden parade (tap the logo five times).
+- `04ad4a9`: UFO shuffle giveaway fixed; no game starts with an answer focused.
+- `79e8796`: Fun tab, home banner and page promos; 43 icons; icon navigation that sticks on phones; text cut by about a third.
 
-- `dist/dark.css` is made by `tools/build-dark.mjs` from the light stylesheets. **Never edit `dark.css` by hand.** Write light colours as before; each one gets a dark twin with the same maths the old filter used, so the look is unchanged.
-- A rule that starts with `html[data-theme="dark"]` is a hand-written exception. Its colours are used as written (they are no longer inverted). The tool copies these rules to the end of `dark.css`.
-- Class `lit` on an element means "same in both themes", with everything inside it. The home banner, the Flags and UFO scenes, the drawn eggs, the planet globe and the Tama clock dot use it.
-- A script that puts a colour on an element must use `toneVars('tile', hex)` (in `app.js`), which adds the dark twin. `style.css` has the matching `[style*="--tile-dark"]` rule.
-- Printing switches to the light look (`beforeprint` in `app.js`; `dark.css` is screen-only).
-- To convert one colour by hand: `node tools/build-dark.mjs --color '#f0cf58'`.
-- Checked by comparing screenshots of the old and new dark mode with pictures hidden on every page and sheet: under 0.6% of pixels differ (text edges), apart from the parts deliberately changed. Light mode is pixel-identical.
-
-### Look and wording (Dec 5, afternoon)
-
-The owner asked for two things: make the Fun zone easy to find, and cut the reading. Keep both in mind for anything new.
-
-- **Icons** live in one sprite at the top of `dist/index.html` (`<symbol id="i-name">`, 24 × 24 line art). In scripts use `ic('name')`. Names: growth, food, play, egg, star, compare, faces, search, clock, moon, sun, sunrise, sunset, heart, alert, planet, gift, book, trophy, flame, help, cards, flag, ufo, image, share, info, arrow, check, list, swap, tag, pin, sparkle, dice, target, smile, drop, calendar, chart, bulb, pencil, sound.
-- **Buttons get icons by action**: `ACTION_ICONS` in `app.js` maps a `data-action` to an icon, so every button made with `action()` picks it up.
-- **Writing style**: one short line under a page title (`intro(label, title, line, icon)`). Rules and tips go in `facts([[icon, html], …])`; add `'chips'` for pill-shaped facts. Step-by-step goes in `<ol class="steps">` (three or four words plus one small line each). Anything longer goes inside `more('Label', html)`, which is closed until tapped. Do not add paragraphs to pages.
-- **Navigation** is in `dist/ui.css` (the old rules were removed from `style.css` and `arcade.css`). Seven tabs with Fun highlighted. Below 941 px the logo row scrolls away and the tab row sticks (`.masthead { top: -56px }` uses the logo row's height, so change them together).
-- **Fun zone entry points**: the Fun tab, `funStrip()` (the banner under the home hero), `funPromo()` (foot of every other page) and the footer link. `.nav-dot` on the tab shows until the Fun zone is opened that day (`arcade.seen`).
-
-## 7. Do not break
-
-- `dist/dark.css` is generated. Change colours in the other stylesheets and run `node tools/build-offline.mjs`.
-- Browser-storage keys starting with `paradise-` (for example `paradise-my-tama-v1`). Renaming them wipes visitors' saved data.
-- The unofficial-fan-site notice and source credits.
-- The repository uses Git's SHA-256 object format. A plain `git clone` works; `actions/checkout@v4` does not.
+Earlier work (Dec 4): device sync, the www domain, My Lab Tama Search, the move to automatic publishing. See `CHANGES.md`.

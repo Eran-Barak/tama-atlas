@@ -82,6 +82,7 @@
 
 ## Maintenance notes
 
+- To test: `node tools/dev-server.mjs`, then `python3 tools/check-site.py` (must end with `problems: 0`). See `HANDOFF.md`.
 - After changing files run `node tools/build-offline.mjs`. It rebuilds `dark.css` from the light stylesheets and restamps `sw.js` so returning visitors get the update. See `README.md` and the Dark mode notes in `HANDOFF.md`.
 - Browser storage keys: `paradise-my-tama-v1` (tracker), `paradise-raised-v1` (collection), `paradise-theme`, `paradise-start-dismissed`, `paradise-timer-alert`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound setting, puzzle state), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions). `BACKUP_KEYS` in `tracker.js` lists what backups and device sync carry.
 
