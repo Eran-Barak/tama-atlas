@@ -666,3 +666,32 @@ html[data-theme="dark"] .edition-cover img {
 #backup-message:not(:empty) {
   margin-top: 10px;
 }
+/* Device sync */
+.sync-head {
+  margin: 18px 0 4px;
+  font-size: 1rem;
+}
+.sync-form {
+  margin-top: 8px;
+}
+.sync-input {
+  font: inherit;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #cdd9d6);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink, #17322e);
+  width: 13em;
+  max-width: 100%;
+}
+.sync-code {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
