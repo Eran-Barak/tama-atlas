@@ -23,7 +23,7 @@ Cloudflare's own Git builds cannot fetch this repository because it uses Git's S
 ## Updating the guide
 
 1. Edit files in `dist/`.
-2. Run `node tools/build-offline.mjs`. It restamps the offline copy so returning visitors get the update.
+2. Run `node tools/build-offline.mjs`. It rebuilds the dark theme (`dist/dark.css`, never edited by hand) and restamps the offline copy so returning visitors get the update.
 3. Commit and push to `main`. The site updates in about a minute.
 
 ## Other tools

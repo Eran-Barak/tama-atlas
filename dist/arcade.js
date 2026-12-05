@@ -246,11 +246,11 @@ function tileArt(id) {
     case 'trivia':
       return '<i class="art-bubble">A</i><i class="art-bubble b">B</i><i class="art-bubble c">C</i>';
     case 'flags':
-      return '<i class="mini-flag white"></i>' + sprite(ATLAS.baby) + '<i class="mini-flag red"></i>';
+      return '<i class="mini-flag white lit"></i>' + sprite(ATLAS.baby) + '<i class="mini-flag red lit"></i>';
     case 'ufo':
-      return '<i class="mini-ufo"></i>';
+      return '<i class="mini-ufo lit"></i>';
     case 'egg':
-      return '<i class="mini-egg"></i>';
+      return '<i class="mini-egg lit"></i>';
     case 'stickers':
       return sprite(mine[0]) + sprite(mine[1]) + sprite(mine[2]);
   }
@@ -457,9 +457,7 @@ function puzzleBody() {
   if (st.done) {
     const s = arcade.stats;
     main =
-      '<div class="puzzle-reveal" style="--tile:' +
-      HABITATS[r.field].tone +
-      '"><span class="quiz-rays" aria-hidden="true"></span>' +
+      '<div class="puzzle-reveal" style="' + toneVars('tile', HABITATS[r.field].tone) + '"><span class="quiz-rays" aria-hidden="true"></span>' +
       nimg(answer, 'puzzle-art') +
       '</div><p class="quiz-prompt">' +
       (st.won ? 'Solved in ' + st.guesses.length + (st.guesses.length === 1 ? ' guess!' : ' guesses!') : 'It was ' + esc(nm(answer)) + '.') +
@@ -488,7 +486,7 @@ function puzzleBody() {
       '</div>';
   } else {
     main =
-      '<div class="puzzle-egg" aria-hidden="true"><i class="mini-egg big"></i><b>?</b></div><p class="quiz-prompt">Which adult is it?</p><p class="puzzle-left">' +
+      '<div class="puzzle-egg" aria-hidden="true"><i class="mini-egg big lit"></i><b>?</b></div><p class="quiz-prompt">Which adult is it?</p><p class="puzzle-left">' +
       left +
       (left === 1 ? ' guess' : ' guesses') +
       ' left</p><form class="guess-form" data-arc-guess-form><label for="arc-guess">Guess a Tama</label><input id="arc-guess" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type a name, like Mametchi" data-arc-guess><div class="guess-suggest" id="arc-suggest"></div></form>';
@@ -622,9 +620,7 @@ function matchBody() {
         esc(cardLabel(c, i)) +
         '"' +
         (c.done ? ' disabled' : '') +
-        '><span class="mcard-back" aria-hidden="true"></span><span class="mcard-face" aria-hidden="true" style="--tile:' +
-        funTone(r) +
-        '">' +
+        '><span class="mcard-back" aria-hidden="true"></span><span class="mcard-face" aria-hidden="true" style="' + toneVars('tile', funTone(r)) + '">' +
         nimg(c.id) +
         '</span></button>'
       );
@@ -928,21 +924,21 @@ function eggBody() {
   return (
     '<div class="arc eggs" data-game="egg" style="--shell:' +
     m.accent +
-    ';--shell-tint:' +
-    m.tint +
+    ';' +
+    toneVars('shell-tint', m.tint) +
     '"><p class="sheet-p">' +
     (hatched ? 'Here is an idea for your next Tama on ' + esc(m.name) + '.' : 'Tap the egg three times to hatch a Tama you have not raised yet on ' + esc(m.name) + '.') +
     '</p><div class="egg-stage' +
     (hatched ? ' hatched' : '') +
     '">' +
     (hatched
-      ? '<span class="quiz-rays" aria-hidden="true"></span><span class="egg-half top" aria-hidden="true"></span><span class="egg-half bottom" aria-hidden="true"></span>' +
+      ? '<span class="quiz-rays" aria-hidden="true"></span><span class="egg-half top lit" aria-hidden="true"></span><span class="egg-half bottom lit" aria-hidden="true"></span>' +
         nimg(egg.id, 'egg-baby')
       : '<button type="button" class="egg-button crack-' +
         egg.taps +
         '" data-action="arc-egg-tap" aria-label="Mystery egg. Tap to crack it. ' +
         (3 - egg.taps) +
-        ' taps to go"><span class="egg-shell"><i class="egg-crack"></i></span></button>') +
+        ' taps to go"><span class="egg-shell lit"><i class="egg-crack"></i></span></button>') +
     '</div>' +
     (hatched
       ? '<p class="quiz-prompt">' +

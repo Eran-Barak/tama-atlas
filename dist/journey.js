@@ -73,7 +73,7 @@ function diaryPanel() {
           e.field,
           e.branch,
           tier != null && tier >= 0 ? tier : null,
-          '<span class="portrait" style="--tile:' + HABITATS[e.field].tone + '">' + nimg(e.id) + '</span>',
+          '<span class="portrait" style="' + toneVars('tile', HABITATS[e.field].tone) + '">' + nimg(e.id) + '</span>',
           'diary-art',
         ) +
         '<div><small>Generation ' +
@@ -174,7 +174,7 @@ const missionsDone = () => MISSIONS.filter((m) => planet.missions[m[0]]).length;
 function planetPanel() {
   const mid = planetModel();
   return (
-    '<section class="tama-panel planet-panel"><h3>My planet</h3><div class="tama-counter"><span class="tama-counter-label"><span class="planet-globe" aria-hidden="true"></span><span>Planet level<small class="tama-max">Shown on your device under Planet Lv.</small></span></span><div class="tama-stepper">' +
+    '<section class="tama-panel planet-panel"><h3>My planet</h3><div class="tama-counter"><span class="tama-counter-label"><span class="planet-globe lit" aria-hidden="true"></span><span>Planet level<small class="tama-max">Shown on your device under Planet Lv.</small></span></span><div class="tama-stepper">' +
     packed('jr-level', 'step', -1, '−', '', 'aria-label="Planet level down"' + (planet.level ? '' : ' disabled')) +
     '<output aria-label="Planet level">' +
     planet.level +
@@ -317,9 +317,7 @@ function evolutionReveal(id, fromId, badges = []) {
   box.setAttribute('aria-modal', 'true');
   box.setAttribute('aria-labelledby', 'evo-title');
   box.innerHTML =
-    '<div class="evo-card" style="--tile:' +
-    funTone(r) +
-    '"><div class="evo-stage"><span class="quiz-rays" aria-hidden="true"></span>' +
+    '<div class="evo-card" style="' + toneVars('tile', funTone(r)) + '"><div class="evo-stage"><span class="quiz-rays" aria-hidden="true"></span>' +
     (fromId ? nimg(fromId, 'evo-from') : '') +
     nimg(id, 'evo-to') +
     '</div><p class="overline">Congratulations!</p><h2 id="evo-title">' +
@@ -379,7 +377,7 @@ function clockRow() {
     phase +
     '" href="#play/' +
     esc(state.model) +
-    '/timing" title="Assumes your Tamagotchi’s clock matches this device"><span class="sky-dot" aria-hidden="true"></span><span><b>Tama time</b> ' +
+    '/timing" title="Assumes your Tamagotchi’s clock matches this device"><span class="sky-dot lit" aria-hidden="true"></span><span><b>Tama time</b> ' +
     text +
     '</span></a>'
   );

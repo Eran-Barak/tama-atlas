@@ -565,9 +565,7 @@ function myTamaPage() {
   const head2 =
     '<section class="tama-card"><div class="tama-now"><span class="portrait pet-spot" role="button" tabindex="0" aria-label="Pet ' +
     esc(nm(runPortrait())) +
-    '" style="--tile:' +
-    HABITATS[fid].tone +
-    '">' +
+    '" style="' + toneVars('tile', HABITATS[fid].tone) + '">' +
     nimg(runPortrait()) +
     '</span><div><div class="overline">' +
     esc(m.name) +
@@ -609,7 +607,7 @@ function homeTamaCard() {
     '</b></a>';
   if (!run)
     return (
-      '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="tama-egg" aria-hidden="true"></span><span><small>My Tama</small><strong>Track the Tama you’re raising</strong></span><b>Start</b></a>' +
+      '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="tama-egg lit" aria-hidden="true"></span><span><small>My Tama</small><strong>Track the Tama you’re raising</strong></span><b>Start</b></a>' +
       progress +
       todayRow() +
       clockRow() +
@@ -621,9 +619,7 @@ function homeTamaCard() {
   if (run.callEnds && !run.callDone) bits.push('timer running');
   if (run.callDone) bits.push('timer finished');
   return (
-    '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="portrait" style="--tile:' +
-    HABITATS[run.field].tone +
-    '">' +
+    '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="portrait" style="' + toneVars('tile', HABITATS[run.field].tone) + '">' +
     nimg(runPortrait()) +
     '</span><span><small>My Tama · ' +
     esc(modelsById[run.model].name) +

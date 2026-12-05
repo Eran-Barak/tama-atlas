@@ -13,7 +13,7 @@ Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Clou
 ## 2. How to publish
 
 1. Edit files in `dist/`.
-2. Run `node tools/build-offline.mjs` (restamps `sw.js` so returning visitors get the update).
+2. Run `node tools/build-offline.mjs`. It rebuilds `dist/dark.css` (the dark theme) and restamps `sw.js` so returning visitors get the update. The deploy workflow runs it again as a safety net.
 3. Commit and push to `main`. The deploy finishes in about a minute.
 4. Check the result: the `deploy` check run's annotations. A token problem shows as a warning and the run still reports success, so read the annotations, not just the green tick. A healthy run shows "Token check as an account token" with `success: true`.
 
@@ -63,8 +63,21 @@ No zip uploads are needed any more.
 - New storage keys: `paradise-arcade-v1`, `paradise-history-v1`, `paradise-planet-v1`. All three are in `BACKUP_KEYS`, so backups and device sync carry them.
 - Script order in `index.html` matters: `fun.js`, `arcade.js`, `practice.js`, `journey.js`, then `app.js`.
 
+### Dark mode (rebuilt Dec 5)
+
+Dark mode used to be one filter that inverted the whole page and then inverted pictures back, which washed out yellow and red sprites. It is now a generated stylesheet, so pictures are untouched.
+
+- `dist/dark.css` is made by `tools/build-dark.mjs` from the light stylesheets. **Never edit `dark.css` by hand.** Write light colours as before; each one gets a dark twin with the same maths the old filter used, so the look is unchanged.
+- A rule that starts with `html[data-theme="dark"]` is a hand-written exception. Its colours are used as written (they are no longer inverted). The tool copies these rules to the end of `dark.css`.
+- Class `lit` on an element means "same in both themes", with everything inside it. The home banner, the Flags and UFO scenes, the drawn eggs, the planet globe and the Tama clock dot use it.
+- A script that puts a colour on an element must use `toneVars('tile', hex)` (in `app.js`), which adds the dark twin. `style.css` has the matching `[style*="--tile-dark"]` rule.
+- Printing switches to the light look (`beforeprint` in `app.js`; `dark.css` is screen-only).
+- To convert one colour by hand: `node tools/build-dark.mjs --color '#f0cf58'`.
+- Checked by comparing screenshots of the old and new dark mode with pictures hidden on every page and sheet: under 0.6% of pixels differ (text edges), apart from the parts deliberately changed. Light mode is pixel-identical.
+
 ## 7. Do not break
 
+- `dist/dark.css` is generated. Change colours in the other stylesheets and run `node tools/build-offline.mjs`.
 - Browser-storage keys starting with `paradise-` (for example `paradise-my-tama-v1`). Renaming them wipes visitors' saved data.
 - The unofficial-fan-site notice and source credits.
 - The repository uses Git's SHA-256 object format. A plain `git clone` works; `actions/checkout@v4` does not.

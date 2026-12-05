@@ -250,7 +250,7 @@
   animation: evo-fade 0.25s ease-out;
 }
 html[data-theme='dark'] .evo {
-  background: rgb(232 246 240 / 0.55);
+  background: rgb(7 19 14 / 0.55);
 }
 .evo-card {
   width: min(380px, 100%);
