@@ -21,6 +21,7 @@
 - **Publishing files**: `404.html`, `robots.txt`, `_headers`, a social preview image, and an unofficial-fan-site notice in Sources.
 - Code and stylesheets reformatted so they can be read and edited. Behaviour is unchanged.
 
+- **Move data with a code** (My Tama → Back up or move my data): one device gets an 8-character code, another device enters it within 24 hours and receives the tracker, collection, favourites and settings. The copy is stored on Tama Atlas's own Cloudflare storage and deleted when claimed or after 24 hours. No accounts. Server code in `worker/index.js`.
 - **My Lab Tama Search** (from the Special editions sheet, Quick answers, the gene-route sheet and character pages): for each of the eight My Lab fields, the Tamas each food can turn up, the rare-event Tama, and the 22 My Lab exclusives marked. Every character page that appears in Tama Search says where. Data from Neo_Mametchi's My Lab sheets (December 2026).
 - **My Lab facts** in the Special editions sheet: Japanese release on November 7, 2026 at ¥9,900; Egg Hunt and Tama Search; Docking Simulator; what each handheld can exchange; when Special Food can arrive. Two new Quick answers.
 - Gene-route steps now say that Special Food stops showing under Raising once the Tama is an adult.

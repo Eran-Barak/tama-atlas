@@ -2,6 +2,8 @@
 # The Worker that serves tamaatlas.com. The owner kept this one when tidying Cloudflare.
 name = "tama-atlas"
 compatibility_date = "2026-11-01"
+# A small script answers /api/* (device sync). Everything else is the static site in dist/.
+main = "worker/index.js"
 # Keep the free tama-atlas.<account>.workers.dev address working as a backup link.
 workers_dev = true
 
@@ -13,4 +15,11 @@ routes = [
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
 not_found_handling = "404-page"
+run_worker_first = ["/api/*"]
+
+# Short-lived storage for device-sync codes (each copy is deleted when claimed or after 24 hours).
+[[kv_namespaces]]
+binding = "SYNC"
+id = "8fb8ddc7d5114427989a2eafc275ad40"

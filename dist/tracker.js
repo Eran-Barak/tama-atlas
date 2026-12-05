@@ -823,6 +823,9 @@ function trackerClick(a) {
       refreshTama('[data-action="my-alert"]');
       broadcast(alertOn ? 'Timer alerts on' : 'Timer alerts off');
       return;
+    case 'my-sync-send':
+      sendSync();
+      return;
     case 'my-backup':
       downloadBackup();
       return;
@@ -1316,7 +1319,13 @@ function dataPanel() {
     '<details class="fold tama-data"><summary>Back up or move my data</summary><p>Your tracker, collection and saved characters live in this browser only. Download a backup to keep them safe, or to carry them to another phone or computer.</p>' +
     '<div class="tama-row">' +
     action('my-backup', 'Download backup', 'bookmark') +
-    '<label class="bookmark tama-file">Restore from a file<input type="file" accept=".json,application/json" data-my-file class="sr-only"></label></div><div id="backup-message" role="status"></div></details>'
+    '<label class="bookmark tama-file">Restore from a file<input type="file" accept=".json,application/json" data-my-file class="sr-only"></label></div>' +
+    '<h4 class="sync-head">Move to another device with a code</h4><p>On this device, tap <b>Get a code</b>. On the other device, open My Tama and enter the code within 24 hours. The code works once.</p>' +
+    '<div class="tama-row">' +
+    action('my-sync-send', 'Get a code', 'bookmark') +
+    '</div><form class="tama-row sync-form" data-sync-form><label class="sr-only" for="sync-code">Code from your other device</label><input id="sync-code" class="sync-input" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Enter code"><button type="submit" class="bookmark">Receive</button></form>' +
+    '<p class="note">A code stores a copy of the data above on the Tama Atlas server until it is used, or for 24 hours at most. Nothing else is collected.</p>' +
+    '<div id="backup-message" role="status"></div></details>'
   );
 }
 function backupMessage(html) {
@@ -1351,41 +1360,113 @@ function readBackup(file) {
   }
   file
     .text()
-    .then((text) => {
-      const parsed = JSON.parse(text);
-      if (!parsed || parsed.app !== 'tama-atlas' || !parsed.data || typeof parsed.data !== 'object') throw new Error('format');
-      const entries = Object.entries(parsed.data).filter(
-        ([key, value]) => BACKUP_KEYS.includes(key) && typeof value === 'string' && value.length < 100000,
-      );
-      if (!entries.length) throw new Error('empty');
-      let count = 0;
-      try {
-        const list = JSON.parse(parsed.data[RAISED_KEY] || '[]');
-        if (Array.isArray(list)) count = list.length;
-      } catch {}
-      const when =
-        typeof parsed.exported === 'string' && !Number.isNaN(Date.parse(parsed.exported))
-          ? new Date(parsed.exported).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-          : 'an unknown date';
-      pendingRestore = entries;
-      backupMessage(
-        '<div class="note">Backup from ' +
-          esc(when) +
-          ' with ' +
-          count +
-          ' raised adult' +
-          (count === 1 ? '' : 's') +
-          '. Restoring replaces what is saved in this browser.<div class="tama-row">' +
-          action('my-restore-yes', 'Restore now', 'primary') +
-          action('my-restore-no', 'Cancel', 'bookmark') +
-          '</div></div>',
-      );
-    })
+    .then((text) => previewBackup(JSON.parse(text)))
     .catch(() => {
       pendingRestore = null;
       backupMessage('<p class="note">That file is not a Tama Atlas backup. Nothing was changed.</p>');
     });
 }
+function previewBackup(parsed, source = 'Backup from ') {
+  if (!parsed || parsed.app !== 'tama-atlas' || !parsed.data || typeof parsed.data !== 'object') throw new Error('format');
+  const entries = Object.entries(parsed.data).filter(
+    ([key, value]) => BACKUP_KEYS.includes(key) && typeof value === 'string' && value.length < 100000,
+  );
+  if (!entries.length) throw new Error('empty');
+  let count = 0;
+  try {
+    const list = JSON.parse(parsed.data[RAISED_KEY] || '[]');
+    if (Array.isArray(list)) count = list.length;
+  } catch {}
+  const when =
+    typeof parsed.exported === 'string' && !Number.isNaN(Date.parse(parsed.exported))
+      ? new Date(parsed.exported).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+      : 'an unknown date';
+  pendingRestore = entries;
+  backupMessage(
+    '<div class="note">' +
+      esc(source) +
+      esc(when) +
+      ' with ' +
+      count +
+      ' raised adult' +
+      (count === 1 ? '' : 's') +
+      '. Restoring replaces what is saved in this browser.<div class="tama-row">' +
+      action('my-restore-yes', 'Restore now', 'primary') +
+      action('my-restore-no', 'Cancel', 'bookmark') +
+      '</div></div>',
+  );
+}
+function currentBackup() {
+  const data = {};
+  try {
+    for (const key of BACKUP_KEYS) {
+      const value = localStorage.getItem(key);
+      if (value != null) data[key] = value;
+    }
+  } catch {}
+  return { app: 'tama-atlas', version: 1, exported: new Date().toISOString(), data };
+}
+function syncRequest(path, body) {
+  return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) =>
+    r
+      .json()
+      .catch(() => ({}))
+      .then((data) => {
+        if (!r.ok) throw new Error(data.error || 'The server did not answer properly. Try again in a minute.');
+        return data;
+      }),
+  );
+}
+const SYNC_OFFLINE = 'You seem to be offline. Moving data with a code needs an internet connection.';
+function sendSync() {
+  const backup = currentBackup();
+  if (!Object.keys(backup.data).length) {
+    backupMessage('<p class="note">There is nothing saved in this browser yet.</p>');
+    return;
+  }
+  if (!navigator.onLine) return backupMessage('<p class="note">' + SYNC_OFFLINE + '</p>');
+  backupMessage('<p class="note">Making a code…</p>');
+  syncRequest('/api/sync', backup)
+    .then((res) => {
+      const code = String(res.code || '');
+      const shown = code.slice(0, 4) + '-' + code.slice(4);
+      const until = new Date(res.expires).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+      backupMessage(
+        '<div class="note sync-result">Your code<div class="sync-code" aria-label="' +
+          esc(code.split('').join(' ')) +
+          '">' +
+          esc(shown) +
+          '</div>Enter it on the other device before ' +
+          esc(until) +
+          '. It works once. Data saved here after this moment is not included.</div>',
+      );
+    })
+    .catch((err) => backupMessage('<p class="note">' + esc(navigator.onLine ? err.message : SYNC_OFFLINE) + ' Nothing was sent.</p>'));
+}
+function receiveSync(raw) {
+  const code = String(raw || '').toUpperCase().replace(/[\s-]/g, '');
+  if (code.length !== 8) {
+    backupMessage('<p class="note">A code is 8 letters and numbers, like 4KQ7-M2XP.</p>');
+    return;
+  }
+  if (!navigator.onLine) return backupMessage('<p class="note">' + SYNC_OFFLINE + '</p>');
+  backupMessage('<p class="note">Fetching your data…</p>');
+  syncRequest('/api/sync/claim', { code })
+    .then((parsed) => {
+      try {
+        previewBackup(parsed, 'Data from your other device, sent ');
+      } catch {
+        backupMessage('<p class="note">What came back was not a Tama Atlas backup. Nothing was changed.</p>');
+      }
+    })
+    .catch((err) => backupMessage('<p class="note">' + esc(navigator.onLine ? err.message : SYNC_OFFLINE) + '</p>'));
+}
+document.addEventListener('submit', (e) => {
+  if (e.target.matches && e.target.matches('[data-sync-form]')) {
+    e.preventDefault();
+    receiveSync(e.target.querySelector('.sync-input').value);
+  }
+});
 function applyRestore() {
   if (!pendingRestore) return;
   try {

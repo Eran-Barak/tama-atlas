@@ -22,8 +22,9 @@ No zip uploads are needed any more.
 ## 3. Cloudflare setup
 
 - Account ID `6bff2ec6837a9e951def86df4290a862`, Free plan. Workers subdomain `eran-barak`.
-- **One Worker: `tama-atlas`**, recreated by the owner on Dec 5 UTC. Static assets only; no bindings, no routes, no script logic. [Cloudflare] The older Workers `weathered-queen-958c`, `rough-mouse-8467` and the first `tama-atlas` were deleted.
-- `wrangler.toml`: Worker `tama-atlas`, assets from `./dist`, `404.html` for missing pages, `workers_dev = true`, and two **custom domains**: `tamaatlas.com` and `www.tamaatlas.com`. Do not add route patterns for these hostnames; they would conflict.
+- **One Worker: `tama-atlas`**, recreated by the owner on Dec 5 UTC. Mostly static assets from `dist/`. Since Dec 5 it also runs `worker/index.js`, which answers only `/api/*` (`run_worker_first`), for device sync.
+- **Device sync:** KV namespace `tama-atlas-sync` (id `8fb8ddc7d5114427989a2eafc275ad40`, binding `SYNC`). `POST /api/sync` stores a backup under an 8-character code for 24 hours; `POST /api/sync/claim` returns it once and deletes it. Only keys starting with `paradise-` are kept, at most 300 KB. Free-plan KV allows about 1,000 writes a day, which caps codes at roughly that many a day. There is no per-visitor rate limit yet. The older Workers `weathered-queen-958c`, `rough-mouse-8467` and the first `tama-atlas` were deleted.
+- `wrangler.toml`: Worker `tama-atlas`, script `worker/index.js`, KV binding `SYNC`, assets from `./dist`, `404.html` for missing pages, `workers_dev = true`, and two **custom domains**: `tamaatlas.com` and `www.tamaatlas.com`. Do not add route patterns for these hostnames; they would conflict.
 - DNS for `tamaatlas.com`: two proxied `AAAA … 100::` records (apex and www). These are the normal Worker custom-domain placeholders. Do not change them. No MX, SPF, DMARC or CAA. [Cloudflare]
 - Zone settings: SSL Full, Always Use HTTPS on, minimum TLS 1.2, HSTS 6 months with includeSubDomains (enabled Dec 5 UTC, no preload), 0-RTT on, Early Hints on. [Cloudflare]
 - Rulesets on the zone: a Dynamic Redirect ruleset (version 4, last edited Dec 5 03:05 UTC, when the redirect loop was fixed) and a rate-limit ruleset. **Their rule bodies are [Unknown]**; the audit token could not read them. The loop is gone, so whatever is there now works.
