@@ -1,6 +1,6 @@
 # Handoff: Tama Atlas (tamaatlas.com)
 
-State as of December 5, 2026, 5 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
+State as of December 5, 2026, 6:30 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
 
 Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Cloudflare dashboard-assistant audit the owner relayed on Dec 5 UTC; not independently confirmed. **[Unknown]** nobody could read it.
 
@@ -159,7 +159,7 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 ## 10. Open items, in order
 
 1. **Wait for the owner's phone check.** They were asked to look at the latest version in Safari: the dark mode rebuild, the sticky tab bar, the UFO fix, "Share picture" on the My Tama card, and now the Zoom Arcade (touch play, the dial, sound). No report yet. Fix whatever they find first.
-2. **Design choices they may want reversed** (they were told): the Fun banner sits above the My Tama card on the home page; the Fun tab is the last tab; "Arcade" took the Mystery egg's place among the five buttons in the home banner (the egg is still on the Fun page); and all four Zoom Arcade games went live. They had been shown a prototype and asked which games they wanted, sent this handoff instead of answering, and were told on publishing that any game can be taken out.
+2. **Design choices they may want reversed** (they were told): the Fun banner sits above the My Tama card on the home page; the Fun tab is the last tab; "Arcade" took the Mystery egg's place among the five buttons in the home banner (the egg is still on the Fun page). The Zoom Arcade itself is not in doubt: the owner saw a picture of it on the site and a playable preview, and said yes to publishing all four games. They were told that leaving a game out later means reworking the dial (section 7).
 3. **More text trimming, if they ask.** Left alone on purpose: the 33 Quick answers, the Sources and credits sheet, the Care thresholds sheet, model detail sheets. `404.html` is plain and light-only.
 4. **Access app** on the workers.dev hostname: remove it only if the backup link should be public. Needs the owner's yes.
 5. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
