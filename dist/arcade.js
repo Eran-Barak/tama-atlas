@@ -173,6 +173,8 @@ const GAMES = [
   ['flags', 'Flags practice', 'Train with the device’s real Flags patterns.', ['practice', 'trainer']],
   ['ufo', 'UFO shuffle', 'Follow your Tama through the shuffle, as in 3 UFOs.', ['ufos', 'shuffle', 'practice']],
   ['egg', 'Mystery egg', 'Hatch an idea for the next Tama to raise.', ['hatch', 'surprise', 'random']],
+  ['you', 'Which Tama are you?', 'Three questions, one adult, by the real growth rules.', ['personality', 'which', 'match me']],
+  ['mycard', 'My Tama card', 'Your collection and scores as a picture to save or share.', ['share', 'picture', 'image']],
   ['stickers', 'Sticker book', 'Your collection, field by field, with badges.', ['collection', 'badges', 'album']],
 ];
 function openGame(id) {
@@ -200,6 +202,12 @@ function openGame(id) {
     case 'egg':
       showEgg();
       return;
+    case 'you':
+      showYou();
+      return;
+    case 'mycard':
+      showCard();
+      return;
     case 'stickers':
       showStickers(state.model);
       return;
@@ -226,6 +234,10 @@ function tileStat(id) {
       return arcade.ufo ? arcade.ufo + ' perfect run' + (arcade.ufo === 1 ? '' : 's') : '15 runs in the cycle';
     case 'egg':
       return arcade.eggs ? arcade.eggs + ' hatched' : 'Tap to hatch';
+    case 'you':
+      return '3 questions';
+    case 'mycard':
+      return 'Save or share';
     case 'stickers': {
       const { done, total } = collectionProgress('all');
       return done + ' of ' + total + ' stickers';
@@ -251,6 +263,10 @@ function tileArt(id) {
       return '<i class="mini-ufo lit"></i>';
     case 'egg':
       return '<i class="mini-egg lit"></i>';
+    case 'you':
+      return sprite(mine[2]) + '<i class="art-q small">?</i>';
+    case 'mycard':
+      return '<i class="mini-card lit"><b></b>' + sprite(mine[1]) + '<u></u><u></u></i>';
     case 'stickers':
       return sprite(mine[0]) + sprite(mine[1]) + sprite(mine[2]);
   }
@@ -1053,6 +1069,7 @@ function arcadeClick(a) {
       return;
     default:
       if (typeof practiceClick === 'function') practiceClick(a);
+      if (typeof extrasClick === 'function') extrasClick(a);
   }
 }
 document.addEventListener('input', (e) => {
