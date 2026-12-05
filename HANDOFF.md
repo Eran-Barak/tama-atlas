@@ -9,7 +9,7 @@ Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Clou
 Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth charts, food, minigame answers, a raising tracker, and a Fun zone of small games, including four action games (the Zoom Arcade). It is a static site (plain HTML, CSS and JavaScript, no framework, no build step beyond one script) with a tiny Cloudflare Worker for device sync.
 
 - Live: <https://tamaatlas.com> and <https://www.tamaatlas.com>. [Verified Dec 5]
-- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `0f92fd7`.
+- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `0f92fd7`. A second branch, `zoom-arcade`, is a leftover: it held the arcade until the owner approved the launch. Everything in it is in `main` and nothing uses it. It can be deleted; the session that made it was not allowed to.
 - Every push to `main` publishes the site automatically in about a minute.
 
 ## 2. Start here
