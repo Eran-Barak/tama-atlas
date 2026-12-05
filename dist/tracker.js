@@ -237,20 +237,26 @@ function goalStatus() {
   let tone = 'ok',
     text = '';
   const cell = family ? 'the ' + family.cell + ' cell' : 'no leading food cell (pellets or a tie)';
-  const peach = ['orange', 'white'].includes(run.model) ? ' A Golden Peach removes one.' : '';
+  const peachModel = ['orange', 'white'].includes(run.model);
+  const limit = [0, 1, 5][tier];
+  // Goal no longer reachable: show the adult this Tama is actually heading for instead.
   if (run.stage === 'young' && run.branch != null && run.branch !== r.branch) {
-    tone = 'lost';
-    text = name + ' comes from ' + nm(b.id) + ', so it is out of reach this generation.';
-  } else if (tier === 0 && m > 0) {
-    tone = 'lost';
-    text = name + ' needs zero care mistakes.' + (peach || ' It is out of reach this generation.');
-  } else if (tier === 1 && m > 1) {
-    tone = 'lost';
-    text = name + ' allows one care mistake at most.' + peach;
-  } else if (tier === 2 && m > 5) {
-    tone = 'lost';
-    text = name + ' allows five care mistakes at most.' + peach;
-  } else if (run.stage === 'baby') text = 'Next: during Kid, lead with ' + cell + ' to get ' + nm(b.id) + '.';
+    return lostGoal(r, run.branch, name + ' comes from ' + nm(b.id) + ', but this Tama became ' + nm(runBranch().id) + '.');
+  }
+  if (limit != null && m > limit) {
+    const over = m - limit;
+    const rule =
+      tier === 0 ? name + ' needs zero care mistakes' : name + ' allows ' + (limit === 1 ? 'one care mistake' : 'five care mistakes') + ' at most';
+    const fix = peachModel
+      ? ' ' +
+        (over === 1 ? 'A Golden Peach removes one care mistake' : over + ' Golden Peaches, one per care mistake,') +
+        ' would put ' +
+        name +
+        ' back in reach.'
+      : '';
+    return lostGoal(r, run.branch != null ? run.branch : r.branch, rule + '.', fix);
+  }
+  if (run.stage === 'baby') text = 'Next: during Kid, lead with ' + cell + ' to get ' + nm(b.id) + '.';
   else if (run.stage === 'kid' && run.branch !== r.branch) {
     tone = 'warn';
     text = 'This goal needs ' + nm(b.id) + '. Lead with ' + cell + '.';
@@ -297,6 +303,29 @@ function goalStatus() {
     esc(text) +
     '</p></div>' +
     action('my-clear-goal', 'Remove', 'text-link', 'aria-label="Remove goal"') +
+    '</div>'
+  );
+}
+function lostGoal(r, branchIndex, why, fix = '') {
+  const branch = runField().branches[branchIndex],
+    t = predictedTier(run.mistakes, run.hunger, run.happy),
+    id = branch.adults[t],
+    count = run.mistakes ? run.mistakes + ' care mistake' + (run.mistakes === 1 ? '' : 's') : 'no care mistakes',
+    when = run.stage === 'young' ? 'would become if it evolved now' : 'is heading for if care stays like this';
+  return (
+    '<div class="tama-goal lost">' +
+    imgButton(id, run.field, branchIndex, t, '<span class="portrait">' + nimg(id) + '</span>', 'tama-goal-art') +
+    '<div><small>Goal out of reach · Now heading for</small><strong>' +
+    esc(nm(id)) +
+    '</strong><p>With ' +
+    esc(count) +
+    ', this is the adult it ' +
+    when +
+    '. ' +
+    esc(why) +
+    esc(fix) +
+    '</p></div>' +
+    action('my-clear-goal', 'Remove goal', 'text-link', 'aria-label="Remove goal ' + esc(nm(run.target)) + '"') +
     '</div>'
   );
 }
