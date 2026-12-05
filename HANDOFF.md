@@ -33,15 +33,15 @@ No zip uploads are needed any more.
 
 - GitHub repository secret `CLOUDFLARE_API_TOKEN` holds a working token (prefix `cfut_`, 53 characters), made from the "Edit Cloudflare Workers" template with DNS edit for tamaatlas.com. It verifies on the account endpoint, not the user endpoint; that is expected.
 - The token exposed in an earlier screenshot no longer exists in Cloudflare. The account token list now holds only "Cloudflare Resource Tagging System", which belongs to Cloudflare. Do not delete it.
+- Cloudflare's own Git build (Workers Builds) was disconnected on Dec 5 UTC; only the GitHub workflow deploys. [Verified: no Workers Builds check on later pushes.]
 - Rules: never ask the owner to paste a token into chat; never put one in the repository, a file or a log. Tokens go only into GitHub's repository-secret box.
 
 ## 4. Open items, in order
 
-1. **Disconnect Cloudflare's Git build.** The new `tama-atlas` Worker is still connected to this repository through Workers Builds, which fails on every push ("Workers Builds: tama-atlas" check run). It is harmless but noisy. Dashboard: Workers & Pages → tama-atlas → Settings → Build → Disconnect. Cloudflare's Git builds cannot fetch this SHA-256 repository anyway.
-2. **Decide on the Access app** `tama-atlas - Cloudflare Workers`. It only guards the workers.dev hostname; the real domains are public, which is intended. Remove it if the backup link should be public too.
-3. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
-4. **Content follow-ups** (unchanged): attention-needs rates are missing for Tropical, Ice and Neon-only characters; `tools/check-links.mjs` has never run with full internet access; notifications and add-to-home-screen are untested on a real phone.
-5. **Rights:** the guide uses Bandai's names and artwork and credited community charts, and is labelled unofficial. Keep the notice and credits.
+1. **Decide on the Access app** `tama-atlas - Cloudflare Workers`. It only guards the workers.dev hostname; the real domains are public, which is intended. Remove it if the backup link should be public too.
+2. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
+3. **Content follow-ups** (unchanged): attention-needs rates are missing for Tropical, Ice and Neon-only characters; `tools/check-links.mjs` has never run with full internet access; notifications and add-to-home-screen are untested on a real phone.
+4. **Rights:** the guide uses Bandai's names and artwork and credited community charts, and is labelled unofficial. Keep the notice and credits.
 
 ## 5. Recent content changes (Dec 4)
 
