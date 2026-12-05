@@ -28,6 +28,8 @@
 <link rel="stylesheet" href="play.css">
 <link rel="stylesheet" href="tracker.css">
 <link rel="stylesheet" href="fun.css">
+<link rel="stylesheet" href="arcade.css">
+<link rel="stylesheet" href="journey.css">
 <link rel="manifest" href="manifest.webmanifest">
 <script defer src="play-data.js"></script>
 <script defer src="play.js"></script>
@@ -35,6 +37,9 @@
 <script defer src="tracker.js"></script>
 <script defer src="lab.js"></script>
 <script defer src="fun.js"></script>
+<script defer src="arcade.js"></script>
+<script defer src="practice.js"></script>
+<script defer src="journey.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -50,6 +55,7 @@
    <a href="#compare" data-nav="compare"><span class="nav-symbol compare-symbol" aria-hidden="true"></span>Compare<span class="desktop-label"> models</span></a>
    <a href="#characters" data-nav="characters"><span class="nav-symbol search-symbol" aria-hidden="true"></span>Characters</a>
   </nav>
+  <a class="fun-link" href="#fun" data-nav="fun"><span class="fun-star" aria-hidden="true">★&#xFE0E;</span><span class="fun-label">Fun zone</span></a>
   <a class="search-guide-link" href="#search" data-nav="search"><span class="nav-symbol search-symbol" aria-hidden="true"></span>Search guide</a>
  </div>
 </header>
@@ -57,7 +63,7 @@
  <div id="guide"><div class="loading">Opening your field guide…</div></div>
  <noscript><p>This is an unofficial fan guide to Tamagotchi Paradise with growth charts, food cells, minigame solutions and a raising tracker for all seven models. Turn on JavaScript to use it.</p></noscript>
 </main>
-<footer class="wrap footer"><span>Independent Tamagotchi Paradise guide · Updated December 5, 2026</span><span class="footer-actions"><button type="button" class="text-link" data-action="my-answers">Quick answers</button><button type="button" class="text-link" id="theme-toggle" aria-pressed="false">Dark mode</button><button type="button" class="text-link" data-action="sources">Sources &amp; credits</button></span></footer>
+<footer class="wrap footer"><span>Independent Tamagotchi Paradise guide · Updated December 5, 2026</span><span class="footer-actions"><a class="text-link" href="#fun">Fun zone</a><button type="button" class="text-link" data-action="my-answers">Quick answers</button><button type="button" class="text-link" id="theme-toggle" aria-pressed="false">Dark mode</button><button type="button" class="text-link" data-action="sources">Sources &amp; credits</button></span></footer>
 <dialog id="sheet" aria-labelledby="sheet-title"><div id="sheet-content"></div></dialog>
 <div class="sr-only" role="status" aria-live="polite" id="notice"></div>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>

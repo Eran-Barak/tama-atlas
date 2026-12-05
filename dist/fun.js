@@ -200,6 +200,7 @@ function answerQuiz(id) {
       if (quiz.best >= 3) celebrate();
     } else if (quiz.streak % 5 === 0) celebrate();
   } else quiz.streak = 0;
+  sfx(id === quiz.target ? 'good' : 'bad');
   redrawQuiz('.quiz-next');
   broadcast(id === quiz.target ? 'Correct. ' + nm(quiz.target) : 'Not quite. It was ' + nm(quiz.target));
 }

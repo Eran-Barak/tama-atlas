@@ -3863,7 +3863,7 @@ dialog:has(.chart-reference) {
 @media (max-width: 374px) {
   .masthead .navigation {
     display: grid;
-    grid-template-columns: 0.9fr 0.69fr 1.12fr 1.03fr 1.36fr;
+    grid-template-columns: 0.95fr 0.7fr 0.66fr 1.12fr 1.14fr 1.48fr;
     width: 100%;
     gap: 0;
   }

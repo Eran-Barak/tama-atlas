@@ -100,6 +100,7 @@ const action = (a, label, classes = '', extra = '') =>
   '<button type="button" class="' + classes + '" data-action="' + a + '" ' + extra + '>' + label + '</button>';
 const selected = (on) => ' aria-pressed="' + Boolean(on) + '"';
 const slugView = {
+  fun: 'Fun zone',
   tama: 'My Tama',
   play: 'Play & care',
   growth: 'Growth charts',
@@ -417,6 +418,7 @@ function disputeNote(b) {
         '<div class="source-links">' +
         sourceLink(chartImageUrl('tama'), 'Illustrated Tamagotchi Planet chart') +
         sourceLink(ATLAS.neonSources['neon-firmware'], 'Firmware-derived chart') +
+        sourceLink(ATLAS.neonSources['neon-gamerch'], 'Gamerch chart (Japanese)') +
         sourceLink(ATLAS.neonSources[b.id === 'fluffy-young' ? 'neon-tamapara' : 'neon-tamayuu'], 'Japanese care table') +
         '</div></div>'
     : '';
@@ -955,11 +957,22 @@ const startCard = () =>
     ? ''
     : '<section class="start-card" aria-labelledby="start-title"><div class="start-head"><h2 id="start-title">New here? Three steps</h2><button type="button" class="text-link" data-action="dismiss-start">Hide</button></div><ol><li><b>Pick your shell.</b> Its color sets your first field or planet. Two more unlock as your planet levels up.</li><li><b>Feed one food type during Kid.</b> The dominant food cell picks the Young. Mixed food or only pellets gives the default branch.</li><li><b>Keep care mistakes low during Young.</b> Perfect care also needs five full Hunger and five full Happy refills.</li></ol><div class="start-links"><a class="text-link" href="#tama">Track my Tama</a><button type="button" class="text-link" data-action="my-answers">Quick answers</button></div></section>';
 function renderPage() {
-  const pages = { tama: myTamaPage, play: playGuide, growth, foods, 'find-food': foodFinder, compare, characters, search: guideSearchPage };
+  const pages = {
+    fun: funPage,
+    tama: myTamaPage,
+    play: playGuide,
+    growth,
+    foods,
+    'find-food': foodFinder,
+    compare,
+    characters,
+    search: guideSearchPage,
+  };
   guide.innerHTML = pages[state.view]();
   if (state.view === 'growth') {
     const h = guide.querySelector('.hero');
-    if (h) h.insertAdjacentHTML('afterend', homeTamaCard() + startCard());
+    if (h) h.insertAdjacentHTML('afterend', homeTamaCard() + funStrip() + startCard());
+    decorateHero();
   }
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === (state.view === 'find-food' ? 'foods' : state.view)) a.setAttribute('aria-current', 'page');
@@ -1013,6 +1026,8 @@ function applyHash() {
     state.right = field;
   }
   renderPage();
+  // #fun/<game> opens that game straight away.
+  if (view === 'fun' && GAMES.some((g) => g[0] === model)) openGame(model);
 }
 function rememberHash() {
   let h = state.view;
@@ -1123,7 +1138,9 @@ function routeDetail(id, routeIndex) {
   const routePlace =
     (r.field ? titleField(r.field) : 'All seven models') + (compatible(r, scope) ? '' : ' · ' + allowed.map((m) => m.name).join(', '));
   let body =
-    '<div class="route-cover"><div class="portrait" style="--tile:' +
+    '<div class="route-cover"><div class="portrait pet-spot" role="button" tabindex="0" aria-label="Pet ' +
+    esc(ch.name) +
+    '" style="--tile:' +
     (r.field ? HABITATS[r.field].tone : '#e3eed7') +
     '">' +
     nimg(id) +
@@ -1396,7 +1413,7 @@ function showCare() {
     steps(TIERS.map((t, i) => '<b>' + t.title + '</b> ' + careBadges(i) + '<p>' + esc(t.detail) + '</p>')) +
     '<h3>Reading Tama Cell</h3><p class="sheet-p">A squiggle records a care mistake. A call from an empty Hunger or Happy meter left unanswered for about 15 minutes produces one. The count stops at six. During Young, a rice ball marks a full Hunger refill and a sun marks a full Happy refill, up to six of each. Topping up a meter after it drops counts.</p><h3>Timing</h3><p class="sheet-p">On the field-based models, a baby in one field gains a cell about every 15 minutes. Check Tama Cell after four. Kid typically lasts 24–28 hours and Young about 24 hours. The evolution prompt and cell counts are better guides than a timer alone. <a data-dismiss-sheet href="#play/' +
     state.model +
-    '/timing">Check wake and sleep times</a>.</p><h3>The golden fruit</h3><p class="sheet-p">On Orange Tropics and White Glacier, Egg Hunt can occasionally award a Golden Peach. Open <b>Meal › Snacks</b> and feed it to remove one care mistake. These two versions can also exchange the fruit.</p><h3>Health and sleep</h3><ul class="sheet-list"><li>A care mistake can make your Tama sick, with roughly a 30–40% chance depending on the species. Zoom into Cell View to find and treat the spiky, angry-faced cells straight away.</li><li>Uncleaned poop can also cause illness, so tidy the field when you pass by.</li><li>Once your Tama is asleep it stays asleep until morning. Lab Mode minigames can still be played, but Tama Play games need your Tama awake.</li><li>Paradise pets do not die of old age. Repeated sickness or long neglect can end a life.</li><li>A Tama that dies becomes a Tama Star, and you keep your Gotchi Points, items and field residents. A star from a pet that lived 30+ days can rescue one future Tama.</li></ul><p class="muted">Community-reported details, not taken from Bandai’s manual.</p>' +
+    '/timing">Check wake and sleep times</a>.</p><h3>The golden fruit</h3><p class="sheet-p">On Orange Tropics and White Glacier, a successful Egg Hunt (all nine eggs) can occasionally award a Golden Peach. Open <b>Meal › Snacks</b> and feed it to remove one care mistake. These two versions can also exchange the fruit.</p><h3>Health and sleep</h3><ul class="sheet-list"><li>A care mistake can make your Tama sick, with roughly a 30–40% chance depending on the species. Zoom into Cell View to find and treat the spiky, angry-faced cells straight away.</li><li>Uncleaned poop can also cause illness, so tidy the field when you pass by.</li><li>Once your Tama is asleep it stays asleep until morning. Lab Mode minigames can still be played, but Tama Play games need your Tama awake.</li><li>Paradise pets do not die of old age. Repeated sickness or long neglect can end a life.</li><li>A Tama that dies becomes a Tama Star, and you keep your Gotchi Points, items and field residents. A star from a pet that lived 30+ days can rescue one future Tama.</li></ul><p class="muted">Community-reported details, not taken from Bandai’s manual.</p>' +
     refs('neo', 'wiki', 'peach');
   showSheet('Care thresholds', body);
 }
@@ -1530,10 +1547,18 @@ document.addEventListener('click', (e) => {
     funClick(a);
     return;
   }
+  if (d.action.startsWith('arc-')) {
+    arcadeClick(a);
+    return;
+  }
+  if (d.action.startsWith('jr-') && !(sheet.open && sheet.contains(a) && ['jr-levels', 'jr-missions'].includes(d.action))) {
+    journeyClick(a);
+    return;
+  }
   if (
     sheet.open &&
     sheet.contains(a) &&
-    ['detail', 'editions', 'care', 'gene-list', 'model-info', 'source-item', 'lab-search'].includes(d.action) &&
+    ['detail', 'editions', 'care', 'gene-list', 'model-info', 'source-item', 'lab-search', 'jr-levels', 'jr-missions'].includes(d.action) &&
     !(d.action === 'gene-list' && d.field) &&
     !(d.action === 'lab-search' && sheetBody.querySelector('.lab-tabs'))
   ) {
@@ -1720,6 +1745,10 @@ document.addEventListener('click', (e) => {
       return;
     case 'lab-search':
       showTamaSearch(d.field);
+      return;
+    case 'jr-levels':
+    case 'jr-missions':
+      journeyClick(a);
       return;
     case 'gene-list':
       showGenes(d.field && d.field !== 'all' ? d.field : null);

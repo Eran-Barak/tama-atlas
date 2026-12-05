@@ -144,6 +144,9 @@
   opacity: 1;
   animation: quiz-reveal 0.55s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
+html[data-theme='dark'] .quiz-stage:not(.revealed) .quiz-art {
+  filter: brightness(0);
+}
 html[data-theme='dark'] .quiz-stage.revealed .quiz-art {
   filter: invert(1) hue-rotate(180deg);
   animation-name: quiz-pop;
