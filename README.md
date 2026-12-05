@@ -29,6 +29,11 @@ Cloudflare's own Git builds cannot fetch this repository because it uses Git's S
 ## Other tools
 
 ```
+node tools/dev-server.mjs             # the site on http://localhost:8766 for testing
+python3 tools/check-site.py           # open every page, sheet and game; must end with "problems: 0"
+python3 tools/check-ufo.py            # the UFO game must not give its answer away
 node tools/check-links.mjs --quick    # test the outside links
 node tools/set-domain.mjs example.com # only if the address ever changes
 ```
+
+The two `check-` scripts need Python Playwright with Chromium and the test copy running.
