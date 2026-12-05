@@ -2,6 +2,8 @@
 # The Worker that serves tamaatlas.com. The owner kept this one when tidying Cloudflare.
 name = "tama-atlas"
 compatibility_date = "2026-11-01"
+# Keep the free tama-atlas.<account>.workers.dev address working as a backup link.
+workers_dev = true
 
 # Attach the site to the domain. Cloudflare creates the DNS record and certificate.
 routes = [
