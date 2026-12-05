@@ -1319,6 +1319,8 @@ function showSources(modelOnly = false) {
       '<div class="note">Product photos and character artwork © Bandai. Individual character cards link to their Bandai profile and in-game sprite reference. This is an independent guide.</div>',
   );
 }
+// The device stops counting at six care mistakes and six full Hunger refills.
+const CARE_MAX = { mistakes: 6, hunger: 6 };
 function predictedTier(mistakes, hunger, happy) {
   if (mistakes === 0 && hunger >= 5 && happy >= 5) return 0;
   if (mistakes <= 1) return 1;
@@ -1356,7 +1358,9 @@ function showPredictor() {
         '<label class="control"><span class="care-input-label">' +
         careImage(key) +
         mark.label +
-        '</span><input type="number" min="0" step="1" inputmode="numeric" value="' +
+        '</span><input type="number" min="0"' +
+        (CARE_MAX[key] ? ' max="' + CARE_MAX[key] + '"' : '') +
+        ' step="1" inputmode="numeric" value="' +
         careCounts[key] +
         '" data-count="' +
         key +
@@ -1780,7 +1784,8 @@ document.addEventListener('input', (e) => {
     return;
   }
   if (e.target.dataset.count) {
-    careCounts[e.target.dataset.count] = Math.max(0, Math.floor(Number(e.target.value) || 0));
+    const key = e.target.dataset.count;
+    careCounts[key] = Math.min(CARE_MAX[key] ?? Infinity, Math.max(0, Math.floor(Number(e.target.value) || 0)));
     const output = document.getElementById('predicted');
     if (output) output.innerHTML = predictionResult();
     return;

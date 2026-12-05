@@ -10,6 +10,8 @@ const STAGE_NAMES = { baby: 'Baby', kid: 'Kid', young: 'Young', adult: 'Adult' }
 const STAGE_LENGTH = { baby: 'Baby takes about an hour awake', kid: 'Kid usually lasts 24–28 hours', young: 'Young lasts about 24 hours' };
 const COLLECT_KINDS = ['Adult', 'Secret', 'Gene', 'Alternate'];
 const COUNTERS = { mistakes: 'Care mistakes', hunger: 'Full Hunger refills', happy: 'Full Happy refills' };
+// The device stops counting at six care mistakes and six full Hunger refills.
+const COUNTER_MAX = { mistakes: 6, hunger: 6 };
 let run = null,
   raised = new Set(),
   goalOffer = null;
@@ -26,7 +28,10 @@ function validRun(r) {
 }
 try {
   const stored = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
-  if (validRun(stored)) run = stored;
+  if (validRun(stored)) {
+    run = stored;
+    for (const [k, max] of Object.entries(COUNTER_MAX)) run[k] = Math.min(run[k], max);
+  }
   const list = JSON.parse(localStorage.getItem(RAISED_KEY) || '[]');
   if (Array.isArray(list)) raised = new Set(list.filter((id) => Object.hasOwn(ATLAS.names, id)));
 } catch {}
@@ -210,6 +215,7 @@ function counter(key) {
     careImage(key) +
     '<span>' +
     COUNTERS[key] +
+    (COUNTER_MAX[key] ? '<small class="tama-max">' + (value >= COUNTER_MAX[key] ? 'Maximum reached' : 'Up to ' + COUNTER_MAX[key]) + '</small>' : '') +
     pips +
     '</span></span>' +
     '<div class="tama-stepper">' +
@@ -219,7 +225,7 @@ function counter(key) {
     '">' +
     value +
     '</output>' +
-    packed('my-inc', 'key', key, '+', '', 'aria-label="Add one: ' + COUNTERS[key] + '"') +
+    packed('my-inc', 'key', key, '+', '', 'aria-label="Add one: ' + COUNTERS[key] + '"' + (value >= (COUNTER_MAX[key] ?? Infinity) ? ' disabled' : '')) +
     '</div></div>'
   );
 }
@@ -287,18 +293,32 @@ function goalStatus() {
   } else {
     if (m < 6) {
       tone = 'warn';
-      text = 'Needs ' + (6 - m) + ' more care mistake' + (6 - m === 1 ? '' : 's') + ' (six or more in total).';
+      text = 'Needs ' + (6 - m) + ' more care mistake' + (6 - m === 1 ? '' : 's') + ' (six in total, the most the device counts).';
     } else text = 'On track with ' + m + ' care mistakes.';
+  }
+  // During Young the counts are known: if they currently give a different adult, show that one.
+  let showId = run.target,
+    showTier = tier,
+    label = 'Goal · ' + TIERS[tier].title;
+  if (run.stage === 'young' && run.branch === r.branch) {
+    const t = predictedTier(m, h, p);
+    if (b.adults[t] !== run.target) {
+      showId = b.adults[t];
+      showTier = t;
+      label = 'Not there yet · If it evolved now';
+      text = 'Your goal is ' + name + '. ' + text;
+      if (tone === 'ok') tone = 'warn';
+    }
   }
   return (
     '<div class="tama-goal ' +
     tone +
     '">' +
-    imgButton(run.target, run.field, r.branch, r.tier, '<span class="portrait">' + nimg(run.target) + '</span>', 'tama-goal-art') +
-    '<div><small>Goal · ' +
-    esc(TIERS[tier].title) +
+    imgButton(showId, run.field, r.branch, showTier, '<span class="portrait">' + nimg(showId) + '</span>', 'tama-goal-art') +
+    '<div><small>' +
+    esc(label) +
     '</small><strong>' +
-    esc(name) +
+    esc(nm(showId)) +
     '</strong><p>' +
     esc(text) +
     '</p></div>' +
@@ -714,7 +734,7 @@ function trackerClick(a) {
     case 'my-dec': {
       const key = d.key;
       if (!Object.hasOwn(COUNTERS, key)) return;
-      run[key] = Math.max(0, run[key] + (d.action === 'my-inc' ? 1 : -1));
+      run[key] = Math.min(COUNTER_MAX[key] ?? Infinity, Math.max(0, run[key] + (d.action === 'my-inc' ? 1 : -1)));
       refreshTama('[data-action="' + d.action + '"][data-key="' + key + '"]:not(:disabled)');
       const b = run.stage === 'young' ? runBranch() : null;
       broadcast(

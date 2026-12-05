@@ -154,11 +154,11 @@ const TIERS = [
     tone: 'apricot',
   },
   {
-    title: '6+ mistakes',
-    short: '6+ mistakes',
-    mistakes: '6+',
-    rule: '6 or more care mistakes',
-    detail: 'Finish with six or more accumulated care mistakes.',
+    title: '6 mistakes',
+    short: '6 mistakes',
+    mistakes: '6',
+    rule: '6 care mistakes, the most the device counts',
+    detail: 'Finish with six accumulated care mistakes. The count stops at six.',
     tone: 'lilac',
   },
 ];
