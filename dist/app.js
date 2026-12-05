@@ -1319,8 +1319,8 @@ function showSources(modelOnly = false) {
       '<div class="note">Product photos and character artwork © Bandai. Individual character cards link to their Bandai profile and in-game sprite reference. This is an independent guide.</div>',
   );
 }
-// The device stops counting at six care mistakes and six full Hunger refills.
-const CARE_MAX = { mistakes: 6, hunger: 6 };
+// The device stops counting at six care mistakes, six full Hunger refills and six full Happy refills.
+const CARE_MAX = { mistakes: 6, hunger: 6, happy: 6 };
 function predictedTier(mistakes, hunger, happy) {
   if (mistakes === 0 && hunger >= 5 && happy >= 5) return 0;
   if (mistakes <= 1) return 1;

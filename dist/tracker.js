@@ -10,8 +10,8 @@ const STAGE_NAMES = { baby: 'Baby', kid: 'Kid', young: 'Young', adult: 'Adult' }
 const STAGE_LENGTH = { baby: 'Baby takes about an hour awake', kid: 'Kid usually lasts 24–28 hours', young: 'Young lasts about 24 hours' };
 const COLLECT_KINDS = ['Adult', 'Secret', 'Gene', 'Alternate'];
 const COUNTERS = { mistakes: 'Care mistakes', hunger: 'Full Hunger refills', happy: 'Full Happy refills' };
-// The device stops counting at six care mistakes and six full Hunger refills.
-const COUNTER_MAX = { mistakes: 6, hunger: 6 };
+// The device stops counting at six care mistakes, six full Hunger refills and six full Happy refills.
+const COUNTER_MAX = { mistakes: 6, hunger: 6, happy: 6 };
 let run = null,
   raised = new Set(),
   goalOffer = null;
