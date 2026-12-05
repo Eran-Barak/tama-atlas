@@ -178,7 +178,7 @@ img.art-shadow {
   opacity: 0.8;
 }
 html[data-theme='dark'] img.art-shadow {
-  filter: brightness(0);
+  filter: brightness(0) invert(0.914);
 }
 .art-mystery {
   background: #fff1c7;

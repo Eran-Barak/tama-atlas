@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Run this after you change anything in dist/:   node tools/build-offline.mjs
-// It refreshes dist/sw.js with a new version stamp and the current file lists,
-// so returning visitors get your update instead of an old saved copy.
+// It does two things:
+// 1. Rebuilds dist/dark.css, the dark theme, from the light stylesheets (tools/build-dark.mjs).
+// 2. Refreshes dist/sw.js with a new version stamp and the current file lists,
+//    so returning visitors get your update instead of an old saved copy.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+await import('./build-dark.mjs');
 const walk = dir => readdirSync(dir).flatMap(name => {
   const path = join(dir, name);
   return statSync(path).isDirectory() ? walk(path) : [path];

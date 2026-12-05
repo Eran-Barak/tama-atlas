@@ -46,7 +46,7 @@ function flagsBody() {
     g.score +
     '</b></span><span>Best <b>' +
     arcade.flags +
-    '</b></span></div><div class="flag-stage pose-' +
+    '</b></span></div><div class="flag-stage lit pose-' +
     (over ? g.final : 'N') +
     '"><i class="flag white" aria-hidden="true"></i>' +
     nimg(flagSprite(), 'flag-tama') +
@@ -72,7 +72,7 @@ function showFlags() {
 }
 function flagPose(p) {
   const el = sheetBody.querySelector('.flag-stage');
-  if (el) el.className = 'flag-stage pose-' + p;
+  if (el) el.className = 'flag-stage lit pose-' + p;
 }
 function flagSay(text) {
   const el = sheetBody.querySelector('#flag-status');
@@ -203,7 +203,7 @@ function ufoBody() {
     g.score +
     '</b></span><span>Perfect runs <b>' +
     arcade.ufo +
-    '</b></span></div><div class="ufo-sky">' +
+    '</b></span></div><div class="ufo-sky lit">' +
     ships +
     nimg(flagSprite(), 'ufo-tama') +
     '</div><p class="flag-status" id="ufo-status" role="status">' +

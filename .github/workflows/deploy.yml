@@ -30,6 +30,12 @@ jobs:
           git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
           git log -1 --format='%H %s'
 
+      - name: Refresh the generated files
+        run: |
+          # dark.css and sw.js are built from the other files in dist/. Rebuilding them here
+          # means the published site is right even if someone forgot to run the tool.
+          node tools/build-offline.mjs
+
       - name: Check the Cloudflare settings (no upload)
         run: |
           node --version

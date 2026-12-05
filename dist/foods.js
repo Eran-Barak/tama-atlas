@@ -282,9 +282,7 @@ function targetRoute(f, b) {
     family = familyAt(fid, ix);
   const how = family ? 'Lead with the <b>' + esc(familyTitle(family)) + '</b> during Kid.' : neutralInstruction(fid);
   return (
-    '<div class="food-target-route" style="--tile:' +
-    HABITATS[fid].tone +
-    '"><span class="portrait">' +
+    '<div class="food-target-route" style="' + toneVars('tile', HABITATS[fid].tone) + '"><span class="portrait">' +
     nimg(id) +
     '</span><div><h3>' +
     esc(nm(id)) +

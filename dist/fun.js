@@ -69,9 +69,7 @@ function dailyRow() {
       r.field,
       r.branch,
       r.tier,
-      '<span class="portrait" style="--tile:' +
-        funTone(r) +
-        '">' +
+      '<span class="portrait" style="' + toneVars('tile', funTone(r)) + '">' +
         nimg(id) +
         '</span><span><small>Tama of the day' +
         (raised.has(id) ? ' · raised ✓' : '') +
@@ -152,9 +150,7 @@ function quizBody() {
     '<div class="quiz-stage' +
     (done ? ' revealed' : '') +
     (quiz.hint || done ? ' tinted' : '') +
-    '" style="--tile:' +
-    funTone(r) +
-    '"><span class="quiz-rays" aria-hidden="true"></span><img class="quiz-art" src="' +
+    '" style="' + toneVars('tile', funTone(r)) + '"><span class="quiz-rays" aria-hidden="true"></span><img class="quiz-art" src="' +
     esc(ATLAS.names[t].img) +
     '" alt="' +
     (done ? esc(nm(t)) : 'A mystery Tama, shown as a silhouette') +
@@ -316,9 +312,7 @@ function stickerBody(scope) {
               r.field,
               r.branch,
               r.tier,
-              '<span class="sticker-art" style="--tile:' +
-                funTone(r) +
-                '">' +
+              '<span class="sticker-art" style="' + toneVars('tile', funTone(r)) + '">' +
                 nimg(id) +
                 (got ? '<b class="sticker-check" aria-hidden="true">✓</b>' : '') +
                 '</span><span class="sticker-name">' +

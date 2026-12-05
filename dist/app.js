@@ -76,6 +76,22 @@ const softName = (id) =>
     .join(' ');
 const chartAlias = (id) => (CHARACTER_ALIASES[id] ? '<small class="chart-alias">Chart · ' + esc(CHARACTER_ALIASES[id]) + '</small>' : '');
 const nameWithAlias = (id) => nm(id) + (CHARACTER_ALIASES[id] ? ' / ' + CHARACTER_ALIASES[id] : '');
+// A colour set from script also needs its dark-mode twin (same maths as tools/build-dark.mjs).
+const darkTone = (hex) => {
+  const lim = (v) => Math.min(1, Math.max(0, v)),
+    [x, y, z] = [1, 3, 5].map((i) => 1 - parseInt(hex.slice(i, i + 2), 16) / 255);
+  return (
+    '#' +
+    [-0.574 * x + 1.43 * y + 0.144 * z, 0.426 * x + 0.43 * y + 0.144 * z, 0.426 * x + 1.43 * y - 0.856 * z]
+      .map((v) =>
+        Math.round(lim((lim(lim(v) * 0.93) - 0.5) * 0.96 + 0.5) * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
+};
+const toneVars = (name, hex) => '--' + name + ':' + hex + ';--' + name + '-dark:' + darkTone(hex);
 const nimg = (id, cls = '') => '<img class="' + cls + '" src="' + esc(ATLAS.names[id].img) + '" alt="" loading="lazy" decoding="async">';
 const modelImage = (m) => '<img src="art/models/' + m.image + '.webp" alt="" loading="lazy" decoding="async">';
 const titleField = (fid) => HABITATS[fid].name + (isPlanet(fid) ? '' : ' field');
@@ -240,7 +256,7 @@ function renderHero() {
     esc(modelsById[state.model].name) +
     '</label><span class="nav-symbol search-symbol" aria-hidden="true"></span><input type="search" id="hero-query" placeholder="Name, food or game" autocomplete="off"><button type="submit">Search</button></form>';
   return (
-    '<section class="hero" aria-label="Tamagotchi Paradise field guide"><div class="hero-text"><div class="eyebrow">Tamagotchi Paradise</div><h1>Paradise field guide</h1><p>Find what to feed your Tama and how to raise the character you want.</p>' +
+    '<section class="hero lit" aria-label="Tamagotchi Paradise field guide"><div class="hero-text"><div class="eyebrow">Tamagotchi Paradise</div><h1>Paradise field guide</h1><p>Find what to feed your Tama and how to raise the character you want.</p>' +
     search +
     '</div><div class="hero-art" aria-label="Featured characters for ' +
     modelsById[state.model].name +
@@ -388,7 +404,7 @@ function resizeReference(size) {
 function stageLane(f, b) {
   return (
     '<div class="cycle" aria-label="Growth stages"><span class="cycle-label">Growth stages</span>' +
-    action('egg', '<i class="egg" aria-hidden="true"></i>Egg', 'stage') +
+    action('egg', '<i class="egg lit" aria-hidden="true"></i>Egg', 'stage') +
     '<span class="separator"></span>' +
     imgButton(ATLAS.baby, null, null, null, nimg(ATLAS.baby) + 'Baby', 'stage') +
     '<span class="separator"></span>' +
@@ -850,9 +866,7 @@ function characterResults() {
         r.field,
         r.branch,
         r.tier,
-        '<span class="portrait" style="--tile:' +
-          tone +
-          '">' +
+        '<span class="portrait" style="' + toneVars('tile', tone) + '">' +
           nimg(id) +
           '</span><strong>' +
           softName(id) +
@@ -1140,9 +1154,7 @@ function routeDetail(id, routeIndex) {
   let body =
     '<div class="route-cover"><div class="portrait pet-spot" role="button" tabindex="0" aria-label="Pet ' +
     esc(ch.name) +
-    '" style="--tile:' +
-    (r.field ? HABITATS[r.field].tone : '#e3eed7') +
-    '">' +
+    '" style="' + toneVars('tile', (r.field ? HABITATS[r.field].tone : '#e3eed7')) + '">' +
     nimg(id) +
     '</div><div><div class="overline">' +
     esc(metaLabel) +
@@ -1921,4 +1933,22 @@ applyHash();
     }
   });
   paint();
+})();
+// Printing always uses the light look.
+(() => {
+  const root = document.documentElement;
+  let saved = null;
+  const before = () => {
+    if (saved === null && root.dataset.theme === 'dark') {
+      saved = 'dark';
+      root.dataset.theme = 'light';
+    }
+  };
+  const after = () => {
+    if (saved !== null) root.dataset.theme = saved;
+    saved = null;
+  };
+  addEventListener('beforeprint', before);
+  addEventListener('afterprint', after);
+  matchMedia('print').addEventListener('change', (e) => (e.matches ? before() : after()));
 })();

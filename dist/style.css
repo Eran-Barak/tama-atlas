@@ -3964,24 +3964,51 @@ dialog:has(.chart-reference) {
   gap: 18px;
   flex-wrap: wrap;
 }
-html[data-theme="dark"] {
-  color-scheme: dark;
-  background: #0d1514;
-  filter: invert(1) hue-rotate(180deg) brightness(0.93) contrast(0.96);
-}
-html[data-theme="dark"] img,
-html[data-theme="dark"] video,
-html[data-theme="dark"] canvas {
-  filter: invert(1) hue-rotate(180deg);
+/* Dark mode. The dark colours live in dark.css, which tools/build-dark.mjs makes from the
+   light colours in these stylesheets. A rule that starts with html[data-theme="dark"] is a
+   hand-written exception; its colours are used as written. */
+@media screen {
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    background: var(--paper);
+  }
+  /* Pictures keep their own colours, a little dimmed */
+  html[data-theme="dark"] img,
+  html[data-theme="dark"] video {
+    filter: brightness(0.93) contrast(0.96);
+  }
+  /* Photos on white cannot blend into a dark tile */
+  html[data-theme="dark"] .model-card img,
+  html[data-theme="dark"] .mode-grid img,
+  html[data-theme="dark"] .edition img,
+  html[data-theme="dark"] .item-art {
+    mix-blend-mode: normal;
+  }
+  /* The home banner has class "lit", so it looks the same in both themes; this only dims it a little */
+  html[data-theme="dark"] .hero {
+    filter: brightness(0.93) contrast(0.96);
+  }
+  html[data-theme="dark"] .hero-art img {
+    filter: drop-shadow(0 6px 0 #102f314a);
+  }
+  html[data-theme="dark"] .hero-art .featured img {
+    filter: none;
+  }
+  html[data-theme="dark"] dialog::backdrop {
+    background: #000a;
+  }
+  /* Colours that scripts put on an element come with a dark twin (toneVars() in app.js) */
+  html[data-theme="dark"] [style*="--tile-dark"] {
+    --tile: var(--tile-dark) !important;
+  }
+  html[data-theme="dark"] [style*="--planet-tone-dark"] {
+    --planet-tone: var(--planet-tone-dark) !important;
+  }
+  html[data-theme="dark"] [style*="--shell-tint-dark"] {
+    --shell-tint: var(--shell-tint-dark) !important;
+  }
 }
 @media print {
-  html[data-theme="dark"] {
-    filter: none;
-    background: #fff;
-  }
-  html[data-theme="dark"] img {
-    filter: none;
-  }
   .masthead,
   .skip-link,
   .footer,
@@ -4025,36 +4052,6 @@ html[data-theme="dark"] canvas {
   }
   dialog::backdrop {
     display: none;
-  }
-}
-html[data-theme="dark"] .hero-art img,
-html[data-theme="dark"] .featured img {
-  filter: invert(1) hue-rotate(180deg) drop-shadow(0 6px 0 #102f314a);
-}
-html[data-theme="dark"] dialog {
-  filter: invert(1) hue-rotate(180deg) brightness(0.93) contrast(0.96);
-}
-html[data-theme="dark"] dialog::backdrop {
-  background: #000a;
-}
-@media print {
-  html[data-theme="dark"] dialog {
-    filter: none;
-  }
-  html[data-theme="dark"] .hero-art img {
-    filter: none;
-  }
-}
-html[data-theme="dark"] .hero {
-  filter: invert(1) hue-rotate(180deg);
-}
-html[data-theme="dark"] .hero .hero-art img,
-html[data-theme="dark"] .hero .featured img {
-  filter: drop-shadow(0 6px 0 #102f314a);
-}
-@media print {
-  html[data-theme="dark"] .hero {
-    filter: none;
   }
 }
 /* My Lab Tama Search */

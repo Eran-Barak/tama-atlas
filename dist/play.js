@@ -601,9 +601,7 @@ function neonPanel() {
         .join('');
       const chartNames = { cosmic: 'Cosmic', newtama: 'New Tama', tama: 'Tama★' };
       return (
-        '<article class="planet-card" style="--planet-tone:' +
-        HABITATS[id].tone +
-        '"><div class="planet-cover">' +
+        '<article class="planet-card" style="' + toneVars('planet-tone', HABITATS[id].tone) + '"><div class="planet-cover">' +
         fieldCellImage(id) +
         nimg(field.kid) +
         '</div><small class="overline">' +
