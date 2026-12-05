@@ -1,15 +1,15 @@
 # Handoff: Tama Atlas (tamaatlas.com)
 
-State as of December 5, 2026, 3 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
+State as of December 5, 2026, 5 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
 
 Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Cloudflare dashboard-assistant audit the owner relayed on Dec 5 UTC; not independently confirmed. **[Unknown]** nobody could read it.
 
 ## 1. What this is
 
-Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth charts, food, minigame answers, a raising tracker, and a Fun zone of small games. It is a static site (plain HTML, CSS and JavaScript, no framework, no build step beyond one script) with a tiny Cloudflare Worker for device sync.
+Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth charts, food, minigame answers, a raising tracker, and a Fun zone of small games, including four action games (the Zoom Arcade). It is a static site (plain HTML, CSS and JavaScript, no framework, no build step beyond one script) with a tiny Cloudflare Worker for device sync.
 
 - Live: <https://tamaatlas.com> and <https://www.tamaatlas.com>. [Verified Dec 5]
-- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `79e8796`.
+- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `0f92fd7`.
 - Every push to `main` publishes the site automatically in about a minute.
 
 ## 2. Start here
@@ -41,17 +41,19 @@ The cloud session's shell has no general internet access (git and `gh` work; pac
 
 ## 5. Testing
 
-Three tools are in the repository. They need Python Playwright with Chromium, which Claude's cloud sessions have.
+Four tools are in the repository. The `check-` ones need Python Playwright with Chromium, which Claude's cloud sessions have.
 
 - `node tools/dev-server.mjs [port]`: the site on localhost, with the Worker's `/api/*` running and sync kept in memory.
 - `python3 tools/check-site.py [port]`: opens every page, sheet and game in light and dark at 320, 390 and 1280 px wide. Reports script errors, sideways overflow, unnamed buttons, unlabelled fields, repeated ids and broken pictures. About eight minutes. Must end with `problems: 0`.
 - `python3 tools/check-ufo.py [touch|mouse|keys] [light|dark]`: plays 24 rounds of UFO shuffle and fails if one UFO is drawn differently before the pick.
+- `python3 tools/check-zoom.py [light|dark]`: opens the Zoom Arcade by taps and by links on a phone-sized touch screen, then a robot plays each of the four games, once doing nothing and once with care. Fails if a round never ends, if doing nothing earns a star, if a score is not saved, if the screen does not fit the sheet, or if the planet names and food lines stop matching the guide's data. About a minute. Must end with `problems: 0`. Run it after any change to `zoom.js`.
 
 Other checks that were done by hand-written scripts and are worth repeating when you touch those areas:
 
 - **Layout at many widths** (320 to 1920) for the top bar: one row of tabs, nothing clipped or overlapping.
 - **Dark mode**: screenshots of old and new versions side by side. For a change to the dark-theme tool, compare every page with pictures hidden; differences should be text edges only.
 - **Game logic**: all 144 outcomes of Which Tama are you? map to a real route; the daily puzzle never equals the Tama of the day; Flags and UFO practice replay the pattern sheets exactly.
+- **Zoom Arcade by keyboard**: the whole arcade with no pointer (Enter on the card, arrows on the dial, Space to fly, arrows to scoop, catch and swing); Space during a round must not press the Close button; Escape closes; after closing, no key listener is left behind. Also with reduced motion, with storage blocked, with sound on, and after turning the phone sideways.
 - **Device sync** round trip through the local Worker, including the newest storage keys.
 
 Only Chromium is available in the cloud session. **Nothing has been tested in Safari on a real iPhone or iPad** by an agent; the owner was asked to look and has not reported back on the latest changes (section 10).
@@ -63,14 +65,14 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 - `dist/index.html`: the shell. Holds the icon sprite, the top bar, the footer and the script order. `dist/404.html` is a separate plain page.
 - Data: `meta.js` (models, fields, care tiers), `data.js` (`ATLAS`: fields, branches, names, special routes, notes), `food-data.js`, `play-data.js` (minigames, Flags and UFO patterns, travel, day windows).
 - Pages: `app.js` (routing, home and growth, characters, compare, sheets, shared helpers), `foods.js`, `food-sources.js`, `play.js`, `tracker.js` (My Tama, quick answers, backup and device sync), `search.js`, `lab.js` (My Lab Tama Search).
-- Fun and extras: `fun.js` (silhouette quiz, sticker book, badges, Tama of the day), `arcade.js` (Fun zone hub, daily puzzle, memory, trivia, egg, banner and promo), `practice.js` (Flags and UFO practice), `journey.js` (evolution celebration, diary, planet level, missions, Tama clock, petting), `extras.js` (Which Tama are you?, My Tama card picture, parade).
-- Styles: `style.css`, `play.css`, `tracker.css`, `fun.css`, `arcade.css`, `journey.css`, `extras.css`, `ui.css` (icons, top bar, Fun banner, short-text helpers). `dark.css` is **generated**.
+- Fun and extras: `fun.js` (silhouette quiz, sticker book, badges, Tama of the day), `arcade.js` (Fun zone hub, daily puzzle, memory, trivia, egg, banner and promo), `practice.js` (Flags and UFO practice), `journey.js` (evolution celebration, diary, planet level, missions, Tama clock, petting), `extras.js` (Which Tama are you?, My Tama card picture, parade), `zoom.js` (Zoom Arcade: the four action games and their tile pictures; section 7).
+- Styles: `style.css`, `play.css`, `tracker.css`, `fun.css`, `arcade.css`, `journey.css`, `extras.css`, `ui.css` (icons, top bar, Fun banner, short-text helpers), `zoom.css`. `dark.css` is **generated**.
 - `dist/sw.js`: offline copy; its lists are generated. `dist/art/`: sprites, charts, photos.
 - `worker/index.js`, `wrangler.toml`, `.github/workflows/deploy.yml`, `tools/`.
 
 **How it runs**
 
-- Classic scripts loaded with `defer`; they share globals. Order in `index.html` matters: data files, then page scripts, `fun.js`, `arcade.js`, `practice.js`, `journey.js`, `extras.js`, and `app.js` last.
+- Classic scripts loaded with `defer`; they share globals. Order in `index.html` matters: data files, then page scripts, `fun.js`, `arcade.js`, `practice.js`, `journey.js`, `extras.js`, `zoom.js`, and `app.js` last.
 - Hash routing: `#growth` (home), `#foods`, `#find-food`, `#play/<model>/<tab>`, `#tama`, `#fun`, `#fun/<game>`, `#compare`, `#characters`, `#search`. `renderPage()` in `app.js` draws the page.
 - One `<dialog id="sheet">` shows every sheet and game: `showSheet(title, html)`, `closeSheet()`, with Back support.
 - Clicks are delegated by `data-action`. Prefixes route to handlers: `arc-` to `arcadeClick` (then `practiceClick`, `extrasClick`), `jr-` to `journeyClick`, `my-` and `fun-` in `tracker.js` and `fun.js`.
@@ -78,11 +80,11 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 
 **Saved data (browser storage)**. Never rename these keys; renaming wipes visitors' data. `BACKUP_KEYS` in `tracker.js` lists what backups and device sync carry.
 
-`paradise-my-tama-v1`, `paradise-raised-v1`, `paradise-timer-alert`, `paradise-field-guide-favorites-v1`, `paradise-preferred-model`, `paradise-travel-v1`, `paradise-theme`, `paradise-start-dismissed`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound, puzzle state, last Fun zone visit), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions).
+`paradise-my-tama-v1`, `paradise-raised-v1`, `paradise-timer-alert`, `paradise-field-guide-favorites-v1`, `paradise-preferred-model`, `paradise-travel-v1`, `paradise-theme`, `paradise-start-dismissed`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound, puzzle state, last Fun zone visit, and under `zoom` the Zoom Arcade's best scores and biofuel), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions).
 
 ## 7. Design rules that came from the owner
 
-**Fun zone must be easy to find.** Entry points: the highlighted Fun tab, `funStrip()` (banner under the home hero, with today's puzzle), `funPromo()` (foot of every other page), and the footer link. A dot on the tab (`.nav-dot`) shows until the Fun zone is opened that day (`arcade.seen`).
+**Fun zone must be easy to find.** Entry points: the highlighted Fun tab, `funStrip()` (banner under the home hero, with today's puzzle and five buttons, the first of which is the Zoom Arcade), `funPromo()` (foot of every other page), and the footer link. A dot on the tab (`.nav-dot`) shows until the Fun zone is opened that day (`arcade.seen`).
 
 **Less text, more icons.** A friend of the owner said there was too much to read.
 
@@ -106,6 +108,19 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 
 **No giveaways in games.** Nothing may single out one answer before the player chooses: no hover or focus colours on secret choices, and never put keyboard focus on an answer when a question starts (focus the group instead). Hover styles on answer buttons are limited to real pointers. `tools/check-ufo.py` guards the UFO game.
 
+**Zoom Arcade** (`dist/zoom.js`, `dist/zoom.css`). The owner asked for more visuals and action games with little reading, all tied to Tamagotchi.
+
+- The device's zoom dial has four levels; each is one game. Ids: `zoom` (the dial menu), `blast` (Space), `scoop` (Field), `feed` (Tama), `guard` (Cell). Rows in `GAMES` in `arcade.js` give titles, search words and links; `zoom` is left out of the tile grid and the game count because it is the menu.
+- Everything is one pixel screen (150 × 220, drawn on a canvas and scaled up). The art is original and drawn in code: letter-grid sprites and shapes. **No Bandai artwork and no named characters inside the arcade**; keep it that way. The creatures are plain cat-like, rabbit-like and lizard-like shapes.
+- All of `zoom.js` sits inside `zoomArcade`, so its short names (`R`, `S`, `P`, `text`, `tone`) cannot clash with the site's. Outside it there is only `zoomArcade.open(id)`, `.stat(id)`, `.art(id)`, `.stars()` and `.debug` (for the test robot), plus the `<zoom-pic>` element that paints tile pictures.
+- Each game is one object (`Space`, `Field`, `Feed`, `Guard`) with `init`, `update(dt)`, `draw`, pointer handlers, three star scores and a `fact` for the score card. Balance numbers are in each game's `update`.
+- The games open in the site's sheet. `dialog:has(.za)` makes that sheet narrower and taller; `fit()` sizes the screen to it. The screen has class `lit`. Invisible named buttons (`.za-hit`) sit over the drawn controls for keyboards and screen readers.
+- A fact on a score card must come from the guide. A game's own rules (six dark poops end a round, hearts, star scores) are not device facts and must not be worded as facts.
+- The games are linked as on the device: poop scooped in Poop Scoop is biofuel for the next Blast-off (`arcade.zoom.fuel`); dark poop gives none.
+- The art is built on first use (`wake()`), so pages without the arcade pay almost nothing at load. Keep new start-up work inside `wake()`.
+- The file is laid out with `prettier --single-quote --print-width 180`. Sprite grids are marked `// prettier-ignore`.
+- Removing one game is not a one-line change: the dial has four fixed positions (`PLAYS`, `LV_NAMES`, `SCENES`, `markerPos`, the `l0` to `l3` buttons) besides its rows in `GAMES` and the tile cases in `arcade.js`.
+
 **Accuracy.** Every fact should trace to a source already credited in the guide (Bandai pages, the Neo_Mametchi and Cyanic chart sheets in `dist/art/`, and named community sites). Where sources disagree, the guide says so in a note. Mark community-reported numbers as such.
 
 ## 8. Lessons from this round (avoid repeating)
@@ -115,6 +130,10 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 - Old patched-over CSS is worth replacing, not patching again. The top bar was rebuilt in `ui.css` and the old rules deleted.
 - A hover or focus highlight that seems harmless can read as a hint in a guessing game (the UFO report).
 - After a deploy, the fetch cache can show the previous version for 15 minutes.
+- A `<dialog>` has a built-in `max-width` of about 100% minus 38 px. A sheet that should be wider on phones needs `max-width` set as well as `width`.
+- The sheet's `close` event arrives late. A link such as `#fun/blast` closes the sheet and opens a game at once, and the old `close` event then fires on the new game. A close handler must check `sheet.open` first (see the end of `zoom.js`).
+- A test robot with perfect aim never loses, which looks like a round that never ends. Give robots human speed.
+- A tap that was meant for the game can land on a button that has just appeared (the score card), and a tap beside the sheet closes it. The arcade ignores both for a moment or during a round.
 
 ## 9. Cloudflare setup
 
@@ -139,8 +158,8 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 
 ## 10. Open items, in order
 
-1. **Wait for the owner's phone check.** They were asked to look at the latest version in Safari: the dark mode rebuild, the sticky tab bar, the UFO fix, and "Share picture" on the My Tama card. No report yet. Fix whatever they find first.
-2. **Two design choices they may want reversed** (they were told): the Fun banner sits above the My Tama card on the home page, and the Fun tab is the last tab.
+1. **Wait for the owner's phone check.** They were asked to look at the latest version in Safari: the dark mode rebuild, the sticky tab bar, the UFO fix, "Share picture" on the My Tama card, and now the Zoom Arcade (touch play, the dial, sound). No report yet. Fix whatever they find first.
+2. **Design choices they may want reversed** (they were told): the Fun banner sits above the My Tama card on the home page; the Fun tab is the last tab; "Arcade" took the Mystery egg's place among the five buttons in the home banner (the egg is still on the Fun page); and all four Zoom Arcade games went live. They had been shown a prototype and asked which games they wanted, sent this handoff instead of answering, and were told on publishing that any game can be taken out.
 3. **More text trimming, if they ask.** Left alone on purpose: the 33 Quick answers, the Sources and credits sheet, the Care thresholds sheet, model detail sheets. `404.html` is plain and light-only.
 4. **Access app** on the workers.dev hostname: remove it only if the backup link should be public. Needs the owner's yes.
 5. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
@@ -174,5 +193,6 @@ Still unpublished anywhere that could be found:
 - `0be6851`: Which Tama are you?, My Tama card picture, hidden parade (tap the logo five times).
 - `04ad4a9`: UFO shuffle giveaway fixed; no game starts with an answer focused.
 - `79e8796`: Fun tab, home banner and page promos; 43 icons; icon navigation that sticks on phones; text cut by about a third.
+- `0f92fd7`: Zoom Arcade: four action games on one pixel screen (Biofuel Blast-off, Poop Scoop, Feed and Grow, Germ Guard), opened by a zoom dial; tile pictures; the Arcade star trophy; `tools/check-zoom.py`.
 
 Earlier work (Dec 4): device sync, the www domain, My Lab Tama Search, the move to automatic publishing. See `CHANGES.md`.
