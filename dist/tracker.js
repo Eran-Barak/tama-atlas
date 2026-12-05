@@ -533,6 +533,8 @@ function myTamaPage() {
     'Tap along while you play. The guide counts your care and shows which adult you’re heading for.',
   );
   const foot =
+    planetPanel() +
+    diaryPanel() +
     dataPanel() +
     '<div class="tama-foot">' +
     action('my-answers', 'Quick answers', 'text-link') +
@@ -561,7 +563,9 @@ function myTamaPage() {
     ).join('') +
     '</ol>';
   const head2 =
-    '<section class="tama-card"><div class="tama-now"><span class="portrait" style="--tile:' +
+    '<section class="tama-card"><div class="tama-now"><span class="portrait pet-spot" role="button" tabindex="0" aria-label="Pet ' +
+    esc(nm(runPortrait())) +
+    '" style="--tile:' +
     HABITATS[fid].tone +
     '">' +
     nimg(runPortrait()) +
@@ -578,6 +582,7 @@ function myTamaPage() {
     since(run.stageStart) +
     (STAGE_LENGTH[run.stage] ? ' · ' + STAGE_LENGTH[run.stage] : '') +
     '</p></div></div>' +
+    stageProgress() +
     stepper +
     '</section>';
   const tools =
@@ -607,6 +612,7 @@ function homeTamaCard() {
       '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="tama-egg" aria-hidden="true"></span><span><small>My Tama</small><strong>Track the Tama you’re raising</strong></span><b>Start</b></a>' +
       progress +
       todayRow() +
+      clockRow() +
       dailyRow() +
       '</div>'
     );
@@ -628,6 +634,7 @@ function homeTamaCard() {
     '</strong></span><b>Open</b></a>' +
     progress +
     todayRow() +
+    clockRow() +
     dailyRow() +
     '</div>'
   );
@@ -791,18 +798,26 @@ function trackerClick(a) {
         showResultPicker();
       }
       return;
-    case 'my-result':
+    case 'my-result': {
       if (!Object.hasOwn(ATLAS.names, d.id)) return;
       closeSheet();
+      const youngId = run.branch != null ? runBranch().id : null,
+        badgesBefore = earnedBadges();
       setStage('adult');
       run.result = d.id;
       raised.add(d.id);
       saveRaised();
+      logGeneration();
       refreshTama('[data-action="my-new"]');
       window.scrollTo(0, 0);
-      celebrate();
+      evolutionReveal(
+        d.id,
+        youngId,
+        earnedBadges().filter((b) => !badgesBefore.includes(b)),
+      );
       broadcast('You raised ' + nm(d.id));
       return;
+    }
     case 'my-new':
       Object.assign(draft, { model: run.model, field: run.field, target: '', stage: 'baby' });
       run = null;
@@ -966,6 +981,29 @@ function celebrate() {
 /* ---------- Quick answers ---------- */
 const FAQ_URL = 'https://tamagotchi-official.com/us/series/paradise/faq/';
 const ANSWERS = [
+  [
+    'Fun zone and progress',
+    [
+      [
+        'games',
+        'Where are the games and puzzles?',
+        'In the <a href="#fun" data-dismiss-sheet>Fun zone</a>: a daily Mystery Tama puzzle, Who’s that Tama?, memory match, trivia, Flags and UFO practice, a mystery egg and your sticker book.',
+        ['games', 'puzzle', 'quiz', 'fun', 'memory', 'trivia', 'arcade', 'practice'],
+      ],
+      [
+        'planet-level',
+        'How do I level up my planet?',
+        'By raising Tamas. Level 4 comes from starting a new generation and opens your second field. Level 6 comes with your second adult and opens the third. <button type="button" class="text-link" data-action="jr-levels">See every level</button>.',
+        ['planet level', 'level up', 'unlock', 'second field', 'third field', 'lv'],
+      ],
+      [
+        'missions',
+        'What are missions?',
+        'Goals such as feeding 500 foods or visiting seven planets. The first three shells have 22, and each pays a trophy and 1,000 Gotchi Points. <button type="button" class="text-link" data-action="jr-missions">Open the checklist</button>.',
+        ['missions', 'trophy', 'trophies', 'achievements', 'goals'],
+      ],
+    ],
+  ],
   [
     'Setup and settings',
     [
@@ -1288,7 +1326,7 @@ function todayNote(now = new Date()) {
     text = 'Next shop sale ' + (days === 1 ? 'tomorrow' : 'in ' + days + ' days') + ': ' + SALES[saleKind(next.getDate())] + '.';
   }
   if (now.getDate() % 7 === 0) text += ' Shooting stars may appear tonight.';
-  return text;
+  return text + specialDayNote(now);
 }
 function todayRow() {
   return (
@@ -1386,6 +1424,9 @@ const BACKUP_KEYS = [
   'paradise-theme',
   'paradise-start-dismissed',
   'paradise-quiz-best-v1',
+  'paradise-arcade-v1',
+  'paradise-history-v1',
+  'paradise-planet-v1',
 ];
 let pendingRestore = null;
 function dataPanel() {

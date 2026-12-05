@@ -1,6 +1,6 @@
 # Handoff: Tama Atlas (tamaatlas.com)
 
-State as of December 4, 2026, 11 PM US Eastern (December 5 UTC). Read this before acting.
+State as of December 5, 2026 (US Eastern). Read this before acting.
 
 Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Cloudflare dashboard-assistant audit the owner relayed on Dec 5 UTC; not independently confirmed. **[Unknown]** nobody could read it.
 
@@ -53,6 +53,15 @@ No zip uploads are needed any more.
 ## 6. Fun features (Dec 5)
 
 `dist/fun.js` and `dist/fun.css`: Tama of the day (home card), Who’s that Tama? quiz (`fun-quiz`), sticker book with badges (`fun-stickers`), and `growthStrip()`, used on character pages. The quiz best streak is saved as `paradise-quiz-best-v1` and is included in backups and device sync.
+
+### Fun zone and My Tama extras (Dec 5, later)
+
+- `dist/arcade.js` (hub at `#fun`, daily puzzle, memory match, trivia, mystery egg, sounds), `dist/practice.js` (Flags and UFO practice), `dist/arcade.css`. Games open with `openGame(id)` or by link: `#fun/mystery`, `#fun/match`, `#fun/trivia`, `#fun/flags`, `#fun/ufo`, `#fun/egg`, `#fun/quiz`, `#fun/stickers`. Buttons use `data-action="arc-…"`, handled by `arcadeClick`.
+- `dist/journey.js`, `dist/journey.css`: evolution celebration, generations diary, planet level and missions, stage timer, Tama clock, home-banner sky, petting. Buttons use `data-action="jr-…"`, handled by `journeyClick`.
+- The daily puzzle is picked from the date, so it is the same for everyone and needs no server. Puzzle #1 is December 5, 2026.
+- Everything in the games is generated from the guide's own data (`ATLAS`, `FLAG_SETS`, `UFO_PATTERNS` and so on), so a data correction flows into the games automatically.
+- New storage keys: `paradise-arcade-v1`, `paradise-history-v1`, `paradise-planet-v1`. All three are in `BACKUP_KEYS`, so backups and device sync carry them.
+- Script order in `index.html` matters: `fun.js`, `arcade.js`, `practice.js`, `journey.js`, then `app.js`.
 
 ## 7. Do not break
 

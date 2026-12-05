@@ -93,6 +93,17 @@ function searchSections(query, scope) {
           href: '#play/' + m.id + '/games/' + id,
         });
       }
+  for (const [id, title, text, keys] of GAMES) {
+    const rank = matchRank(query, [title, 'fun zone', 'game', ...keys]);
+    if (rank < 3)
+      sections.Games.push({
+        rank,
+        title,
+        detail: 'Fun zone · ' + text,
+        image: '<span class="answer-mark" aria-hidden="true">★</span>',
+        href: '#fun/' + id,
+      });
+  }
   sections.Answers = answerMatches(query);
   for (const list of Object.values(sections)) list.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title, 'en'));
   return sections;
