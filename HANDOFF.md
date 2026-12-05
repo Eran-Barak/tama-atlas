@@ -58,10 +58,11 @@ No zip uploads are needed any more.
 
 - `dist/arcade.js` (hub at `#fun`, daily puzzle, memory match, trivia, mystery egg, sounds), `dist/practice.js` (Flags and UFO practice), `dist/arcade.css`. Games open with `openGame(id)` or by link: `#fun/mystery`, `#fun/match`, `#fun/trivia`, `#fun/flags`, `#fun/ufo`, `#fun/egg`, `#fun/quiz`, `#fun/stickers`. Buttons use `data-action="arc-…"`, handled by `arcadeClick`.
 - `dist/journey.js`, `dist/journey.css`: evolution celebration, generations diary, planet level and missions, stage timer, Tama clock, home-banner sky, petting. Buttons use `data-action="jr-…"`, handled by `journeyClick`.
+- `dist/extras.js`, `dist/extras.css`: Which Tama are you? (`#fun/you`), the My Tama card picture (`#fun/mycard`, drawn on a canvas, never uploaded) and the logo-tap parade. Handled by `extrasClick`.
 - The daily puzzle is picked from the date, so it is the same for everyone and needs no server. Puzzle #1 is December 5, 2026.
 - Everything in the games is generated from the guide's own data (`ATLAS`, `FLAG_SETS`, `UFO_PATTERNS` and so on), so a data correction flows into the games automatically.
 - New storage keys: `paradise-arcade-v1`, `paradise-history-v1`, `paradise-planet-v1`. All three are in `BACKUP_KEYS`, so backups and device sync carry them.
-- Script order in `index.html` matters: `fun.js`, `arcade.js`, `practice.js`, `journey.js`, then `app.js`.
+- Script order in `index.html` matters: `fun.js`, `arcade.js`, `practice.js`, `journey.js`, `extras.js`, then `app.js`.
 
 ### Dark mode (rebuilt Dec 5)
 
