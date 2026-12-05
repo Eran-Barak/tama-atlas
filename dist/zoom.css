@@ -1,0 +1,147 @@
+/* Zoom Arcade: four action games on one pixel screen (zoom.js). */
+
+/* ---------- The game inside the sheet ---------- */
+/* A narrower, taller sheet with less padding, so the upright screen gets as much room as it can. */
+dialog:has(.za) {
+  width: min(540px, calc(100% - 16px));
+  max-width: calc(100% - 16px);
+  max-height: 96dvh;
+}
+dialog:has(.za) .sheet-top {
+  padding: 8px 12px 8px 16px;
+}
+dialog:has(.za) .sheet-top h2 {
+  font-size: 1.25rem;
+}
+.sheet-inner:has(.za) {
+  padding: 8px 10px 12px;
+}
+.za {
+  justify-items: center;
+}
+/* The screen and its frame. zoom.js sets the size. It keeps its own colours in dark mode (class lit). */
+.za-stage {
+  --u: 2px;
+  position: relative;
+  width: 300px;
+  height: 440px;
+  margin: 6px;
+  border-radius: 12px;
+  background: #173f3d;
+  box-shadow:
+    0 0 0 5px #173f3d,
+    0 0 0 6px #0c2625;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.za-stage:focus {
+  outline: none;
+}
+.za-stage:focus-visible {
+  outline: 3px solid #256dad;
+  outline-offset: 7px;
+}
+.za-screen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+/* Invisible, named controls over the things drawn on the screen.
+   --x, --y, --w and --h are in screen pixels; --u is the size of one screen pixel. */
+.za-hit {
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: calc(var(--y) * var(--u));
+  box-sizing: border-box;
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(4 * var(--u));
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.za-hit.round {
+  border-radius: 50%;
+}
+.za-hit[hidden] {
+  display: none;
+}
+.za-hit:focus {
+  outline: none;
+}
+.za-hit:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 6px #10202a;
+}
+/* The line under the screen keeps room for two lines, so the screen does not jump when the text changes. */
+.za .arc-foot {
+  width: 100%;
+}
+.za .arc-status {
+  display: flex;
+  align-items: center;
+  min-height: 2.6em;
+  line-height: 1.3;
+}
+
+/* ---------- Tile pictures: the zoom-pic element paints its own canvas ---------- */
+/* On a narrow phone this title takes two lines. Keep "Blast-off" together on the second. */
+.arc-tile[data-game='blast'] strong {
+  text-wrap: balance;
+}
+zoom-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+zoom-pic canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+/* ---------- The Zoom Arcade card under today's puzzle on the Fun page ---------- */
+.zoom-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  margin-top: 8px;
+  padding: 9px 12px 9px 9px;
+  border: 1px solid #ecd9a8;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #ecd9a8;
+}
+.zoom-card:hover {
+  border-color: #d9b860;
+}
+.zoom-card .arc-art {
+  width: 54px;
+  height: 54px;
+  border-radius: 13px;
+}
+@media (max-width: 374px) {
+  .zoom-card .arc-art {
+    width: 46px;
+    height: 46px;
+  }
+}
