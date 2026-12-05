@@ -986,8 +986,8 @@ const ANSWERS = [
       [
         'games',
         'Where are the games and puzzles?',
-        'In the <a href="#fun" data-dismiss-sheet>Fun zone</a>: a daily Mystery Tama puzzle, Who’s that Tama?, memory match, trivia, Flags and UFO practice, a mystery egg, Which Tama are you?, a My Tama card picture to share, and your sticker book.',
-        ['games', 'puzzle', 'quiz', 'fun', 'memory', 'trivia', 'arcade', 'practice'],
+        'In the <a href="#fun" data-dismiss-sheet>Fun zone</a>: a daily Mystery Tama puzzle, four action games in the Zoom Arcade, Who’s that Tama?, memory match, trivia, Flags and UFO practice, a mystery egg, Which Tama are you?, a My Tama card picture to share, and your sticker book.',
+        ['games', 'puzzle', 'quiz', 'fun', 'memory', 'trivia', 'arcade', 'action', 'practice'],
       ],
       [
         'planet-level',

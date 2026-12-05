@@ -1,6 +1,7 @@
 'use strict';
 // Fun zone: hub page, Mystery Tama daily puzzle, memory match, growth trivia, mystery egg,
 // trophies, facts and optional sound effects. Flags and UFO practice live in practice.js.
+// The four action games (Zoom Arcade) live in zoom.js.
 // All scores sit in one browser-storage key so backups and device sync carry them.
 
 const ARCADE_KEY = 'paradise-arcade-v1';
@@ -15,6 +16,8 @@ const arcade = {
   ufo: 0, // perfect UFO shuffles
   eggs: 0,
   pets: 0,
+  // Zoom Arcade: best score per game, the rocket's biofuel (0 to 100) and whether the opening has played
+  zoom: { blast: 0, scoop: 0, feed: 0, guard: 0, fuel: 0, intro: false },
   seen: '', // the day the Fun zone was last opened, for the dot on its tab
 };
 (() => {
@@ -45,6 +48,11 @@ const arcade = {
     arcade.ufo = n(s.ufo);
     arcade.eggs = n(s.eggs);
     arcade.pets = n(s.pets);
+    if (s.zoom && typeof s.zoom === 'object') {
+      for (const k of ['blast', 'scoop', 'feed', 'guard']) arcade.zoom[k] = n(s.zoom[k]);
+      arcade.zoom.fuel = n(s.zoom.fuel, 100);
+      arcade.zoom.intro = s.zoom.intro === true;
+    }
   } catch {}
 })();
 function saveArcade() {
@@ -169,6 +177,11 @@ const gameFoot = (extra = '') => '<div class="arc-foot"><p class="arc-status" ro
 /* ---------- Hub page ---------- */
 const GAMES = [
   ['mystery', 'Mystery Tama', 'Daily puzzle. Six guesses, with clues after each one.', ['puzzle', 'daily', 'guess']],
+  ['zoom', 'Zoom Arcade', 'Turn the dial to pick from four action games.', ['arcade', 'action', 'dial']],
+  ['blast', 'Biofuel Blast-off', 'Fly the rocket from planet to planet on poop power.', ['arcade', 'action', 'rocket', 'space', 'travel']],
+  ['scoop', 'Poop Scoop', 'Scoop every poop before it goes dark.', ['arcade', 'action', 'clean', 'field']],
+  ['feed', 'Feed and Grow', 'Catch the right food and watch your Tama grow.', ['arcade', 'action', 'food', 'catch']],
+  ['guard', 'Germ Guard', 'Swing the guard cell to stop the germs.', ['arcade', 'action', 'germs', 'cell', 'sick']],
   ['quiz', 'Who’s that Tama?', 'Name the silhouette and build a streak.', ['silhouette', 'quiz', 'whos that']],
   ['match', 'Memory match', 'Flip the cards and find the pairs.', ['memory', 'pairs', 'cards']],
   ['trivia', 'Growth trivia', 'Ten questions on foods, care and routes.', ['quiz', 'questions']],
@@ -179,6 +192,8 @@ const GAMES = [
   ['mycard', 'My Tama card', 'Your collection and scores as a picture to save or share.', ['share', 'picture', 'image']],
   ['stickers', 'Sticker book', 'Your collection, field by field, with badges.', ['collection', 'badges', 'album']],
 ];
+// The Zoom Arcade entry is the dial that leads to its four games, so it is not counted as a game.
+const gameCount = () => GAMES.length - 1;
 function openGame(id) {
   markFunSeen();
   stopTimers();
@@ -186,6 +201,13 @@ function openGame(id) {
     case 'mystery':
       practice = null;
       showPuzzle();
+      return;
+    case 'zoom':
+    case 'blast':
+    case 'scoop':
+    case 'feed':
+    case 'guard':
+      zoomArcade.open(id);
       return;
     case 'quiz':
       showQuiz();
@@ -223,6 +245,12 @@ function tileStat(id) {
       if (p && p.done) return p.won ? 'Solved today in ' + p.guesses.length : 'Missed today';
       return arcade.stats.streak > 1 ? arcade.stats.streak + '-day streak' : 'New every day';
     }
+    case 'zoom':
+    case 'blast':
+    case 'scoop':
+    case 'feed':
+    case 'guard':
+      return zoomArcade.stat(id);
     case 'quiz':
       return quiz.best ? 'Best streak ' + quiz.best : 'No streak yet';
     case 'match': {
@@ -254,6 +282,12 @@ function tileArt(id) {
   switch (id) {
     case 'mystery':
       return '<i class="art-q">?</i><i class="art-chip c1"></i><i class="art-chip c2"></i><i class="art-chip c3"></i>';
+    case 'zoom':
+    case 'blast':
+    case 'scoop':
+    case 'feed':
+    case 'guard':
+      return zoomArcade.art(id);
     case 'quiz':
       return sprite(mine[0], 'art-shadow');
     case 'match':
@@ -301,6 +335,7 @@ const TROPHIES = [
   ['Scholar', 'Score 10 out of 10 in Growth trivia', () => [arcade.trivia, 10]],
   ['Flag ace', 'Complete all 10 rounds of Flags practice', () => [arcade.flags, 10]],
   ['Sky watcher', 'Win 3 perfect UFO shuffles', () => [arcade.ufo, 3]],
+  ['Arcade star', 'Earn 6 stars in the Zoom Arcade', () => [zoomArcade.stars(), 6]],
   ['Egg hatcher', 'Hatch 5 mystery eggs', () => [arcade.eggs, 5]],
   ['Best friend', 'Pet a Tama 25 times (tap its portrait)', () => [arcade.pets, 25]],
 ];
@@ -363,8 +398,9 @@ function funPage() {
     intro('Fun zone', 'Games &amp; extras', 'Quick games with your Tamas. They work offline.', 'star') +
     '<div class="arc-daily">' +
     funDaily() +
+    zoomCard() +
     '</div><div class="arc-grid">' +
-    GAMES.filter(([id]) => id !== 'mystery')
+    GAMES.filter(([id]) => id !== 'mystery' && id !== 'zoom')
       .map(gameTile)
       .join('') +
     '</div>' +
@@ -374,6 +410,21 @@ function funPage() {
     '</section><div class="arc-page-foot">' +
     soundButton() +
     '<a class="text-link" href="#tama">My Tama</a><a class="text-link" href="#characters">Characters</a></div></div>'
+  );
+}
+// The Zoom Arcade card under today's puzzle on the Fun page. It must not carry the fun-daily class,
+// because refreshFunDaily() swaps every fun-daily card for the puzzle card.
+function zoomCard() {
+  return packed(
+    'arc-open',
+    'game',
+    'zoom',
+    '<span class="arc-art art-zoom" aria-hidden="true">' +
+      tileArt('zoom') +
+      '</span><span class="fun-daily-text"><b>Zoom Arcade</b><small>' +
+      esc(tileStat('zoom')) +
+      '</small></span><span class="fun-cta">Play</span>',
+    'zoom-card',
   );
 }
 // Compact strip for the home page.
@@ -406,17 +457,17 @@ function funStrip() {
     '<section class="fun-banner" aria-labelledby="fun-banner-title"><div class="fun-banner-head"><h2 id="fun-banner-title">' +
     ic('star') +
     ' Fun zone</h2><a class="fun-all" href="#fun">All ' +
-    GAMES.length +
+    gameCount() +
     ' games ' +
     ic('arrow') +
     '</a></div>' +
     funDaily() +
     '<div class="fun-minis">' +
+    mini('zoom', 'Arcade') +
     mini('quiz', 'Who’s that?') +
     mini('match', 'Memory') +
     mini('trivia', 'Trivia') +
     mini('you', 'Which Tama?') +
-    mini('egg', 'Egg') +
     '</div></section>'
   );
 }
@@ -428,9 +479,9 @@ function funPromo() {
     st && st.done
       ? '<a class="fun-daily" href="#fun"><span class="arc-art art-match" aria-hidden="true">' +
         tileArt('match') +
-        '</span><span class="fun-daily-text"><b>Take a break</b><small>Memory, trivia, UFOs and more</small></span><span class="fun-cta">Play</span></a>'
+        '</span><span class="fun-daily-text"><b>Take a break</b><small>Arcade, memory, trivia and more</small></span><span class="fun-cta">Play</span></a>'
       : funDaily('a');
-  return '<aside class="fun-promo" aria-label="Fun zone"><p>' + ic('star') + ' Fun zone</p>' + card + '<a class="fun-all" href="#fun">All ' + GAMES.length + ' games ' + ic('arrow') + '</a></aside>';
+  return '<aside class="fun-promo" aria-label="Fun zone"><p>' + ic('star') + ' Fun zone</p>' + card + '<a class="fun-all" href="#fun">All ' + gameCount() + ' games ' + ic('arrow') + '</a></aside>';
 }
 // After a game closes, show the fresh puzzle result wherever today's card is on the page.
 function refreshFunDaily() {
@@ -440,6 +491,18 @@ function refreshFunDaily() {
   document.querySelectorAll('main .fun-banner .fun-daily, main .arc-daily .fun-daily').forEach((el) => {
     el.outerHTML = funDaily();
   });
+  refreshFunTiles();
+}
+// Fresh scores on the Fun page's tiles, and fresh trophies, without redrawing the page.
+function refreshFunTiles() {
+  document.querySelectorAll('main .arc-tile[data-game]').forEach((tile) => {
+    const stat = tile.querySelector('em');
+    if (stat) stat.textContent = tileStat(tile.dataset.game);
+  });
+  const card = document.querySelector('main .zoom-card small');
+  if (card) card.textContent = tileStat('zoom');
+  const shelf = document.querySelector('main .trophies');
+  if (shelf) shelf.outerHTML = trophyShelf();
 }
 document.getElementById('sheet').addEventListener('close', refreshFunDaily);
 // The dot on the Fun tab shows until the Fun zone has been opened today.

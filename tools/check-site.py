@@ -48,6 +48,7 @@ OPENERS = [
     "openGame('mystery')", "openGame('match')", "openGame('trivia')", "openGame('flags')", "openGame('ufo')",
     "openGame('egg')", "openGame('you')", "openGame('you');youPick('ice');youPick('2');youPick('3')",
     "openGame('mycard')", "openGame('stickers')", "openGame('quiz')",
+    "openGame('zoom')", "openGame('blast')", "openGame('scoop')", "openGame('feed')", "openGame('guard')",
     "showSheet('Levels', levelsBody('pink'))", "showSheet('Missions', missionsBody('pink'))",
     "evolutionReveal('mametchi','toddle-young',['First steps'])", "evolutionReveal('mametchi','no-such-id',[])",
 ]
