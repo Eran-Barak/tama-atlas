@@ -53,7 +53,7 @@ function playArt(kind, id, cls = '', alt = '') {
   return '<img class="' + cls + '" src="art/play/' + kind + '/' + id + '.webp" alt="' + esc(alt) + '" loading="lazy" decoding="async">';
 }
 function referenceButton(key, label = 'View illustrated guide') {
-  return packed('play-reference', 'id', key, esc(label), 'reference-button');
+  return packed('play-reference', 'id', key, ic('image') + ' ' + esc(label), 'reference-button');
 }
 function playManual(mid, other) {
   const key = other || bookForModel(mid);
@@ -86,15 +86,17 @@ function playReference(key) {
 }
 function playGuide() {
   const mid = state.model;
-  const tabs = { games: 'Minigames', timing: 'Daily timing', travel: 'Space travel' };
+  const tabs = { games: 'Minigames', timing: 'Timing', travel: 'Travel' };
   if (mid === 'neon') tabs.planets = 'Neon growth';
   const tabBar = Object.entries(tabs)
-    .map(([k, v]) => activePlayButton('section', k, v, playState.section === k, 'activity-tab'))
+    .map(([k, v]) =>
+      packed('play-section', 'id', k, ic({ games: 'play', timing: 'clock', travel: 'planet', planets: 'sparkle' }[k]) + '<span>' + esc(v) + '</span>', 'activity-tab' + (playState.section === k ? ' active' : ''), selected(playState.section === k)),
+    )
     .join('');
   const panels = { games: gamesPanel, timing: timingPanel, travel: travelPanel, planets: neonPanel };
   return (
     '<div class="play-page">' +
-    intro('Tamagotchi Paradise', 'Play & care', 'Choose your model for game solutions, sleep times and travel rewards.') +
+    intro('Tamagotchi Paradise', 'Play & care', 'Game answers, sleep times and travel.', 'play') +
     modelCards() +
     '<nav class="activity-tabs" aria-label="Play and care topics">' +
     tabBar +
@@ -292,11 +294,12 @@ function solutionPanel(id) {
     headers = ['Run', 'Round 1', 'Round 2', 'Round 3'];
     data = rows.map((r, k) => [k + 1, ...[...r].map((p) => PLAY_POSITIONS[p])]);
   }
+  const short = isFlags ? 'Count the feint beeps, then answer.' : cards ? 'Yellow is the first card. Cyan is its partner.' : 'Find the row that matches your run.';
   const note = isFlags
-    ? 'Count the feint beeps before the final cue. The three sets cycle. A left answer in round 1 identifies Set 1. After a right answer, round 2 separates Set 2 (both) from Set 3 (left).'
+    ? 'The three sets cycle. A left answer in round 1 identifies Set 1. After a right answer, round 2 separates Set 2 (both) from Set 3 (left).'
     : cards
-      ? 'The Jade chart repeats after ten card rounds. Yellow marks the first card and cyan marks its partner. Match the row to what you see on your device.'
-      : 'Each row is one recorded three-round run. Find a row that matches your shuffle and read it from left to right. Several runs share the same opening.';
+      ? 'The Jade chart repeats after ten card rounds. Match the row to what you see on your device.'
+      : 'Each row is one recorded three-round run. Read it from left to right. Several runs share the same opening.';
   const scope =
     cards && state.model !== 'jade'
       ? ' The provided solution was recorded on Jade Forest.'
@@ -322,9 +325,11 @@ function solutionPanel(id) {
     '<section class="play-tool"><div class="tool-head"><h3>Round guide</h3>' +
     referenceButton(id, 'Open solution sheet') +
     '</div>' +
-    '<p>' +
-    esc(note + scope) +
-    '</p><div class="round-tools">' +
+    '<p class="round-short">' +
+    esc(short) +
+    '</p>' +
+    more('How to read this', '<p>' + esc(note + scope) + '</p>') +
+    '<div class="round-tools">' +
     picks +
     rowChooser(rows.length, i, label) +
     '</div>' +
@@ -433,6 +438,7 @@ function timingPanel() {
       p.id +
       (p === w ? ' current' : '') +
       '"><i aria-hidden="true"></i><b>' +
+      ic({ morning: 'sunrise', day: 'sun', evening: 'sunset', night: 'moon' }[p.id] || 'clock') +
       p.title +
       '</b><strong>' +
       p.hours +
@@ -455,13 +461,30 @@ function timingPanel() {
     '<div class="day-grid" aria-label="Daily care windows">' +
     periods +
     '</div>' +
-    '<div class="extra-notes"><div><h3>Growth timing</h3><p>During Baby, every 15 awake minutes in one environment earns a field or planet cell. Check Tama Cell after four matching cells. The baby’s short nap can put the first growth prompt past the one-hour mark.</p>' +
-    (state.model === 'neon'
-      ? '<p>Switch raising planets during Baby or Kid. The Young and Adult stages stay on their current planet.</p>'
-      : '<p>Allow roughly 24–28 hours for Kid and about 24 hours for Young. Check the device for the evolution prompt.</p>') +
-    '</div>' +
-    '<div><h3>While you’re away</h3><p>Hold the dial and open <b>Lab Mode › Help › Tama Sitter</b> to hire care. On the original shells, the sitter costs 300 Gotchi Points and leaves at 7 PM. Lab games can still earn points while your Tama sleeps.</p>' +
-    '<p>Change the device clock under <b>Lab Mode › Settings › Time</b>.</p></div></div>' +
+    '<div class="extra-notes"><div><h3>' +
+    ic('growth') +
+    ' Growth timing</h3>' +
+    facts([
+      ['clock', 'Baby: 1 cell every <b>15 awake minutes</b> in one place'],
+      ['check', '<b>4 matching cells</b> offer the Kid. Check Tama Cell'],
+      state.model === 'neon' ? ['planet', 'Switch planets only as Baby or Kid'] : ['calendar', 'Kid about <b>24–28 hours</b>, Young about <b>24</b>'],
+    ]) +
+    more(
+      'More on timing',
+      '<p>The baby’s short nap can put the first growth prompt past the one-hour mark.' +
+        (state.model === 'neon' ? ' The Young and Adult stages stay on their current planet.' : ' Check the device for the evolution prompt.') +
+        '</p>',
+    ) +
+    '</div><div><h3>' +
+    ic('moon') +
+    ' While you’re away</h3>' +
+    facts([
+      ['smile', 'Hold the dial: <b>Lab Mode › Help › Tama Sitter</b>'],
+      ['tag', 'Original shells: 300 Gotchi Points, leaves at 7 PM'],
+      ['play', 'Lab games still earn points while it sleeps'],
+      ['clock', 'Set the clock: <b>Lab Mode › Settings › Time</b>'],
+    ]) +
+    '</div></div>' +
     '<div class="play-sources">' +
     playManual(state.model) +
     sourceLink(SOURCES.faq[2], 'Bandai · clock settings') +
@@ -528,7 +551,7 @@ function travelPanel() {
   const note =
     mid === 'neon'
       ? 'Bandai’s Neon manual shows Sweet as a travel destination. The illustrated seven-planet directory below comes from the original models.'
-      : 'Unlock levels follow your selected shell. Collect both items from a destination and equip them together in Deco Planet for a chance to see one of its residents in your field.';
+      : 'Unlock levels follow your selected shell. Equip both souvenirs from one destination under Tama Space › Deco Planet for a chance to see one of its residents in your field.';
   const originalDirectory =
     book === 'base'
       ? ''
@@ -544,10 +567,17 @@ function travelPanel() {
     '<section class="activity-panel"><div class="tool-head"><div><span class="overline">Tama Space › Travel</span><h2>Space travel &amp; visiting Tamas</h2></div>' +
     referenceButton('space-travel', 'Open travel chart') +
     '</div>' +
-    '<p class="section-copy">Flush field poop to collect biofuel. When the tank is ready, choose <b>Go Travel</b> and a destination. A trip brings home one souvenir. Revisit to collect its partner, then wear both under <b>Tama Space › Deco Planet</b>.</p>' +
-    '<p class="travel-scope">' +
-    esc(note) +
-    '</p><div class="destination-bar">' +
+    '<ol class="steps wide"><li>' +
+    ic('drop') +
+    '<b>Flush poop</b><small>It fills the biofuel tank.</small></li><li>' +
+    ic('planet') +
+    '<b>Go Travel</b><small>Pick a destination.</small></li><li>' +
+    ic('gift') +
+    '<b>1 souvenir a trip</b><small>Go again for its partner.</small></li><li>' +
+    ic('faces') +
+    '<b>Wear both</b><small>In Deco Planet, for a visitor.</small></li></ol>' +
+    more('How visitors work', '<p>' + esc(note) + '</p>') +
+    '<div class="destination-bar">' +
     pick +
     (level ? '<strong>Unlocks at Planet Level ' + level + '</strong>' : '<strong>Shown in the Neon manual</strong>') +
     '</div>' +

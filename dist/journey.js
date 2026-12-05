@@ -345,7 +345,7 @@ function stageProgress() {
     left <= 0
       ? 'It could evolve any time now.'
       : run.stage === 'baby'
-        ? 'About ' + Math.max(5, Math.round((left * 60) / 5) * 5) + ' minutes of awake time to go.'
+        ? 'About ' + Math.max(5, Math.round((left * 60) / 5) * 5) + ' awake minutes to go.'
         : left < 1.5
           ? 'About an hour to go.'
           : 'About ' + Math.round(left) + ' hours to go.';
@@ -358,17 +358,17 @@ function stageProgress() {
     pct +
     '%"></i></div><small>' +
     text +
-    ' A rough guide from typical stage lengths.</small></div>'
+    ' A rough guide.</small></div>'
   );
 }
 
 /* ---------- Tama clock and special days ---------- */
 function tamaClock(now = new Date()) {
   const mins = now.getHours() * 60 + now.getMinutes();
-  if (mins >= 360 && mins < 600) return ['morning', 'You can wake your Tama now. It wakes on its own at 10:00 AM.'];
-  if (mins >= 600 && mins < 1140) return ['day', 'Tamas are awake. Bedtime can start at 7:00 PM.'];
-  if (mins >= 1140 && mins < 1320) return ['evening', 'You can put your Tama to bed now. It falls asleep on its own at 10:00 PM.'];
-  return ['night', 'Tamas are asleep. You can wake yours from 6:00 AM.'];
+  if (mins >= 360 && mins < 600) return ['morning', 'You can wake it now. It wakes by itself at 10 AM.'];
+  if (mins >= 600 && mins < 1140) return ['day', 'Awake. Bedtime from 7 PM.'];
+  if (mins >= 1140 && mins < 1320) return ['evening', 'Bedtime is open. Asleep by itself at 10 PM.'];
+  return ['night', 'Asleep. Wake-up from 6 AM.'];
 }
 function clockRow() {
   const [phase, text] = tamaClock();
@@ -385,8 +385,8 @@ function clockRow() {
 function specialDayNote(now = new Date()) {
   const m = now.getMonth(),
     d = now.getDate();
-  if (m === 11 && (d === 24 || d === 25)) return ' Look out for a Christmas event on your Tamagotchi.';
-  if (m === 0 && d === 1) return ' Look out for a New Year event on your Tamagotchi.';
+  if (m === 11 && (d === 24 || d === 25)) return ' Look for a Christmas event.';
+  if (m === 0 && d === 1) return ' Look for a New Year event.';
   return '';
 }
 const starNight = (now = new Date()) => now.getDate() % 7 === 0 && (now.getHours() >= 19 || now.getHours() < 6);

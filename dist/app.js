@@ -64,7 +64,7 @@ const needsNote = (id) => {
     p +
     ' min</b><span>per Happy heart · ' +
     lab(p) +
-    '</span></div></div><p class="muted">Community-reported rates, not published by Bandai. Lower numbers mean more frequent check-ins.</p>'
+    '</span></div></div><p class="muted">Community-reported, not from Bandai. Lower means more check-ins.</p>'
   );
 };
 const nm = (id) => ATLAS.names[id].name;
@@ -92,6 +92,15 @@ const darkTone = (hex) => {
   );
 };
 const toneVars = (name, hex) => '--' + name + ':' + hex + ';--' + name + '-dark:' + darkTone(hex);
+// An icon from the sprite in index.html, for example ic('clock').
+const ic = (name, cls = '') =>
+  '<svg class="ic' + (cls ? ' ' + cls : '') + '" aria-hidden="true" focusable="false"><use href="#i-' + name + '" xlink:href="#i-' + name + '"></use></svg>';
+// Short icon-led facts in place of a paragraph: facts([['swap', 'Playdate with <b>2 other colors</b>'], …])
+const facts = (items, cls = '') =>
+  '<ul class="facts' + (cls ? ' ' + cls : '') + '">' + items.map(([icon, html]) => '<li>' + ic(icon) + '<span>' + html + '</span></li>').join('') + '</ul>';
+// The longer explanation, one tap away.
+const more = (label, html, cls = '') =>
+  '<details class="more' + (cls ? ' ' + cls : '') + '"><summary>' + ic('info') + '<span>' + label + '</span></summary><div class="more-body">' + html + '</div></details>';
 const nimg = (id, cls = '') => '<img class="' + cls + '" src="' + esc(ATLAS.names[id].img) + '" alt="" loading="lazy" decoding="async">';
 const modelImage = (m) => '<img src="art/models/' + m.image + '.webp" alt="" loading="lazy" decoding="async">';
 const titleField = (fid) => HABITATS[fid].name + (isPlanet(fid) ? '' : ' field');
@@ -112,8 +121,45 @@ const packed = (a, k, v, label, classes = '', extra = '') =>
   '>' +
   label +
   '</button>';
+// Buttons get an icon by what they do, so every "Quick answers" or "Share" looks the same everywhere.
+const ACTION_ICONS = {
+  care: 'info',
+  'source-chart': 'image',
+  'show-route': 'growth',
+  predict: 'target',
+  'my-track': 'target',
+  'my-pick-goal': 'target',
+  'my-surprise': 'dice',
+  'my-start': 'egg',
+  'my-new': 'egg',
+  'my-call-start': 'clock',
+  'my-answers': 'help',
+  'model-sources': 'book',
+  'model-info': 'info',
+  'coverage-note': 'info',
+  'jr-missions': 'list',
+  'jr-levels': 'chart',
+  'gene-list': 'sparkle',
+  'fun-stickers': 'cards',
+  editions: 'gift',
+  'compare-this': 'compare',
+  'arc-you-share': 'share',
+  'arc-share': 'share',
+  'arc-card-share': 'share',
+  'arc-fact': 'bulb',
+  'play-now': 'clock',
+};
 const action = (a, label, classes = '', extra = '') =>
-  '<button type="button" class="' + classes + '" data-action="' + a + '" ' + extra + '>' + label + '</button>';
+  '<button type="button" class="' +
+  classes +
+  '" data-action="' +
+  a +
+  '" ' +
+  extra +
+  '>' +
+  (ACTION_ICONS[a] && label[0] !== '<' ? ic(ACTION_ICONS[a]) + ' ' : '') +
+  label +
+  '</button>';
 const selected = (on) => ' aria-pressed="' + Boolean(on) + '"';
 const slugView = {
   fun: 'Fun zone',
@@ -256,7 +302,7 @@ function renderHero() {
     esc(modelsById[state.model].name) +
     '</label><span class="nav-symbol search-symbol" aria-hidden="true"></span><input type="search" id="hero-query" placeholder="Name, food or game" autocomplete="off"><button type="submit">Search</button></form>';
   return (
-    '<section class="hero lit" aria-label="Tamagotchi Paradise field guide"><div class="hero-text"><div class="eyebrow">Tamagotchi Paradise</div><h1>Paradise field guide</h1><p>Find what to feed your Tama and how to raise the character you want.</p>' +
+    '<section class="hero lit" aria-label="Tamagotchi Paradise field guide"><div class="hero-text"><div class="eyebrow">Tamagotchi Paradise</div><h1>Paradise field guide</h1><p>Feed it right. Raise the Tama you want.</p>' +
     search +
     '</div><div class="hero-art" aria-label="Featured characters for ' +
     modelsById[state.model].name +
@@ -269,7 +315,7 @@ function modelCards() {
   const current = modelsById[state.model];
   const mobile = action(
     'models',
-    modelImage(current) + '<span><small>Your model</small><strong>' + esc(current.name) + '</strong></span><b>Change model</b>',
+    modelImage(current) + '<span><small>Your model</small><strong>' + esc(current.name) + '</strong></span><b>' + ic('swap') + ' Change</b>',
     'compact-model',
     'aria-label="Change model, currently ' + esc(current.name) + '"',
   );
@@ -581,7 +627,7 @@ function fullChart(f) {
     careLegend() +
     '<p class="swipe-matrix">Swipe across the chart to see every Young branch.</p>' +
     table +
-    '<p class="chart-count-note">Count care mistakes from Kid onward. Count full Hunger and Happiness refills during Young. With zero mistakes, use the 0–1 row if either meter reached full fewer than five times.</p>' +
+    '<p class="chart-count-note">Mistakes count from Kid. Full refills count as a Young. Zero mistakes but under 5 full refills of either meter is the 0–1 row.</p>' +
     f.branches
       .filter((b) => b.note)
       .map(disputeNote)
@@ -627,13 +673,12 @@ function shellSecretPanel(m, fid) {
     '<h3>' +
     imgButton(secret.id, fid, null, null, esc(nm(secret.id)), 'secret-name') +
     '</h3>' +
-    '<p>Raise <b>' +
-    esc(eligible.join(', ').replace(/, ([^,]*)$/, ' or $1')) +
-    '</b> on ' +
-    esc(m.name) +
-    '. During that Young stage, use <b>Playdate</b> with two other shell colors, one of each. ' +
-    esc(nm(other.id)) +
-    ' follows the ordinary care rows.</p></div></aside>'
+    facts([
+      ['egg', 'Raise <b>' + esc(eligible.join(', ').replace(/, ([^,]*)$/, ' or $1')) + '</b> on ' + esc(m.name)],
+      ['swap', '<b>Playdate</b> with 2 other shell colors while it is a Young'],
+      ['alert', 'Not from ' + esc(nm(other.id))],
+    ]) +
+    '</div></aside>'
   );
 }
 function growth() {
@@ -696,8 +741,21 @@ function growth() {
     '</div></section>'
   );
 }
-function intro(label, title, copy) {
-  return '<div class="intro"><div class="overline">' + label + '</div><h1>' + title + '</h1><p>' + copy + '</p></div>';
+// Page heading: small label, title with an icon, and one short line.
+function intro(label, title, copy, icon) {
+  return (
+    '<div class="intro' +
+    (icon ? ' has-icon' : '') +
+    '">' +
+    (icon ? '<span class="intro-icon" aria-hidden="true">' + ic(icon) + '</span>' : '') +
+    '<div><div class="overline">' +
+    label +
+    '</div><h1>' +
+    title +
+    '</h1></div>' +
+    (copy ? '<p>' + copy + '</p>' : '') +
+    '</div>'
+  );
 }
 function compareRows(m) {
   const s = specialForModel(m),
@@ -800,7 +858,7 @@ function allModels() {
 }
 function compare() {
   return (
-    intro('Model comparison', 'Compare the models', 'See which characters, fields, and multiplayer features you gain with each shell.') +
+    intro('Model comparison', 'Compare the models', 'What each shell adds.', 'compare') +
     '<div class="compare-actions"><div class="view-switch">' +
     packed(
       'compare-layout',
@@ -943,7 +1001,7 @@ function characters() {
     stageControl +
     '</div></details>';
   return (
-    intro('Field guide', 'Characters', 'Find a character by its English or Japanese name. Open its portrait for food and care.') +
+    intro('Field guide', 'Characters', 'Tap a face for its food and care.', 'faces') +
     '<div class="index-controls"><label class="control search"><span>Character name</span><input data-input="query" type="search" placeholder="Try Mametchi or まめっち" value="' +
     esc(state.query) +
     '"></label><label class="control"><span>Model</span><select data-change="indexModel">' +
@@ -969,7 +1027,22 @@ const startDismissed = () => {
 const startCard = () =>
   startDismissed()
     ? ''
-    : '<section class="start-card" aria-labelledby="start-title"><div class="start-head"><h2 id="start-title">New here? Three steps</h2><button type="button" class="text-link" data-action="dismiss-start">Hide</button></div><ol><li><b>Pick your shell.</b> Its color sets your first field or planet. Two more unlock as your planet levels up.</li><li><b>Feed one food type during Kid.</b> The dominant food cell picks the Young. Mixed food or only pellets gives the default branch.</li><li><b>Keep care mistakes low during Young.</b> Perfect care also needs five full Hunger and five full Happy refills.</li></ol><div class="start-links"><a class="text-link" href="#tama">Track my Tama</a><button type="button" class="text-link" data-action="my-answers">Quick answers</button></div></section>';
+    : '<section class="start-card" aria-labelledby="start-title"><div class="start-head"><h2 id="start-title">New here? 3 steps</h2><button type="button" class="text-link" data-action="dismiss-start">Hide</button></div><ol class="steps"><li>' +
+      ic('egg') +
+      '<b>Pick your shell</b><small>It sets your first field.</small></li><li>' +
+      ic('food') +
+      '<b>Feed one food type</b><small>As a Kid. It picks the Young.</small></li><li>' +
+      ic('heart') +
+      '<b>Keep mistakes low</b><small>As a Young. It picks the adult.</small></li></ol>' +
+      more(
+        'The details',
+        '<ul class="sheet-list"><li>Your shell’s color sets the first field or planet. Two more unlock as your planet levels up.</li><li>The food cell you fill most as a Kid picks the Young. Mixed food or only pellets gives the default branch.</li><li>Perfect care also needs five full Hunger and five full Happy refills as a Young.</li></ul>',
+      ) +
+      '<div class="start-links"><a class="text-link" href="#tama">' +
+      ic('pencil') +
+      ' Track my Tama</a><button type="button" class="text-link" data-action="my-answers">' +
+      ic('help') +
+      ' Quick answers</button></div></section>';
 function renderPage() {
   const pages = {
     fun: funPage,
@@ -985,9 +1058,11 @@ function renderPage() {
   guide.innerHTML = pages[state.view]();
   if (state.view === 'growth') {
     const h = guide.querySelector('.hero');
-    if (h) h.insertAdjacentHTML('afterend', homeTamaCard() + funStrip() + startCard());
+    if (h) h.insertAdjacentHTML('afterend', funStrip() + homeTamaCard() + startCard());
     decorateHero();
-  }
+  } else if (state.view === 'fun') markFunSeen();
+  else if (state.view !== 'search') guide.insertAdjacentHTML('beforeend', funPromo());
+  paintFunDot();
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === (state.view === 'find-food' ? 'foods' : state.view)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -1100,13 +1175,13 @@ function habitatStep(fid) {
     kid = ATLAS.fields[fid].kid;
   return (
     fieldCellImage(fid) +
-    'Keep Babymarutchi ' +
+    'Stay ' +
     (isPlanet(fid) ? 'on ' : 'in the ') +
     '<b>' +
     esc(place) +
-    '</b>. Every 15 minutes awake gives one <b>' +
+    '</b>. 1 <b>' +
     esc(fieldCellName(fid)) +
-    '</b>. Four matching cells bring up the growth prompt for <b>' +
+    '</b> per 15 awake minutes. 4 cells offer <b>' +
     esc(nm(kid)) +
     '</b>.'
   );
@@ -1911,7 +1986,7 @@ applyHash();
   if (!btn) return;
   const paint = () => {
     const dark = root.dataset.theme === 'dark';
-    btn.textContent = dark ? 'Light mode' : 'Dark mode';
+    btn.innerHTML = ic(dark ? 'sun' : 'moon') + ' ' + (dark ? 'Light mode' : 'Dark mode');
     btn.setAttribute('aria-pressed', String(dark));
   };
   btn.addEventListener('click', () => {

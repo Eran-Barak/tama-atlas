@@ -7,7 +7,7 @@ const RUN_KEY = 'paradise-my-tama-v1',
   CALL_MS = 15 * 60 * 1000;
 const STAGES = ['baby', 'kid', 'young', 'adult'];
 const STAGE_NAMES = { baby: 'Baby', kid: 'Kid', young: 'Young', adult: 'Adult' };
-const STAGE_LENGTH = { baby: 'Baby takes about an hour awake', kid: 'Kid usually lasts 24–28 hours', young: 'Young lasts about 24 hours' };
+const STAGE_LENGTH = { baby: 'lasts about 1 hour awake', kid: 'lasts 24–28 hours', young: 'lasts about 24 hours' };
 const COLLECT_KINDS = ['Adult', 'Secret', 'Gene', 'Alternate'];
 const COUNTERS = { mistakes: 'Care mistakes', hunger: 'Full Hunger refills', happy: 'Full Happy refills' };
 // The device stops counting at six care mistakes, six full Hunger refills and six full Happy refills.
@@ -402,13 +402,13 @@ function timerPanel() {
     body =
       '<p>' +
       (baby
-        ? 'A new cell arrives after 15 minutes awake in one field.'
-        : 'Start it when your Tama calls with an empty meter. Answer before it ends to stay clean, or let it run out to take a care mistake.') +
+        ? '1 cell per 15 awake minutes in one field.'
+        : 'Start it when your Tama calls on empty. Answer before it ends, or it counts as a care mistake.') +
       '</p><div class="tama-row">' +
       action('my-call-start', 'Start 15-minute timer', 'bookmark') +
       '</div>';
   }
-  return '<section class="tama-panel tama-timer"><h3>' + title + '</h3>' + body + alertRow() + '</section>';
+  return '<section class="tama-panel tama-timer"><h3>' + ic('clock') + ' ' + title + '</h3>' + body + alertRow() + '</section>';
 }
 function stagePanel() {
   const f = runField(),
@@ -418,11 +418,13 @@ function stagePanel() {
     kid = nm(f.kid);
   if (run.stage === 'baby') {
     return (
-      '<section class="tama-panel"><h3>Grow four ' +
+      '<section class="tama-panel"><h3>' + ic('growth') + ' Grow four ' +
       esc(cellName) +
-      's</h3><p>Keep Babymarutchi in the <b>' +
+      's</h3><p>Stay ' +
+      (isPlanet(fid) ? 'on ' : 'in the ') +
+      '<b>' +
       esc(titleField(fid)) +
-      '</b>. Every 15 minutes awake adds one cell, and four bring up the growth prompt.</p>' +
+      '</b>. 1 cell per 15 awake minutes. 4 cells offer the Kid.</p>' +
       '<div class="tama-row">' +
       action('my-advance', 'It became ' + esc(kid), 'primary') +
       '</div></section>' +
@@ -435,11 +437,11 @@ function stagePanel() {
         ? ''
         : quickMeal(fid, run.branch) + '<p class="tama-links">' + foodLink(fid, run.branch, 'All foods for this cell') + '</p>';
     return (
-      '<section class="tama-panel"><h3>Which food cell are you feeding?</h3><p>The cell type with the most completed cells when Kid ends picks the Young.</p>' +
+      '<section class="tama-panel"><h3>' + ic('food') + ' Which food cell are you feeding?</h3><p>The most-filled cell when Kid ends picks the Young.</p>' +
       branchPicker('Planned Young') +
       meal +
       '</section>' +
-      '<section class="tama-panel"><h3>Care so far</h3><p>Care mistakes count from Kid onward.</p>' +
+      '<section class="tama-panel"><h3>' + ic('heart') + ' Care so far</h3><p>Care mistakes count from Kid onward.</p>' +
       counter('mistakes') +
       '</section>' +
       timerPanel() +
@@ -453,7 +455,7 @@ function stagePanel() {
       ? '<details class="fold"><summary>Got a different Young?</summary>' + branchPicker('Your Young') + '</details>'
       : '<h3>Which Young is it?</h3>' + branchPicker('Your Young');
     return (
-      '<section class="tama-panel"><h3>Care counts</h3><p>Tap as things happen. Check Tama Cell on the device if you lose count.</p>' +
+      '<section class="tama-panel"><h3>' + ic('heart') + ' Care counts</h3><p>Tap as things happen. Lost count? Check Tama Cell.</p>' +
       counter('mistakes') +
       counter('hunger') +
       counter('happy') +
@@ -504,7 +506,7 @@ function startForm() {
     })
     .join('');
   return (
-    '<section class="tama-panel"><h2>Start tracking</h2><div class="tama-form">' +
+    '<section class="tama-panel"><h2>' + ic('egg') + ' Start tracking</h2><div class="tama-form">' +
     '<label class="control"><span>Your model</span><select data-my-change="model">' +
     attrModelOptions(m.id) +
     '</select></label>' +
@@ -530,7 +532,8 @@ function myTamaPage() {
   const head = intro(
     'Raising tracker',
     'My Tama',
-    'Tap along while you play. The guide counts your care and shows which adult you’re heading for.',
+    'Tap along as you play. See which adult is coming.',
+    'egg',
   );
   const foot =
     planetPanel() +
@@ -1311,7 +1314,7 @@ function saleKind(day) {
 function todayNote(now = new Date()) {
   const kind = saleKind(now.getDate());
   let text;
-  if (kind) text = '<b>Sale today.</b> ' + SALES[kind] + ' are 50% off in the Lab shop.';
+  if (kind) text = '<b>Sale today:</b> ' + SALES[kind] + ' 50% off.';
   else {
     const next = new Date(now);
     let days = 0;
@@ -1319,14 +1322,16 @@ function todayNote(now = new Date()) {
       next.setDate(next.getDate() + 1);
       days++;
     } while (!saleKind(next.getDate()) && days < 12);
-    text = 'Next shop sale ' + (days === 1 ? 'tomorrow' : 'in ' + days + ' days') + ': ' + SALES[saleKind(next.getDate())] + '.';
+    text = 'Next sale ' + (days === 1 ? 'tomorrow' : 'in ' + days + ' days') + ': ' + SALES[saleKind(next.getDate())] + '.';
   }
-  if (now.getDate() % 7 === 0) text += ' Shooting stars may appear tonight.';
+  if (now.getDate() % 7 === 0) text += ' Shooting stars tonight, maybe.';
   return text + specialDayNote(now);
 }
 function todayRow() {
   return (
-    '<button type="button" class="tama-today" data-action="my-answer" data-id="sale"><span>Today</span><span>' +
+    '<button type="button" class="tama-today" data-action="my-answer" data-id="sale"><span>' +
+    ic('tag') +
+    '<span class="sr-only">Today</span></span><span>' +
     todayNote() +
     '</span></button>'
   );

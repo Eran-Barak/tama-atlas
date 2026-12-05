@@ -134,7 +134,7 @@ const TIERS = [
     fullRefills: '5+',
     rule: '0 mistakes + 5 full Hunger and 5 full Happy',
     detail:
-      'Finish with zero care mistakes. During Young, fill Hunger to maximum at least five times and fill Happy to maximum at least five times.',
+      'Zero care mistakes, plus 5 full Hunger and 5 full Happy refills as a Young.',
     tone: 'mint',
   },
   {
@@ -142,7 +142,7 @@ const TIERS = [
     short: '0–1 mistakes',
     mistakes: '0–1',
     rule: '0–1 mistakes, below the perfect-care target',
-    detail: 'Finish with one care mistake, or with zero and fewer than five full refills of either Hunger or Happy during Young.',
+    detail: 'One care mistake. Or zero mistakes but fewer than 5 full refills of Hunger or Happy as a Young.',
     tone: 'blue',
   },
   {
@@ -150,7 +150,7 @@ const TIERS = [
     short: '2–5 mistakes',
     mistakes: '2–5',
     rule: '2 to 5 care mistakes',
-    detail: 'Finish with two, three, four or five accumulated care mistakes.',
+    detail: 'Two to five care mistakes in total.',
     tone: 'apricot',
   },
   {
@@ -158,7 +158,7 @@ const TIERS = [
     short: '6 mistakes',
     mistakes: '6',
     rule: '6 care mistakes, the most the device counts',
-    detail: 'Finish with six accumulated care mistakes. The count stops at six.',
+    detail: 'Six care mistakes. The count stops at six.',
     tone: 'lilac',
   },
 ];
