@@ -15,7 +15,7 @@ Not affiliated with or endorsed by Bandai. Tamagotchi and its characters, names 
 
 ## Publishing
 
-The live site is the Cloudflare Worker `weathered-queen-958c`, with `tamaatlas.com` attached as its custom domain.
+The live site is the Cloudflare Worker `tama-atlas`, with `tamaatlas.com` attached as its custom domain. (The earlier dashboard-upload Worker `weathered-queen-958c` was deleted on December 4, 2026.)
 
 - **By hand (works today):** zip the contents of `dist/` and upload the zip to that Worker in the Cloudflare dashboard as a new deployment.
 - **Automatically (needs one secret):** `.github/workflows/deploy.yml` publishes `dist/` on every push to `main`. It needs a repository secret named `CLOUDFLARE_API_TOKEN` holding a Cloudflare API token made from the **Edit Cloudflare Workers** template. Without a valid token the workflow skips the deploy.
