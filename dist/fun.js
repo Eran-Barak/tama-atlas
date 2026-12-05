@@ -157,7 +157,7 @@ function quizBody() {
     '" decoding="async"></div>' +
     '<p class="quiz-prompt">' +
     (done ? esc(nm(t)) : 'Who’s that Tama?') +
-    '</p><div class="quiz-options">' +
+    '</p><div class="quiz-options" tabindex="-1" role="group" aria-label="Answers">' +
     options +
     '</div><div class="quiz-bar"><span class="quiz-score">Streak <b>' +
     quiz.streak +
@@ -376,11 +376,11 @@ function funClick(a) {
       return;
     case 'fun-next':
       newRound();
-      redrawQuiz('.quiz-option');
+      redrawQuiz('.quiz-options');
       return;
     case 'fun-hint':
       quiz.hint = true;
-      redrawQuiz('.quiz-option');
+      redrawQuiz('.quiz-options');
       return;
     case 'fun-stickers':
       showStickers();

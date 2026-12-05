@@ -664,7 +664,7 @@ function matchBody() {
       : '') +
     '<div class="mgrid size-' +
     match.size +
-    '">' +
+    '" tabindex="-1" role="group" aria-label="Cards">' +
     cards +
     '</div><div class="tama-row">' +
     action('arc-match-new', won ? 'Play again' : 'Shuffle and restart', won ? 'primary' : 'bookmark') +
@@ -879,7 +879,7 @@ function triviaBody() {
     esc(q.q) +
     '</h3></div><div class="quiz-options' +
     (hasArt ? ' with-art' : ' one-col') +
-    '">' +
+    '" tabindex="-1" role="group" aria-label="Answers">' +
     options +
     '</div><div class="quiz-feedback" role="status" aria-live="polite">' +
     (done
@@ -928,7 +928,7 @@ function nextTrivia() {
   }
   trivia.at++;
   trivia.picked = null;
-  redrawGame(triviaBody(), '.trivia-option');
+  redrawGame(triviaBody(), '.quiz-options');
 }
 
 /* ---------- Mystery egg ---------- */
@@ -1044,7 +1044,7 @@ function arcadeClick(a) {
       return;
     case 'arc-match-new':
       newMatch(match.size);
-      redrawGame(matchBody(), '.mcard');
+      redrawGame(matchBody(), '.mgrid');
       return;
     case 'arc-card':
       flipCard(Number(d.i));
@@ -1057,7 +1057,7 @@ function arcadeClick(a) {
       return;
     case 'arc-trivia-new':
       newTrivia();
-      redrawGame(triviaBody(), '.trivia-option');
+      redrawGame(triviaBody(), '.quiz-options');
       return;
     case 'arc-egg-tap':
       tapEgg();
