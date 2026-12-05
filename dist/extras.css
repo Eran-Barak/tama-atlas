@@ -58,9 +58,11 @@
   text-align: left;
   cursor: pointer;
 }
-.you-option:hover {
-  border-color: #79c3a9;
-  background: #f1f8ee;
+@media (hover: hover) and (pointer: fine) {
+  .you-option:hover {
+    border-color: #79c3a9;
+    background: #f1f8ee;
+  }
 }
 .you-option small {
   display: block;

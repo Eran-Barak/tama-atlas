@@ -62,6 +62,8 @@
 ## Fixes
 
 - In dark mode, Flags practice showed the white flag as black. Fixed with the dark-mode rebuild.
+- UFO shuffle lit up one UFO before the pick: a UFO's blue rim turned lighter when it was under the pointer, when it had been tapped last, or when the game put the keyboard focus on it. It looked like a giveaway. The ships now have no hover or focus colours, and the game focuses the scene instead of a ship.
+- For the same reason, the silhouette quiz, trivia, Flags practice and memory match no longer start with one answer button focused, and hover feedback on answer buttons is limited to devices with a real pointer.
 - In dark mode, short pages had a light band under the footer. Fixed.
 - Printing from dark mode now always prints the light version.
 - Who’s that Tama? showed the full-colour sprite instead of a silhouette in dark mode. Fixed.

@@ -1148,9 +1148,12 @@ html[data-theme='dark'] img.art-shadow {
   border-radius: 50%;
   background: linear-gradient(#4fc3ff, #1b88e0);
 }
-.ufo-ship:not(:disabled):hover .ufo-rim,
-.ufo-ship:not(:disabled):focus-visible .ufo-rim {
-  background: linear-gradient(#bfe9ff, #4fa9f0);
+/* No hover or focus colours on the ships: a ship that looks different before the pick reads as a giveaway. */
+.ufo-sky:focus,
+.quiz-options:focus,
+.flag-pad:focus,
+.mgrid:focus {
+  outline: none;
 }
 .ufo-beam {
   position: absolute;
@@ -1213,6 +1216,7 @@ html[data-theme='dark'] img.art-shadow {
 }
 .ufo-tama.up {
   opacity: 0;
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

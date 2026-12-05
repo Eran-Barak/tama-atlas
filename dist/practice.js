@@ -54,7 +54,7 @@ function flagsBody() {
     (idle ? 'Watch the quick feints, then copy the flags once they settle.' : over ? 'Game over.' : '') +
     '</p><div class="flag-timer" aria-hidden="true"><i></i></div>' +
     result +
-    '<div class="flag-pad">' +
+    '<div class="flag-pad" tabindex="-1" role="group" aria-label="Flag buttons">' +
     packed('arc-flag-press', 'key', 'L', '<b>A</b><span>Left</span>', 'flag-key key-a', idle || over ? 'disabled' : '') +
     packed('arc-flag-press', 'key', 'T', '<b>A + B</b><span>Both</span>', 'flag-key key-both', idle || over ? 'disabled' : '') +
     packed('arc-flag-press', 'key', 'R', '<b>B</b><span>Right</span>', 'flag-key key-b', idle || over ? 'disabled' : '') +
@@ -203,7 +203,7 @@ function ufoBody() {
     g.score +
     '</b></span><span>Perfect runs <b>' +
     arcade.ufo +
-    '</b></span></div><div class="ufo-sky lit">' +
+    '</b></span></div><div class="ufo-sky lit" tabindex="-1" role="group" aria-label="Three UFOs">' +
     ships +
     nimg(flagSprite(), 'ufo-tama') +
     '</div><p class="flag-status" id="ufo-status" role="status">' +
@@ -239,8 +239,10 @@ function ufoPaint() {
   });
   const tama = sheetBody.querySelector('.ufo-tama');
   if (tama) {
-    tama.style.setProperty('--slot', g.slots[g.carrier]);
-    tama.classList.toggle('up', g.phase === 'shuffle' || g.phase === 'pick');
+    // While the Tama is on board it is fully hidden and stays parked: it only moves under its UFO at the reveal.
+    const onBoard = g.phase === 'shuffle' || g.phase === 'pick';
+    if (!onBoard) tama.style.setProperty('--slot', g.slots[g.carrier]);
+    tama.classList.toggle('up', onBoard);
     tama.classList.toggle('rising', g.phase === 'intro');
   }
   const sky = sheetBody.querySelector('.ufo-sky');
@@ -293,7 +295,8 @@ function ufoRound() {
         g.phase = 'pick';
         ufoPaint();
         ufoSay('Which UFO has your Tama?');
-        sheetBody.querySelector('.ufo-ship[style*="--slot: 1"], .ufo-ship')?.focus({ preventScroll: true });
+        // Focus the scene, never one ship: a focused ship would look like a hint.
+        sheetBody.querySelector('.ufo-sky')?.focus({ preventScroll: true });
       },
       swaps.length * speed + 250,
     );
@@ -347,7 +350,7 @@ function practiceClick(a) {
         score: 0,
         said: '',
       });
-      redrawGame(flagsBody(), '.flag-key');
+      redrawGame(flagsBody(), '.flag-pad');
       flagRound();
       return;
     case 'arc-flag-stop':
