@@ -1,0 +1,56 @@
+# Handoff: Tama Atlas (tamaatlas.com)
+
+State as of December 4, 2026, 11 PM US Eastern (December 5 UTC). Read this before acting.
+
+Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Cloudflare dashboard-assistant audit the owner relayed on Dec 5 UTC; not independently confirmed. **[Unknown]** nobody could read it.
+
+## 1. Status
+
+- **The site is live** at <https://tamaatlas.com> and <https://www.tamaatlas.com>. [Verified: both load the guide, no redirect.]
+- Backup address: <https://tama-atlas.eran-barak.workers.dev>. It loads for the owner, but a Cloudflare Access app covers the workers.dev hostname, so ordinary visitors may get a login page there. Treat it as owner-only. [Cloudflare]
+- **Automatic publishing works.** Every push to `main` runs `.github/workflows/deploy.yml`, which deploys `dist/` with Wrangler. [Verified: deploys on Dec 5 UTC at 02:55, 02:56 and 03:31.]
+
+## 2. How to publish
+
+1. Edit files in `dist/`.
+2. Run `node tools/build-offline.mjs` (restamps `sw.js` so returning visitors get the update).
+3. Commit and push to `main`. The deploy finishes in about a minute.
+4. Check the result: the `deploy` check run's annotations. A token problem shows as a warning and the run still reports success, so read the annotations, not just the green tick. A healthy run shows "Token check as an account token" with `success: true`.
+
+No zip uploads are needed any more.
+
+## 3. Cloudflare setup
+
+- Account ID `6bff2ec6837a9e951def86df4290a862`, Free plan. Workers subdomain `eran-barak`.
+- **One Worker: `tama-atlas`**, recreated by the owner on Dec 5 UTC. Static assets only; no bindings, no routes, no script logic. [Cloudflare] The older Workers `weathered-queen-958c`, `rough-mouse-8467` and the first `tama-atlas` were deleted.
+- `wrangler.toml`: Worker `tama-atlas`, assets from `./dist`, `404.html` for missing pages, `workers_dev = true`, and two **custom domains**: `tamaatlas.com` and `www.tamaatlas.com`. Do not add route patterns for these hostnames; they would conflict.
+- DNS for `tamaatlas.com`: two proxied `AAAA … 100::` records (apex and www). These are the normal Worker custom-domain placeholders. Do not change them. No MX, SPF, DMARC or CAA. [Cloudflare]
+- Zone settings: SSL Full, Always Use HTTPS on, minimum TLS 1.2, HSTS 6 months with includeSubDomains (enabled Dec 5 UTC, no preload), 0-RTT on, Early Hints on. [Cloudflare]
+- Rulesets on the zone: a Dynamic Redirect ruleset (version 4, last edited Dec 5 03:05 UTC, when the redirect loop was fixed) and a rate-limit ruleset. **Their rule bodies are [Unknown]**; the audit token could not read them. The loop is gone, so whatever is there now works.
+- The account has a second zone that is the owner's personal email domain. It is not part of this project; leave it alone.
+
+### Token
+
+- GitHub repository secret `CLOUDFLARE_API_TOKEN` holds a working token (prefix `cfut_`, 53 characters), made from the "Edit Cloudflare Workers" template with DNS edit for tamaatlas.com. It verifies on the account endpoint, not the user endpoint; that is expected.
+- The token exposed in an earlier screenshot no longer exists in Cloudflare. The account token list now holds only "Cloudflare Resource Tagging System", which belongs to Cloudflare. Do not delete it.
+- Rules: never ask the owner to paste a token into chat; never put one in the repository, a file or a log. Tokens go only into GitHub's repository-secret box.
+
+## 4. Open items, in order
+
+1. **Disconnect Cloudflare's Git build.** The new `tama-atlas` Worker is still connected to this repository through Workers Builds, which fails on every push ("Workers Builds: tama-atlas" check run). It is harmless but noisy. Dashboard: Workers & Pages → tama-atlas → Settings → Build → Disconnect. Cloudflare's Git builds cannot fetch this SHA-256 repository anyway.
+2. **Decide on the Access app** `tama-atlas - Cloudflare Workers`. It only guards the workers.dev hostname; the real domains are public, which is intended. Remove it if the backup link should be public too.
+3. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
+4. **Content follow-ups** (unchanged): attention-needs rates are missing for Tropical, Ice and Neon-only characters; `tools/check-links.mjs` has never run with full internet access; notifications and add-to-home-screen are untested on a real phone.
+5. **Rights:** the guide uses Bandai's names and artwork and credited community charts, and is labelled unofficial. Keep the notice and credits.
+
+## 5. Recent content changes (Dec 4)
+
+- My Lab Tama Search table (`dist/lab.js`): eight fields × four foods, rare-event Tamas, the 22 My Lab exclusives. From Neo_Mametchi's My Lab sheets. Character pages link to it.
+- My Lab facts in the Special editions sheet (release Nov 7, 2026, ¥9,900; Egg Hunt, Docking Simulator, garden, Special Food timing), two Quick answers, three new sources.
+- Details in `CHANGES.md`.
+
+## 6. Do not break
+
+- Browser-storage keys starting with `paradise-` (for example `paradise-my-tama-v1`). Renaming them wipes visitors' saved data.
+- The unofficial-fan-site notice and source credits.
+- The repository uses Git's SHA-256 object format. A plain `git clone` works; `actions/checkout@v4` does not.

@@ -12,13 +12,11 @@ Not affiliated with or endorsed by Bandai. Tamagotchi and its characters, names 
 | `tools/` | Helper scripts (Node 18 or newer). |
 | `wrangler.toml` | Tells Cloudflare to serve `dist/` as a static site. |
 | `CHANGES.md` | What changed from the original guide. |
+| `HANDOFF.md` | Current publishing setup and open items, for whoever works on this next. |
 
 ## Publishing
 
-The live site is the Cloudflare Worker `tama-atlas`, with `tamaatlas.com` attached as its custom domain. (The earlier dashboard-upload Worker `weathered-queen-958c` was deleted on December 4, 2026.)
-
-- **By hand (works today):** zip the contents of `dist/` and upload the zip to that Worker in the Cloudflare dashboard as a new deployment.
-- **Automatically (needs one secret):** `.github/workflows/deploy.yml` publishes `dist/` on every push to `main`. It needs a repository secret named `CLOUDFLARE_API_TOKEN` holding a Cloudflare API token made from the **Edit Cloudflare Workers** template. Without a valid token the workflow skips the deploy.
+The live site is the Cloudflare Worker `tama-atlas`, with `tamaatlas.com` and `www.tamaatlas.com` attached as custom domains. `.github/workflows/deploy.yml` publishes `dist/` on every push to `main`, using the repository secret `CLOUDFLARE_API_TOKEN`. See `HANDOFF.md` for the full setup and open items.
 
 Cloudflare's own Git builds cannot fetch this repository because it uses Git's SHA-256 format, so they are not used.
 
@@ -26,7 +24,7 @@ Cloudflare's own Git builds cannot fetch this repository because it uses Git's S
 
 1. Edit files in `dist/`.
 2. Run `node tools/build-offline.mjs`. It restamps the offline copy so returning visitors get the update.
-3. Commit and push to `main`, then publish by one of the two ways above.
+3. Commit and push to `main`. The site updates in about a minute.
 
 ## Other tools
 
