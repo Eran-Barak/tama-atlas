@@ -2,6 +2,7 @@
 
 ## New files in `dist/`
 
+- `fun.js`, `fun.css`: Tama of the day, the Who’s that Tama? quiz, the sticker book with badges, and the growth strip.
 - `tracker.js`, `tracker.css`: the My Tama raising tracker, collection progress, Quick answers and the `/` search shortcut.
 - `sw.js`, `manifest.webmanifest`, `art/icons/`: offline support and install-to-home-screen.
 
@@ -21,6 +22,12 @@
 - **Publishing files**: `404.html`, `robots.txt`, `_headers`, a social preview image, and an unofficial-fan-site notice in Sources.
 - Code and stylesheets reformatted so they can be read and edited. Behaviour is unchanged.
 
+- **Who’s that Tama?** A silhouette quiz (home page and Characters): guess the adult from four names, with hints, streaks, a saved best streak, a reveal animation and the character's growth path. Choose all models or one model. Recolored twins (Mametchi and Tropical Mametchi, for example) never appear as answers together.
+- **Sticker book and badges** (Characters → Sticker book): every collectible adult as a sticker, grouped by field, silhouetted until marked as raised, with per-field progress. Eight badges (First adult, Tama family, Field master, Globetrotter, Secret keeper, Gene scientist, Halfway there, Completionist), and a pop-up when one is earned.
+- **Tama of the day** on the home page, the same for everyone on a given date, with its route.
+- **Growth strip** (Babymarutchi → Kid → Young → adult sprites) on every character page and in quiz answers.
+- Long names on character cards break before "tchi" (Babymaru-tchi) instead of mid-word.
+- Three new Quick answers from Bandai's FAQ and the six-mistake cap: how many care mistakes count, breeding with My Lab Tamas, and Deco items. Care thresholds now say the counts stop at six.
 - **Counts stop at six:** care mistakes, full Hunger refills and full Happy refills top out at six in My Tama and the adult predictor, as on the device. The last care row now reads "6 mistakes".
 - **Goal card shows the current adult during Young** whenever the counts point to a different adult than the goal (not enough refills yet, too many, or too few mistakes), with what is still needed.
 - **My Tama goal card follows your care:** once care mistakes (or a different Young) put the goal out of reach, the card switches to the adult the Tama will actually become, with its portrait, and says why. Lowering the count brings the goal back. Checked for every adult on every model at 0–7 care mistakes.
@@ -43,6 +50,8 @@
 - Browser storage keys: `paradise-my-tama-v1` (tracker), `paradise-raised-v1` (collection), `paradise-theme`, `paradise-start-dismissed`, `paradise-timer-alert`.
 
 ## Data checks
+
+December 5, 2026: rechecked against Bandai's English FAQ (battery, languages, field capacity, codes, My Lab), Bandai's Japanese Lab research notes 12 and 17 (sale days, shooting stars, the golden peach), TamaVault (care-mistake cap of six, sleep windows, Ice growth chart) and Neo_Mametchi's Ice and Tropics charts. No errors found.
 
 December 4, 2026: the 22 My Lab exclusives on Neo_Mametchi's "Obtaining My Lab Exclusive Characters" sheet match the guide's gene list (8 Land, 3 Water, 3 Sky and 3 Forest on New Tamagotchi Planet; 2 on Cosmic; 3 on Tamagotchi Planet). The Tama Search sheets list every adult of each field's four Young families, which matches the growth charts.
 

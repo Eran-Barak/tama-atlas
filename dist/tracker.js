@@ -80,6 +80,8 @@ function collectionBar(mid) {
     (total ? Math.round((done / total) * 100) : 0) +
     '%"></i></div>' +
     '<div class="collection-actions">' +
+    action('fun-stickers', 'Sticker book', 'bookmark') +
+    action('fun-quiz', 'Who’s that Tama?', 'bookmark') +
     (left
       ? action('my-surprise', 'Surprise me', 'bookmark', 'title="Open a random adult you have not raised yet"')
       : '<span class="collection-done">Collection complete!</span>') +
@@ -96,6 +98,7 @@ function raisedButton(id) {
 }
 function toggleRaised(id, button) {
   const on = !raised.has(id);
+  const badgesBefore = earnedBadges();
   if (on) raised.add(id);
   else raised.delete(id);
   saveRaised();
@@ -106,6 +109,7 @@ function toggleRaised(id, button) {
   if (on) celebrate();
   if (state.view === 'characters') renderPage();
   broadcast(nm(id) + (on ? ' added to' : ' removed from') + ' your collection');
+  if (on) announceBadges(badgesBefore);
 }
 function surprise() {
   const mid =
@@ -603,6 +607,7 @@ function homeTamaCard() {
       '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="tama-egg" aria-hidden="true"></span><span><small>My Tama</small><strong>Track the Tama you’re raising</strong></span><b>Start</b></a>' +
       progress +
       todayRow() +
+      dailyRow() +
       '</div>'
     );
   const bits = [STAGE_NAMES[run.stage]];
@@ -623,6 +628,7 @@ function homeTamaCard() {
     '</strong></span><b>Open</b></a>' +
     progress +
     todayRow() +
+    dailyRow() +
     '</div>'
   );
 }
@@ -988,6 +994,12 @@ const ANSWERS = [
         ['languages', 'reset', 'english', 'japanese'],
       ],
       [
+        'deco',
+        'Can I put Deco items on my Tama?',
+        'No. Deco items decorate your planet, not the Tama you are raising.',
+        ['deco', 'decorate', 'decoration', 'items'],
+      ],
+      [
         'battery',
         'How long do batteries last?',
         'A fresh pair of AAA batteries gives about 10 hours of play. The device is not waterproof, and lost data cannot be recovered.',
@@ -1004,6 +1016,12 @@ const ANSWERS = [
         'Zero care mistakes is only half of it. During Young you also need five full Hunger refills and five full Happy refills. <a href="#tama" data-dismiss-sheet>Count them in My Tama</a>.',
         ['perfect', 'refills', 'hunger', 'happy', 'wrong adult'],
         true,
+      ],
+      [
+        'max-mistakes',
+        'How many care mistakes can my Tama have?',
+        'The device counts up to six. Six or more always gives the 6-mistake adult of that Young. Full Hunger and Happy refills are counted up to six each; perfect care needs zero mistakes and five of each.',
+        ['six', 'maximum', 'cap', 'limit', 'how many mistakes', 'spiral'],
       ],
       [
         'mistake',
@@ -1150,6 +1168,12 @@ const ANSWERS = [
         'How many Tamas fit in the Lab garden?',
         'Six. Only adults can be released there, a seventh swaps with one already inside, and released Tamas cannot come back.',
         ['garden', 'release', 'six'],
+      ],
+      [
+        'mylab-breed',
+        'Can my Paradise Tama breed with Tamas from My Lab?',
+        'Yes. Bandai confirms that Tamas found in My Lab can breed with Tamas released there.',
+        ['breed', 'my lab', 'garden', 'playdate'],
       ],
       [
         'mylab-items',
@@ -1361,6 +1385,7 @@ const BACKUP_KEYS = [
   'paradise-travel-v1',
   'paradise-theme',
   'paradise-start-dismissed',
+  'paradise-quiz-best-v1',
 ];
 let pendingRestore = null;
 function dataPanel() {

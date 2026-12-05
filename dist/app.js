@@ -68,6 +68,12 @@ const needsNote = (id) => {
   );
 };
 const nm = (id) => ATLAS.names[id].name;
+// Long names break before the "tchi" ending (Babymaru-tchi) instead of at an arbitrary letter.
+const softName = (id) =>
+  esc(nm(id))
+    .split(' ')
+    .map((w) => (w.length >= 10 ? w.replace(/(t?chi)$/, '&shy;$1') : w))
+    .join(' ');
 const chartAlias = (id) => (CHARACTER_ALIASES[id] ? '<small class="chart-alias">Chart · ' + esc(CHARACTER_ALIASES[id]) + '</small>' : '');
 const nameWithAlias = (id) => nm(id) + (CHARACTER_ALIASES[id] ? ' / ' + CHARACTER_ALIASES[id] : '');
 const nimg = (id, cls = '') => '<img class="' + cls + '" src="' + esc(ATLAS.names[id].img) + '" alt="" loading="lazy" decoding="async">';
@@ -458,7 +464,7 @@ function adultCard(id, t, b) {
     '<span class="portrait">' +
       nimg(id) +
       '</span><span><strong>' +
-      esc(nm(id)) +
+      softName(id) +
       '</strong>' +
       chartAlias(id) +
       '<span class="tier">' +
@@ -847,7 +853,7 @@ function characterResults() {
           '">' +
           nimg(id) +
           '</span><strong>' +
-          esc(nm(id)) +
+          softName(id) +
           '</strong>' +
           chartAlias(id) +
           '<small>' +
@@ -1261,6 +1267,7 @@ function routeDetail(id, routeIndex) {
     '</div>';
   body +=
     actions +
+    growthStrip(id, r) +
     steps(list) +
     tail +
     (routes.length > 1 ? routeButtons(routes, scope, true) : '') +
@@ -1387,7 +1394,7 @@ function showCare() {
     '<p class="sheet-p">During Kid, the leading food cell sets the Young branch. During Young, care decides the ordinary adult. Mistakes accumulate from Kid through Young.</p>' +
     careLegend() +
     steps(TIERS.map((t, i) => '<b>' + t.title + '</b> ' + careBadges(i) + '<p>' + esc(t.detail) + '</p>')) +
-    '<h3>Reading Tama Cell</h3><p class="sheet-p">A squiggle records a care mistake. A call from an empty Hunger or Happy meter left unanswered for about 15 minutes produces one. During Young, a rice ball marks a full Hunger refill and a sun marks a full Happy refill. Topping up a meter after it drops counts.</p><h3>Timing</h3><p class="sheet-p">On the field-based models, a baby in one field gains a cell about every 15 minutes. Check Tama Cell after four. Kid typically lasts 24–28 hours and Young about 24 hours. The evolution prompt and cell counts are better guides than a timer alone. <a data-dismiss-sheet href="#play/' +
+    '<h3>Reading Tama Cell</h3><p class="sheet-p">A squiggle records a care mistake. A call from an empty Hunger or Happy meter left unanswered for about 15 minutes produces one. The count stops at six. During Young, a rice ball marks a full Hunger refill and a sun marks a full Happy refill, up to six of each. Topping up a meter after it drops counts.</p><h3>Timing</h3><p class="sheet-p">On the field-based models, a baby in one field gains a cell about every 15 minutes. Check Tama Cell after four. Kid typically lasts 24–28 hours and Young about 24 hours. The evolution prompt and cell counts are better guides than a timer alone. <a data-dismiss-sheet href="#play/' +
     state.model +
     '/timing">Check wake and sleep times</a>.</p><h3>The golden fruit</h3><p class="sheet-p">On Orange Tropics and White Glacier, Egg Hunt can occasionally award a Golden Peach. Open <b>Meal › Snacks</b> and feed it to remove one care mistake. These two versions can also exchange the fruit.</p><h3>Health and sleep</h3><ul class="sheet-list"><li>A care mistake can make your Tama sick, with roughly a 30–40% chance depending on the species. Zoom into Cell View to find and treat the spiky, angry-faced cells straight away.</li><li>Uncleaned poop can also cause illness, so tidy the field when you pass by.</li><li>Once your Tama is asleep it stays asleep until morning. Lab Mode minigames can still be played, but Tama Play games need your Tama awake.</li><li>Paradise pets do not die of old age. Repeated sickness or long neglect can end a life.</li><li>A Tama that dies becomes a Tama Star, and you keep your Gotchi Points, items and field residents. A star from a pet that lived 30+ days can rescue one future Tama.</li></ul><p class="muted">Community-reported details, not taken from Bandai’s manual.</p>' +
     refs('neo', 'wiki', 'peach');
@@ -1517,6 +1524,10 @@ document.addEventListener('click', (e) => {
   }
   if (d.action.startsWith('my-')) {
     trackerClick(a);
+    return;
+  }
+  if (d.action.startsWith('fun-')) {
+    funClick(a);
     return;
   }
   if (
