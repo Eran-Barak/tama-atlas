@@ -134,6 +134,13 @@ const tamaLab = (() => {
     return scene;
   }
   // rows: { label, right, icon(), frame, off }  o: { title, right(), onPick(row, i, scene), foot(row), empty }
+  // Shorten a label that would run into the number beside it.
+  function fitLabel(str, width) {
+    if (txtW(str) <= width) return str;
+    let cut = String(str);
+    while (cut.length > 1 && txtW(cut + '..') > width) cut = cut.slice(0, -1);
+    return cut.trimEnd() + '..';
+  }
   function list(rows, o) {
     let at = 0,
       first = 0;
@@ -171,8 +178,9 @@ const tamaLab = (() => {
             );
             x += 18;
           }
-          txt(c, r.label, x, y, r.off ? '#8a8fb8' : NAVY);
-          if (r.right !== undefined && r.right !== '') txt(c, String(r.right), W - 8, y, r.off ? '#8a8fb8' : PINK, { align: 'right' });
+          const rw = r.right !== undefined && r.right !== '' ? txtW(String(r.right)) + 5 : 0;
+          txt(c, fitLabel(r.label, W - 8 - x - rw), x, y, r.off ? '#8a8fb8' : NAVY);
+          if (rw) txt(c, String(r.right), W - 8, y, r.off ? '#8a8fb8' : PINK, { align: 'right' });
         }
         if (first > 0) put(c, 'arrows', 0, W / 2 - 8, 10);
         if (first + SHOW < rows.length) put(c, 'arrows', 1, W / 2 - 8, 15 + SHOW * 16);
@@ -266,7 +274,7 @@ const tamaLab = (() => {
     // A Garden Tama invited in keeps the researcher company.
     const guest = L.garden[0];
     if (guest) tama(c, guest.id, { b: tick2() % 2, e: 0, m: 1 }, 118, 80, { small: true });
-    box(c, 2, 2, 44, 20, 'box24');
+    box(c, 2, 2, txtW('Lv.' + L.level) + 14, 20, 'box24');
     txt(c, 'Lv.' + L.level, 8, 4, NAVY);
     const gw = txtW(L.gp + 'G') + 14;
     box(c, W - gw - 2, 2, gw, 20, 'box24');
@@ -582,8 +590,9 @@ const tamaLab = (() => {
             tama(c, w.t.id, { b: Math.abs(w.tx - w.x) > 2 ? tick2() % 2 : 0, e: 0, m: 1 }, w.x - 16, w.y - 30, { small: true, flip: w.dir > 0 });
             if (w.t.wear) drawWear(c, w.t.wear, w.x - 16, w.y - 44);
           });
-        box(c, 2, 2, 70, 20, 'box24');
-        txt(c, 'Garden ' + L.garden.length + '/6', 7, 4, NAVY);
+        const head = 'Garden ' + L.garden.length + '/6';
+        box(c, 2, 2, txtW(head) + 12, 20, 'box24');
+        txt(c, head, 7, 4, NAVY);
         if (!L.garden.length) label(c, 'A Tama Search brings a Tama here', W / 2, 60, { align: 'center' });
       },
       press(b) {
@@ -1092,7 +1101,19 @@ const tamaLab = (() => {
     L.level = levelOf(L.log.length);
     time = 0;
     stack = [];
-    const letGo = () => (held.A = held.B = held.C = false);
+    // A button answers the moment it goes down; see sim.js.
+    let touched = -1e9;
+    const buzz = () => {
+      try {
+        if (navigator.vibrate) navigator.vibrate(8);
+      } catch {
+        /* no haptics */
+      }
+    };
+    const letGo = () => {
+      if (held.A || held.B || held.C) touched = performance.now();
+      held.A = held.B = held.C = false;
+    };
     on(document, 'keydown', onKey);
     on(document, 'keyup', (e) => {
       const k = (e.key || '').toUpperCase();
@@ -1102,19 +1123,21 @@ const tamaLab = (() => {
     on(window, 'resize', fit);
     on(el, 'pointerdown', (e) => {
       const b = e.target.closest('.ts-key');
-      if (b) held[b.dataset.ts] = true;
+      if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      held[b.dataset.ts] = true;
+      touched = performance.now();
+      buzz();
+      press(b.dataset.ts);
     });
+    on(window, 'pagehide', () => T.save());
     on(el, 'pointerup', letGo);
     on(el, 'pointercancel', letGo);
     on(el, 'pointerleave', letGo);
     on(el, 'click', (e) => {
       const b = e.target.closest('[data-ts]');
       if (b && 'ABC'.includes(b.dataset.ts)) {
-        try {
-          if (navigator.vibrate) navigator.vibrate(8);
-        } catch {
-          /* no haptics */
-        }
+        if (e.detail !== 0 && performance.now() - touched < 600) return; // already answered when it went down
+        buzz();
         press(b.dataset.ts);
       }
     });
@@ -1152,6 +1175,7 @@ const tamaLab = (() => {
     debug: {
       get open() { return !!root; }, get L() { return L; }, get top() { return top(); }, get stack() { return stack; }, press, turn, held,
       meet, eggHunt, flight, garden, craftRoom, job, clear() { stack = []; },
+      step(dt) { update(dt); if (root) render(); },
     }, // prettier-ignore
   };
 })();

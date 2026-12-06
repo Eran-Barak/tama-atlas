@@ -140,7 +140,7 @@ const tamaSim = (() => {
 
   // A pop-up list, like the device's A menu. items: [label, run, { off: 'why not' }]
   function menu(items, o = {}) {
-    let at = 0;
+    let at = clamp(o.at || 0, 0, items.length - 1);
     const scene = {
       kind: 'menu',
       draw(c) {
@@ -189,6 +189,13 @@ const tamaSim = (() => {
     return push(scene);
   }
 
+  // Shorten a label that would run into the number beside it.
+  function fitLabel(str, width) {
+    if (txtW(str) <= width) return str;
+    let cut = String(str);
+    while (cut.length > 1 && txtW(cut + '..') > width) cut = cut.slice(0, -1);
+    return cut.trimEnd() + '..';
+  }
   // A full-screen list with a title: shop shelves, the pantry, the collection.
   // rows: { label, right, icon: sprite, frame, off, note }  o: { title, onPick(row, i), onBack, empty, foot(row) }
   function list(rows, o) {
@@ -228,8 +235,9 @@ const tamaSim = (() => {
             );
             x += 18;
           }
-          txt(c, r.label, x, y, r.off ? '#8a8fb8' : NAVY);
-          if (r.right !== undefined && r.right !== '') txt(c, String(r.right), W - 8, y, r.off ? '#8a8fb8' : '#b0306a', { align: 'right' });
+          const rw = r.right !== undefined && r.right !== '' ? txtW(String(r.right)) + 5 : 0;
+          txt(c, fitLabel(r.label, W - 8 - x - rw), x, y, r.off ? '#8a8fb8' : NAVY);
+          if (rw) txt(c, String(r.right), W - 8, y, r.off ? '#8a8fb8' : '#b0306a', { align: 'right' });
         }
         if (first > 0) put(c, 'arrows', 0, W / 2 - 8, 10);
         if (first + SHOW < rows.length) put(c, 'arrows', 1, W / 2 - 8, 15 + SHOW * 16);
@@ -338,17 +346,17 @@ const tamaSim = (() => {
       case 'call':
         return { b: k % 2 ? 0 : 4, e: 3, m: k % 2 ? 3 : 2, mark: k % 2 ? ['e_exclbig', 0] : null };
       case 'sad':
-        return { b: 9, e: blink ? 7 : 4, m: 2, mark: k % 6 === 0 ? ['e_sweat', 0] : null };
+        return { b: 9, e: blink ? 7 : 4, m: 2, mark: k % 6 === 0 ? ['e_sweat', 0] : k % 6 === 3 ? ['e_scribble', k % 2] : null };
       case 'joy':
         return { b: k % 2 ? 3 : 10, e: 2, m: 1, mark: ['e_note', k % 2], dy: k % 2 ? -3 : 0 };
       case 'eat':
         return { b: 5, e: k % 2 ? 1 : 0, m: Math.floor(time * 6) % 2 ? 7 : 0 };
       case 'no':
-        return { b: 9, e: 6, m: 2, dx: Math.floor(time * 8) % 2 ? 1 : -1 };
+        return { b: 9, e: 6, m: 2, dx: Math.floor(time * 8) % 2 ? 1 : -1, mark: ['e_anger', 0] };
       case 'look':
-        return { b: 2, e: 0, m: 0 };
+        return { b: 2, e: 0, m: 0, mark: k % 2 ? ['e_q', 0] : null };
       case 'wave':
-        return { b: 8, e: 1, m: 1 };
+        return { b: 8, e: 1, m: 1, mark: ['e_sun', k % 2] };
       case 'dance':
         return { b: [3, 10, 12, 1][k % 4], e: 2, m: 6, mark: ['e_note', k % 2], dx: k % 2 ? 2 : -2 };
       case 'love':
@@ -407,6 +415,42 @@ const tamaSim = (() => {
     A.draw(c, s, 0, 128 - dx, 0);
     const tw = spr('stars2');
     if (tick2() % 3) A.draw(c, tw, 0, 0, 0);
+    if (T.starNightAt(S.clock)) {
+      // One streak every eleven seconds or so, across the top of the sky from right to left.
+      const ph = (time % 11) / 1.3;
+      if (ph < 1) {
+        const sx = 134 - ph * 160,
+          sy = -2 + ph * 30 + (Math.floor(time / 11) % 3) * 5,
+          own = spr('shootstar');
+        if (!own.lite) A.draw(c, own, 0, Math.round(sx) - 8, Math.round(sy) - 20);
+        else c.fillStyle = 'rgba(255,255,255,.55)';
+        if (own.lite) {
+          for (let i = 1; i < 8; i++) c.fillRect(Math.round(sx + i * 4), Math.round(sy - i * 0.75), 3, 1);
+          c.fillStyle = '#fff6a8';
+          c.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 3, 3);
+          c.fillStyle = '#ffffff';
+          c.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+        }
+      }
+    }
+    const day = new Date(S.clock),
+      md = day.getMonth() * 100 + day.getDate();
+    if ((md === 1124 || md === 1125) && !spr('sleigh').lite) {
+      // Christmas Eve and Christmas Day: a sleigh crosses the sky now and then (the guide's calendar note). Device graphics only.
+      const ph = (time % 17) / 5;
+      if (ph < 1) {
+        const x = Math.round(140 - ph * 330),
+          y = 6 + Math.round(Math.sin(ph * 9) * 3);
+        A.draw(c, spr('reindeer'), tick2() % 2, x, y);
+        A.draw(c, spr('reindeer'), (tick2() + 1) % 2, x + 30, y + 1);
+        A.draw(c, spr('sleigh'), 0, x + 58, y);
+        A.draw(c, spr('santa'), 0, x + 92, y - 6);
+      }
+    } else if (md === 1 && lightNow() === 2) {
+      // New Year's night: fireworks.
+      const n = Math.floor(time / 1.6);
+      A.draw(c, spr('fireworks'), Math.floor((time % 1.6) * 2.6) % 4, (n * 53) % 70, 2 + ((n * 29) % 24));
+    }
     const p = A.field.planet(fw, S.field, S.planet.level);
     const sad = S.tama && S.tama.stage === 'dead';
     const k = tick2();
@@ -594,7 +638,7 @@ const tamaSim = (() => {
   }
   function levelHint(lv) {
     const t = S.tama;
-    if (lv === 0) return 'Your planet, level ' + S.planet.level + '. Press A for the menu.';
+    if (lv === 0) return 'Your planet, level ' + S.planet.level + '.' + (T.starNightAt(S.clock) ? ' Shooting stars tonight.' : '') + ' Press A for the menu.';
     if (lv === 1) {
       const n = S.poops.filter((p) => p.field === S.field).length;
       return HABITATS[S.field].name + (n ? '. ' + n + ' poop to clean.' : '.') + ' Press A for the menu.';
@@ -1018,6 +1062,7 @@ const tamaSim = (() => {
 
   /* ---------- Field: clean poop, toys, fields ---------- */
   function startClean() {
+    const mess = S.poops.filter((p) => p.field === S.field).map((p) => ({ x: WALK.x0 + p.x * (WALK.x1 - WALK.x0), y: WALK.y0 + p.y * (WALK.y1 - WALK.y0), dark: p.dark }));
     const res = T.cleanPoop(S);
     let t0 = time,
       phase = 0;
@@ -1027,7 +1072,10 @@ const tamaSim = (() => {
         const el = time - t0;
         if (phase === 0) {
           viewField(c);
-          const x = -64 + el * 90;
+          const x = -64 + el * 90,
+            cam = camera();
+          // What was on the field is swept up as the Shirotama passes.
+          for (const p of mess) if (p.x - cam.x > x + 40) A.draw(c, spr('poop', p.dark ? 1 : 0), tick2() % 4, p.x - 8 - cam.x, p.y - 14 - cam.y);
           A.draw(c, spr('cleaner'), Math.floor(time * 6) % 4, x, 52);
           if (Math.floor(el * 5) !== scene.sw) {
             scene.sw = Math.floor(el * 5);
@@ -1259,6 +1307,7 @@ const tamaSim = (() => {
         if (el > 6) {
           pop(scene);
           T.die(S);
+          S.notes = S.notes.filter((n) => n.kind !== 'death'); // the farewell starts right here, not a second time from the news
           deathScene();
         }
       },
@@ -1313,9 +1362,11 @@ const tamaSim = (() => {
     tell(scene.describe());
   }
   function afterDeath() {
+    if (S.tama && S.tama.stage !== 'dead') return; // an egg is already here
     ask('Would you like a new egg? Your items and Gotchi Points are kept.', () => {
-      T.newEgg(S);
+      if (S.tama && S.tama.stage !== 'dead') return;
       S.planet.gens++;
+      T.newEgg(S);
       T.levelUp(S);
       zoom = 2;
       paintDial(2);
@@ -1383,7 +1434,7 @@ const tamaSim = (() => {
       others.map((o) => [
         modelsById[o.shell].name,
         () => {
-          if (!T.playdate(S, o)) return message('Your Tama is asleep.');
+          if (!T.playdate(S, o)) return message(S.tama && S.tama.asleep ? 'Your Tama is asleep.' : 'There is no Tama here to go on a playdate yet.');
           clearScenes();
           playdateScene(o);
         },
@@ -1525,14 +1576,42 @@ const tamaSim = (() => {
       );
     list(rows(), {
       title: 'Chef Shirotama',
-      foot: (r) => '3 × ' + T.foodInfo(S, r.from).name,
+      foot: (r) => r.need + ' x ' + T.foodInfo(S, r.from).name,
       onPick(r, i, scene) {
         if (!T.cook(S, r)) return snd.no();
-        snd.good();
         scene.set(rows());
-        tell('Chef Shirotama cooked ' + r.name + '.');
+        cookScene(r);
       },
     });
+  }
+  function cookScene(r) {
+    const t0 = time,
+      lines = A.wrapText(fw, r.name + ' is ready!', W - 18).slice(0, 2);
+    let rang = false;
+    const scene = {
+      busy: true,
+      draw(c) {
+        const el = time - t0;
+        put(c, 'menubg', 0, 0, 0);
+        A.draw(c, spr('chef'), Math.floor(el * 5) % 3, 32, 12 + (Math.floor(el * 5) % 2));
+        if (el > 1.5) {
+          if (!rang) ((rang = true), snd.good());
+          const f = A.food(fw, r.key);
+          if (f.src) A.draw(c, f, 0, 88 + (32 - f.w) / 2, 52 + (32 - f.h) / 2);
+          put(c, 'e_sparkle', Math.floor(time * 6) % 4, 110, 46);
+          box(c, 2, 126 - 6 - lines.length * 13, W - 4, lines.length * 13 + 6, 'box40');
+          lines.forEach((ln, i) => txt(c, ln, W / 2, 126 - 4 - (lines.length - i) * 13, NAVY, { align: 'center' }));
+        } else label(c, 'Cooking...', W / 2, 106, { align: 'center', color: GOLD });
+        if (el > 3.8) pop(scene);
+      },
+      press() {
+        if (time - t0 > 1.8) pop(scene);
+      },
+      describe: () => 'Chef Shirotama cooked ' + r.name + '.',
+    };
+    push(scene);
+    snd.sweep();
+    tell(scene.describe());
   }
   function helpMenu() {
     const t = S.tama,
@@ -1702,7 +1781,7 @@ const tamaSim = (() => {
     });
   }
   const SPEEDS = [[1, 'Real time'], [10, '×10'], [60, '×60'], [300, '×300']]; // prettier-ignore
-  function settingsMenu() {
+  function settingsMenu(at = 0) {
     const set = T.store.set;
     const speedName = () => (SPEEDS.find((r) => r[0] === set.speed) || SPEEDS[0])[1];
     menu(
@@ -1711,26 +1790,26 @@ const tamaSim = (() => {
           const i = SPEEDS.findIndex((r) => r[0] === set.speed);
           setSpeed(SPEEDS[(i + 1) % SPEEDS.length][0]);
           pop();
-          settingsMenu();
+          settingsMenu(0);
         }],
         ['Sitter: ' + (set.sitter ? 'On' : 'Off'), () => {
           set.sitter = !set.sitter;
           T.save();
           pop();
-          settingsMenu();
+          settingsMenu(1);
           tell(set.sitter ? 'The Tama Sitter cares for your Tama while this page is closed.' : 'Your Tama keeps living, hungry and all, while this page is closed.');
         }],
         ['Sound: ' + (arcade.sound ? 'On' : 'Off'), () => {
           arcadeClick({ dataset: { action: 'arc-sound' } });
           pop();
-          settingsMenu();
+          settingsMenu(2);
         }],
         ['Reset shell', () => ask('Erase this shell’s planet and Tama and start again?', () => {
           T.wipe(shell);
           restart();
         })],
       ],
-      { keep: true },
+      { keep: true, at },
     ); // prettier-ignore
   }
   function setSpeed(v) {
@@ -1882,7 +1961,10 @@ const tamaSim = (() => {
         snd.good();
         tell('Four matching field cells! Zoom in to Cell view and press B to evolve.');
       } else if (n.kind === 'poop') snd.back();
-      else if (n.kind === 'mistake') say('A care mistake was marked in the cells.');
+      else if (n.kind === 'squat') {
+        snd.step(3);
+        say(charName(S.tama.id) + ' is about to poop. Clean Poop at Field view right now catches it in time.');
+      } else if (n.kind === 'mistake') say('A care mistake was marked in the cells.');
       else if (n.kind === 'vitamin') tell('The vitamin cell blocked an illness.');
       else if (n.kind === 'level')
         queue.push(() => {
@@ -2190,16 +2272,43 @@ const tamaSim = (() => {
       const k = (e.key || '').toUpperCase();
       if (k in held) held[k] = false;
     });
-    const letGo = () => (held.A = held.B = held.C = false);
+    // A button answers the moment it goes down, as on the device. The click that follows the finger lifting is
+    // not counted again; a click with no touch before it (Enter or Space on a focused button) still works.
+    let touched = -1e9;
+    const buzz = () => {
+      try {
+        if (navigator.vibrate) navigator.vibrate(8);
+      } catch {
+        /* no haptics */
+      }
+    };
+    const letGo = () => {
+      if (held.A || held.B || held.C) touched = performance.now();
+      held.A = held.B = held.C = false;
+    };
     on(window, 'blur', letGo);
     on(el, 'pointerdown', (e) => {
       const b = e.target.closest('.ts-key');
-      if (b) held[b.dataset.ts] = true;
+      if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      held[b.dataset.ts] = true;
+      touched = performance.now();
+      buzz();
+      press(b.dataset.ts);
     });
     on(el, 'pointerup', letGo);
     on(el, 'pointercancel', letGo);
     on(el, 'pointerleave', letGo);
     on(window, 'resize', fit);
+    // Coming back to a tab that was in the background: catch up as if the simulator had been reopened.
+    on(document, 'visibilitychange', () => {
+      if (document.hidden) return keep();
+      if (S && S.boot >= 2 && Date.now() - S.seen > 90000) {
+        T.wakeUp(S);
+        S.notes = S.notes.filter((n) => ['away', 'evolve', 'death', 'level'].includes(n.kind));
+      }
+      last = performance.now();
+    });
+    on(window, 'pagehide', keep);
     const dial = el.querySelector('.ts-dial');
     on(dial, 'pointerdown', dialDown);
     on(dial, 'pointermove', dialMove);
@@ -2222,11 +2331,8 @@ const tamaSim = (() => {
       if (b.dataset.tsSpeed !== undefined) return setSpeed(Number(b.dataset.tsSpeed));
       if (b.dataset.ts === 'lab') return S.boot >= 2 ? labMode() : snd.no();
       if ('ABC'.includes(b.dataset.ts)) {
-        try {
-          if (navigator.vibrate) navigator.vibrate(8);
-        } catch {
-          /* no haptics */
-        }
+        if (e.detail !== 0 && performance.now() - touched < 600) return; // already answered when it went down
+        buzz();
         press(b.dataset.ts);
       }
     });
@@ -2247,6 +2353,12 @@ const tamaSim = (() => {
     last = performance.now();
     render();
     raf = requestAnimationFrame(tick);
+  }
+  // Keep the game as it stands (the page is being hidden or closed).
+  function keep() {
+    if (!S) return;
+    S.seen = Date.now();
+    T.save();
   }
   function unmount() {
     if (!root) return;

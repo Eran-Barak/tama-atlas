@@ -298,6 +298,9 @@ const simArt = (() => {
     box: ['nnnnnn', 'nNNNNn', 'nNNNNn', 'nNNNNn', 'nnnnnn'],
     broom: ['....n', '...n.', '..n..', '.yy..', 'yyy..', 'yy...'],
     dot: ['.ww.', 'wwww', 'wwww', '.ww.'],
+    bowl: ['.w.w.w.', '..w.w..', 'rrrrrrr', 'rRRRRRr', '.rRRRr.', '..rrr..'],
+    bun: ['.ooooo.', 'oOOOOOo', 'ggggggg', 'nnnnnnn', 'oOOOOOo', '.ooooo.'],
+    sandwich: ['wwwwwww', 'WWWWWWW', 'ggggggg', 'rrrrrrr', 'yyyyyyy', 'WWWWWWW', 'wwwwwww'],
   };
   const INK = {
     k: '#1c2a4a',
@@ -370,49 +373,414 @@ const simArt = (() => {
     newtama: ['#8fe36a', '#4fb8e6', '#c9f3ff', '#3f8f3c'],
     tama: ['#ffd37a', '#9fd65a', '#fff0c8', '#c9783a'],
   };
-  const TOD_TINT = [null, null, 'rgba(255,140,40,.28)', 'rgba(255,140,40,.28)', 'rgba(20,30,110,.5)', 'rgba(20,30,110,.5)'];
+  // Painted scenery for guide graphics. Simple shapes of our own: hills, trees, waves, clouds, peaks.
+  // One look per kind of field, in three framings: 'near' and 'far' fill the 128 x 128 screen, 'map' is the 512 x 512 field.
+  const SCENES = {
+    land: { sky: ['#8fd4ff', '#bfeaff', '#eafaff'], ground: ['#96e672', '#84da62'], far: '#62c84f', ink: '#3f8f3c', deco: 'trees' },
+    water: { sky: ['#2a86cc', '#46a8e2', '#7fd0f0'], ground: ['#f4e6b0', '#e8d698'], far: '#2c7fb0', ink: '#c9ac6a', deco: 'sea' },
+    sky: { sky: ['#ffcfe6', '#f3d2f5', '#ddd2fb'], ground: ['#ffffff', '#f1eaff'], far: '#e6d8ff', ink: '#c3aef2', deco: 'clouds' },
+    forest: { sky: ['#aee8d2', '#d2f8e6', '#effff6'], ground: ['#74d4a4', '#5fc592'], far: '#3fa97c', ink: '#2a7a5e', deco: 'pines' },
+    tropical: { sky: ['#6fd0ff', '#a6e6ff', '#e0f8ff'], ground: ['#ffeab0', '#f8dc92'], far: '#39b8e0', ink: '#dba24e', deco: 'palms' },
+    ice: { sky: ['#b4dcf2', '#dbf0fd', '#f7fdff'], ground: ['#f6fcff', '#e4f3fb'], far: '#a8d4ec', ink: '#8fc0dc', deco: 'peaks' },
+    cosmic: { sky: ['#17174e', '#27276a', '#46388a'], ground: ['#6c61d2', '#5c51c2'], far: '#8a6fe0', ink: '#38d6c8', deco: 'craters' },
+    newtama: { sky: ['#8fd4ff', '#bfeaff', '#eafaff'], ground: ['#a2e28c', '#8fd67c'], far: '#58bfe8', ink: '#3f8f3c', deco: 'town' },
+    tama: { sky: ['#ffe2a8', '#ffeec6', '#fff8e4'], ground: ['#bce474', '#aad664'], far: '#9fd65a', ink: '#b9783a', deco: 'town' },
+  };
+  // Blend two '#rrggbb' colours; the answer is '#rrggbb' too, so blends can be blended again.
+  const mix = (a, b, t) => {
+    const pa = parseInt(a.slice(1), 16),
+      pb = parseInt(b.slice(1), 16),
+      ch = (sh) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+    return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
+  };
+  function bands(c, w, y0, y1, cols, steps = 9) {
+    for (let i = 0; i < steps; i++) {
+      const k = (i / (steps - 1)) * (cols.length - 1),
+        j = Math.min(cols.length - 2, Math.floor(k));
+      c.fillStyle = mix(cols[j], cols[j + 1], k - j);
+      const ya = Math.round(y0 + ((y1 - y0) * i) / steps);
+      c.fillRect(0, ya, w, Math.round(y0 + ((y1 - y0) * (i + 1)) / steps) - ya);
+    }
+  }
+  const tri = (c, x, baseY, halfW, height, col) => {
+    c.fillStyle = col;
+    for (let i = 0; i < height; i++) {
+      const hw = Math.round((halfW * (i + 1)) / height);
+      c.fillRect(x - hw, baseY - height + i, hw * 2 + 1, 1);
+    }
+  };
+  const puff = (c, x, y, r, col = '#ffffff') => {
+    disc(c, x, y, r, Math.round(r * 0.6), col);
+    disc(c, x - r * 0.65, y + 1, r * 0.6, r * 0.42, col);
+    disc(c, x + r * 0.7, y + 1, r * 0.55, r * 0.4, col);
+  };
+  const PIECES = {
+    tree(c, x, y, P) {
+      c.fillStyle = '#8a5a2b';
+      c.fillRect(x - 1, y - 9, 3, 9);
+      disc(c, x, y - 15, 8, 7, P.ink);
+      disc(c, x - 1, y - 16, 7, 6, P.far);
+      disc(c, x - 3, y - 18, 2, 1, 'rgba(255,255,255,.4)');
+    },
+    pine(c, x, y, P, k = 1) {
+      c.fillStyle = '#7a4a2b';
+      c.fillRect(x - 1, y - 4, 3, 4);
+      tri(c, x, y - 2, Math.round(7 * k), Math.round(9 * k), P.ink);
+      tri(c, x, y - 2 - Math.round(6 * k), Math.round(5 * k), Math.round(8 * k), P.far);
+      tri(c, x, y - 2 - Math.round(12 * k), Math.round(3 * k), Math.round(6 * k), P.far);
+    },
+    palm(c, x, y, P, lean = 1) {
+      c.fillStyle = '#b07a3a';
+      for (let i = 0; i < 20; i++) c.fillRect(x + Math.round((lean * i * i) / 70), y - i, 2, 1);
+      const tx = x + Math.round((lean * 400) / 70),
+        ty = y - 20;
+      for (const [dx, dy, col] of [[-1, 0.1, '#2fa85a'], [1, 0.1, '#2fa85a'], [-0.8, -0.5, '#46c06a'], [0.8, -0.5, '#46c06a'], [0, -0.9, '#58cf7c']]) // prettier-ignore
+        for (let i = 1; i < 10; i++) {
+          c.fillStyle = col;
+          c.fillRect(Math.round(tx + dx * i), Math.round(ty + dy * i + (i * i) / 13), 2, 2);
+        }
+      c.fillStyle = '#8a5a2b';
+      c.fillRect(tx, ty + 1, 2, 2);
+    },
+    peak(c, x, y, P, k = 1) {
+      const hw = Math.round(17 * k),
+        ht = Math.round(24 * k);
+      tri(c, x, y, hw, ht, P.far);
+      tri(c, x + 3, y, Math.round(hw * 0.6), Math.round(ht * 0.72), P.ink);
+      tri(c, x, y - ht + Math.round(ht * 0.34), Math.round(hw * 0.34), Math.round(ht * 0.34), '#ffffff');
+    },
+    house(c, x, y, P, k = 0) {
+      c.fillStyle = ['#fff3d6', '#ffe0ec', '#e3f1ff'][k % 3];
+      c.fillRect(x - 5, y - 7, 11, 7);
+      tri(c, x, y - 7, 7, 5, ['#e8705f', '#6f7bd6', '#f2a03a'][k % 3]);
+      c.fillStyle = '#6a4a2b';
+      c.fillRect(x - 1, y - 4, 3, 4);
+      c.fillStyle = '#7fc4f0';
+      c.fillRect(x + 2, y - 5, 2, 2);
+    },
+    weed(c, x, y, P, k = 1) {
+      for (let i = 0; i < 16 * k; i++) {
+        c.fillStyle = i % 5 ? '#2fa870' : '#58cf9a';
+        c.fillRect(x + Math.round(Math.sin(i / 2.2) * 2), y - i, 2, 1);
+      }
+    },
+    crater(c, x, y, P, r = 7) {
+      disc(c, x, y, r + 1, Math.round(r * 0.45) + 1, '#8f84ea');
+      disc(c, x, y + 1, r, Math.round(r * 0.4), '#4a40a8');
+    },
+  };
   function paintScene(c, w, h, fid, variant, kind) {
-    const [a, b, sky, ink] = FIELD_TONES[fid] || FIELD_TONES.land;
-    const rnd = seeded(fid.length * 97 + variant * 13 + w);
-    const horizon = kind === 'map' ? Math.floor(h * 0.42) : kind === 'far' ? Math.floor(h * 0.3) : 0;
-    c.fillStyle = sky;
-    c.fillRect(0, 0, w, h);
-    if (horizon) {
-      for (let i = 0; i < 5; i++) disc(c, rnd() * w, horizon * (0.25 + rnd() * 0.45), 10 + rnd() * 14, 4 + rnd() * 3, 'rgba(255,255,255,.8)');
-      disc(c, w * 0.3, horizon + 6, w * 0.4, 14, b);
-      disc(c, w * 0.78, horizon + 8, w * 0.36, 18, b);
+    const P = SCENES[fid] || SCENES.land,
+      map = kind === 'map',
+      rnd = seeded(fid.length * 97 + fid.charCodeAt(0) * 7 + w + (kind === 'near' ? 5 : 0));
+    const hz = Math.floor(h * (map ? 0.42 : kind === 'far' ? 0.37 : 0.47));
+    // Time of day: 0 day, 1 evening, 2 night. The map also has dull moods (mist, grey, dark night).
+    const tod = map ? (variant === 4 ? 1 : variant >= 5 ? 2 : 0) : variant >= 4 ? 2 : variant >= 2 ? 1 : 0,
+      dull = map && (variant === 1 || variant === 3 || variant === 6);
+    const under = P.deco === 'sea',
+      space = P.deco === 'craters';
+    const every = (gap, fn, x0 = 0) => {
+      for (let x = x0 + rnd() * gap * 0.5; x < w; x += gap * (0.75 + rnd() * 0.5)) fn(Math.round(x));
+    };
+    /* sky */
+    bands(c, w, 0, hz + 2, P.sky);
+    if (space) {
+      for (let i = 0; i < (w * hz) / 190; i++) {
+        c.fillStyle = ['#ffffff', '#ffe07a', '#9dd2ff', '#ff9ad0'][Math.floor(rnd() * 4)];
+        c.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * hz), 1, 1);
+      }
+      every(260, (x) => {
+        const y = Math.round(hz * 0.3);
+        disc(c, x + 30, y, 9, 9, '#ffb86a');
+        disc(c, x + 28, y - 2, 6, 5, '#ffd9a0');
+        c.fillStyle = '#ffe9c8';
+        c.fillRect(x + 15, y + 1, 31, 1);
+        c.fillRect(x + 17, y + 2, 27, 1);
+      });
+    } else if (under) {
+      // light falling through the water, and bubbles
+      c.fillStyle = 'rgba(255,255,255,.10)';
+      every(46, (x) => {
+        for (let y = 0; y < hz; y++) c.fillRect(x + Math.round(y * 0.45), y, 7 + (y >> 4), 1);
+      });
+      for (let i = 0; i < (w * hz) / 520; i++) stamp(c, 'bubble', Math.floor(rnd() * (w - 6)), Math.floor(rnd() * (hz - 8)), 1);
+    } else {
+      if (tod === 1) disc(c, Math.round(w * (map ? 0.2 : 0.72)), hz - 2, 13, 13, '#ffe07a');
+      else if (P.deco === 'palms' || P.deco === 'town') {
+        every(300, (x) => {
+          disc(c, x + 96, Math.round(hz * 0.24), 9, 9, '#fff3a8');
+          disc(c, x + 96, Math.round(hz * 0.24), 7, 7, '#ffe14a');
+        });
+      }
+      every(P.deco === 'clouds' ? 34 : 58, (x) =>
+        puff(c, x, Math.round(hz * (0.14 + rnd() * 0.34)), 7 + Math.floor(rnd() * 5), P.deco === 'clouds' ? '#fff6fb' : 'rgba(255,255,255,.9)'),
+      );
+      if (P.deco === 'clouds')
+        every(330, (x) => {
+          // a rainbow rising out of the clouds
+          ['#ff8fa6', '#ffc56b', '#ffe97a', '#8fe08a', '#8fc8ff', '#c3a4f6'].forEach((col, i) => {
+            c.strokeStyle = col;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.arc(x + 60, hz + 4, 40 - i * 2, Math.PI, Math.PI * 2);
+            c.stroke();
+          });
+        });
+      if (P.deco === 'peaks') for (let i = 0; i < (w * hz) / 420; i++) c.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * hz), 1, 1, (c.fillStyle = '#ffffff'));
     }
-    c.fillStyle = a;
-    c.fillRect(0, horizon, w, h - horizon);
-    for (let i = 0; i < (w * h) / 420; i++) {
-      const x = Math.floor(rnd() * w),
-        y = horizon + Math.floor(rnd() * (h - horizon));
-      c.fillStyle = rnd() < 0.5 ? b : ink;
-      c.fillRect(x, y, 3, 1);
-      c.fillRect(x + 1, y - 1, 1, 1);
+    /* what stands on the horizon */
+    if (P.deco === 'trees' || P.deco === 'town') {
+      every(84, (x) => disc(c, x, hz + 12, 52, 26, P.far));
+      every(120, (x) => disc(c, x + 40, hz + 14, 40, 20, mix(P.far, '#ffffff', 0.22)));
+      if (P.deco === 'town') {
+        let k = 0;
+        every(52, (x) => PIECES.house(c, x, hz + 1 - Math.floor(rnd() * 4), P, k++));
+      }
+      every(P.deco === 'town' ? 70 : 38, (x) => PIECES.tree(c, x, hz + 2 + Math.floor(rnd() * 3), P));
+    } else if (P.deco === 'pines') {
+      every(13, (x) => PIECES.pine(c, x, hz + 1, { ink: '#2f8f6a', far: '#3a9c76' }, 1.15));
+      every(24, (x) => PIECES.pine(c, x, hz + 3 + Math.floor(rnd() * 3), P, 0.8 + rnd() * 0.5));
+    } else if (P.deco === 'palms') {
+      c.fillStyle = P.far;
+      c.fillRect(0, hz - 12, w, 14);
+      c.fillStyle = '#7fd8f2';
+      c.fillRect(0, hz - 12, w, 2);
+      c.fillStyle = '#ffffff';
+      for (let i = 0; i < w / 9; i++) c.fillRect(Math.floor(rnd() * w), hz - 9 + Math.floor(rnd() * 9), 4 + Math.floor(rnd() * 5), 1);
+      c.fillRect(0, hz + 1, w, 1);
+      every(70, (x) => PIECES.palm(c, x, hz + 6 + Math.floor(rnd() * 5), P, rnd() < 0.5 ? 1 : -1));
+    } else if (P.deco === 'peaks') {
+      every(30, (x) => PIECES.peak(c, x, hz + 2, { far: '#c4e2f4', ink: '#b0d4ea' }, 0.8 + rnd() * 0.5));
+      every(44, (x) => PIECES.peak(c, x, hz + 2, P, 0.7 + rnd() * 0.7));
+    } else if (P.deco === 'clouds') {
+      every(22, (x) => puff(c, x, hz - 2 + Math.floor(rnd() * 4), 11 + Math.floor(rnd() * 6), P.far));
+      every(26, (x) => puff(c, x, hz + 3, 10 + Math.floor(rnd() * 5), '#ffffff'));
+    } else if (under) {
+      every(64, (x) => disc(c, x, hz + 8, 30 + rnd() * 14, 15 + rnd() * 6, P.far));
+      every(52, (x) => disc(c, x + 20, hz + 6, 16 + rnd() * 8, 9 + rnd() * 4, '#e86fa0'));
+      every(40, (x) => disc(c, x + 8, hz + 5, 9 + rnd() * 5, 7 + rnd() * 3, '#ff9a7a'));
+      every(30, (x) => PIECES.weed(c, x, hz + 4, P, 0.8 + rnd() * 0.7));
+    } else if (space) {
+      every(74, (x) => disc(c, x, hz + 12, 46, 20, P.far));
+      every(96, (x) => disc(c, x + 30, hz + 10, 30, 13, '#a68cf0'));
     }
-    // A scattering of small flowers.
-    for (let i = 0; i < (w * h) / 2600; i++) {
-      const x = Math.floor(rnd() * (w - 4)) + 2,
-        y = horizon + 6 + Math.floor(rnd() * Math.max(1, h - horizon - 10));
-      c.fillStyle = ['#ffffff', '#ffe07a', '#ffb1dc'][i % 3];
-      c.fillRect(x - 1, y, 3, 1);
-      c.fillRect(x, y - 1, 1, 3);
-      c.fillStyle = '#f08a38';
-      c.fillRect(x, y, 1, 1);
+    /* the ground, a little deeper in tone towards the front */
+    bands(c, w, hz + (P.deco === 'clouds' ? 6 : 2), h, [P.ground[0], P.ground[1], mix(P.ground[1], P.ink, 0.12)], 5);
+    const area = (w * (h - hz)) / 1000;
+    const spot = () => [Math.floor(rnd() * (w - 8)) + 4, hz + 8 + Math.floor(rnd() * Math.max(1, h - hz - 12))];
+    if (P.deco === 'trees' || P.deco === 'pines' || P.deco === 'town') {
+      for (let i = 0; i < area * 2.6; i++) {
+        const [x, y] = spot();
+        c.fillStyle = rnd() < 0.5 ? P.far : P.ink;
+        c.fillRect(x, y, 3, 1);
+        c.fillRect(x + 1, y - 1, 1, 1);
+      }
+      for (let i = 0; i < area * 0.55; i++) {
+        const [x, y] = spot();
+        if (P.deco === 'pines' && i % 2) {
+          // a small mushroom
+          c.fillStyle = '#fff6e4';
+          c.fillRect(x, y, 2, 2);
+          c.fillStyle = '#e8456b';
+          c.fillRect(x - 1, y - 2, 4, 2);
+          c.fillStyle = '#ffffff';
+          c.fillRect(x, y - 2, 1, 1);
+          continue;
+        }
+        c.fillStyle = ['#ffffff', '#ffe07a', '#ffb1dc'][i % 3];
+        c.fillRect(x - 1, y, 3, 1);
+        c.fillRect(x, y - 1, 1, 3);
+        c.fillStyle = '#f08a38';
+        c.fillRect(x, y, 1, 1);
+      }
+    } else if (under || P.deco === 'palms') {
+      for (let i = 0; i < area * 2.2; i++) {
+        const [x, y] = spot();
+        c.fillStyle = rnd() < 0.6 ? mix(P.ground[0], '#ffffff', 0.5) : P.ink;
+        c.fillRect(x, y, 2 + Math.floor(rnd() * 4), 1);
+      }
+      for (let i = 0; i < area * 0.45; i++) {
+        const [x, y] = spot();
+        if (i % 3 === 0) stamp(c, 'star', x - 3, y - 3, 1, { y: '#ff8f6a', Y: '#ffc0a0' });
+        else {
+          c.fillStyle = i % 3 === 1 ? '#ffffff' : '#ffc4dc';
+          c.fillRect(x - 1, y, 3, 2);
+          c.fillRect(x, y - 1, 1, 1);
+        }
+      }
+      if (under) every(58, (x) => PIECES.weed(c, x, hz + 22 + Math.floor(rnd() * (h - hz - 30)), P, 0.6));
+    } else if (P.deco === 'clouds') {
+      for (let i = 0; i < area * 1.5; i++) {
+        const [x, y] = spot();
+        c.strokeStyle = rnd() < 0.5 ? P.far : P.ink;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(x, y + 3, 5 + rnd() * 5, Math.PI * 1.15, Math.PI * 1.85);
+        c.stroke();
+      }
+      for (let i = 0; i < area * 0.4; i++) {
+        const [x, y] = spot();
+        stamp(c, 'star', x - 3, y - 3, 1, { y: '#ffd24a', Y: '#fff0a0' });
+      }
+    } else if (P.deco === 'peaks') {
+      for (let i = 0; i < area * 1.8; i++) {
+        const [x, y] = spot();
+        c.fillStyle = rnd() < 0.6 ? P.far : '#ffffff';
+        c.fillRect(x, y, 3 + Math.floor(rnd() * 5), 1);
+      }
+      for (let i = 0; i < area * 0.5; i++) {
+        const [x, y] = spot();
+        c.fillStyle = '#9fd8f6';
+        c.fillRect(x - 1, y, 3, 1);
+        c.fillRect(x, y - 1, 1, 3);
+      }
+    } else if (space) {
+      for (let i = 0; i < area * 0.5; i++) {
+        const [x, y] = spot();
+        PIECES.crater(c, x, y, P, 4 + Math.floor(rnd() * 6));
+      }
+      for (let i = 0; i < area * 1.6; i++) {
+        const [x, y] = spot();
+        c.fillStyle = rnd() < 0.5 ? P.ink : '#ff9ad0';
+        c.fillRect(x, y, 1, 1);
+      }
     }
-    if (kind === 'map') {
-      c.fillStyle = sky;
-      for (let x = 0; x < w; x++) c.fillRect(x, Math.floor(h * 0.62 + Math.sin(x / 38) * 9), 1, 9);
-      for (let i = 0; i < 9; i++) disc(c, rnd() * w, h * (0.8 + rnd() * 0.2), 18 + rnd() * 10, 22, ink);
+    // Larger things on the ground: bushes and rocks, coral, stumps, snow mounds, crystals.
+    const thing = (x, y, i) => {
+      const d = P.deco;
+      if (d === 'trees' || d === 'town') {
+        if (i % 3 === 2) {
+          disc(c, x, y, 5, 3, '#9aa3ad');
+          disc(c, x - 1, y - 1, 4, 2, '#c8ced6');
+        } else {
+          disc(c, x, y, 7, 4, P.ink);
+          disc(c, x - 1, y - 2, 6, 4, P.far);
+          disc(c, x - 3, y - 4, 2, 1, 'rgba(255,255,255,.4)');
+          if (i % 3) {
+            c.fillStyle = ['#ffffff', '#ffb1dc', '#ffe07a'][i % 3];
+            c.fillRect(x - 3, y - 3, 1, 1);
+            c.fillRect(x + 2, y - 2, 1, 1);
+            c.fillRect(x, y - 5, 1, 1);
+          }
+        }
+      } else if (d === 'pines') {
+        if (i % 2) {
+          c.fillStyle = '#7a4a2b';
+          c.fillRect(x - 3, y - 3, 7, 4);
+          disc(c, x, y - 3, 3, 1, '#d9b98a');
+        } else {
+          tri(c, x - 3, y, 3, 5, P.ink);
+          tri(c, x + 2, y, 3, 6, '#3fa97c');
+          tri(c, x, y, 2, 7, P.ink);
+        }
+      } else if (d === 'sea') {
+        if (i % 2) {
+          disc(c, x, y, 6, 4, '#e86fa0');
+          disc(c, x - 1, y - 1, 4, 2, '#ff9ac0');
+          c.fillStyle = '#ffd0e4';
+          c.fillRect(x - 3, y - 2, 1, 1);
+          c.fillRect(x + 1, y - 3, 1, 1);
+        } else {
+          disc(c, x, y, 5, 3, '#8a9ab8');
+          disc(c, x - 1, y - 1, 4, 2, '#b4c2d8');
+        }
+      } else if (d === 'palms') {
+        if (i % 2) {
+          disc(c, x, y, 5, 3, '#c9b89a');
+          disc(c, x - 1, y - 1, 4, 2, '#e6dac4');
+        } else {
+          disc(c, x, y, 5, 3, '#2fa85a');
+          tri(c, x - 2, y - 2, 2, 5, '#46c06a');
+          tri(c, x + 3, y - 2, 2, 4, '#58cf7c');
+        }
+      } else if (d === 'clouds') {
+        puff(c, x, y, 8, P.far);
+        puff(c, x - 1, y - 2, 7, '#ffffff');
+      } else if (d === 'peaks') {
+        if (i % 2) {
+          disc(c, x, y, 8, 4, P.far);
+          disc(c, x - 1, y - 2, 7, 3, '#ffffff');
+        } else {
+          c.fillStyle = '#9fd0ee';
+          c.fillRect(x - 4, y - 6, 9, 7);
+          c.fillStyle = '#d8f0ff';
+          c.fillRect(x - 4, y - 6, 9, 2);
+          c.fillRect(x - 4, y - 6, 2, 7);
+        }
+      } else {
+        tri(c, x - 2, y, 3, 9, P.ink);
+        tri(c, x + 3, y, 2, 6, '#ff9ad0');
+        tri(c, x - 2, y, 1, 7, '#b8fff4');
+      }
+    };
+    if (map) {
+      // A path winds through the middle of the field, where the Tamas walk.
+      const pathCol = {
+          trees: '#ecdca4',
+          town: '#ece2c8',
+          pines: '#b99a6a',
+          sea: mix(P.ground[0], '#ffffff', 0.55),
+          palms: '#e9c98a',
+          clouds: '#fbe6f6',
+          peaks: '#cfeafa',
+          craters: '#4a40a8',
+        }[P.deco],
+        edge = mix(pathCol, P.ink, 0.35),
+        at = (x) => Math.floor(h * 0.565 + Math.sin(x / 47) * 13 + Math.sin(x / 19) * 4);
+      for (let x = 0; x < w; x++) {
+        const y = at(x);
+        c.fillStyle = edge;
+        c.fillRect(x, y - 1, 1, 14);
+        c.fillStyle = pathCol;
+        c.fillRect(x, y, 1, 12);
+      }
+      for (let i = 0; i < w / 14; i++) {
+        const x = Math.floor(rnd() * w);
+        c.fillStyle = edge;
+        c.fillRect(x, at(x) + 2 + Math.floor(rnd() * 8), 2, 1);
+      }
+      for (let i = 0; i < 34; i++) {
+        const x = 10 + Math.floor(rnd() * (w - 20)),
+          y = hz + 22 + Math.floor(rnd() * (h * 0.82 - hz - 22));
+        if (Math.abs(y - at(x) - 6) > 13) thing(x, y, i); // not on the path
+      }
+      // A stream (a trench, a gap in the clouds, a crack of light) and big shapes along the front edge.
+      c.fillStyle = under ? mix(P.ground[1], P.far, 0.35) : space ? P.ink : P.deco === 'clouds' ? P.sky[1] : P.deco === 'peaks' ? '#bfe6fa' : '#8fd8f6';
+      for (let x = 0; x < w; x++) c.fillRect(x, Math.floor(h * 0.86 + Math.sin(x / 38) * 9), 1, 8);
+      for (let i = 0; i < 9; i++) disc(c, rnd() * w, h * (0.95 + rnd() * 0.05), 18 + rnd() * 10, 16, P.ink);
+    } else {
+      // Something in each lower corner, to frame the Tama.
+      thing(13 + Math.floor(rnd() * 8), h - 8 - Math.floor(rnd() * 10), 0);
+      thing(w - 14 - Math.floor(rnd() * 8), h - 12 - Math.floor(rnd() * 12), 1);
+      if (kind === 'far') thing(Math.floor(w * 0.3 + rnd() * w * 0.4), hz + 16 + Math.floor(rnd() * 8), 2);
     }
-    const tint =
-      kind === 'map'
-        ? [null, 'rgba(120,120,130,.35)', null, 'rgba(120,120,130,.45)', 'rgba(255,140,40,.3)', 'rgba(20,30,110,.5)', 'rgba(20,30,90,.6)'][variant]
-        : TOD_TINT[variant];
+    /* light */
+    const tint = dull
+      ? variant === 6
+        ? 'rgba(20,30,90,.62)'
+        : variant === 3
+          ? 'rgba(110,112,128,.46)'
+          : 'rgba(150,154,170,.34)'
+      : tod === 1
+        ? 'rgba(255,128,48,.26)'
+        : tod === 2
+          ? 'rgba(18,28,110,.52)'
+          : null;
     if (tint) {
       c.fillStyle = tint;
       c.fillRect(0, 0, w, h);
+    }
+    if (tod === 2 && !under) {
+      const top = Math.max(6, hz - 30);
+      for (let i = 0; i < (w * top) / 260; i++) {
+        c.fillStyle = ['#ffffff', '#ffe07a', '#b7dcff'][Math.floor(rnd() * 3)];
+        c.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * top), 1, 1);
+      }
+      if (!space && !dull)
+        every(320, (x) => {
+          disc(c, x + 24, Math.round(top * 0.4) + 6, 7, 7, '#fff6c4');
+          disc(c, x + 27, Math.round(top * 0.4) + 4, 6, 6, 'rgba(22,32,104,1)');
+        });
     }
   }
   function stars(c, w, h, seed, deep = '#141a52') {
@@ -612,7 +980,7 @@ const simArt = (() => {
       d_cat: 'wisp', d_dust: 'cloud', cl_monk: 'bot', cl_kite: 'star', cl_goal: 'flag', cl_pile: 'coin', f_shell: 'egg', f_open: 'bubble', f_diver: 'bot', g_hand: 'up', fr_shiro: 'bot',
       fr_fruit: 'cone', cu_red: 'dot', cu_yel: 'dot', cu_ice: 'box', cu_spark: 'star', s_shiro: 'bot', ca_ball: 'dot', ca_mark: 'drop', ph_cam: 'bot', ph_back: 'card', es_hole: 'wisp',
       es_mark: 'dot', co_note: 'note', co_shiro: 'bot', co_violin: 'note', co_spot: 'dot', do_kuchi: 'bot', do_donut: 'coin', do_cup: 'cup', do_chef: 'bot', g_face0: 'dot', g_face1: 'dot',
-      c_bits: 'poop' }; // prettier-ignore
+      c_bits: 'poop', f_sandwich: 'sandwich', f_ramen: 'bowl', f_spaghetti: 'bowl', f_curry: 'bowl', f_sushi: 'rice', f_burger: 'bun' }; // prettier-ignore
     // Pictures to pair up (dishes, fish, photos): a white card with one of eight small pictures.
     const pairNo = /^(k_d|f_|ph_)(\d)$/.exec(role);
     if (pairNo) {
@@ -673,21 +1041,25 @@ const simArt = (() => {
     if (role === 'es_swirl') return paintLite(c, 'swirl', w, h, f, n, pal);
     if (EMO[role]) {
       const remap =
-        role === 'g_flag' && pal
-          ? { f: '#ffffff' }
-          : role === 'star3' && f === 0
-            ? { y: '#9aa3b5', Y: '#c7cedb' }
-            : role === 'e_zzz'
-              ? { k: '#3a4fb0' }
-              : role === 'gheart' && pal
-                ? { r: '#8a90a8', R: '#b7bccb' }
-                : role === 'cu_red'
-                  ? { w: '#e8456b' }
-                  : role === 'cu_yel'
-                    ? { w: '#f2c200' }
-                    : role === 'ca_ball'
-                      ? { w: '#ff9ac8' }
-                      : null;
+        role === 'f_spaghetti'
+          ? { r: '#f08a38', R: '#ffc56b' }
+          : role === 'f_curry'
+            ? { r: '#3a8fe0', R: '#9dd2ff' }
+            : role === 'g_flag' && pal
+              ? { f: '#ffffff' }
+              : role === 'star3' && f === 0
+                ? { y: '#9aa3b5', Y: '#c7cedb' }
+                : role === 'e_zzz'
+                  ? { k: '#3a4fb0' }
+                  : role === 'gheart' && pal
+                    ? { r: '#8a90a8', R: '#b7bccb' }
+                    : role === 'cu_red'
+                      ? { w: '#e8456b' }
+                      : role === 'cu_yel'
+                        ? { w: '#f2c200' }
+                        : role === 'ca_ball'
+                          ? { w: '#ff9ac8' }
+                          : null;
       if (role === 'warning') {
         c.fillStyle = '#f2c200';
         for (let i = 0; i < w; i += 16) {

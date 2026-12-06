@@ -424,7 +424,10 @@ const TSIM = (() => {
       mistake(s);
     }
     // Poop: a short squat first (the moment mission 7 rewards), then it lands in the field.
-    if (!t.squat && s.clock >= t.poopAt) t.squat = s.clock;
+    if (!t.squat && s.clock >= t.poopAt) {
+      t.squat = s.clock;
+      note(s, 'squat');
+    }
     if (t.squat && s.clock - t.squat >= MIN) {
       t.squat = 0;
       const here = s.poops.filter((p) => p.field === s.field);
