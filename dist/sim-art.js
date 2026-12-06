@@ -804,6 +804,95 @@ const simArt = (() => {
     disc(c, cx - r * 0.35, cy - r * 0.45, r * 0.3, r * 0.16, 'rgba(255,255,255,.45)');
     c.restore();
   }
+  // My Lab in guide graphics: a plain room of our own (a window, a shelf, a desk, a plant), in nine colour themes,
+  // and a workshop for the Craft Room.
+  const ROOMS = [
+    ['#cfeeff', '#b4dff6', '#f6e3b8', '#e2cb96', '#3a8fe0'],
+    ['#ffe0ec', '#ffcbe0', '#fff3d6', '#eed9aa', '#ee6fb6'],
+    ['#dff6e0', '#c4eaca', '#f2e6c8', '#dccda4', '#3dae5b'],
+    ['#efe4ff', '#dccdf8', '#fff0d8', '#e8d8ae', '#8f74c4'],
+    ['#fff3c4', '#ffe596', '#f6e3b8', '#e2cb96', '#f08a38'],
+    ['#d8f4f4', '#b6e8e6', '#eef7ff', '#cfe2f2', '#39c6c0'],
+    ['#2c2c70', '#3a3a8c', '#4a40a8', '#5c52bc', '#38d6c8'],
+    ['#ffe6d6', '#ffd2b8', '#fff3d6', '#eed9aa', '#e8705f'],
+    ['#e6ecf4', '#d0dae8', '#f4f4f4', '#dadada', '#6f7bd6'],
+  ];
+  function paintRoom(c, w, h, theme) {
+    const craft = theme < 0,
+      [wall, trim, floor, line, accent] = craft ? ['#ffe9d2', '#ffd6b0', '#e9c9a0', '#d2b086', '#f08a38'] : ROOMS[theme % ROOMS.length],
+      fy = Math.floor(h * 0.64);
+    c.fillStyle = wall;
+    c.fillRect(0, 0, w, fy);
+    c.fillStyle = trim;
+    for (let x = 7; x < w; x += 16) c.fillRect(x, 0, 2, fy - 7);
+    c.fillRect(0, fy - 7, w, 7);
+    c.fillStyle = floor;
+    c.fillRect(0, fy, w, h - fy);
+    c.fillStyle = line;
+    for (let y = fy + 9, i = 0; y < h; y += 11, i++) {
+      c.fillRect(0, y, w, 1);
+      for (let x = (i % 2) * 22 + 10; x < w; x += 44) c.fillRect(x, y - 10, 1, 10);
+    }
+    // a rug
+    disc(c, w / 2, fy + (h - fy) * 0.55, w * 0.3, (h - fy) * 0.3, accent);
+    disc(c, w / 2, fy + (h - fy) * 0.55, w * 0.3 - 4, (h - fy) * 0.3 - 3, mix(accent, '#ffffff', 0.55));
+    if (craft) {
+      // a board of tools and a bench with pots of paint
+      box(c, 10, 26, 60, 34, '#e8d2a8', '#8a5a2b', 3);
+      c.fillStyle = '#8a5a2b';
+      for (let i = 0; i < 4; i++) c.fillRect(20 + i * 13, 32, 2, 14 + (i % 2) * 6);
+      c.fillStyle = '#9aa3ad';
+      for (let i = 0; i < 4; i++) c.fillRect(18 + i * 13, 30, 6, 4);
+      box(c, w - 78, fy - 24, 70, 10, '#c98a3f', '#8a5a2b', 2);
+      c.fillStyle = '#8a5a2b';
+      c.fillRect(w - 74, fy - 14, 4, 14);
+      c.fillRect(w - 16, fy - 14, 4, 14);
+      ['#e8456b', '#f2b632', '#3dae5b', '#3a8fe0', '#b79af2'].forEach((col, i) => {
+        c.fillStyle = '#ffffff';
+        c.fillRect(w - 72 + i * 13, fy - 33, 9, 9);
+        c.fillStyle = col;
+        c.fillRect(w - 71 + i * 13, fy - 33, 7, 4);
+      });
+      return;
+    }
+    // a window with a bit of sky (kept clear of the two labels at the top of the screen)
+    box(c, 10, 27, 44, 30, '#9fdcff', '#ffffff', 3);
+    puff(c, 26, 37, 6, '#ffffff');
+    c.fillStyle = '#ffffff';
+    c.fillRect(31, 28, 2, 28);
+    c.fillRect(11, 41, 42, 2);
+    // a shelf of bottles and books
+    c.fillStyle = mix(trim, '#6a4a2b', 0.5);
+    c.fillRect(w - 62, 44, 54, 3);
+    ['#e8456b', '#3dae5b', '#f2b632'].forEach((col, i) => {
+      c.fillStyle = '#ffffff';
+      c.fillRect(w - 57 + i * 10, 29, 3, 4);
+      c.fillStyle = col;
+      c.fillRect(w - 59 + i * 10, 33, 7, 11);
+    });
+    ['#3a8fe0', '#ee6fb6', '#8f74c4', '#f08a38'].forEach((col, i) => {
+      c.fillStyle = col;
+      c.fillRect(w - 27 + i * 5, 31 + (i % 2) * 2, 4, 13 - (i % 2) * 2);
+    });
+    // a desk with a screen
+    const dx = Math.round(w / 2) - 34;
+    box(c, dx, fy - 20, 56, 9, '#d9a866', '#8a5a2b', 2);
+    c.fillStyle = '#8a5a2b';
+    c.fillRect(dx + 4, fy - 11, 4, 11);
+    c.fillRect(dx + 48, fy - 11, 4, 11);
+    box(c, dx + 15, fy - 39, 26, 18, accent, '#1c2a4a', 2);
+    c.fillStyle = 'rgba(255,255,255,.55)';
+    c.fillRect(dx + 19, fy - 35, 10, 2);
+    c.fillRect(dx + 19, fy - 31, 16, 2);
+    c.fillStyle = '#1c2a4a';
+    c.fillRect(dx + 26, fy - 21, 4, 2);
+    // a plant
+    c.fillStyle = '#b9783a';
+    c.fillRect(w - 26, fy - 12, 12, 10);
+    disc(c, w - 20, fy - 18, 8, 6, '#3dae5b');
+    disc(c, w - 23, fy - 22, 4, 4, '#58cf7c');
+    disc(c, w - 16, fy - 21, 4, 3, '#58cf7c');
+  }
   // One frame of a part that no pack supplies. The role's name picks the picture.
   function paintLite(c, role, w, h, f, n, pal) {
     const mid = (name, remap) => fitIcon(c, name, 0, 0, w, h, remap);
@@ -1159,6 +1248,18 @@ const simArt = (() => {
       );
     if (role === 'l_popper') return mid('star');
     if (role === 'l_ticket') return box(c, 6, h / 2 - 20, w - 12, 40, '#fff6c4');
+    if (role === 'l_room' || role === 'l_craft') return paintRoom(c, w, h, role === 'l_craft' ? -1 : pal);
+    if (role === 'l_garden' || role === 'l_path') {
+      paintScene(c, w, h, 'land', 0, role === 'l_path' ? 'near' : 'far');
+      if (role === 'l_garden') {
+        // a low fence along the back of the Garden
+        const y = Math.floor(h * 0.37) + 3;
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, y - 6, w, 2);
+        for (let x = 3; x < w; x += 9) c.fillRect(x, y - 9, 3, 9);
+      }
+      return;
+    }
     if (/^l_(room|craft|path|garden|note|face|banner|bg|frame|door|board|card|stripe|notes)/.test(role)) {
       c.fillStyle = {
         room: '#bfeaf2',
@@ -1611,6 +1712,7 @@ const simArt = (() => {
     clearPacks,
     neededFiles,
     onChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
+    scene: liteScene,
     role,
     byId,
     field,
