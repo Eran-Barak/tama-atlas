@@ -1632,17 +1632,46 @@ const tamaSim = (() => {
     );
     tell(top().describe());
   }
+  // Short names, so a mission and its count fit on one line of the screen. B shows the mission in full.
+  const MISSION_SHORT = {
+    'fed-food': 'Food fed',
+    'fed-snacks': 'Snacks fed',
+    cleaned: 'Baths',
+    play: 'Perfect Play',
+    'clean-poop': 'Clean Poop',
+    'poop-collected': 'Poop to fuel',
+    'poop-efficient': 'Quick clean',
+    planets: 'Planets',
+    sleep: 'Put to bed',
+    wake: 'Woken up',
+    connection: 'Connections',
+    gifts: 'Gifts sent',
+    minigame: 'Perfect games',
+    points: 'Points',
+    breed: 'Breeds',
+    'egg-hunt': 'Perfect hunts',
+    'hunt-food': 'Hunt foods',
+    chef: 'Chef meals',
+    colors: 'Colours',
+  };
   function missionList() {
     const rows = MISSIONS.map((m) => {
-      const goal = Number(m[2].replace(/,/g, ''));
-      const title = m[1].replace('{field}', HABITATS[modelsById[shell].fields[m[4] || 0]].short);
+      const goal = Number(m[2].replace(/,/g, '')),
+        place = HABITATS[modelsById[shell].fields[m[4] || 0]].short,
+        done = !!S.done[m[0]];
       return {
-        label: (S.done[m[0]] ? '★ ' : '') + title.replace(/^Times you |^Times of |^Number of /, ''),
-        right: Math.min(T.missionValue(S, m), goal) + '/' + m[2],
-        note: S.done[m[0]] ? 'Done · +1,000G' : m[3].slice(0, 22),
+        label: (done ? '★' : '') + (m[0].startsWith('field-') ? place + ' kinds' : MISSION_SHORT[m[0]] || m[1]),
+        right: Math.min(T.missionValue(S, m), goal) + '/' + goal,
+        full: m[1].replace('{field}', place) + ': ' + m[2] + '. ' + m[3],
+        done,
       };
     });
-    list(rows, { title: 'Missions', foot: (r) => r.note, onPick: () => {} });
+    list(rows, {
+      title: 'Missions',
+      right: () => Object.keys(S.done).length + '/' + MISSIONS.length,
+      foot: (r) => (r.done ? 'Done! +1,000G' : 'Reward 1,000G'),
+      onPick: (r) => message(r.full + (r.done ? ' Done!' : ' Reward: 1,000 Gotchi Points.'), null, { optional: true }),
+    });
   }
   function labLog() {
     const all = [];
@@ -2192,7 +2221,14 @@ const tamaSim = (() => {
       }
       if (b.dataset.tsSpeed !== undefined) return setSpeed(Number(b.dataset.tsSpeed));
       if (b.dataset.ts === 'lab') return S.boot >= 2 ? labMode() : snd.no();
-      if ('ABC'.includes(b.dataset.ts)) press(b.dataset.ts);
+      if ('ABC'.includes(b.dataset.ts)) {
+        try {
+          if (navigator.vibrate) navigator.vibrate(8);
+        } catch {
+          /* no haptics */
+        }
+        press(b.dataset.ts);
+      }
     });
     on(view, 'contextmenu', (e) => e.preventDefault());
     if (window.ResizeObserver) {

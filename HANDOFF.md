@@ -243,5 +243,6 @@ Still unpublished anywhere that could be found:
 - This round (Dec 6): shell simulators for the seven shells and My Lab (`sim-*.js`, `sim.css`), with all 22 minigames, the sprite-pack loader, `tools/check-sim.py`, `tools/check-sim-rules.mjs` and `tools/sim-data/`; a Simulator button took Growth trivia's place among the five buttons in the home banner; the Caretaker trophy. See `CHANGES.md`.
 - Zoom Arcade second pass (Dec 6): bonuses, power-ups, new germ kinds, fever, a broom, livelier scenery in all four games (`CHANGES.md` has the list). The star thresholds were left alone on purpose: raising them would take stars away from players. `tools/check-zoom.py`: the Feed robot now steps out from under wrong food, and the check taps the arcade's own card now that the simulator card shares its style.
 - Later the same day: simulator touches (strolling Tama, drifting cells, field moods, a first-time hint, Neon's Egg Hunt sprites), three new kinds of trivia question, stars on a finished Memory match board, `tools/sim-data/bundle.py` (report-only unless the owner says yes).
+- After that: a Missions list that fits the screen (`MISSION_SHORT` in `sim.js`), a short buzz on the on-screen buttons, Lab mode pictures in guide graphics.
 
 Earlier work (Dec 4): device sync, the www domain, My Lab Tama Search, the move to automatic publishing. See `CHANGES.md`.
