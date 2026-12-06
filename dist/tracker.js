@@ -1435,6 +1435,7 @@ const BACKUP_KEYS = [
   'paradise-history-v1',
   'paradise-planet-v1',
   'paradise-codes-v1',
+  'paradise-sim-v1', // the shell simulators' saved games (sim-core.js)
 ];
 let pendingRestore = null;
 function dataPanel() {

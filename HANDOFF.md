@@ -41,12 +41,14 @@ The cloud session's shell has no general internet access (git and `gh` work; pac
 
 ## 5. Testing
 
-Five tools are in the repository. The Python `check-` ones need Python Playwright with Chromium, which Claude's cloud sessions have.
+Seven tools are in the repository. The Python `check-` ones need Python Playwright with Chromium, which Claude's cloud sessions have.
 
 - `node tools/dev-server.mjs [port]`: the site on localhost, with the Worker's `/api/*` running and sync kept in memory.
 - `python3 tools/check-site.py [port]`: opens every page, sheet and game in light and dark at 320, 390 and 1280 px wide. Reports script errors, sideways overflow, unnamed buttons, unlabelled fields, repeated ids and broken pictures. About ten minutes. Must end with `problems: 0`.
 - `python3 tools/check-ufo.py [touch|mouse|keys] [light|dark]`: plays 24 rounds of UFO shuffle and fails if one UFO is drawn differently before the pick.
 - `python3 tools/check-zoom.py [light|dark]`: opens the Zoom Arcade by taps and by links on a phone-sized touch screen, then a robot plays each of the four games, once doing nothing and once with care. Fails if a round never ends, if doing nothing earns a star, if a score is not saved, if the screen does not fit the sheet, or if the planet names and food lines stop matching the guide's data. About a minute. Must end with `problems: 0`. Run it after any change to `zoom.js`.
+- `python3 tools/check-sim.py [light|dark]`: opens all seven shell simulators and My Lab on a phone-sized screen with guide graphics. Goes through the first start with the three buttons, the four zoom levels, the menus and Lab mode; a robot plays every Tama Play game and Lab minigame on each shell's menus (they must all end); a careful life must reach an adult at planet level 3; a toy made in My Lab must arrive in Pink Land. About two minutes. Must end with `problems: 0`.
+- `node tools/check-sim-rules.mjs`: the simulator rules alone, without a browser: 35 lives, one simulated minute at a time. A Kid fed one food cell must become that cell's Young family, careful care must give the family's best adult, and neglect must end as a Tama Star. Two seconds. Must end with `problems: 0`.
 - `node tools/check-codes.mjs`: checks the two lists in `dist/codes-data.js` (code shapes, repeats, unknown characters, types, icons, pictures). One second, needs only Node. Must end with `problems: 0`. Run it after adding or changing a code. It cannot tell whether a code works on a device.
 
 Other checks that were done by hand-written scripts and are worth repeating when you touch those areas:
@@ -83,6 +85,20 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 **Saved data (browser storage)**. Never rename these keys; renaming wipes visitors' data. `BACKUP_KEYS` in `tracker.js` lists what backups and device sync carry.
 
 `paradise-my-tama-v1`, `paradise-raised-v1`, `paradise-timer-alert`, `paradise-field-guide-favorites-v1`, `paradise-preferred-model`, `paradise-travel-v1`, `paradise-theme`, `paradise-start-dismissed`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound, puzzle state, last Fun zone visit, and under `zoom` the Zoom Arcade's best scores and biofuel), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions), `paradise-codes-v1` (the codes a visitor has ticked as done, as a list of the codes themselves).
+
+### Shell simulators (`#fun/sim`, `#fun/sim-pink` … `#fun/sim-neon`, `#fun/sim-lab`)
+
+Seven Paradise shells and My Lab, each its own simulator with its own saved game. They were built from the owner's copy of the community "Paradise Sprite Browser" zip (credit: catalystwyrm). **The zip holds graphics only: there is no ROM program code in it.** So the simulators' rules are rebuilt from the guide's own data, and the zip supplies the look.
+
+- **Files.** `sim-hub.js` is the only part every page loads (cards, the shell picker, the sprite-pack panel). The rest arrives the first time a simulator opens: `sim-data.js` (generated manifest), `sim-art.js` (pictures), `sim-core.js` (rules, no drawing), `sim.js` (screen, dial, buttons, menus, views), `sim-games.js` (22 minigames), `sim-lab.js` (My Lab), all styled by `sim.css`.
+- **Two looks.** *Device graphics*: the visitor loads the zip from their own device in the Graphics fold; `sim-art.js` copies the few thousand sprites it needs into the browser (IndexedDB `tama-atlas-sprites`), and nothing is uploaded. *Guide graphics* (the default): the guide's own character and food pictures plus shapes painted in `sim-art.js` (`paintLite`). Every part falls back to the painted version on its own, so a partial pack still works.
+- **The site carries no firmware graphics.** `dist/art/sim/index.json` is `{}`. It is the hook for packs the site might carry later: put sprites at `dist/art/sim/<collection>/<pack>/sprite_NNNN_pPPP.png` (the zip's own layout under `extracted/`) and set `{"water":true,…}` in `index.json`; `sim-art.js` then uses them for everyone and the service worker leaves that folder alone. **Doing so publishes Bandai's firmware graphics from the owner's site and public repository. It needs the owner's explicit yes** (section 10, item 1).
+- **The manifest** (`sim-data.js`) says which sprite plays which part: 198 characters as six sprites each (body, eyes, mouth, large and small) with face offsets per frame, about 300 named parts per collection, fields, foods, the device font. It is built by `tools/sim-data/` (README there). Numbers only.
+- **Rules** (`sim-core.js`). Read from the guide's data so a correction to the guide corrects the simulators: growth (`ATLAS`), food cells (`FOOD_CELLS`), care tiers (`predictedTier`), planet levels (`PLANET_STEPS`), missions, which games each shell has (`PLAY_MENUS`), Flags, UFO and Matching patterns, star thresholds and Gotchi Point rewards, sleep windows, sale days, adult drain rates (`NEEDS`). **Stand-ins**, kept together in `TUNE` and named in each simulator's About fold because nobody has published them: drain rates before adult, poop timing, snack and toy prices, how long an empty Hunger gauge is survived, and how the minigames move between the pictures the manuals show.
+- **Time.** Real time by default (a Kid takes about 26 hours); ×10, ×60 and ×300 under the screen. While the page is closed a Tama Sitter holds the gauges (Lab › Settings turns it off). The two-device Link games are not simulated; a Playdate works between two shells' saved games in the same browser, and My Lab sends crafted toys to the shells one way.
+- **The device frame is this site's own design** (a rounded body in the shell's colours, a dial, three buttons). It does not copy the shell's shape or carry a logo.
+- **For tests**: `tamaSim.debug` and `tamaLab.debug` (state, `press`, `turn`, `step(dt)` to run faster than real time), `tamaSim.labStart(id)`.
+- Storage: `paradise-sim-v1` (all shells, My Lab, settings; included in backup and device sync).
 
 ## 7. Design rules that came from the owner
 
@@ -178,6 +194,7 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 
 ## 10. Open items, in order
 
+0. **Simulator graphics: waiting for the owner's decision.** The simulators are live with guide graphics, and with device graphics for anyone who loads the sprite zip themselves. The owner was asked whether the site should carry the device graphics so every visitor sees them. That would put Bandai's firmware artwork in the public repository and on the site, which is a different step from the screenshots and portraits the guide already credits, and cannot be taken back once pushed. If yes: see "Shell simulators" in section 6 for where the files go; about 4,000 small PNGs, 5 to 6 MB. If no: nothing to do. Also not yet tried by anyone: loading the zip in Safari on an iPhone (a 108 MB file read in slices; it needs `DecompressionStream` only if the zip is compressed, and this one is not).
 1. **Shop codes: waiting for the owner's decision.** The owner asked for all the codes on Tamagotchi Center's shop-code page (125) and Lab sticker page (39). The Lab codes are live. The shop codes are not, because Bandai's own news posts about shop codes (the Tamagotchi Party posts, for example `tamagotchi-official.com/gb/news/01_1085`) say "Do not share Shop Codes on social media or elsewhere." Tamagotchi Center and other fan sites list them anyway. The owner was told this and asked whether to add them; act on their answer.
    - If yes: fill `SHOP_CODES` in `dist/codes-data.js`, run `node tools/check-codes.mjs`, `node tools/build-offline.mjs` and `python3 tools/check-site.py`, and publish. Nothing else needs changing. Then add the shop routes to `ROUTES` in `tools/check-site.py` (`codes/shop`, `codes/shop/deco`).
    - The 125 codes were read three times and compared with a second list on December 5 in the chat that built the page. They were kept out of this public repository on purpose. If that chat's files are gone, read the page again one section at a time (the fetch tool will not copy the whole page at once), read it a second time, and compare the two readings before using them. Notes for that: seven sections have codes (Planet Accessory, Planet Glasses, Planet Hat, Large Outside Toy, Small Outside Toy, Food, Snack); most items on the page have no code; three codes appear twice with two looks (Book, Academic Cap, Gummies) and Book is a small toy under one and a planet accessory under the other; there are two different Soft Serves; the page's "Wave" labels are not explained there, so do not turn them into shell names.
@@ -207,7 +224,8 @@ Still unpublished anywhere that could be found:
 ## 12. Do not break
 
 - `dist/dark.css` and the lists in `dist/sw.js` are generated. Run `node tools/build-offline.mjs`.
-- Browser-storage keys starting with `paradise-`.
+- Browser-storage keys starting with `paradise-`, and the IndexedDB database `tama-atlas-sprites` (a visitor's loaded sprite pack).
+- No extracted firmware sprites in the repository without the owner's yes (section 10, item 0).
 - The unofficial-fan-site notice and source credits. The guide uses Bandai's names and artwork and credited community charts.
 - The DNS records and custom domains in section 9.
 
@@ -222,5 +240,6 @@ Still unpublished anywhere that could be found:
 - `79e8796`: Fun tab, home banner and page promos; 43 icons; icon navigation that sticks on phones; text cut by about a third.
 - `0f92fd7`: Zoom Arcade: four action games on one pixel screen (Biofuel Blast-off, Poop Scoop, Feed and Grow, Germ Guard), opened by a zoom dial; tile pictures; the Arcade star trophy; `tools/check-zoom.py`.
 - `6d4fc10`: Codes page with the 39 Lab codes (search, ticks, a character's code on its own sheet, guide search and a Quick answer); the Shop tab built but left empty for the owner's decision; the top bar reworked for eight tabs; nine icons; `tools/check-codes.mjs`.
+- This round (Dec 6): shell simulators for the seven shells and My Lab (`sim-*.js`, `sim.css`), with all 22 minigames, the sprite-pack loader, `tools/check-sim.py`, `tools/check-sim-rules.mjs` and `tools/sim-data/`; a Simulator button took Growth trivia's place among the five buttons in the home banner; the Caretaker trophy. See `CHANGES.md`.
 
 Earlier work (Dec 4): device sync, the www domain, My Lab Tama Search, the move to automatic publishing. See `CHANGES.md`.

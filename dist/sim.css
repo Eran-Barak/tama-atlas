@@ -1,0 +1,381 @@
+/* Shell simulators (sim-hub.js, sim.js, sim-lab.js). */
+
+/* ---------- The simulator inside the sheet ---------- */
+/* A narrower, taller sheet with less padding, like the Zoom Arcade's. */
+dialog:has(.ts),
+dialog:has(.ts-wait) {
+  width: min(500px, calc(100% - 16px));
+  max-width: calc(100% - 16px);
+  max-height: 96dvh;
+}
+dialog:has(.ts) .sheet-top,
+dialog:has(.ts-wait) .sheet-top {
+  padding: 8px 12px 8px 16px;
+}
+dialog:has(.ts) .sheet-top h2,
+dialog:has(.ts-wait) .sheet-top h2 {
+  font-size: 1.2rem;
+}
+.sheet-inner:has(.ts) {
+  padding: 10px 10px 14px;
+}
+.ts {
+  /* The handheld's colours. sim.js and sim-lab.js set them per shell on this element. */
+  --ts-a: #f8aec8;
+  --ts-b: #f58bb0;
+  --ts-key: #ffd45c;
+  --ts-dial: #7fd0f0;
+  --ts-ink: #ffffff;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.ts-wait {
+  min-height: 260px;
+  place-content: center;
+}
+
+/* The handheld. Its own design: a rounded body in the shell's colours, the screen, a zoom dial and
+   three buttons. It keeps its colours in dark mode (class lit). */
+.ts-device {
+  padding: 8px 16px 16px;
+  border-radius: 36px 36px 46px 46px;
+  background: linear-gradient(165deg, var(--ts-a), var(--ts-b));
+  box-shadow:
+    inset 0 3px 0 #ffffff73,
+    inset 0 -7px 0 #0000001a,
+    0 3px 0 #00000024;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.ts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 58px;
+  padding: 0 0 4px 8px;
+}
+.ts-name {
+  color: var(--ts-ink);
+  font: 800 0.98rem/1 var(--title);
+  letter-spacing: 0.01em;
+  opacity: 0.92;
+}
+.ts-dial {
+  --turn: 30deg;
+  position: relative;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffffffb3, #ffffff00 46%), var(--ts-dial);
+  box-shadow:
+    0 0 0 4px #ffffff66,
+    inset 0 -4px 0 #00000026,
+    0 3px 0 #00000026;
+  cursor: grab;
+  touch-action: none;
+}
+.ts-dial i {
+  position: absolute;
+  inset: 7px;
+  border: 2px dashed #00000038;
+  border-radius: 50%;
+  transform: rotate(var(--turn));
+  transition: transform 0.25s;
+}
+.ts-dial i::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px #00000040;
+}
+.ts-dial:focus {
+  outline: none;
+}
+.ts-dial:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 5px;
+}
+.ts-bezel {
+  width: 320px;
+  height: 320px;
+  border-radius: 12px;
+  background: #10202a;
+  box-shadow:
+    0 0 0 6px #1d3340,
+    0 0 0 9px #ffffff59;
+  overflow: hidden;
+}
+.ts-screen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.ts-keys {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  padding-top: 18px;
+}
+.ts-key {
+  width: 54px;
+  height: 54px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ts-key);
+  color: #0000008c;
+  font: 800 1.15rem/1 var(--title);
+  box-shadow:
+    inset 0 3px 0 #ffffff66,
+    inset 0 -5px 0 #00000026,
+    0 3px 0 #00000026;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ts-key:nth-child(2) {
+  margin-top: 10px;
+}
+.ts-key:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 #ffffff66,
+    inset 0 -3px 0 #00000026;
+}
+.ts-key:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-dial i {
+    transition: none;
+  }
+}
+
+/* The line under the device says what is on the screen, for anyone who cannot see it. */
+.ts .ts-say {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.7em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  text-align: center;
+}
+.ts-zoom,
+.ts-speed {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.ts-zoom button,
+.ts-speed button {
+  min-height: 34px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font: 700 0.82rem/1 var(--body);
+  cursor: pointer;
+}
+.ts-zoom button[aria-pressed='true'],
+.ts-speed button[aria-pressed='true'] {
+  border-color: #174c48;
+  background: #174c48;
+  color: #ffffff;
+}
+.ts-zoom .ts-lab {
+  border-color: #ecd9a8;
+  background: #fff6d8;
+}
+.ts-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.ts .more,
+.sim-pick .more {
+  width: 100%;
+}
+.ts-pack-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 10px;
+}
+.ts-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.ts-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ts-file:focus-within {
+  outline: 3px solid #256dad;
+  outline-offset: 3px;
+}
+.ts-pack-note {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* ---------- The shell picker ---------- */
+.sim-pick {
+  gap: 12px;
+}
+.sim-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.sim-tile {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 8px 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #ffffff;
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+}
+.sim-tile:hover {
+  border-color: #9fb8ad;
+}
+.sim-shot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--tile);
+  overflow: hidden;
+}
+html[data-theme='dark'] .sim-shot {
+  background: var(--tile-dark);
+}
+.sim-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: multiply;
+}
+html[data-theme='dark'] .sim-shot img {
+  mix-blend-mode: normal;
+  border-radius: 10px;
+}
+.sim-tile strong {
+  font: 800 0.86rem/1.15 var(--title);
+  letter-spacing: -0.01em;
+}
+.sim-tile em {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-style: normal;
+  line-height: 1.2;
+}
+@media (max-width: 420px) {
+  .sim-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 330px) {
+  .sim-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Cards and tile pictures on the Fun page and the home banner ---------- */
+.sim-card {
+  margin-top: 8px;
+}
+.art-sim,
+.arc-art[class*='art-sim-'] {
+  display: grid;
+  place-items: center;
+  background: #e6f3f1;
+}
+.arc-art[class*='art-sim-'] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* A small handheld, drawn with boxes: a body, a screen and a dial. */
+.sim-screen {
+  position: relative;
+  display: block;
+  width: 62%;
+  aspect-ratio: 0.86;
+  border-radius: 32% 32% 40% 40%;
+  background: linear-gradient(165deg, #f8aec8, #f58bb0);
+  box-shadow: inset 0 -3px 0 #0000001f;
+}
+.sim-screen::before {
+  content: '';
+  position: absolute;
+  top: -8%;
+  right: -6%;
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #7fd0f0;
+  box-shadow: 0 0 0 2px #ffffffa6;
+}
+.sim-screen b {
+  position: absolute;
+  inset: 20% 16% 30%;
+  border-radius: 3px;
+  background: #8fe36a;
+  box-shadow: 0 0 0 2px #1d3340;
+}
+.sim-screen b::after {
+  content: '';
+  position: absolute;
+  left: 34%;
+  bottom: 8%;
+  width: 32%;
+  aspect-ratio: 1;
+  border-radius: 50% 50% 44% 44%;
+  background: #fff2a0;
+}
+.sim-screen::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 9%;
+  height: 12%;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 12% 50%, #ffd45c 0 30%, #0000 32%), radial-gradient(circle at 50% 50%, #ffd45c 0 30%, #0000 32%),
+    radial-gradient(circle at 88% 50%, #ffd45c 0 30%, #0000 32%);
+}

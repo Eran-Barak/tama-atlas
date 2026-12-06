@@ -1,0 +1,1249 @@
+'use strict';
+// Pictures for the shell simulators (sim.js, sim-lab.js). Loaded only when a simulator is opened.
+//
+// There are two looks:
+// 1. Device graphics. The real sprites, read from a sprite pack that the visitor loads from their own
+//    copy of the "Paradise Sprite Browser" zip. They are kept in this browser only (IndexedDB) and are
+//    never uploaded. sim-data.js says which sprite plays which part. If the site itself ever carries
+//    packs under art/sim/ (see HANDOFF.md), they are used the same way.
+// 2. Guide graphics. With no pack, the simulators draw themselves: the guide's own character and food
+//    pictures plus simple shapes painted here. Any part a pack lacks also falls back to these.
+const simArt = (() => {
+  const DB_NAME = 'tama-atlas-sprites',
+    STORE = 'png',
+    FWS = ['water', 'jade', 'tropical', 'neon', 'mylab'];
+  const have = Object.fromEntries(FWS.map((fw) => [fw, new Set()]));
+  const need = {};
+  let db = null,
+    bundled = null, // { water: true, … } when the site serves packs itself
+    ready = null;
+  const cache = new Map(); // key -> { img, ok }
+  const liteCache = new Map();
+  const listeners = new Set();
+
+  /* ---------- Small helpers ---------- */
+  const mk = (w, h) => {
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, w);
+    cv.height = Math.max(1, h);
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    return { cv, c };
+  };
+  const keyOf = (fw, pack, id, pal) => fw + '|' + pack + '|' + id + '|' + pal;
+  const pathOf = (fw, pack, id, pal) => 'extracted/' + fw + '/' + pack + '/sprite_' + String(id).padStart(4, '0') + '_p' + String(pal).padStart(3, '0') + '.png';
+
+  /* ---------- What a firmware collection needs from a pack ---------- */
+  function neededFiles(fw) {
+    if (need[fw]) return need[fw];
+    const F = SIM_DATA.fw[fw],
+      out = new Map();
+    const add = (id, pal = 0, pack = 'main') => {
+      if (id === null || id === undefined) return;
+      out.set(keyOf(fw, pack, id, pal), pathOf(fw, pack, id, pal));
+    };
+    for (const [g0] of Object.values(F.chars)) for (let i = 0; i < 6; i++) add(g0 + i);
+    for (const [role, id] of Object.entries(F.roles)) for (const pal of SIM_DATA.pals[role] || [0]) add(id, pal);
+    for (const f of Object.values(F.fields || {})) {
+      for (const k of ['bg', 'map', 'wide', 'hunt', 'fc', 'planet', 'walk']) (f[k] || []).forEach((id) => add(id));
+      for (const k of ['face', 'egg', 'cell', 'cellbig']) add(f[k]);
+    }
+    Object.values(F.foods || {}).forEach((id) => add(id));
+    for (const k of ['spray', 'mats', 'potions', 'rooms']) (F[k] || []).forEach((id) => add(id));
+    Object.values(F.labfields || {}).forEach((id) => add(id));
+    for (const [, pack, id] of F.craft || []) for (let pal = 0; pal < 10; pal++) add(id, pal, pack);
+    need[fw] = out;
+    return out;
+  }
+
+  /* ---------- Storage in this browser ---------- */
+  function openDb() {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+  const tx = (mode) => db.transaction(STORE, mode).objectStore(STORE);
+  const wait = (req) =>
+    new Promise((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  function init() {
+    if (ready) return ready;
+    ready = (async () => {
+      db = await openDb();
+      if (db) {
+        try {
+          const keys = await wait(tx('readonly').getAllKeys());
+          for (const k of keys) {
+            const fw = String(k).split('|')[0];
+            if (have[fw]) have[fw].add(k);
+          }
+        } catch {
+          /* storage blocked: guide graphics only */
+        }
+      }
+      // Packs carried by the site itself, if any. A missing file is the normal case.
+      try {
+        const r = await fetch('art/sim/index.json', { cache: 'no-cache' });
+        if (r.ok && (r.headers.get('content-type') || '').includes('json')) bundled = await r.json();
+      } catch {
+        /* none */
+      }
+      try {
+        if (navigator.storage && navigator.storage.persist && packCount()) navigator.storage.persist();
+      } catch {
+        /* optional */
+      }
+    })();
+    return ready;
+  }
+  // A pack counts as loaded when it holds nearly all the files that firmware needs.
+  const has = (fw) => !!(bundled && bundled[fw]) || have[fw].size >= neededFiles(fw).size * 0.9;
+  const packCount = () => FWS.filter(has).length;
+  // Parts a stored pack lacks, for example after the simulators learned to use more of the zip.
+  const missing = (fw) => (bundled && bundled[fw] ? 0 : Math.max(0, neededFiles(fw).size - have[fw].size));
+  function changed() {
+    cache.clear();
+    fonts.device = null;
+    listeners.forEach((fn) => {
+      try {
+        fn();
+      } catch {
+        /* a listener must not break loading */
+      }
+    });
+  }
+
+  /* ---------- Reading the zip (a few thousand small files out of ~100 MB, without loading it whole) ---------- */
+  const u16 = (v, o) => v.getUint16(o, true),
+    u32 = (v, o) => v.getUint32(o, true);
+  async function zipIndex(file) {
+    const tail = Math.min(file.size, 70000);
+    const tb = new DataView(await file.slice(file.size - tail).arrayBuffer());
+    let eocd = -1;
+    for (let i = tb.byteLength - 22; i >= 0; i--)
+      if (u32(tb, i) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    if (eocd < 0) throw new Error('That file is not a zip.');
+    let count = u16(tb, eocd + 10),
+      size = u32(tb, eocd + 12),
+      offset = u32(tb, eocd + 16);
+    if (count === 0xffff || offset === 0xffffffff) {
+      // Zip64: the real numbers sit in a second record just before this one.
+      const loc = eocd - 20;
+      if (loc < 0 || u32(tb, loc) !== 0x07064b50) throw new Error('This zip is too large to read here.');
+      const at = Number(tb.getBigUint64(loc + 8, true));
+      const rec = new DataView(await file.slice(at, at + 56).arrayBuffer());
+      count = Number(rec.getBigUint64(32, true));
+      size = Number(rec.getBigUint64(40, true));
+      offset = Number(rec.getBigUint64(48, true));
+    }
+    const cd = new DataView(await file.slice(offset, offset + size).arrayBuffer());
+    const dec = new TextDecoder();
+    const index = new Map();
+    let p = 0;
+    for (let i = 0; i < count && p + 46 <= cd.byteLength; i++) {
+      if (u32(cd, p) !== 0x02014b50) break;
+      const method = u16(cd, p + 10),
+        csize = u32(cd, p + 20),
+        nlen = u16(cd, p + 28),
+        xlen = u16(cd, p + 30),
+        clen = u16(cd, p + 32),
+        lho = u32(cd, p + 42);
+      const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nlen));
+      const cut = name.indexOf('extracted/');
+      if (cut >= 0 && name.endsWith('.png')) index.set(name.slice(cut), { method, csize, lho, nlen });
+      p += 46 + nlen + xlen + clen;
+    }
+    return index;
+  }
+  async function zipRead(file, e) {
+    // The local header repeats the name and may carry extra bytes; read generously, then cut exactly.
+    const guess = 30 + e.nlen + 96;
+    let buf = await file.slice(e.lho, e.lho + guess + e.csize).arrayBuffer();
+    const v = new DataView(buf);
+    if (u32(v, 0) !== 0x04034b50) throw new Error('Damaged zip entry.');
+    const start = 30 + u16(v, 26) + u16(v, 28);
+    if (start + e.csize > buf.byteLength) buf = await file.slice(e.lho, e.lho + start + e.csize).arrayBuffer();
+    const data = buf.slice(start, start + e.csize);
+    if (e.method === 0) return data;
+    if (e.method === 8 && window.DecompressionStream) {
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(stream).arrayBuffer();
+    }
+    throw new Error('This zip uses a compression this browser cannot open.');
+  }
+  // Copy the sprites the simulators use out of the visitor's zip into this browser. Nothing leaves the device.
+  async function importZip(file, onProgress = () => {}) {
+    await init();
+    if (!db) throw new Error('This browser is blocking storage, so a sprite pack cannot be kept. Private windows often do this.');
+    const index = await zipIndex(file);
+    const jobs = [];
+    for (const fw of FWS) for (const [key, path] of neededFiles(fw)) if (index.has(path)) jobs.push([fw, key, index.get(path)]);
+    if (!jobs.length) throw new Error('No Paradise sprites were found in that zip. It should contain an "extracted" folder.');
+    let done = 0,
+      batch = [];
+    const flush = async () => {
+      if (!batch.length) return;
+      const store = tx('readwrite');
+      const last = batch.map(([key, data]) => store.put(data, key)).pop();
+      await wait(last);
+      batch = [];
+    };
+    for (const [fw, key, entry] of jobs) {
+      batch.push([key, await zipRead(file, entry)]);
+      have[fw].add(key);
+      if (batch.length >= 120) await flush();
+      if (++done % 40 === 0) onProgress(done, jobs.length);
+    }
+    await flush();
+    onProgress(jobs.length, jobs.length);
+    try {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    } catch {
+      /* optional */
+    }
+    changed();
+    return { files: jobs.length, packs: FWS.filter(has) };
+  }
+  async function clearPacks() {
+    await init();
+    if (db) await wait(tx('readwrite').clear());
+    FWS.forEach((fw) => have[fw].clear());
+    changed();
+  }
+
+  /* ---------- Loading one sprite sheet ---------- */
+  function load(fw, pack, id, pal) {
+    const key = keyOf(fw, pack, id, pal);
+    let e = cache.get(key);
+    if (e) return e;
+    e = { img: null, ok: false, miss: false };
+    cache.set(key, e);
+    const show = (src, revoke) => {
+      const img = new Image();
+      img.onload = () => {
+        e.img = img;
+        e.ok = true;
+        if (revoke) URL.revokeObjectURL(src);
+      };
+      img.onerror = () => {
+        e.miss = true;
+        if (revoke) URL.revokeObjectURL(src);
+      };
+      img.src = src;
+    };
+    if (bundled && bundled[fw]) show('art/sim/' + pathOf(fw, pack, id, pal).slice(10));
+    else if (db && have[fw].has(key))
+      wait(tx('readonly').get(key))
+        .then((buf) => (buf ? show(URL.createObjectURL(new Blob([buf], { type: 'image/png' })), true) : (e.miss = true)))
+        .catch(() => (e.miss = true));
+    else e.miss = true;
+    return e;
+  }
+
+  /* ---------- Guide graphics: small pictures painted here ---------- */
+  // prettier-ignore
+  const ICONS = {
+    heart: ['.rr.rr.', 'rRRrRRr', 'rRRRRRr', 'rRRRRRr', '.rRRRr.', '..rRr..', '...r...'],
+    star: ['...y...', '..yYy..', 'yyYYYyy', '.yYYYy.', '.yYyYy.', 'yy...yy'],
+    note: ['..ppp', '..p.p', '..p.p', '.pp.p', 'ppp.p', '.p.pp', '...pp'],
+    drop: ['..b..', '..b..', '.bBb.', 'bBBBb', 'bBBBb', '.bbb.'],
+    z: ['kkkk', '..k.', '.k..', 'kkkk'],
+    bolt: ['..yy', '.yy.', 'yyyy', '.yy.', 'yy..', 'y...'],
+    skull: ['.kkk.', 'kwkwk', 'kkkkk', '.kwk.', '.k.k.'],
+    spiral: ['.nnnn.', 'n....n', 'n.nn.n', 'n.n..n', 'n.nnn.', 'n.....', '.nnnn.'],
+    rice: ['..ww..', '.wwww.', 'wwwwww', 'wkkkkw', 'wkkkkw', '.wwww.'],
+    sun: ['o..o..o', '.ooooo.', '.oOOOo.', 'ooOOOoo', '.oOOOo.', '.ooooo.', 'o..o..o'],
+    leaf: ['....gg', '..gGGg', '.gGGGg', 'gGGGg.', 'gGGg..', 'kgg...'],
+    bubble: ['.bbb.', 'bw..b', 'b...b', 'b...b', '.bbb.'],
+    cloud: ['..ww...', '.wwwww.', 'wwwwwww', 'wwwwwww', '.wwwww.'],
+    poop: ['...n...', '..nNn..', '..nNNn.', '.nNNNn.', 'nNNNNNn', 'nnnnnnn'],
+    egg: ['..www..', '.wwwww.', 'wwwwwww', 'wcwcwcw', 'wwwwwww', '.wwwww.'],
+    cup: ['c.....c', 'cCCCCCc', 'cCCCCCc', '.cCCCc.', '.cCCCc.', '..ccc..'],
+    cone: ['.ppp.', 'pPPPp', 'pPPPp', 'ooooo', '.ooo.', '..o..'],
+    gift: ['..r.r..', 'rrrrrrr', 'gggrggg', 'gggrggg', 'gggrggg', 'ggggggg'],
+    cake: ['...r...', '.wwwww.', 'wpwpwpw', 'wwwwwww', 'ooooooo'],
+    flag: ['kfff', 'kfff', 'kfff', 'k...', 'k...', 'k...'],
+    arrow: ['..k...', '.kk...', 'kkkkkk', 'kkkkkk', '.kk...', '..k...'],
+    up: ['..k..', '.kkk.', 'kkkkk', '..k..', '..k..'],
+    lock: ['.kkk.', 'k...k', 'yyyyy', 'yykyy', 'yyyyy'],
+    coin: ['.yyy.', 'yYkYy', 'yYkYy', 'yYkYy', '.yyy.'],
+    bag: ['.y.y.', '.yyy.', 'yYYYy', 'yYkYy', 'yYYYy', '.yyy.'],
+    cross: ['r...r', '.r.r.', '..r..', '.r.r.', 'r...r'],
+    q: ['.ooo.', 'o...o', '...o.', '..o..', '.....', '..o..'],
+    excl: ['.r.', '.r.', '.r.', '.r.', '...', '.r.'],
+    germ: ['k.k.k.k', '.kkkkk.', 'kkwkwkk', '.kkkkk.', 'kkkrkkk', '.kkkkk.', 'k.k.k.k'],
+    shield: ['.ooooo.', 'oyyyyyo', 'oykykyo', 'oyyyyyo', '.oyyyo.', '..ooo..'],
+    bot: ['...k...', '..www..', '.wwwww.', 'wwkwkww', 'wwwwwww', 'wwooowW', '.wwwww.', '.k...k.'],
+    wisp: ['..kkk..', '.kkkkk.', 'kkykykk', 'kkkkkkk', 'kkkkkkk', 'k.kkk.k', '..k.k..'],
+    wing: ['..www..', '.wyyyw.', 'wwyyyww', 'w.www.w', '..w.w..'],
+    rocket: ['..w..', '.wbw.', '.www.', 'rwwwr', 'r.o.r'],
+    rock: ['.nnn.', 'nNNnn', 'nNnNn', 'nnNnn', '.nnn.'],
+    glove: ['.rrr.', 'rRRRr', 'rRRRr', 'rRRr.', '.ww..'],
+    ufo: ['...ccc...', '..cCCCc..', 'ppppppppp', 'pypypypyp', '.ppppppp.'],
+    bottle: ['.ww.', '.pp.', 'wwww', 'wccw', 'wccw', 'wwww'],
+    card: ['bbbbb', 'bwwwb', 'bwcwb', 'bwwwb', 'bbbbb'],
+    box: ['nnnnnn', 'nNNNNn', 'nNNNNn', 'nNNNNn', 'nnnnnn'],
+    broom: ['....n', '...n.', '..n..', '.yy..', 'yyy..', 'yy...'],
+    dot: ['.ww.', 'wwww', 'wwww', '.ww.'],
+  };
+  const INK = {
+    k: '#1c2a4a',
+    w: '#ffffff',
+    W: '#d9e4f2',
+    r: '#e8456b',
+    R: '#ff7d9a',
+    y: '#f2b632',
+    Y: '#ffe07a',
+    p: '#ee6fb6',
+    P: '#ffb1dc',
+    b: '#3a8fe0',
+    B: '#9dd2ff',
+    c: '#39c6c0',
+    C: '#a9f0ea',
+    g: '#3dae5b',
+    G: '#8fe08a',
+    o: '#f08a38',
+    O: '#ffc56b',
+    n: '#8a5a2b',
+    N: '#c98a3f',
+    f: '#e8456b',
+  };
+  function stamp(c, name, x, y, sc = 1, remap) {
+    const rows = ICONS[name] || ICONS.dot;
+    rows.forEach((row, j) => {
+      for (let i = 0; i < row.length; i++) {
+        const ch = row[i];
+        if (ch === '.') continue;
+        c.fillStyle = (remap && remap[ch]) || INK[ch] || '#fff';
+        c.fillRect(x + i * sc, y + j * sc, sc, sc);
+      }
+    });
+  }
+  // Fit an icon into a w x h cell, centred, at the largest whole-number size.
+  function fitIcon(c, name, x, y, w, h, remap, pad = 1) {
+    const rows = ICONS[name] || ICONS.dot;
+    const iw = Math.max(...rows.map((r) => r.length)),
+      ih = rows.length;
+    const sc = Math.max(1, Math.floor(Math.min((w - pad * 2) / iw, (h - pad * 2) / ih)));
+    stamp(c, name, x + Math.floor((w - iw * sc) / 2), y + Math.floor((h - ih * sc) / 2), sc, remap);
+  }
+  const disc = (c, cx, cy, rx, ry, col) => {
+    c.fillStyle = col;
+    for (let y = -ry; y <= ry; y++) {
+      const half = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry || 1))));
+      c.fillRect(Math.round(cx - half), Math.round(cy + y), half * 2 + 1, 1);
+    }
+  };
+  function box(c, x, y, w, h, fill = '#ffffff', edge = '#1c2a6a', r = 4) {
+    c.fillStyle = edge;
+    c.fillRect(x + r, y, w - r * 2, h);
+    c.fillRect(x, y + r, w, h - r * 2);
+    c.fillRect(x + 1, y + 2, w - 2, h - 4);
+    c.fillRect(x + 2, y + 1, w - 4, h - 2);
+    c.fillStyle = fill;
+    c.fillRect(x + r, y + 1, w - r * 2, h - 2);
+    c.fillRect(x + 1, y + r, w - 2, h - r * 2);
+    c.fillRect(x + 2, y + 2, w - 4, h - 4);
+  }
+  const seeded = (seed) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const FIELD_TONES = {
+    land: ['#8fe36a', '#62c84f', '#c9f3ff', '#3f8f3c'],
+    water: ['#7fdcf0', '#4fb8e6', '#d7f6ff', '#2c7fb0'],
+    sky: ['#f6d7f3', '#cdb6f2', '#fff3d6', '#8f74c4'],
+    forest: ['#7fe0b8', '#43b98c', '#d8fbe9', '#2a7a5e'],
+    tropical: ['#ffe08a', '#59cf7c', '#aee9ff', '#e07a3a'],
+    ice: ['#e9f7ff', '#bfe3f5', '#f7fdff', '#6aa6c9'],
+    cosmic: ['#f08ad0', '#6a5fd0', '#2a2a6a', '#38d6c8'],
+    newtama: ['#8fe36a', '#4fb8e6', '#c9f3ff', '#3f8f3c'],
+    tama: ['#ffd37a', '#9fd65a', '#fff0c8', '#c9783a'],
+  };
+  const TOD_TINT = [null, null, 'rgba(255,140,40,.28)', 'rgba(255,140,40,.28)', 'rgba(20,30,110,.5)', 'rgba(20,30,110,.5)'];
+  function paintScene(c, w, h, fid, variant, kind) {
+    const [a, b, sky, ink] = FIELD_TONES[fid] || FIELD_TONES.land;
+    const rnd = seeded(fid.length * 97 + variant * 13 + w);
+    const horizon = kind === 'map' ? Math.floor(h * 0.42) : kind === 'far' ? Math.floor(h * 0.3) : 0;
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, h);
+    if (horizon) {
+      for (let i = 0; i < 5; i++) disc(c, rnd() * w, horizon * (0.25 + rnd() * 0.45), 10 + rnd() * 14, 4 + rnd() * 3, 'rgba(255,255,255,.8)');
+      disc(c, w * 0.3, horizon + 6, w * 0.4, 14, b);
+      disc(c, w * 0.78, horizon + 8, w * 0.36, 18, b);
+    }
+    c.fillStyle = a;
+    c.fillRect(0, horizon, w, h - horizon);
+    for (let i = 0; i < (w * h) / 420; i++) {
+      const x = Math.floor(rnd() * w),
+        y = horizon + Math.floor(rnd() * (h - horizon));
+      c.fillStyle = rnd() < 0.5 ? b : ink;
+      c.fillRect(x, y, 3, 1);
+      c.fillRect(x + 1, y - 1, 1, 1);
+    }
+    if (kind === 'map') {
+      c.fillStyle = sky;
+      for (let x = 0; x < w; x++) c.fillRect(x, Math.floor(h * 0.62 + Math.sin(x / 38) * 9), 1, 9);
+      for (let i = 0; i < 9; i++) disc(c, rnd() * w, h * (0.8 + rnd() * 0.2), 18 + rnd() * 10, 22, ink);
+    }
+    const tint =
+      kind === 'map'
+        ? [null, 'rgba(120,120,130,.35)', null, 'rgba(120,120,130,.45)', 'rgba(255,140,40,.3)', 'rgba(20,30,110,.5)', 'rgba(20,30,90,.6)'][variant]
+        : TOD_TINT[variant];
+    if (tint) {
+      c.fillStyle = tint;
+      c.fillRect(0, 0, w, h);
+    }
+  }
+  function stars(c, w, h, seed, deep = '#141a52') {
+    c.fillStyle = deep;
+    c.fillRect(0, 0, w, h);
+    const rnd = seeded(seed);
+    for (let i = 0; i < (w * h) / 260; i++) {
+      c.fillStyle = ['#ffffff', '#ffe07a', '#9dd2ff', '#6f7bd6'][Math.floor(rnd() * 4)];
+      c.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1);
+    }
+  }
+  function globe(c, cx, cy, r, sea, land, seed) {
+    disc(c, cx, cy, r + 1, r + 1, '#1c2a6a');
+    disc(c, cx, cy, r, r, sea);
+    const rnd = seeded(seed);
+    c.save();
+    c.beginPath();
+    c.arc(cx + 0.5, cy + 0.5, r, 0, 7);
+    c.clip();
+    for (let i = 0; i < 4 + (seed % 5); i++) disc(c, cx + (rnd() - 0.5) * r * 1.7, cy + (rnd() - 0.6) * r * 1.5, r * (0.25 + rnd() * 0.3), r * (0.18 + rnd() * 0.2), land);
+    disc(c, cx - r * 0.35, cy - r * 0.45, r * 0.3, r * 0.16, 'rgba(255,255,255,.45)');
+    c.restore();
+  }
+  // One frame of a part that no pack supplies. The role's name picks the picture.
+  function paintLite(c, role, w, h, f, n, pal) {
+    const mid = (name, remap) => fitIcon(c, name, 0, 0, w, h, remap);
+    if (/^(box|tag|g_box|g_panel)/.test(role) || role === 'pill' || role === 'boxhdr') {
+      box(c, 0, 0, w, h, f ? '#e3e6f2' : '#ffffff');
+      if (role === 'boxhdr') {
+        c.fillStyle = '#1c2a8a';
+        c.fillRect(3, 2, w - 6, 12);
+      }
+      return;
+    }
+    if (role === 'sel') return box(c, 0, 0, w, h, 'rgba(255,255,255,0)', '#f2c200', 6);
+    if (role === 'menubg' || role === 'menubg2' || role === 'resultbg' || role === 'resultbg0') {
+      c.fillStyle = role.startsWith('resultbg') ? '#8f86f2' : '#22b8ee';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(255,255,255,.14)';
+      for (let i = -h; i < w; i += 12) for (let k = 0; k < h; k++) c.fillRect(i + k, k, 5, 1);
+      if (role === 'menubg2') {
+        c.fillStyle = '#12127a';
+        c.fillRect(0, 0, w, 40);
+      }
+      return;
+    }
+    if (role === 'labframe') {
+      c.fillStyle = '#22b8ee';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#12127a';
+      c.fillRect(0, 0, w, 22);
+      return box(c, 4, 26, w - 8, h - 30);
+    }
+    if (role === 'meter') {
+      box(c, 0, 4, w, 16, '#ffffff', '#1c2a6a', 5);
+      for (let i = 0; i < f; i++) {
+        c.fillStyle = i < 7 ? '#39c6c0' : i < 14 ? '#6ad24a' : '#f2c200';
+        c.fillRect(6 + i * 5.8, 8, 4, 8);
+      }
+      return;
+    }
+    if (role === 'arrows') return fitIcon(c, 'up', 0, 0, w, h, { k: '#f2b632' }) || rot(c, w, h, [0, 2, 3, 1][f]);
+    if (role === 'tri' || role === 'g_up') return fitIcon(c, 'up', 0, 0, w, h, { k: '#ee4f9a' }) || (role === 'tri' ? rot(c, w, h, 2) : 0);
+    if (role === 'g_arrow') return fitIcon(c, 'arrow', 0, 0, w, h, { k: '#ee4f9a' });
+    if (role === 'buttons')
+      return (
+        disc(c, w / 2, h / 2, w / 2 - 2, h / 2 - 2, '#ee4f9a') ||
+        fitIcon(c, ['arrow', 'dot', 'spiral', 'arrow', 'cross', 'dot'][f], 0, 0, w, h, { k: '#fff', n: '#fff', r: '#fff' }, 8)
+      );
+    if (role === 'lock' || role === 'cross' || role === 'coin') return mid(role);
+    if (role === 'gcoin') return mid('coin');
+    if (role === 'gbag') return mid('bag');
+    if (role === 'new' || role === 'sale') {
+      c.fillStyle = role === 'new' ? '#f2c200' : '#e8456b';
+      return c.fillRect(0, 1, w, h - 2);
+    }
+    if (/^stars|^spacebg|^nightsky/.test(role)) return stars(c, w, h, role.length * 31 + 5, role === 'nightsky' ? '#3a2f9a' : '#141a52');
+    if (/^p[0-8]$/.test(role)) return globe(c, w / 2, h / 2, w / 2 - 5, '#3aa9f0', '#58d08a', 3 + Number(role[1]) * 7);
+    if (role === 'psad') return globe(c, w / 2, h / 2, w / 2 - 5, '#9aa7b8', '#b7c2a0', 9);
+    if (/^t[0-6]$/.test(role))
+      return globe(c, w / 2, h / 2, w / 2 - 12, ['#ff9ac8', '#9ad86a', '#ffd24a', '#ffb07a', '#8a90a8', '#6ad2a0', '#b79af2'][Number(role[1])], '#ffffff', 20 + Number(role[1]));
+    if (/^ts[0-6]$/.test(role)) return paintScene(c, w, h, ['sky', 'forest', 'tama', 'sky', 'water', 'land', 'sky'][Number(role[2])], 0, 'far');
+    if (role === 'tamastar') return mid('star', f ? null : { y: '#c9a227', Y: '#f2d24a' });
+    if (role === 'burst' || role === 'speed') {
+      c.strokeStyle = 'rgba(255,255,255,.85)';
+      c.lineWidth = 2;
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * 6.283 + f * 0.2,
+          r0 = 26 + ((i * 7 + f * 5) % 12);
+        c.beginPath();
+        c.moveTo(w / 2 + Math.cos(a) * r0, h / 2 + Math.sin(a) * r0);
+        c.lineTo(w / 2 + Math.cos(a) * w, h / 2 + Math.sin(a) * w);
+        c.stroke();
+      }
+      return;
+    }
+    if (role === 'swirl' || role === 'bigswirl' || role === 'ring') {
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(w / 2, h / 2, Math.min(w, h) / 2 - 4, f, f + 5);
+      return c.stroke();
+    }
+    if (role === 'flash' || role === 'boom') {
+      c.fillStyle = '#fff6a8';
+      c.beginPath();
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * 6.283,
+          r0 = (i % 2 ? 0.3 : 0.5) * Math.min(w, h) * (f ? 1 : 0.7);
+        c.lineTo(w / 2 + Math.cos(a) * r0, h / 2 + Math.sin(a) * r0);
+      }
+      return c.fill();
+    }
+    if (role === 'evobg' || role === 'glow') {
+      ['#8fe36a', '#ffe07a', '#ffb1dc', '#ffffff'].forEach((col, i) => disc(c, w / 2, h / 2, (w / 2) * (1 - i * 0.22), (h / 2) * (1 - i * 0.22), col));
+      return;
+    }
+    if (role === 'hearts') {
+      c.fillStyle = '#ffb3c0';
+      c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9; i++) stamp(c, 'heart', (i * 37) % (w - 14), (i * 53) % (h - 14), 2, { r: '#ff8fa6', R: '#ff9fb4' });
+      return;
+    }
+    if (role === 'fireworks') {
+      for (let i = 0; i < 16; i++) {
+        c.fillStyle = ['#ffe07a', '#ff9ac8', '#9dd2ff'][i % 3];
+        c.fillRect(w / 2 + Math.cos(i * 0.39) * f * 7, h / 2 + Math.sin(i * 0.39) * f * 7, 2, 2);
+      }
+      return;
+    }
+    if (role === 'spot' || role === 'g_beam') {
+      c.fillStyle = 'rgba(255,246,150,.85)';
+      c.beginPath();
+      c.moveTo(w * 0.38, 0);
+      c.lineTo(w * 0.62, 0);
+      c.lineTo(w, h);
+      c.lineTo(0, h);
+      return c.fill();
+    }
+    if (role === 'eggbang') {
+      if (f < 6) {
+        disc(c, w / 2, h / 2 + 2, 20, 25, '#1c2a6a');
+        disc(c, w / 2, h / 2 + 2, 18, 23, '#dff3ff');
+        c.fillStyle = '#1c2a6a';
+        for (let i = 0; i < f * 5; i++) c.fillRect(w / 2 - 10 + ((i * 7) % 22), h / 2 - 6 + ((i * 5) % 9), 2, 1);
+      } else disc(c, w / 2, h / 2, 22, 22, '#fff29a');
+      return;
+    }
+    if (role === 'shards') {
+      c.fillStyle = '#dff3ff';
+      for (let i = 0; i < 12; i++) c.fillRect(w / 2 + Math.cos(i) * (12 + f * 12), h / 2 + Math.sin(i * 1.7) * (12 + f * 12), 4, 3);
+      return;
+    }
+    if (role === 'rocket' || role === 'rocketsm') return mid('rocket');
+    if (role === 'flame') return mid('drop', { b: '#f08a38', B: '#ffe07a' });
+    if (role === 'poop' || role === 'c_poo') return fitIcon(c, 'poop', 0, f % 2, w, h - 1, pal ? { n: '#4a3a52', N: '#6b5a78' } : null);
+    if (role === 'poopmd' || role === 'pooplg') return mid('poop');
+    if (role === 'tank') {
+      box(c, 8, 8, w - 16, h - 16, '#e9f4ff');
+      c.fillStyle = '#c98a3f';
+      const lv = ((f + 1) / 4) * (h - 24);
+      return c.fillRect(11, h - 11 - lv, w - 22, lv);
+    }
+    if (/^(cleaner|hunter|chef|shiro|cheer|flock|l_shiro|l_coat)/.test(role)) {
+      if (role === 'flock') for (let i = 0; i < 3; i++) stamp(c, 'bot', 10 + i * 36, 28 + ((i + f) % 2) * 6, 3);
+      else fitIcon(c, 'bot', 0, f % 2, w, h - 1);
+      if (/^cleaner/.test(role)) stamp(c, 'broom', 1, h - 14, 2);
+      return;
+    }
+    if (role === 'ufo' || role === 'shiroufo' || role === 'g_ufo' || role === 'g_ufosm') return mid('ufo');
+    if (role === 'grim' || role === 'grimsm') return mid('wisp');
+    if (role === 'angel' || role === 'angelbig') return mid('wing');
+    if (role === 'cloud' || role === 'ridecloud' || role === 'dust') return mid('cloud');
+    if (role === 'rain') {
+      c.fillStyle = '#9dd2ff';
+      for (let i = 0; i < 60; i++) c.fillRect((i * 37 + f * 9) % w, (i * 53 + f * 31) % h, 1, 5);
+      return;
+    }
+    if (role === 'tub' || role === 'glass') return box(c, 14, 30, w - 28, h - 50, 'rgba(160,220,255,.6)', '#3a8fe0', 8);
+    if (role === 'sponge') return box(c, 6, 9, 20, 14, '#ffe07a', '#c98a3f', 3);
+    if (role === 'brush') return box(c, 2, 5, 28, 7, '#ffe07a', '#c98a3f', 2);
+    if (role === 'bubbles') {
+      for (let i = 0; i < 8; i++) stamp(c, 'bubble', (i * 41) % (w - 12), (i * 67) % (h - 12), 2);
+      return;
+    }
+    const EMO = { e_sparkle: 'star', e_heart: 'heart', e_heartbig: 'heart', e_note: 'note', e_sun: 'sun', e_q: 'q', e_anger: 'cross', e_sweat: 'drop', e_excl: 'excl', e_exclbig: 'excl',
+      e_scribble: 'spiral', e_steam: 'cloud', e_drops: 'drop', e_zzz: 'z', e_bolt: 'bolt', e_skull: 'skull', e_shock: 'star', e_star: 'star', gheart: 'heart', ic_spiral: 'spiral', ic_rice: 'rice',
+      ic_sun: 'sun', vitamin: 'shield', germ: 'germ', gift: 'gift', cake: 'cake', santa: 'gift', reindeer: 'bot', sleigh: 'box', shootstar: 'star', warning: 'excl', meteor: 'rock',
+      bigmeteor: 'rock', glove: 'glove', g_flag: 'flag', star3: 'star', coin: 'coin', m_bottle: 'bottle', milk: 'bottle', jelly: 'cone', g_cards: 'card',
+      l_pc: 'box', l_egg: 'egg', l_basket: 'box',
+      v_hero: 'shield', v_chute: 'cloud', v_fluff: 'cloud', v_imp: 'germ', v_cell: 'heart', v_pill: 'coin', v_bubble: 'bubble', k_chef: 'bot', k_fork: 'up', k_cloche: 'cup', d_shiro: 'bot',
+      d_cat: 'wisp', d_dust: 'cloud', cl_monk: 'bot', cl_kite: 'star', cl_goal: 'flag', cl_pile: 'coin', f_shell: 'egg', f_open: 'bubble', f_diver: 'bot', g_hand: 'up', fr_shiro: 'bot',
+      fr_fruit: 'cone', cu_red: 'dot', cu_yel: 'dot', cu_ice: 'box', cu_spark: 'star', s_shiro: 'bot', ca_ball: 'dot', ca_mark: 'drop', ph_cam: 'bot', ph_back: 'card', es_hole: 'wisp',
+      es_mark: 'dot', co_note: 'note', co_shiro: 'bot', co_violin: 'note', co_spot: 'dot', do_kuchi: 'bot', do_donut: 'coin', do_cup: 'cup', do_chef: 'bot', g_face0: 'dot', g_face1: 'dot',
+      c_bits: 'poop' }; // prettier-ignore
+    // Pictures to pair up (dishes, fish, photos): a white card with one of eight small pictures.
+    const pairNo = /^(k_d|f_|ph_)(\d)$/.exec(role);
+    if (pairNo) {
+      box(c, 1, 1, w - 2, h - 2, '#ffffff', '#3a8fe0', 3);
+      return fitIcon(c, ['heart', 'star', 'note', 'leaf', 'sun', 'drop', 'cake', 'cone'][Number(pairNo[2])], 0, 0, w, h, null, 5);
+    }
+    const FLAT = {
+      v_bg: '#ff9d8c',
+      k_bg: '#fff0cf',
+      d_bg: '#dff1fb',
+      cl_bg: '#a9b8ff',
+      f_bg: '#62d0ee',
+      fr_bg: '#7fdc7a',
+      fr_bg1: '#7fdc7a',
+      cu_bg: '#dff6ff',
+      ph_bg: '#ffc4dc',
+      es_bg: '#0d1140',
+      co_bg: '#3a2f9a',
+      do_bg: '#ffe48a',
+    };
+    if (FLAT[role]) {
+      c.fillStyle = FLAT[role];
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(255,255,255,.16)';
+      for (let y = 10 + f * 6; y < h; y += 26) c.fillRect(0, y, w, 3);
+      return;
+    }
+    if (role === 'g_frame') return box(c, 2, 2, w - 4, h - 4, 'rgba(255,255,255,0)', pal ? '#f2c200' : '#22c8e8', 4);
+    if (/^th_/.test(role)) return box(c, 2, 2, w - 4, h - 4, '#eef4ff');
+    if (role === 'v_bar' || role === 'es_gauge' || role === 'ca_gauge') {
+      const tall = h > w,
+        cols = role === 'es_gauge' ? ['#e8456b', '#f2c200', '#3dae5b'] : role === 'ca_gauge' ? ['#3a8fe0', '#f2c200', '#f08a38', '#e8456b'] : ['#f2c200', '#3dae5b', '#3a8fe0'];
+      box(c, tall ? 1 : 2, tall ? 2 : h / 2 - 5, tall ? w - 2 : w - 4, tall ? h - 4 : 10, '#ffffff', '#1c2a6a', 2);
+      cols.forEach((col, i) => {
+        c.fillStyle = col;
+        if (tall) c.fillRect(3, 4 + (i * (h - 8)) / cols.length, w - 6, (h - 8) / cols.length);
+        else c.fillRect(4 + (i * (w - 8)) / cols.length, h / 2 - 3, (w - 8) / cols.length, 6);
+      });
+      return;
+    }
+    if (role === 'v_mark') {
+      c.fillStyle = '#e8456b';
+      return c.fillRect(1, 1, w - 2, h - 2);
+    }
+    if (role === 'co_beam') {
+      c.fillStyle = ['rgba(255,150,200,.45)', 'rgba(255,240,140,.45)', 'rgba(120,230,240,.45)'][pal] || 'rgba(255,255,255,.4)';
+      c.beginPath();
+      c.moveTo(w * 0.4, 0);
+      c.lineTo(w * 0.6, 0);
+      c.lineTo(w, h);
+      c.lineTo(0, h);
+      return c.fill();
+    }
+    if (role === 'co_crowd' || role === 'k_table' || role === 'cu_goal' || role === 'm_shelf' || role === 'm_shelf2' || role === 'd_vac') {
+      c.fillStyle = { co_crowd: '#b04ad0', k_table: '#f4e2b8', cu_goal: '#39c6c0', m_shelf: '#eaf6ff', m_shelf2: '#eaf6ff', d_vac: '#f2c200' }[role];
+      return c.fillRect(0, role === 'co_crowd' ? h / 2 + (f % 2) * 2 : 0, w, h);
+    }
+    if (role === 'es_swirl') return paintLite(c, 'swirl', w, h, f, n, pal);
+    if (EMO[role]) {
+      const remap =
+        role === 'g_flag' && pal
+          ? { f: '#ffffff' }
+          : role === 'star3' && f === 0
+            ? { y: '#9aa3b5', Y: '#c7cedb' }
+            : role === 'e_zzz'
+              ? { k: '#3a4fb0' }
+              : role === 'gheart' && pal
+                ? { r: '#8a90a8', R: '#b7bccb' }
+                : role === 'cu_red'
+                  ? { w: '#e8456b' }
+                  : role === 'cu_yel'
+                    ? { w: '#f2c200' }
+                    : role === 'ca_ball'
+                      ? { w: '#ff9ac8' }
+                      : null;
+      if (role === 'warning') {
+        c.fillStyle = '#f2c200';
+        for (let i = 0; i < w; i += 16) {
+          c.fillRect(i, 0, 8, 14);
+          c.fillRect(i + 8, h - 14, 8, 14);
+        }
+      }
+      if (role === 'g_cards' && f)
+        return box(c, 2, 1, w - 4, h - 2, '#ffffff', '#3a8fe0', 3) || fitIcon(c, ['heart', 'star', 'note', 'leaf', 'sun', 'drop'][f - 1], 0, 0, w, h, null, 8);
+      return fitIcon(c, EMO[role], f && /^(e_|ic_)/.test(role) ? 1 : 0, 0, w, h, remap);
+    }
+    if (role === 'cellbg') {
+      c.fillStyle = '#8fd0ea';
+      c.fillRect(0, 0, w, h);
+      const rnd = seeded(11 + f);
+      for (let i = 0; i < 40; i++) disc(c, rnd() * w, rnd() * h, 6 + rnd() * 10, 6 + rnd() * 10, ['rgba(255,170,200,.5)', 'rgba(120,230,210,.5)', 'rgba(255,255,255,.25)'][i % 3]);
+      return;
+    }
+    if (role === 'organelles') return disc(c, w / 2, h / 2, 9, 6 + (f % 3), ['#3dae8b', '#ee6fb6', '#f2c85a', '#6f7bd6'][f % 4]);
+    if (role === 'cellbig') return disc(c, w / 2, h / 2, 24, 22, '#ffb1dc') || disc(c, w / 2, h / 2, 16 - f * 2, 14, '#5fd6c8');
+    if (role === 'count') {
+      c.font = '900 40px "DM Sans", system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineWidth = 5;
+      c.strokeStyle = '#ffe07a';
+      c.fillStyle = '#f0562a';
+      c.strokeText(String(f + 1), w / 2, h / 2 + 2);
+      return c.fillText(String(f + 1), w / 2, h / 2 + 2);
+    }
+    if (role === 'c_planet') return globe(c, w / 2, h / 2, w / 2 - 4, '#3aa9f0', '#58d08a', 7);
+    if (role === 'rank') {
+      for (let i = 0; i < 3; i++) stamp(c, 'star', 2 + i * 21, 10, 3, i < f ? null : { y: '#9aa3b5', Y: '#c7cedb' });
+      return;
+    }
+    if (role === 'cheerstars') {
+      for (let i = 0; i < 7; i++) stamp(c, 'star', 8 + i * 17, 20 + Math.abs(3 - i) * 9, 2);
+      return;
+    }
+    if (role === 'minigame' || role === 'title' || role === 'lablogo' || role === 'l_title' || role === 'l_logo' || role === 'hbd') {
+      c.fillStyle = role === 'lablogo' || role === 'l_logo' ? '#1487d8' : role === 'minigame' || role === 'hbd' ? 'rgba(0,0,0,0)' : '#1c2a9a';
+      c.fillRect(0, 0, w, h);
+      return globe(c, w / 2, h / 2 - (role === 'minigame' ? 6 : 12), Math.min(w, h) / 5, '#3aa9f0', '#58d08a', 5);
+    }
+    if (role === 'm_room' || role === 'm_floor' || role === 'g_table') {
+      c.fillStyle = role === 'm_room' ? '#cfeeff' : role === 'm_floor' ? '#fff3d6' : 'rgba(0,0,0,0)';
+      c.fillRect(0, 0, w, h);
+      if (role === 'g_table') disc(c, w / 2, h / 2, w / 2 - 4, h / 2 - 8, '#d94a3a');
+      return;
+    }
+    if (role === 'm_baby' || role === 'm_face') {
+      disc(c, w / 2, h / 2, w / 2 - 4, h / 2 - 5, ['#ffd84a', '#ffe58a', '#ff9a8a', '#9fe08a', '#ffb1dc', '#c8a9ff'][pal] || '#ffe58a');
+      c.fillStyle = '#1c2a4a';
+      c.fillRect(w / 2 - 6, h / 2 - 3, 3, f === 2 ? 1 : 3);
+      c.fillRect(w / 2 + 4, h / 2 - 3, 3, f === 2 ? 1 : 3);
+      return c.fillRect(w / 2 - 2, h / 2 + 4, 5, f === 2 || f === 3 ? 4 : 1);
+    }
+    if (/^c_bg/.test(role)) return paintScene(c, w, h, ['land', 'tropical', 'sky', 'ice', 'sky'][Number(role[4])], 0, 'far');
+    if (/^j_/.test(role))
+      return mid('cup', {
+        C: { red: '#f0564a', blue: '#3a6fe0', green: '#3dbe5b', pink: '#ffb1dc', sky: '#a9e4ff', purple: '#c8a9ff', vivid: '#f2b632', pastel: '#f4f4ff' }[role.slice(2)],
+      });
+    if (/^s_/.test(role)) return mid(/tea|soda/.test(role) ? 'cup' : /cake|pudding|donut/.test(role) ? 'cake' : 'cone');
+    if (/^toy_/.test(role)) {
+      const t = role.slice(4);
+      if (t === 'ball' || t === 'balloon' || t === 'ring')
+        return disc(c, w / 2, h / 2, 12, 12, t === 'ring' ? '#f2b632' : '#ee6fb6') || (t === 'ring' ? disc(c, w / 2, h / 2, 7, 7, 'rgba(0,0,0,0)') : 0);
+      return box(
+        c,
+        w / 2 - 20,
+        h / 2 - 8,
+        40,
+        24,
+        { horse: '#ffd0e4', parasol: '#9dd2ff', bear: '#c98a3f', piano: '#3a8fe0', tree: '#3dae5b', bath: '#ffffff', tramp: '#b79af2', pool: '#7fdcf0', house: '#ff9a7a' }[t] ||
+          '#ffe07a',
+      );
+    }
+    if (role === 'l_dodo' || role === 'l_dodoface') {
+      disc(c, w / 2, h * 0.56, w * 0.36, h * 0.36, '#1c2a6a');
+      disc(c, w / 2, h * 0.56, w * 0.36 - 2, h * 0.36 - 2, '#ffe14a');
+      c.fillStyle = '#1c2a4a';
+      c.fillRect(w * 0.4, h * 0.44, 4, 4);
+      c.fillStyle = '#ff6fa0';
+      return c.fillRect(w * 0.3, h * 0.56, w * 0.18, 5 + (f ? 3 : 0));
+    }
+    if (role === 'l_eggcrack') return fitIcon(c, 'egg', f ? (f - 1) * 2 - 1 : 0, 0, w, h, { c: '#ffe07a' }, 12);
+    if (role === 'l_fthumb') return paintScene(c, w, h, ['land', 'water', 'sky', 'forest', 'tropical', 'ice', 'cosmic', 'newtama', 'tama'][f] || 'land', 0, 'far');
+    if (role === 'l_fball')
+      return globe(
+        c,
+        w / 2,
+        h / 2,
+        w / 2 - 4,
+        (FIELD_TONES[['land', 'water', 'sky', 'forest', 'tropical', 'ice', 'cosmic', 'newtama', 'tama'][f]] || FIELD_TONES.land)[1],
+        '#ffffff',
+        3 + f,
+      );
+    if (role === 'l_popper') return mid('star');
+    if (role === 'l_ticket') return box(c, 6, h / 2 - 20, w - 12, 40, '#fff6c4');
+    if (/^l_(room|craft|path|garden|note|face|banner|bg|frame|door|board|card|stripe|notes)/.test(role)) {
+      c.fillStyle = {
+        room: '#bfeaf2',
+        craft: '#ffd9b8',
+        path: '#bfe8a8',
+        garden: '#a8e89a',
+        note: '#fffbe8',
+        face: '#dff3ff',
+        banner: 'rgba(0,0,0,0)',
+        bg: '#9ad9f2',
+        frame: '#22b8ee',
+        door: 'rgba(0,0,0,0)',
+        board: '#e8d2a8',
+        card: '#ffffff',
+        stripe: '#cfe6ff',
+        notes: '#f4f7ff',
+      }[role.match(/^l_([a-z]+)/)[1]];
+      c.fillRect(0, 0, w, h);
+      if (role === 'l_frame') box(c, 12, 34, w - 24, h - 44, '#12127a', '#ffffff', 6);
+      if (role === 'l_room' || role === 'l_craft') {
+        c.fillStyle = role === 'l_room' ? '#3ac6ea' : '#ff9a8a';
+        c.fillRect(0, h * 0.66, w, h * 0.34);
+      }
+      if (/door/.test(role)) box(c, 8, 4, w - 16, h - 4, ['#f2a03a', '#3a8fe0', '#ee6fb6', '#3dae5b'][Number(role.slice(-1))], '#1c2a6a', 6);
+      if (role === 'l_card') {
+        box(c, 2, 2, w - 4, h - 4, ['#eef0f4', '#dff8dc', '#dbeeff', '#fff3c4', '#ffe0f4'][f]);
+        for (let i = 0; i < 5; i++) stamp(c, 'star', 12 + i * 16, h - 28, 2, i <= f ? null : { y: '#9aa3b5', Y: '#c7cedb' });
+      }
+      return;
+    }
+    return mid('dot', { w: 'rgba(255,255,255,.6)' });
+  }
+  // Turn the picture just drawn by quarter turns (used for arrows that point four ways).
+  function rot(c, w, h, quarter) {
+    if (!quarter) return;
+    const copy = mk(w, h);
+    copy.c.drawImage(c.canvas, 0, 0);
+    c.clearRect(0, 0, w, h);
+    c.save();
+    c.translate(w / 2, h / 2);
+    c.rotate((quarter * Math.PI) / 2);
+    c.drawImage(copy.cv, -w / 2, -h / 2);
+    c.restore();
+  }
+  function lite(role, w, h, n, pal = 0) {
+    const key = role + '|' + w + 'x' + h + '|' + n + '|' + pal;
+    let s = liteCache.get(key);
+    if (s) return s;
+    const cols = Math.min(n, Math.max(1, Math.floor(2048 / w)));
+    const m = mk(w * cols, h * Math.ceil(n / cols));
+    for (let f = 0; f < n; f++) {
+      m.c.save();
+      m.c.translate((f % cols) * w, Math.floor(f / cols) * h);
+      m.c.beginPath();
+      m.c.rect(0, 0, w, h);
+      m.c.clip();
+      paintLite(m.c, role, w, h, f, n, pal);
+      m.c.restore();
+    }
+    s = { src: m.cv, w, h, n, cols, lite: true };
+    liteCache.set(key, s);
+    return s;
+  }
+  function liteScene(fid, kind, variant, w, h) {
+    const key = 'scene|' + fid + '|' + kind + '|' + variant + '|' + w + 'x' + h;
+    let s = liteCache.get(key);
+    if (s) return s;
+    const m = mk(w, h);
+    paintScene(m.c, w, h, fid, variant, kind);
+    s = { src: m.cv, w, h, n: 1, cols: 1, lite: true };
+    liteCache.set(key, s);
+    return s;
+  }
+  function liteIcon(name, w, h, n = 2, remap = null) {
+    const key = 'icon|' + name + '|' + w + '|' + n + '|' + JSON.stringify(remap);
+    let s = liteCache.get(key);
+    if (s) return s;
+    const m = mk(w * n, h);
+    for (let f = 0; f < n; f++) fitIcon(m.c, name, f * w, 0, w, h, remap);
+    s = { src: m.cv, w, h, n, cols: n, lite: true };
+    liteCache.set(key, s);
+    return s;
+  }
+
+  /* ---------- Sprites ---------- */
+  // A sprite is { src, w, h, n, cols }. Device sprites arrive a moment after they are first asked for;
+  // until then (and for anything a pack lacks) the painted version stands in.
+  const PENDING = { src: null, w: 1, h: 1, n: 1, cols: 1, pending: true };
+  function wrap(e, w, h, n, fallback) {
+    if (e.ok) return e.spr || (e.spr = { src: e.img, w, h, n, cols: Math.max(1, Math.round(e.img.naturalWidth / w)) });
+    // Still arriving from storage: show nothing for a moment rather than flash the painted stand-in.
+    return e.miss ? fallback() : Object.assign({}, PENDING, { w, h, n });
+  }
+  // The part of a sprite's first frame that is actually painted: { x, y, w, h }.
+  function inkBox(s) {
+    if (s.ink) return s.ink;
+    const m = mk(s.w, s.h);
+    m.c.drawImage(s.src, 0, 0, s.w, s.h, 0, 0, s.w, s.h);
+    let x0 = s.w,
+      y0 = s.h,
+      x1 = -1,
+      y1 = -1;
+    try {
+      const d = m.c.getImageData(0, 0, s.w, s.h).data;
+      for (let y = 0; y < s.h; y++)
+        for (let x = 0; x < s.w; x++)
+          if (d[(y * s.w + x) * 4 + 3] > 8) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+    } catch {
+      x1 = -1;
+    }
+    s.ink = x1 < 0 ? { x: 0, y: 0, w: s.w, h: s.h } : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    return s.ink;
+  }
+  function role(fw, name, pal = 0) {
+    const g = (SIM_DATA.fw[fw].g || {})[name] || SIM_DATA.geom[name] || [16, 16, 1],
+      id = SIM_DATA.fw[fw].roles[name];
+    const fb = () => lite(name, g[0], g[1], g[2], pal);
+    if (id === undefined || !has(fw)) return fb();
+    return wrap(load(fw, 'main', id, pal), g[0], g[1], g[2], fb);
+  }
+  function byId(fw, id, w, h, n, fb, pal = 0, pack = 'main') {
+    if (id === null || id === undefined || !has(fw)) return fb();
+    return wrap(load(fw, pack, id, pal), w, h, n, fb);
+  }
+  const fieldOf = (fw, fid) => (SIM_DATA.fw[fw].fields || {})[fid] || {};
+  const field = {
+    // Tama view: variant 0-5 = day wide, day close, evening wide, evening close, night wide, night close.
+    bg: (fw, fid, variant) => byId(fw, (fieldOf(fw, fid).bg || [])[variant], 128, 128, 1, () => liteScene(fid, variant % 2 ? 'near' : 'far', variant, 128, 128)),
+    // Field view: variant 0-6 = clear day, cloudy, bright, gloomy, sunset, night, cloudy night.
+    map: (fw, fid, variant) => byId(fw, (fieldOf(fw, fid).map || [])[variant], 512, 512, 1, () => liteScene(fid, 'map', variant, 512, 512)),
+    hunt: (fw, fid, i) => byId(fw, (fieldOf(fw, fid).hunt || [])[i], 128, 128, 1, () => liteScene(fid, 'far', 0, 128, 128)),
+    egg: (fw, fid) => byId(fw, fieldOf(fw, fid).egg, 32, 32, 2, () => liteIcon('egg', 32, 32, 2, { c: (FIELD_TONES[fid] || FIELD_TONES.land)[1] })),
+    cell: (fw, fid) =>
+      byId(fw, fieldOf(fw, fid).cell, 16, 16, 2, () =>
+        liteIcon({ land: 'leaf', water: 'bubble', sky: 'cloud' }[fid] || 'leaf', 16, 16, 2, {
+          g: (FIELD_TONES[fid] || FIELD_TONES.land)[3],
+          G: (FIELD_TONES[fid] || FIELD_TONES.land)[1],
+        }),
+      ),
+    foodCell: (fw, fid, i) => byId(fw, (fieldOf(fw, fid).fc || [])[i], 16, 16, 2, () => liteIcon(['rock', 'leaf', 'drop'][i] || 'dot', 16, 16, 2)),
+    // Walking and Shirotamas: part 0 the floor, 1 an obstacle, 2 a ghost, 3 the treasure.
+    walk: (fw, fid, part) => {
+      const [w, h] = [
+        [128, 128],
+        [64, 64],
+        [32, 32],
+        [32, 32],
+      ][part];
+      return byId(fw, (fieldOf(fw, fid).walk || [])[part], w, h, 1, () =>
+        part === 0 ? liteScene(fid, 'near', 1, 128, 128) : part === 1 ? lite('toy_tree', 64, 64, 1) : liteIcon(part === 2 ? 'wisp' : 'gift', 32, 32, 1),
+      );
+    },
+    planet: (fw, fid, level) => {
+      const stage = [0, 0, 1, 1, 2, 3, 4, 5, 6, 7, 8][Math.max(0, Math.min(10, level))];
+      const list = fieldOf(fw, fid).planet;
+      return list ? byId(fw, list[stage], 64, 64, 5, () => lite('p' + stage, 64, 64, 5)) : role(fw, 'p' + stage);
+    },
+  };
+  // Food: the device's three-frame sprite (whole, bitten, crumbs) when a pack has it, else the guide's own picture.
+  const sitePics = new Map();
+  function sitePic(src) {
+    let e = sitePics.get(src);
+    if (!e) {
+      e = { img: new Image(), ok: false };
+      e.img.onload = () => (e.ok = true);
+      e.img.src = src;
+      sitePics.set(src, e);
+    }
+    return e;
+  }
+  function food(fw, key) {
+    const id = (SIM_DATA.fw[fw].foods || {})[key];
+    return byId(fw, id, 32, 32, 3, () => {
+      const e = sitePic('art/foods/' + key + '.png');
+      return e.ok ? { src: e.img, w: e.img.naturalWidth, h: e.img.naturalHeight, n: 1, cols: 1, lite: true } : lite('milk', 32, 32, 3);
+    });
+  }
+
+  /* ---------- Characters ---------- */
+  // The device keeps a character as three layers (body, eyes, mouth), each large (Tama view) and small
+  // (Field view). sim-data.js holds where the face sits on every body frame.
+  const shiftAt = (str, f) => (str[f * 2] === '.' ? null : [str.charCodeAt(f * 2) - 105, str.charCodeAt(f * 2 + 1) - 105]);
+  function character(fw, cid) {
+    const entry = SIM_DATA.fw[fw].chars[cid];
+    if (!entry || !has(fw)) return null;
+    const [g0, ri] = entry,
+      r = SIM_DATA.rigs[ri];
+    let waiting = false;
+    const part = (i, w, h, n) => {
+      const e = load(fw, 'main', g0 + i, 0);
+      if (!e.ok && !e.miss) waiting = true;
+      return e.ok ? e.spr || (e.spr = { src: e.img, w, h, n, cols: Math.max(1, Math.round(e.img.naturalWidth / w)) }) : null;
+    };
+    const big = [part(0, 64, 64, 20), part(1, 64, 32, 20), part(2, 64, 32, 18)],
+      small = [part(3, 32, 32, 24), part(4, 32, 16, 14), part(5, 32, 16, 14)];
+    if (waiting) return PENDING;
+    if (!big[0] || !small[0]) return null;
+    return { big, small, rig: r };
+  }
+  // Draw a character. pose = { b: body frame, e: eyes frame (or -1), m: mouth frame (or -1) }.
+  // (x, y) is the top-left of the 64 x 64 (or 32 x 32) cell. eyesFrom lets another character lend its eyes (genes).
+  function drawChar(c, fw, cid, pose, x, y, o = {}) {
+    const small = !!o.small,
+      size = small ? 32 : 64;
+    const ch = character(fw, cid);
+    if (ch === PENDING) return;
+    c.save();
+    if (o.flip) {
+      c.translate(x + size, y);
+      c.scale(-1, 1);
+      x = 0;
+      y = 0;
+    }
+    if (o.alpha !== undefined) c.globalAlpha = o.alpha;
+    if (ch) {
+      const [body, eyes, mouth] = small ? ch.small : ch.big,
+        r = ch.rig;
+      let b = pose.b;
+      // The small sprite has four extra frames before its sleeping and sick frames.
+      if (small) b = b >= 18 ? b + 4 : b >= 14 ? b + 6 : b;
+      b = Math.min(b, body.n - 1);
+      draw(c, body, b, x, y);
+      const sh = shiftAt(small ? r[9] : r[4], b);
+      if (sh) {
+        let donor = o.eyesFrom && o.eyesFrom !== cid ? character(fw, o.eyesFrom) : null;
+        if (donor === PENDING) donor = null;
+        const eo = small ? [r[5], r[6]] : [r[0], r[1]],
+          mo = small ? [r[7], r[8]] : [r[2], r[3]];
+        // The eyes sheet has a second set for a turned head; this simulator uses the front-facing set.
+        const ef = small ? ([0, 1, 2, 3, 5, 3, 4, 5, 0, 4, 10, 2][pose.e] ?? 0) : pose.e;
+        const mf = small ? ([0, 1, 2, 3, 4, 5, 6, 3, 1, 1][pose.m] ?? 0) : pose.m;
+        if (pose.e >= 0 && eyes) {
+          const de = donor ? (small ? donor.small[1] : donor.big[1]) : null;
+          if (de) {
+            // Inherited eyes keep their own shape and sit where this body's own eyes would: centre on centre.
+            const a = inkBox(eyes),
+              b = inkBox(de);
+            draw(c, de, Math.min(ef, de.n - 1), x + eo[0] + sh[0] + Math.round(a.x + a.w / 2 - b.x - b.w / 2), y + eo[1] + sh[1] + Math.round(a.y + a.h / 2 - b.y - b.h / 2));
+          } else draw(c, eyes, Math.min(ef, eyes.n - 1), x + eo[0] + sh[0], y + eo[1] + sh[1]);
+        }
+        if (pose.m >= 0 && mouth && mo[0] !== null) draw(c, mouth, Math.min(mf, mouth.n - 1), x + mo[0] + sh[0], y + mo[1] + sh[1]);
+      }
+    } else {
+      // Guide graphics: the guide's own portrait, moved a little to stand in for the animation frames.
+      const info = ATLAS.names[cid];
+      const e = info ? sitePic(info.img) : null;
+      if (e && e.ok) {
+        const iw = e.img.naturalWidth,
+          ih = e.img.naturalHeight,
+          k = small ? 0.5 : 1;
+        const b = pose.b;
+        let sx = 1,
+          sy = 1,
+          dy = 0,
+          lie = b === 14 || b === 15;
+        if (b === 1) dy = -1;
+        if (b === 2 || b === 4) sy = 0.9;
+        if (b === 3 || b === 10) ((sy = 1.06), (dy = -2));
+        if (b >= 18) dy = b % 2;
+        const dw = Math.round(iw * k * sx),
+          dh = Math.round(ih * k * sy);
+        if (lie) {
+          c.translate(x + size / 2, y + size - Math.round(iw * k * 0.5));
+          c.rotate(Math.PI / 2);
+          c.drawImage(e.img, -dh / 2, -dw / 2, dh, dw);
+        } else c.drawImage(e.img, x + Math.round((size - dw) / 2), y + size - dh + Math.round(dy * k), dw, dh);
+      } else {
+        c.fillStyle = '#ffe58a';
+        c.beginPath();
+        c.arc(x + size / 2, y + size * 0.62, size * 0.3, 0, 7);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+  function draw(c, s, f, x, y, flip) {
+    if (!s || !s.src) return;
+    f = Math.max(0, Math.min(s.n - 1, f | 0));
+    const sx = (f % s.cols) * s.w,
+      sy = Math.floor(f / s.cols) * s.h;
+    if (flip) {
+      c.save();
+      c.translate(Math.round(x) + s.w, Math.round(y));
+      c.scale(-1, 1);
+      c.drawImage(s.src, sx, sy, s.w, s.h, 0, 0, s.w, s.h);
+      c.restore();
+    } else c.drawImage(s.src, sx, sy, s.w, s.h, Math.round(x), Math.round(y), s.w, s.h);
+  }
+  // Stretch a panel sprite to any size by keeping its corners and repeating its edges and middle.
+  function panel(c, s, x, y, w, h, edge = 6, f = 0) {
+    if (!s || !s.src) return;
+    const ink = inkBox(s);
+    const sx0 = (f % s.cols) * s.w + ink.x,
+      sy0 = Math.floor(f / s.cols) * s.h + ink.y;
+    edge = Math.min(edge, Math.floor(ink.w / 2) - 1, Math.floor(ink.h / 2) - 1, Math.floor(w / 2), Math.floor(h / 2));
+    const xs = [0, edge, ink.w - edge, ink.w],
+      ys = [0, edge, ink.h - edge, ink.h],
+      dx = [x, x + edge, x + w - edge, x + w],
+      dy = [y, y + edge, y + h - edge, y + h];
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 3; i++) {
+        const sw = xs[i + 1] - xs[i],
+          sh = ys[j + 1] - ys[j],
+          dw = dx[i + 1] - dx[i],
+          dh = dy[j + 1] - dy[j];
+        if (sw > 0 && sh > 0 && dw > 0 && dh > 0) c.drawImage(s.src, sx0 + xs[i], sy0 + ys[j], sw, sh, dx[i], dy[j], dw, dh);
+      }
+  }
+
+  /* ---------- Text ---------- */
+  // The device font is a sheet of 16 x 16 cells. sim-data.js lists, for each character, its cell and the
+  // part of the cell it fills. The guide-graphics font is painted into the same cells from the site's typeface.
+  const fonts = { device: null, lite: null, deviceFw: '' };
+  const BAND_Y = 48,
+    BAND_H = 96; // cells 192-575 hold everything the simulators print
+  const tinted = new Map();
+  function liteFont() {
+    if (fonts.lite) return fonts.lite;
+    const m = mk(1024, BAND_H),
+      c = m.c,
+      metrics = {};
+    c.fillStyle = '#fff';
+    c.textBaseline = 'alphabetic';
+    c.font = '700 12px "DM Sans", system-ui, sans-serif';
+    for (const [ch, [gi]] of Object.entries(SIM_DATA.font)) c.fillText(ch === '×' ? 'x' : ch, (gi % 64) * 16 + 2, Math.floor(gi / 64) * 16 - BAND_Y + 12.5);
+    // Hard edges, so the letters stay crisp when the screen is enlarged.
+    const img = c.getImageData(0, 0, 1024, BAND_H),
+      d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      d[i + 3] = d[i + 3] > 105 ? 255 : 0;
+      d[i] = d[i + 1] = d[i + 2] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    for (const [ch, [gi]] of Object.entries(SIM_DATA.font)) {
+      const x0 = (gi % 64) * 16,
+        y0 = Math.floor(gi / 64) * 16 - BAND_Y;
+      let lo = 16,
+        hi = -1;
+      for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) if (d[((y0 + y) * 1024 + x0 + x) * 4 + 3]) ((lo = Math.min(lo, x)), (hi = Math.max(hi, x)));
+      metrics[ch] = hi < 0 ? [gi, 0, 3] : [gi, lo, hi - lo + 1];
+    }
+    fonts.lite = { cv: m.cv, metrics, lite: true };
+    return fonts.lite;
+  }
+  if (document.fonts && document.fonts.ready)
+    document.fonts.ready.then(() => {
+      fonts.lite = null;
+      tinted.clear();
+    });
+  function fontFor(fw) {
+    if (!has(fw)) return liteFont();
+    if (fonts.device && fonts.deviceFw === fw) return fonts.device;
+    const id = SIM_DATA.fw[fw].roles.font;
+    const e = id === undefined ? null : load(fw, 'main', id, 0);
+    if (!e || !e.ok) return liteFont();
+    const m = mk(1024, BAND_H);
+    m.c.drawImage(e.img, 0, BAND_Y, 1024, BAND_H, 0, 0, 1024, BAND_H);
+    fonts.device = { cv: m.cv, metrics: SIM_DATA.font, lite: false };
+    fonts.deviceFw = fw;
+    tinted.clear();
+    return fonts.device;
+  }
+  function tint(font, color) {
+    const key = (font.lite ? 'L' : 'D') + color;
+    let cv = tinted.get(key);
+    if (cv) return cv;
+    const m = mk(1024, BAND_H);
+    m.c.drawImage(font.cv, 0, 0);
+    m.c.globalCompositeOperation = 'source-in';
+    m.c.fillStyle = color;
+    m.c.fillRect(0, 0, 1024, BAND_H);
+    tinted.set(key, m.cv);
+    return m.cv;
+  }
+  const SPACE = 4;
+  // The device font has no curly quotes, dots or ticks: use the nearest character it does have.
+  const plain = (str) => String(str).replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...').replace(/[●✓]/g, '★').replace(/½/g, '1/2').replace(/∞/g, '');
+  function textW(fw, str) {
+    const f = fontFor(fw);
+    let w = 0;
+    for (const ch of plain(str)) {
+      const g = f.metrics[ch];
+      w += g ? g[2] + 1 : SPACE;
+    }
+    return Math.max(0, w - 1);
+  }
+  // Draw one line. align: 'left' (default), 'center' or 'right' about x. Returns the width drawn.
+  function text(c, fw, str, x, y, color = '#12127a', o = {}) {
+    str = plain(str);
+    const f = fontFor(fw),
+      sheet = tint(f, color),
+      w = textW(fw, str);
+    let px = Math.round(o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x);
+    if (o.shadow) text(c, fw, str, px + 1, y + 1, o.shadow);
+    for (const ch of str) {
+      const g = f.metrics[ch];
+      if (!g) {
+        px += SPACE;
+        continue;
+      }
+      c.drawImage(sheet, (g[0] % 64) * 16 + g[1], Math.floor(g[0] / 64) * 16 - BAND_Y, g[2], 16, px, Math.round(y), g[2], 16);
+      px += g[2] + 1;
+    }
+    return w;
+  }
+  // Break a sentence into lines that fit a width.
+  function wrapText(fw, str, width) {
+    const lines = [];
+    for (const para of String(str).split('\n')) {
+      let line = '';
+      for (const word of para.split(' ')) {
+        const tryLine = line ? line + ' ' + word : word;
+        if (line && textW(fw, tryLine) > width) {
+          lines.push(line);
+          line = word;
+        } else line = tryLine;
+      }
+      lines.push(line);
+    }
+    return lines;
+  }
+  // The device's large numerals (score boxes, the clock). Falls back to the text font.
+  const DIGITS = ' 0123456789+-^/:G';
+  function digits(c, fw, str, x, y, o = {}) {
+    const s = role(fw, 'digits');
+    str = String(str);
+    const adv = o.adv || 10,
+      w = str.length * adv;
+    let px = Math.round(o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x);
+    if (s.lite) return text(c, fw, str, o.align === 'center' ? x : o.align === 'right' ? x : px, y, o.color || '#12127a', { align: o.align });
+    for (const ch of str) {
+      const i = DIGITS.indexOf(ch);
+      if (i > 0) draw(c, s, i, px - 3, y);
+      px += adv;
+    }
+    return w;
+  }
+
+  return {
+    init,
+    has,
+    missing,
+    packCount,
+    importZip,
+    clearPacks,
+    neededFiles,
+    onChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
+    role,
+    byId,
+    field,
+    food,
+    character,
+    drawChar,
+    draw,
+    panel,
+    text,
+    textW,
+    wrapText,
+    digits,
+    inkBox,
+    liteIcon,
+    lite,
+    mk,
+    FWS,
+    FIELD_TONES,
+    get stored() {
+      return FWS.reduce((n, fw) => n + have[fw].size, 0);
+    },
+  };
+})();
