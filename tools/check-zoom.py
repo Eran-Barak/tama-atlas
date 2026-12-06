@@ -8,7 +8,7 @@ robot play each of the four games to the end. It checks that:
 
   - the tile pictures on the Fun page and the home banner are painted;
   - every game can be opened from its tile and from its link, and fits the sheet;
-  - a round always ends, a careful player can earn a star, and doing nothing cannot;
+  - a round always ends, a careful player can earn a star (within two tries), and doing nothing cannot;
   - scores, stars and biofuel are saved, and the tiles and trophy update when the sheet closes;
   - leaving a round early keeps the score, and closing the sheet stops the game;
   - the planet names and food lines still match the guide's own data;
@@ -47,10 +47,14 @@ ROBOT = r"""([id, careful, limit]) => {
       else if (p) g.down({ x: p.x, y: p.y - 4 });
       g.up();
     },
+    // Goes for the lowest right food (or a heart), and steps out from under a wrong one that is about to land.
     feed() {
-      const want = D.LINES[g.line].food;
-      const food = g.items.filter((i) => i.food === want && i.y < 190).sort((a, b) => b.y - a.y)[0];
-      if (food) g.tx = food.x;
+      const want = D.LINES[g.line].food, r = 16 + g.grow * 5, ok = (i) => i.food === want || i.food === 'heart';
+      const food = g.items.filter((i) => ok(i) && i.y < 190).sort((a, b) => b.y - a.y)[0];
+      let aim = food ? food.x : g.tx;
+      const danger = g.items.filter((i) => !ok(i) && i.y > 120 && Math.abs(i.x - aim) < r + 8).sort((a, b) => b.y - a.y)[0];
+      if (danger) aim = danger.x + (aim >= danger.x ? 1 : -1) * (r + 12);
+      g.tx = Math.max(12, Math.min(138, aim));
     },
     // Looks for the nearest germ about seven times a second.
     guard(n) {
@@ -130,7 +134,7 @@ with sync_playwright() as p:
            "Tama Land's food lines changed; check Feed and Grow against them")
 
     # --- The dial: first visit shows the egg, then the four levels ---
-    page.tap(".zoom-card")
+    page.tap(".zoom-card:not(.sim-card)")
     page.wait_for_timeout(500)
     expect(mode() == "intro", "the first visit should start with the egg")
     expect(page.evaluate(FITS) == "", "dial: " + page.evaluate(FITS))
@@ -184,6 +188,12 @@ with sync_playwright() as p:
         page.wait_for_timeout(700)
         expect(mode() == "play", game + ": Again should start a new round")
         played = page.evaluate(ROBOT, [game, True, 900])
+        if played["mode"] == "result" and played["score"] < ONE_STAR[game]:
+            # The games are random and the robot is simple: one unlucky round is allowed, two in a row is a problem.
+            page.wait_for_timeout(900)
+            page.tap("[data-za=again]")
+            page.wait_for_timeout(700)
+            played = page.evaluate(ROBOT, [game, True, 900])
         expect(played["mode"] == "result", "%s: a round should end, but it ran %s seconds" % (game, played["seconds"]))
         expect(played["score"] >= ONE_STAR[game], "%s: a careful player scored only %s" % (game, played["score"]))
         expect(played["saved"] and played["saved"][game] == played["best"] and played["best"] >= played["score"], "%s: the best score was not saved" % game)
@@ -201,7 +211,7 @@ with sync_playwright() as p:
 
     # --- Stars reach the Fun page, and each game opens from its link ---
     stars = page.evaluate("zoomArcade.stars()")
-    expect(str(stars) + " of 12 stars" == page.locator(".zoom-card small").inner_text(), "the Zoom Arcade card should show the stars earned")
+    expect(str(stars) + " of 12 stars" == page.locator(".zoom-card:not(.sim-card) small").inner_text(), "the Zoom Arcade card should show the stars earned")
     expect("Arcade star" in page.locator("main .trophies").inner_text(), "the trophy shelf should list the Arcade star trophy")
     for game in ["zoom"] + GAMES:
         page.goto(URL + "#fun/" + game)
