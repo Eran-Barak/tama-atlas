@@ -248,20 +248,28 @@ async function resetRequest(request, env, body, now, ip) {
       ' minutes:\n' +
       link +
       '\n\nIf that was not you, ignore this message. Your password stays as it is.\n\nTama Atlas, an unofficial fan guide';
-    await env.EMAIL.send({
-      from: MAIL_FROM,
-      to: email,
-      subject: 'Reset your Tama Atlas password',
-      text,
-      html:
-        '<p>Someone asked to reset the password for the Tama Atlas account with this email address.</p><p><a href="' +
-        link +
-        '">Choose a new password</a> (the link works for ' +
-        RESET_MINUTES +
-        ' minutes).</p><p>If that was not you, ignore this message. Your password stays as it is.</p><p>Tama Atlas, an unofficial fan guide</p>',
-    });
+    try {
+      await env.EMAIL.send({
+        from: MAIL_FROM,
+        to: email,
+        subject: 'Reset your Tama Atlas password',
+        text,
+        html:
+          '<p>Someone asked to reset the password for the Tama Atlas account with this email address.</p><p><a href="' +
+          link +
+          '">Choose a new password</a> (the link works for ' +
+          RESET_MINUTES +
+          ' minutes).</p><p>If that was not you, ignore this message. Your password stays as it is.</p><p>Tama Atlas, an unofficial fan guide</p>',
+      });
+    } catch (err) {
+      // The mail was not accepted: the sending domain is not ready, the day's allowance is used up, or Cloudflare
+      // will not send to that address. The link is withdrawn, since nobody would ever see it, and the visitor is told.
+      await env.DB.prepare('DELETE FROM resets WHERE user_id = ?1').bind(user.id).run();
+      console.log('reset mail not sent: ' + ((err && (err.code || err.name)) || 'unknown reason')); // the reason only, never the address
+      return fail('The reset email could not be sent just now. Try again later.', 503);
+    }
   }
-  // The same answer whether or not the address has an account.
+  // The same answer whether or not the address has an account, as long as the mail could be sent.
   return json({ ok: true });
 }
 

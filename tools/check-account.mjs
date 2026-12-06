@@ -175,6 +175,20 @@ check('saved progress survives a reset', r.body.entries['paradise-sim-v1'].v ===
   env.DB.raw.prepare('UPDATE resets SET expires = ?').run(Date.now() - 1);
   r = await C('/reset/confirm', { token: t2, email: 'mimi@example.com', key: key('fifth') });
   check('an old link is refused', r.status === 400);
+  // The mail service says no (the sending domain is not ready yet, say).
+  const refusing = makeEnv({
+    EMAIL: {
+      send: async () => {
+        throw Object.assign(new Error('Email Sending setup in progress'), { code: 'E_EMAIL_SENDING_NOT_READY' });
+      },
+    },
+  });
+  const R = device(refusing, '198.51.100.7');
+  await R('/signup', { email: 'mail@example.com', key: key('pw'), ageOk: true });
+  r = await R('/reset/request', { email: 'mail@example.com' });
+  check('when the reset mail cannot be sent the visitor is told, and the link is withdrawn', r.status === 503 && /could not be sent/.test(r.body.error) && refusing.DB.raw.prepare('SELECT count(*) n FROM resets').get().n === 0, JSON.stringify(r.body));
+  r = await R('/reset/request', { email: 'nobody@example.com' });
+  check('…while an address without an account still gets the usual answer', r.status === 200);
   const noMail = makeEnv({ EMAIL: undefined });
   r = await device(noMail)('/reset/request', { email: 'mimi@example.com' });
   check('with no email service the reset says it is not switched on', r.status === 503 && (await device(noMail)('/me')).body.reset === false);
