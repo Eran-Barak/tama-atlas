@@ -9,7 +9,7 @@ Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Clou
 Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth charts, food, minigame answers, a raising tracker, a Codes page (Lab codes), and a Fun zone of small games, including four action games (the Zoom Arcade). It is a static site (plain HTML, CSS and JavaScript, no framework, no build step beyond one script) with a tiny Cloudflare Worker for device sync.
 
 - Live: <https://tamaatlas.com> and <https://www.tamaatlas.com>. [Verified Dec 5]
-- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: the Codes page (section 13).
+- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `6d4fc10` (the Codes page).
 - Every push to `main` publishes the site automatically in about a minute.
 
 ## 2. Start here
@@ -221,5 +221,6 @@ Still unpublished anywhere that could be found:
 - `04ad4a9`: UFO shuffle giveaway fixed; no game starts with an answer focused.
 - `79e8796`: Fun tab, home banner and page promos; 43 icons; icon navigation that sticks on phones; text cut by about a third.
 - `0f92fd7`: Zoom Arcade: four action games on one pixel screen (Biofuel Blast-off, Poop Scoop, Feed and Grow, Germ Guard), opened by a zoom dial; tile pictures; the Arcade star trophy; `tools/check-zoom.py`.
+- `6d4fc10`: Codes page with the 39 Lab codes (search, ticks, a character's code on its own sheet, guide search and a Quick answer); the Shop tab built but left empty for the owner's decision; the top bar reworked for eight tabs; nine icons; `tools/check-codes.mjs`.
 
 Earlier work (Dec 4): device sync, the www domain, My Lab Tama Search, the move to automatic publishing. See `CHANGES.md`.
