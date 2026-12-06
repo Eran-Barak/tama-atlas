@@ -100,6 +100,40 @@ async function mailRecords(host) {
   // "No" only counts if looking names up works at all here (the site's own name must be found).
   return works === 'yes' && mx === 'no' && txt === 'no' ? 'no' : 'unknown';
 }
+// What a mail provider checks before it trusts the reset email: the sending records Cloudflare added when the domain
+// was onboarded (SPF and DKIM under cf-bounce) and the domain's DMARC policy. Only their state is reported, never
+// their contents.
+async function mailAuth(host) {
+  if (!host.includes('.') || /^[\d.:]+$/.test(host)) return '';
+  const apex = host.replace(/^www\./, '');
+  const txt = (name) =>
+    dns.resolveTxt(name).then(
+      (rows) => rows.map((parts) => parts.join('')),
+      (err) => (['ENOTFOUND', 'ENODATA'].includes(err.code) ? [] : null),
+    );
+  const [spf, dkim, dmarc] = await Promise.all([txt('cf-bounce.' + apex), txt('cf-bounce._domainkey.' + apex), txt('_dmarc.' + apex)]);
+  const state = (rows, test, good) => (rows === null ? 'not looked up' : rows.some(test) ? good(rows.find(test)) : 'missing');
+  return [
+    'SPF ' +
+      state(
+        spf,
+        (r) => /^v=spf1\b/i.test(r),
+        (r) => (/include:_spf\.mx\.cloudflare\.net/i.test(r) ? 'ok' : 'present, without Cloudflare'),
+      ),
+    'DKIM ' +
+      state(
+        dkim,
+        (r) => /\bv=DKIM1\b/i.test(r) && /\bp=[A-Za-z0-9+/]{100,}/.test(r),
+        () => 'ok',
+      ),
+    'DMARC ' +
+      state(
+        dmarc,
+        (r) => /^v=DMARC1\b/i.test(r),
+        (r) => 'p=' + ((/\bp=(none|quarantine|reject)\b/i.exec(r) || [])[1] || '?'),
+      ),
+  ].join(', ');
+}
 // What a reply looked like, for a problem line. The sign-in cookie is never printed.
 const show = (r) => r.status + ' ' + r.text.replace(/\s+/g, ' ').slice(0, 220);
 
@@ -126,7 +160,8 @@ const A = device(),
 let made = false,
   gone = false,
   resetOn = null,
-  records = 'unknown';
+  records = 'unknown',
+  auth = '';
 // Every sign-up sent from here is noted, so that an account a faulty server should have refused is removed too.
 const signUp = async (dev, body, how) => {
   const r = await dev('/signup', body, how);
@@ -214,6 +249,7 @@ try {
   r = await B('/reset/confirm', { token: 'x'.repeat(43), email, key: key1 });
   check('a made-up reset link is refused', r.status === 400, show(r));
   records = await mailRecords(new URL(base).hostname);
+  auth = resetOn ? await mailAuth(new URL(base).hostname).catch(() => '') : '';
   if (!resetOn) {
     r = await B('/reset/request', { email });
     check('reset by email says it is not switched on', r.status === 503, show(r));
@@ -276,6 +312,7 @@ if (process.env.GITHUB_ACTIONS) {
             (resetOn ? 'on' : 'off') +
             '; mail records for sending from this domain: ' +
             (records === 'yes' ? 'in place' : records === 'no' ? 'not there yet' : 'not looked up') +
+            (auth ? ' (' + auth + ')' : '') +
             '.',
         ),
     );
