@@ -29,6 +29,22 @@
   padding: 11px 14px;
   min-width: 4.4em;
 }
+.acct-field input[aria-invalid='true'] {
+  border-color: #b3261e;
+}
+/* The line under the second password box: whether the two match. */
+.acct-hint {
+  margin: -6px 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.acct-hint:empty {
+  display: none;
+}
+.acct-hint.bad {
+  color: #b3261e;
+}
 .acct-check {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

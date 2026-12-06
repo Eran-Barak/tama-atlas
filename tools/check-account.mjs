@@ -152,16 +152,48 @@ r = await B('/reset/request', { email: 'nobody@example.com' });
 check('reset for an unknown address: same answer, no mail', r.status === 200 && mail.length === 0);
 r = await B('/reset/request', { email: 'mimi@example.com' });
 check('reset mail is sent', r.status === 200 && mail.length === 1 && mail[0].to === 'mimi@example.com' && /reset/i.test(mail[0].subject));
+check('…and the page is told who sends it, so the visitor can look for it', r.body.from === 'account@tamaatlas.com' && mail[0].from.email === r.body.from && mail[0].from.name === 'Tama Atlas');
 const token = (/#account\/reset\/([A-Za-z0-9_-]+)/.exec(mail[0]?.text || '') || [])[1] || '';
 check('the mail carries a link and no password', token.length > 20 && mail[0].html.includes(token) && !mail[0].text.includes(key('second password')));
+{
+  // What mail providers look at: a whole HTML page next to a plain version that says the same, and links that only
+  // go to the site, with the address shown as text being exactly the address linked to.
+  const m = mail[0],
+    link = (/https?:\/\/\S+#account\/reset\/\S+/.exec(m.text) || [])[0] || '';
+  const hrefs = [...m.html.matchAll(/href="([^"]+)"/g)].map((x) => x[1]);
+  check('the reset email is a whole HTML page with a plain version beside it', /^<!doctype html><html lang="en">/.test(m.html) && /<title>[^<]+<\/title>/.test(m.html) && m.text.length > 100);
+  check('…whose links all go to the site, and whose visible address is the address linked to', hrefs.length === 3 && hrefs.every((h) => h.startsWith('http://localhost/') || h === 'https://tamaatlas.com/') && m.html.includes('>' + link + '</a>'), hrefs.join(' '));
+  const words = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&middot;/g, ' ').replace(/\s+/g, ' ');
+  const sentences = m.text.split(/\n+/).filter((line) => line.length > 30 && !line.startsWith('http'));
+  check('…and the two versions say the same', sentences.length >= 3 && sentences.every((line) => words(m.html).includes(line)), sentences.join(' | '));
+  check('…with no pictures, scripts or forms in it', !/<(img|script|form|iframe)\b/i.test(m.html));
+  // On the real site the link always points at tamaatlas.com, even when the request came in on another address.
+  const elsewhere = makeEnv();
+  const at = (host, path, body) =>
+    worker.fetch(new Request('https://' + host + '/api/account' + path, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://' + host, 'cf-connecting-ip': '198.51.100.9' }, body: JSON.stringify(body) }), elsewhere); // prettier-ignore
+  const before = mail.length;
+  await at('tama-atlas.example.workers.dev', '/signup', { email: 'far@example.com', key: key('pw'), ageOk: true });
+  await at('tama-atlas.example.workers.dev', '/reset/request', { email: 'far@example.com' });
+  await at('www.tamaatlas.com', '/reset/request', { email: 'far@example.com' });
+  const links = mail.slice(before).map((x) => (/\S+#account\/reset\//.exec(x.text) || [''])[0]);
+  check('the link in the email always goes to https://tamaatlas.com, whichever address the request came in on', links.length === 2 && links.every((l) => l === 'https://tamaatlas.com/#account/reset/'), links.join(' '));
+}
 check('the database holds only a hash of the reset token', !JSON.stringify(env.DB.raw.prepare('SELECT * FROM resets').all()).includes(token));
 const C = device(env, '198.51.100.3');
+r = await C('/reset/check', { token });
+check('the page can ask which account a link is for', r.status === 200 && r.body.email === 'mimi@example.com', JSON.stringify(r.body));
+r = await C('/reset/check', { token: 'x'.repeat(43) });
+check('…a made-up link gets "does not work any more"', r.status === 400 && /does not work any more/.test(r.body.error));
+r = await C('/reset/check', { token: '../etc' });
+check('…and so does anything that is not a link at all', r.status === 400);
 r = await C('/reset/confirm', { token, email: 'someone-else@example.com', key: key('third password') });
 check('the link only works with its own email address', r.status === 400);
 r = await C('/reset/confirm', { token: 'x'.repeat(43), email: 'mimi@example.com', key: key('third password') });
 check('a made-up link is refused', r.status === 400);
 r = await C('/reset/confirm', { token, email: 'mimi@example.com', key: key('third password') });
-check('reset works and signs this device in', r.status === 200 && (await C('/me')).body.email === 'mimi@example.com');
+check('reset works and signs this device in (asking about the link first did not use it up)', r.status === 200 && (await C('/me')).body.email === 'mimi@example.com');
+r = await C('/reset/check', { token });
+check('a used link: asking about it says it does not work any more', r.status === 400 && /does not work any more/.test(r.body.error));
 check('a reset signs the other devices out', (await A('/me')).body.email === null && (await B('/me')).body.email === null);
 r = await B('/reset/confirm', { token, email: 'mimi@example.com', key: key('fourth') });
 check('a link works once', r.status === 400);
@@ -172,7 +204,11 @@ check('saved progress survives a reset', r.body.entries['paradise-sim-v1'].v ===
 {
   await B('/reset/request', { email: 'mimi@example.com' });
   const t2 = (/#account\/reset\/([A-Za-z0-9_-]+)/.exec(mail[mail.length - 1].text) || [])[1];
+  r = await C('/reset/check', { token: t2 });
+  check('a fresh link works until it is an hour old…', r.status === 200);
   env.DB.raw.prepare('UPDATE resets SET expires = ?').run(Date.now() - 1);
+  r = await C('/reset/check', { token: t2 });
+  check('…then asking about it says it does not work any more', r.status === 400);
   r = await C('/reset/confirm', { token: t2, email: 'mimi@example.com', key: key('fifth') });
   check('an old link is refused', r.status === 400);
   // The mail service says no. While the domain is not set up for sending, that reads as "not switched on";

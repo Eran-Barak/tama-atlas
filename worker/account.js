@@ -21,6 +21,11 @@ const COOKIE = 'ta_s';
 const SESSION_DAYS = 180;
 const RESET_MINUTES = 60;
 const MAIL_FROM = { email: 'account@tamaatlas.com', name: 'Tama Atlas' };
+// Links in emails always point at the site's own address, whichever address the request came in on (www, or the
+// workers.dev backup address): mail providers trust a message less when its links go somewhere other than its
+// sender. Only the local test copy keeps its own address.
+const SITE = 'https://tamaatlas.com';
+const linkBase = (url) => (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname) ? url.origin : SITE);
 
 const KEY_HEX = /^[0-9a-f]{64}$/;
 const EMAIL = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
@@ -238,6 +243,30 @@ const MAIL_NOT_SET_UP = [
   'E_RECIPIENT_NOT_ALLOWED',
   'E_RECIPIENT_PLAN_RESTRICTED',
 ];
+// The reset email. Plain words, the sender named, no pictures, and only links to the site itself: what mail
+// providers look for in a message they can trust. The plain-text and HTML versions say the same thing.
+export function resetMail(link) {
+  const lasts = 'The link works for ' + RESET_MINUTES + ' minutes, and only once.';
+  const asked = 'Someone asked to reset the password of the Tama Atlas account that uses this email address. If that was you, choose a new password with this link:';
+  const notYou = 'If you did not ask for this, you can ignore this email. Your password stays the same, and your saved progress is not touched.';
+  const text = 'Hello,\n\n' + asked + '\n\n' + link + '\n\n' + lasts + '\n\n' + notYou + '\n\nTama Atlas, an unofficial fan guide\n' + SITE + '\n';
+  const p = (style, inner) => '<p style="margin:0 0 16px;' + style + '">' + inner + '</p>';
+  const body = 'font-size:16px;line-height:1.5;';
+  const html =
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<meta name="color-scheme" content="light"><title>Reset your Tama Atlas password</title></head>' +
+    '<body style="margin:0;padding:24px 12px;background:#f2f6f5;color:#17322e;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' +
+    '<div style="max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #cdd9d6;border-radius:14px;">' +
+    p('font-size:19px;font-weight:700;', 'Tama Atlas') +
+    p(body, 'Hello,') +
+    p(body, asked) +
+    p('', '<a href="' + link + '" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#21705d;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none;">Choose a new password</a>') +
+    p(body, lasts + ' If the button does not work, open this address:<br><a href="' + link + '" style="color:#1d5f50;word-break:break-all;">' + link + '</a>') +
+    p(body, notYou) +
+    '<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#4b625e;">Tama Atlas, an unofficial fan guide &middot; <a href="' + SITE + '/" style="color:#1d5f50;">tamaatlas.com</a></p>' +
+    '</div></body></html>';
+  return { subject: 'Reset your Tama Atlas password', text, html };
+}
 async function resetRequest(request, env, body, now, ip) {
   if (!env.EMAIL) return fail(RESET_OFF, 503);
   const email = cleanEmail(body.email);
@@ -250,27 +279,9 @@ async function resetRequest(request, env, body, now, ip) {
       env.DB.prepare('DELETE FROM resets WHERE user_id = ?1 OR expires < ?2').bind(user.id, now),
       env.DB.prepare('INSERT INTO resets (id, user_id, expires) VALUES (?1, ?2, ?3)').bind(await sha256(token), user.id, now + RESET_MINUTES * 60000),
     ]);
-    const link = new URL(request.url).origin + '/#account/reset/' + token;
-    const text =
-      'Someone asked to reset the password for the Tama Atlas account with this email address.\n\n' +
-      'To choose a new password, open this link within ' +
-      RESET_MINUTES +
-      ' minutes:\n' +
-      link +
-      '\n\nIf that was not you, ignore this message. Your password stays as it is.\n\nTama Atlas, an unofficial fan guide';
+    const { subject, text, html } = resetMail(linkBase(new URL(request.url)) + '/#account/reset/' + token);
     try {
-      await env.EMAIL.send({
-        from: MAIL_FROM,
-        to: email,
-        subject: 'Reset your Tama Atlas password',
-        text,
-        html:
-          '<p>Someone asked to reset the password for the Tama Atlas account with this email address.</p><p><a href="' +
-          link +
-          '">Choose a new password</a> (the link works for ' +
-          RESET_MINUTES +
-          ' minutes).</p><p>If that was not you, ignore this message. Your password stays as it is.</p><p>Tama Atlas, an unofficial fan guide</p>',
-      });
+      await env.EMAIL.send({ from: MAIL_FROM, to: email, subject, text, html });
     } catch (err) {
       // The mail was not accepted: the sending domain is not set up, the day's allowance is used up, or Cloudflare
       // will not send to that address. The link is withdrawn, since nobody would ever see it, and the visitor is told.
@@ -281,15 +292,30 @@ async function resetRequest(request, env, body, now, ip) {
       return json({ error: MAIL_NOT_SET_UP.includes(code) ? RESET_OFF : 'The reset email could not be sent just now. Try again later.', why: String(code).slice(0, 60) }, 503);
     }
   }
-  // The same answer whether or not the address has an account, as long as the mail could be sent.
-  return json({ ok: true });
+  // The same answer whether or not the address has an account, as long as the mail could be sent. The page names
+  // the sender, so that the email is easy to find (in the junk folder too).
+  return json({ ok: true, from: MAIL_FROM.email });
+}
+
+// The page opened from a reset link asks first whether the link still works, and for which account: then the
+// visitor does not type an email address at all, and a link that has run out says so before anything is typed.
+// Whoever holds the link got it in that account's mailbox, so telling them the address gives nothing away.
+const LINK_GONE = 'That link does not work any more. A link works for an hour and only once, and asking for another email replaces it.';
+async function resetCheck(env, body, now, ip) {
+  const token = String(body.token || '');
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return fail(LINK_GONE);
+  if (!(await allow(env.DB, 'reset-use:' + ip, 20, 3600, now))) return fail(TOO_MANY, 429);
+  const row = await env.DB.prepare('SELECT u.email FROM resets r JOIN users u ON u.id = r.user_id WHERE r.id = ?1 AND r.expires > ?2')
+    .bind(await sha256(token), now)
+    .first();
+  return row ? json({ email: row.email }) : fail(LINK_GONE);
 }
 
 async function resetConfirm(env, body, now, ip) {
   const email = cleanEmail(body.email),
     token = String(body.token || ''),
     key = String(body.key || '');
-  const bad = () => fail('That link does not work. It may be older than an hour, already used, or for a different email address.');
+  const bad = () => fail('That link does not work. It may be older than an hour, already used, replaced by a newer email, or for a different email address.');
   if (!email || !/^[A-Za-z0-9_-]{20,100}$/.test(token)) return bad();
   if (!KEY_HEX.test(key)) return fail('The new password did not arrive properly. Reload the page and try again.');
   if (!(await allow(env.DB, 'reset-use:' + ip, 20, 3600, now))) return fail(TOO_MANY, 429);
@@ -328,6 +354,7 @@ export async function handleAccount(request, env) {
   if (path === '/signup') return signup(request, env, body, now, ip);
   if (path === '/login') return login(request, env, body, now, ip);
   if (path === '/reset/request') return resetRequest(request, env, body, now, ip);
+  if (path === '/reset/check') return resetCheck(env, body, now, ip);
   if (path === '/reset/confirm') return resetConfirm(env, body, now, ip);
   if (path === '/logout') {
     const token = cookieToken(request);

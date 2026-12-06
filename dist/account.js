@@ -77,7 +77,12 @@ const account = (() => {
     note = '', // the last thing worth telling the visitor in the sheet
     resetOn = false,
     view = 'home',
+    typed = '', // the email address typed in one form, ready in the next (sign in, create, forgot)
+    sentTo = '', // where a reset email was just asked for, and who sends it
+    sentFrom = '',
     resetToken = '',
+    resetEmail = '', // the account a reset link belongs to, once the server has said so
+    resetState = '', // '' (the form), 'checking' (asking the server about the link) or 'gone' (the link no longer works)
     choice = null; // { entries } while asking which side wins after signing in
 
   // What an account carries: everything a backup file does, except the light or dark theme, which belongs to the device.
@@ -268,7 +273,7 @@ const account = (() => {
     scan(now()); // everything on this device goes up
     await sync();
     view = 'home';
-    note = 'Your account is ready. Your progress on this device is saved to it.';
+    note = 'Your account is ready, and your progress on this device is saved to it. Check that the address above is right: a link for a forgotten password goes there.';
   }
   async function signIn(email, password) {
     const res = await api('/login', { email, key: await stretch(email, password) });
@@ -380,14 +385,23 @@ const account = (() => {
     '" required ' +
     extra +
     '></label>';
-  const emailField = (value = '') =>
-    field('acct-email', 'Email', 'email', 'email', 'inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" value="' + esc(value) + '"');
-  const passField = (id, label, auto) =>
+  // "username" on the sign-in form lets a password manager offer the saved account; "email" elsewhere offers the
+  // visitor's own address.
+  const emailField = (value = '', auto = 'email') =>
+    field('acct-email', 'Email', 'email', auto, 'inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" value="' + esc(value) + '"');
+  // A password box with a Show button. "both" lists the boxes that button shows and hides together.
+  const passField = (id, label, auto, both = id) =>
     '<div class="acct-pass">' +
-    field(id, label, 'password', auto, 'minlength="8" maxlength="200"') +
+    field(id, label, 'password', auto, 'minlength="8" maxlength="200"' + (auto === 'new-password' ? ' passwordrules="minlength: 8;"' : '')) +
     '<button type="button" class="bookmark acct-show" data-action="acct-show" data-for="' +
-    id +
+    both +
     '" aria-pressed="false">Show</button></div>';
+  // A new password is typed twice, so that a slip of the finger is caught before it can lock anyone out. The line
+  // under the second box says whether the two match (see compare).
+  const newPass = (label, again) =>
+    passField('acct-pass', label, 'new-password', 'acct-pass acct-pass2') +
+    passField('acct-pass2', again, 'new-password', 'acct-pass acct-pass2') +
+    '<p class="acct-hint" id="acct-pass2-hint" aria-live="polite"></p>';
   const message = () => '<div id="acct-msg" class="acct-msg" role="status">' + (note ? '<p class="note">' + esc(note) + '</p>' : '') + '</div>';
   const privacyLink = '<button type="button" class="text-link" data-action="acct-view" data-view="privacy">What is stored, and how to delete it</button>';
   function ago() {
@@ -399,6 +413,7 @@ const account = (() => {
       '.'
     );
   }
+  const back = () => (meta.email ? 'home' : 'login'); // where Back leads from the forgotten-password screens
   function body() {
     if (view === 'privacy')
       return (
@@ -436,8 +451,8 @@ const account = (() => {
     if (view === 'signup')
       return (
         '<form data-acct="signup" class="acct-form" novalidate><p class="sheet-p">An account keeps your progress safe and brings it to your other phones and computers.</p>' +
-        emailField() +
-        passField('acct-pass', 'Password (8 characters or more)', 'new-password') +
+        emailField(typed) +
+        newPass('Password (8 characters or more)', 'Type the password again') +
         '<label class="acct-check"><input type="checkbox" id="acct-age" required><span>I am 13 or older, or a parent or guardian is creating this account for me.</span></label>' +
         '<div class="tama-row"><button type="submit" class="primary">Create account</button>' + action('acct-view', 'I have an account', 'bookmark', 'data-view="login"') + '</div>' +
         message() + '<p class="acct-small">' + privacyLink + '</p></form>'
@@ -445,7 +460,7 @@ const account = (() => {
     if (view === 'login')
       return (
         '<form data-acct="login" class="acct-form" novalidate>' +
-        emailField(meta.was || '') +
+        emailField(typed || meta.was || '', 'username') +
         passField('acct-pass', 'Password', 'current-password') +
         '<div class="tama-row"><button type="submit" class="primary">Sign in</button>' + action('acct-view', 'Create an account', 'bookmark', 'data-view="signup"') + '</div>' +
         message() + '<p class="acct-small"><button type="button" class="text-link" data-action="acct-view" data-view="forgot">Forgot your password?</button></p></form>'
@@ -453,31 +468,50 @@ const account = (() => {
     if (view === 'forgot')
       return resetOn
         ? '<form data-acct="forgot" class="acct-form" novalidate><p class="sheet-p">Enter the email address of your account. If it has one, a link to choose a new password is sent there. The link works for an hour.</p>' +
-            emailField() +
-            '<div class="tama-row"><button type="submit" class="primary">Send the link</button>' + action('acct-view', 'Back', 'bookmark', 'data-view="login"') + '</div>' + message() + '</form>' // prettier-ignore
+            emailField(typed || meta.email || meta.was || '') +
+            '<div class="tama-row"><button type="submit" class="primary">Send the link</button>' + action('acct-view', 'Back', 'bookmark', 'data-view="' + back() + '"') + '</div>' + message() + '</form>' // prettier-ignore
         : '<p class="sheet-p">Resetting a password by email is not switched on yet, so a forgotten password cannot be recovered for now.</p><p class="sheet-p">Your progress on this device is not affected: it stays saved here, and you can still download a backup from My Tama.</p><div class="tama-row">' +
-            action('acct-view', 'Back', 'bookmark', 'data-view="login"') +
+            action('acct-view', 'Back', 'bookmark', 'data-view="' + back() + '"') +
             '</div>';
-    if (view === 'reset')
+    if (view === 'sent')
       return (
-        '<form data-acct="reset" class="acct-form" novalidate><p class="sheet-p">Choose a new password for your account. Every device is signed out, and this one is signed in again.</p>' +
-        emailField() +
-        passField('acct-pass', 'New password (8 characters or more)', 'new-password') +
+        '<p class="sheet-p">If <b>' + esc(sentTo) + '</b> has an account here, an email with a link to choose a new password is on its way to it. The link works for an hour.</p>' +
+        '<p class="sheet-p">It comes from <b>Tama Atlas</b>' + (sentFrom ? ' (' + esc(sentFrom) + ')' : '') + ' and can take a minute or two.</p>' +
+        '<p class="sheet-p">Not in your inbox? Look in Junk or Spam. If it is there, move it to your inbox before you tap the link. That also helps the next one arrive in your inbox.</p>' +
+        '<div class="tama-row">' + action('acct-view', meta.email ? 'Back' : 'Back to sign in', 'primary', 'data-view="' + back() + '"') + action('acct-again', 'Send it again', 'bookmark') + '</div>' +
+        message() + '<p class="acct-small">Sending it again makes the earlier link stop working, so use the newest email.</p>'
+      ); // prettier-ignore
+    if (view === 'reset') {
+      if (resetState === 'checking') return '<p class="sheet-p">Checking the link…</p>';
+      if (resetState === 'gone')
+        return (
+          '<p class="sheet-p">That link does not work any more. A link works for an hour and only once, and asking for another email replaces it.</p>' +
+          '<div class="tama-row">' + action('acct-view', 'Send a new link', 'primary', 'data-view="forgot"') + action('acct-view', 'Close', 'bookmark', 'data-view="home"') + '</div>'
+        ); // prettier-ignore
+      return (
+        '<form data-acct="reset" class="acct-form" novalidate>' +
+        (resetEmail
+          ? '<p class="sheet-p">Choose a new password for <b>' + esc(resetEmail) + '</b>. Every device is signed out, and this one is signed in again.</p><input id="acct-email" type="email" autocomplete="username" value="' + esc(resetEmail) + '" hidden>'
+          : '<p class="sheet-p">Choose a new password for your account. Every device is signed out, and this one is signed in again.</p>' + emailField(typed, 'username')) +
+        newPass('New password (8 characters or more)', 'Type the new password again') +
         '<div class="tama-row"><button type="submit" class="primary">Save the new password</button></div>' + message() + '</form>'
       ); // prettier-ignore
+    }
     if (view === 'password')
       return (
         '<form data-acct="password" class="acct-form" novalidate><input type="email" autocomplete="username" value="' + esc(meta.email) + '" hidden>' +
         passField('acct-old', 'Current password', 'current-password') +
-        passField('acct-pass', 'New password (8 characters or more)', 'new-password') +
+        newPass('New password (8 characters or more)', 'Type the new password again') +
         '<p class="note">Your other devices are signed out and need the new password.</p>' +
-        '<div class="tama-row"><button type="submit" class="primary">Change password</button>' + action('acct-view', 'Back', 'bookmark', 'data-view="home"') + '</div>' + message() + '</form>'
+        '<div class="tama-row"><button type="submit" class="primary">Change password</button>' + action('acct-view', 'Back', 'bookmark', 'data-view="home"') + '</div>' + message() +
+        '<p class="acct-small"><button type="button" class="text-link" data-action="acct-view" data-view="forgot">Forgot your current password?</button></p></form>'
       ); // prettier-ignore
     if (view === 'delete')
       return (
         '<form data-acct="delete" class="acct-form" novalidate><p class="sheet-p"><b>Delete the account ' + esc(meta.email) + '?</b> Your email, password record and the saved copy of your progress are erased from the server at once. This cannot be undone.</p><p class="sheet-p">What is saved on this device stays here.</p><input type="email" autocomplete="username" value="' + esc(meta.email) + '" hidden>' +
         passField('acct-pass', 'Your password, to confirm', 'current-password') +
-        '<div class="tama-row"><button type="submit" class="primary acct-danger">Delete my account</button>' + action('acct-view', 'Keep it', 'bookmark', 'data-view="home"') + '</div>' + message() + '</form>'
+        '<div class="tama-row"><button type="submit" class="primary acct-danger">Delete my account</button>' + action('acct-view', 'Keep it', 'bookmark', 'data-view="home"') + '</div>' + message() +
+        '<p class="acct-small"><button type="button" class="text-link" data-action="acct-view" data-view="forgot">Forgot your password?</button></p></form>'
       ); // prettier-ignore
     if (live())
       return (
@@ -499,6 +533,7 @@ const account = (() => {
     signup: 'Create an account',
     login: 'Sign in',
     forgot: 'Forgot your password',
+    sent: 'Check your email',
     reset: 'Choose a new password',
     password: 'Change password',
     delete: 'Delete account',
@@ -511,18 +546,37 @@ const account = (() => {
     shown = true;
     lines();
     showSheet(TITLES[view] || 'Account', '<div class="acct" data-acct-root>' + body() + '</div>');
-    const first = sheetBody.querySelector('.acct input:not([hidden]):not([type=checkbox])');
-    if (first && !first.value) first.focus({ preventScroll: true });
+    const first = [...sheetBody.querySelectorAll('.acct input:not([hidden]):not([type=checkbox])')].find((input) => !input.value);
+    if (first) first.focus({ preventScroll: true });
   }
   // What My Tama says about where progress is saved.
   function lines() {
     document.querySelectorAll('[data-acct-line]').forEach((el) => (el.innerHTML = line()));
     document.querySelectorAll('.tama-privacy').forEach((el) => (el.textContent = live() ? 'Saved on this device and in your account.' : 'Saved on this device only.'));
   }
-  // Redraw those lines, and the account sheet if it is the one on screen.
+  // Redraw those lines, and the account sheet if it is the one on screen. Not while something is typed in one of its
+  // forms: a save finishing in the background (or coming back from another app) must not empty the boxes.
   function paint() {
     lines();
-    if (shown && typeof sheet !== 'undefined' && sheet.open && sheetBody.querySelector('[data-acct-root]')) open();
+    if (!(shown && typeof sheet !== 'undefined' && sheet.open && sheetBody.querySelector('[data-acct-root]'))) return;
+    if ([...sheetBody.querySelectorAll('form[data-acct] input:not([hidden]):not([type=checkbox])')].some((input) => input.value)) return;
+    open();
+  }
+  // Whether the new password and its second typing match. The line under the second box says so once the second
+  // is as long as the first (not while it is still being typed).
+  function compare(form) {
+    const a = form.querySelector('#acct-pass'),
+      b = form.querySelector('#acct-pass2'),
+      hint = form.querySelector('#acct-pass2-hint');
+    if (!a || !b) return true;
+    const same = a.value === b.value,
+      wrong = !same && b.value.length >= a.value.length && b.value.length > 0;
+    if (hint) {
+      hint.textContent = b.value && same ? '✓ They match.' : wrong ? 'They do not match.' : '';
+      hint.classList.toggle('bad', wrong);
+    }
+    b.setAttribute('aria-invalid', String(wrong));
+    return same;
   }
   function say(text) {
     note = text;
@@ -547,6 +601,13 @@ const account = (() => {
     if (form.dataset.busy) return;
     if (['signup', 'login', 'forgot', 'reset'].includes(kind) && !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)) return say('That does not look like an email address.');
     if (kind !== 'forgot' && kind !== 'login' && pass.length < 8) return say('A password needs 8 characters or more.');
+    const again = form.querySelector('#acct-pass2');
+    if (again && !compare(form)) {
+      again.focus();
+      return say(
+        again.value ? 'The two passwords are not the same. Tap Show to see them, then fix the one with the slip.' : 'Type the password a second time, in the box under it.',
+      );
+    }
     if (kind === 'signup' && !form.querySelector('#acct-age').checked) return say('Please tick the box about your age first.');
     if (navigator.onLine === false) return say('You seem to be offline. This needs an internet connection.');
     if (!(window.crypto && crypto.subtle)) return say('This browser cannot do the secure sign-in. Try an up-to-date browser.');
@@ -556,16 +617,18 @@ const account = (() => {
       if (kind === 'signup') await signUp(email, pass, true);
       else if (kind === 'login') await signIn(email, pass);
       else if (kind === 'forgot') {
-        await api('/reset/request', { email });
-        note = 'If ' + email + ' has an account, a link is on its way. It works for an hour. Check your junk folder too.';
-        view = 'login';
+        const res = await api('/reset/request', { email });
+        sentTo = typed = email;
+        sentFrom = res.from || '';
+        note = '';
+        view = 'sent';
       } else if (kind === 'reset') {
         const res = await api('/reset/confirm', { token: resetToken, email, key: await stretch(email, pass) });
-        resetToken = '';
+        resetToken = resetEmail = '';
         begin(res);
         try {
           await decideOrLeave();
-          note = choice ? 'Your new password is saved.' : 'Your new password is saved, and you are signed in.';
+          note = choice ? 'Your new password is saved.' : 'Your new password is saved, and you are signed in here. On your other devices, sign in again with it.';
         } catch {
           view = 'login';
           note = 'Your new password is saved. Sign in with it to finish.';
@@ -581,6 +644,12 @@ const account = (() => {
       open();
     } catch (err) {
       delete form.dataset.busy;
+      if (kind === 'reset' && resetEmail && err.status === 400 && /link does not work/.test(err.message)) {
+        // The link ran out (or was replaced) while the new password was being typed: offer a new one.
+        resetState = 'gone';
+        note = '';
+        return open('reset');
+      }
       if (kind === 'forgot' && err.status === 503 && /not switched on/.test(err.message)) {
         // The mail service is not set up for this site yet (the server only finds out by trying). Say it properly.
         resetOn = false;
@@ -607,14 +676,28 @@ const account = (() => {
         })
         .catch(() => {});
     } else if (d.action === 'acct-view') {
+      const box = document.getElementById('acct-email');
+      if (box && !box.hidden && box.value.trim()) typed = box.value.trim(); // carried to the next form
       note = '';
       open(d.view);
     } else if (d.action === 'acct-show') {
-      const input = document.getElementById(d.for),
-        on = input.type === 'password';
-      input.type = on ? 'text' : 'password';
-      a.textContent = on ? 'Hide' : 'Show';
-      a.setAttribute('aria-pressed', String(on));
+      const boxes = d.for
+          .split(' ')
+          .map((id) => document.getElementById(id))
+          .filter(Boolean),
+        on = boxes.length > 0 && boxes[0].type === 'password';
+      boxes.forEach((input) => (input.type = on ? 'text' : 'password'));
+      document.querySelectorAll('[data-action="acct-show"]').forEach((button) => {
+        if (button.dataset.for !== d.for) return;
+        button.textContent = on ? 'Hide' : 'Show';
+        button.setAttribute('aria-pressed', String(on));
+      });
+    } else if (d.action === 'acct-again' && sentTo) {
+      say('Sending…');
+      api('/reset/request', { email: sentTo }).then(
+        () => say('Sent again. Use the link in the newest email.'),
+        (err) => say(err.message),
+      );
     } else if (d.action === 'acct-sync') {
       say('Saving…');
       sync() // the first exchange may be the catching-up one, which sends nothing new (see wake)
@@ -639,6 +722,10 @@ const account = (() => {
   }
 
   /* ---- start ---- */
+  document.addEventListener('input', (e) => {
+    const form = e.target.closest && e.target.closest('form[data-acct]');
+    if (form && (e.target.id === 'acct-pass' || e.target.id === 'acct-pass2')) compare(form);
+  });
   document.addEventListener('submit', (e) => {
     if (e.target.matches && e.target.matches('form[data-acct]')) {
       e.preventDefault();
@@ -679,7 +766,24 @@ const account = (() => {
       resetToken = m[1];
       history.replaceState(null, '', location.pathname + location.search + '#account'); // keep the token out of the address bar
       note = '';
+      resetEmail = '';
+      resetState = 'checking';
       open('reset');
+      // Which account is it for, and does it still work? If the server cannot say (offline, say), the form asks
+      // for the email address instead, as it always used to.
+      api('/reset/check', { token: m[1] })
+        .then(
+          (res) => {
+            resetEmail = res.email || '';
+            resetState = '';
+          },
+          (err) => {
+            resetState = err.status === 400 ? 'gone' : '';
+          },
+        )
+        .then(() => {
+          if (view === 'reset' && resetToken === m[1] && typeof sheet !== 'undefined' && sheet.open && sheetBody.querySelector('[data-acct-root]')) open('reset');
+        });
     } else click({ dataset: { action: 'acct-open' } });
   }
   /* A browser can lose what it saved and still remember the sign-in: Safari empties a site's storage after a week
