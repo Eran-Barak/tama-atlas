@@ -131,7 +131,14 @@ const TSIM = (() => {
       peach: 0,
     };
   }
-  const game = (shell) => store.shells[shell] || null;
+  // A saved game from an earlier version of the simulators gains whatever has been added since.
+  const game = (shell) => {
+    const s = store.shells[shell];
+    if (!s) return null;
+    const d = fresh(shell);
+    for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
+    return s;
+  };
   function start(shell) {
     store.shells[shell] = fresh(shell);
     save();

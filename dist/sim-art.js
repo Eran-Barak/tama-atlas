@@ -575,7 +575,12 @@ const simArt = (() => {
     if (role === 'ufo' || role === 'shiroufo' || role === 'g_ufo' || role === 'g_ufosm') return mid('ufo');
     if (role === 'grim' || role === 'grimsm') return mid('wisp');
     if (role === 'angel' || role === 'angelbig') return mid('wing');
-    if (role === 'cloud' || role === 'ridecloud' || role === 'dust') return mid('cloud');
+    if (role === 'dust') {
+      // a few puffs kicked up along the ground
+      for (let i = 0; i < 4; i++) stamp(c, 'cloud', 6 + i * 30, h - 26 - (i % 2) * 8, 3, { w: 'rgba(255,255,255,.85)' });
+      return;
+    }
+    if (role === 'cloud' || role === 'ridecloud') return mid('cloud');
     if (role === 'rain') {
       c.fillStyle = '#9dd2ff';
       for (let i = 0; i < 60; i++) c.fillRect((i * 37 + f * 9) % w, (i * 53 + f * 31) % h, 1, 5);

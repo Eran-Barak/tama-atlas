@@ -132,6 +132,10 @@ const simHub = (() => {
         ) +
         '</div>',
     );
+    // Find out whether a pack is already loaded, and say so on the fold.
+    load()
+      .then(paintPacks)
+      .catch(() => {});
   }
 
   /* ---------- Sprite packs ---------- */
@@ -149,7 +153,10 @@ const simHub = (() => {
     return (
       '<details class="more ts-pack" data-fw="' +
       fw +
-      '"><summary>' +
+      '"' +
+      // On the picker the fold starts open until a pack is loaded, so the offer is seen once.
+      (!fw && (typeof simArt === 'undefined' || !simArt.packCount()) ? ' open' : '') +
+      '><summary>' +
       ic('image') +
       '<span>Graphics: <b class="ts-pack-state">' +
       esc(packState(fw)) +
