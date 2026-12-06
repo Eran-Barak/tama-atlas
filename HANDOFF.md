@@ -1,6 +1,6 @@
 # Handoff: Tama Atlas (tamaatlas.com)
 
-State as of December 5, 2026, 6:30 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
+State as of December 5, 2026, 8 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
 
 Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Cloudflare dashboard-assistant audit the owner relayed on Dec 5 UTC; not independently confirmed. **[Unknown]** nobody could read it.
 
@@ -9,7 +9,7 @@ Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Clou
 Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth charts, food, minigame answers, a raising tracker, and a Fun zone of small games, including four action games (the Zoom Arcade). It is a static site (plain HTML, CSS and JavaScript, no framework, no build step beyond one script) with a tiny Cloudflare Worker for device sync.
 
 - Live: <https://tamaatlas.com> and <https://www.tamaatlas.com>. [Verified Dec 5]
-- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `0f92fd7`. A second branch, `zoom-arcade`, is a leftover: it held the arcade until the owner approved the launch. Everything in it is in `main` and nothing uses it. It can be deleted; the session that made it was not allowed to.
+- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `0f92fd7`.
 - Every push to `main` publishes the site automatically in about a minute.
 
 ## 2. Start here
@@ -130,6 +130,7 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 - Old patched-over CSS is worth replacing, not patching again. The top bar was rebuilt in `ui.css` and the old rules deleted.
 - A hover or focus highlight that seems harmless can read as a hint in a guessing game (the UFO report).
 - After a deploy, the fetch cache can show the previous version for 15 minutes.
+- A cloud session can push to a branch but cannot delete one (the push is refused with 403). If work has to wait for the owner's yes on a side branch, the owner deletes that branch afterwards on GitHub's Branches page.
 - A `<dialog>` has a built-in `max-width` of about 100% minus 38 px. A sheet that should be wider on phones needs `max-width` set as well as `width`.
 - The sheet's `close` event arrives late. A link such as `#fun/blast` closes the sheet and opens a game at once, and the old `close` event then fires on the new game. A close handler must check `sheet.open` first (see the end of `zoom.js`).
 - A test robot with perfect aim never loses, which looks like a round that never ends. Give robots human speed.
