@@ -41,13 +41,14 @@ The cloud session's shell has no general internet access (git and `gh` work; pac
 
 ## 5. Testing
 
-Seven tools are in the repository. The Python `check-` ones need Python Playwright with Chromium, which Claude's cloud sessions have.
+Eight tools are in the repository. The Python `check-` ones need Python Playwright with Chromium, which Claude's cloud sessions have.
 
 - `node tools/dev-server.mjs [port]`: the site on localhost, with the Worker's `/api/*` running and sync kept in memory.
 - `python3 tools/check-site.py [port]`: opens every page, sheet and game in light and dark at 320, 390 and 1280 px wide. Reports script errors, sideways overflow, unnamed buttons, unlabelled fields, repeated ids and broken pictures. About ten minutes. Must end with `problems: 0`.
 - `python3 tools/check-ufo.py [touch|mouse|keys] [light|dark]`: plays 24 rounds of UFO shuffle and fails if one UFO is drawn differently before the pick.
 - `python3 tools/check-zoom.py [light|dark]`: opens the Zoom Arcade by taps and by links on a phone-sized touch screen, then a robot plays each of the four games, once doing nothing and once with care. Fails if a round never ends, if doing nothing earns a star, if a score is not saved, if the screen does not fit the sheet, or if the planet names and food lines stop matching the guide's data. About a minute. Must end with `problems: 0`. Run it after any change to `zoom.js`.
 - `python3 tools/check-sim.py [light|dark]`: opens all seven shell simulators and My Lab on a phone-sized screen with guide graphics. Goes through the first start with the three buttons, the four zoom levels, the menus and Lab mode; a robot plays every Tama Play game and Lab minigame on each shell's menus (they must all end); a careful life must reach an adult at planet level 3; a toy made in My Lab must arrive in Pink Land. About two minutes. Must end with `problems: 0`.
+- `python3 tools/check-sim-random.py [episodes] [seed]`: the opposite of the careful walk above. For each shell and My Lab it throws the saved game into a random state (any stage, level, hour, sick, asleep, broke) and presses random buttons a few hundred times. Fails on a script error, on a screen the player cannot leave with C and B, or on a saved number out of range. About two minutes at the default six episodes. Must end with `problems: 0`. A problem line names its seed.
 - `node tools/check-sim-rules.mjs`: the simulator rules alone, without a browser: 35 lives, one simulated minute at a time. A Kid fed one food cell must become that cell's Young family, careful care must give the family's best adult, and neglect must end as a Tama Star. Two seconds. Must end with `problems: 0`.
 - `node tools/check-codes.mjs`: checks the two lists in `dist/codes-data.js` (code shapes, repeats, unknown characters, types, icons, pictures). One second, needs only Node. Must end with `problems: 0`. Run it after adding or changing a code. It cannot tell whether a code works on a device.
 
@@ -96,6 +97,8 @@ Seven Paradise shells and My Lab, each its own simulator with its own saved game
 - **The manifest** (`sim-data.js`) says which sprite plays which part: 198 characters as six sprites each (body, eyes, mouth, large and small) with face offsets per frame, about 300 named parts per collection, fields, foods, the device font. It is built by `tools/sim-data/` (README there). Numbers only.
 - **Rules** (`sim-core.js`). Read from the guide's data so a correction to the guide corrects the simulators: growth (`ATLAS`), food cells (`FOOD_CELLS`), care tiers (`predictedTier`), planet levels (`PLANET_STEPS`), missions, which games each shell has (`PLAY_MENUS`), Flags, UFO and Matching patterns, star thresholds and Gotchi Point rewards, sleep windows, sale days, adult drain rates (`NEEDS`). **Stand-ins**, kept together in `TUNE` and named in each simulator's About fold because nobody has published them: drain rates before adult, poop timing, snack and toy prices, how long an empty Hunger gauge is survived, and how the minigames move between the pictures the manuals show.
 - **Time.** Real time by default (a Kid takes about 26 hours); ×10, ×60 and ×300 under the screen. While the page is closed a Tama Sitter holds the gauges (Lab › Settings turns it off). The two-device Link games are not simulated; a Playdate works between two shells' saved games in the same browser, and My Lab sends crafted toys to the shells one way.
+- **Guide graphics are this site's own simple shapes.** `SCENES` and `paintScene` in `sim-art.js` paint one look per kind of field (near, far and the 512 px map; day, sunset, night) from hills, trees, waves, peaks and clouds; `ICONS` holds small letter-grid pictures (a heart, a bowl, a small robot). They stand in for a part; they are not copies of the device's pictures. Keep it that way: do not redraw the device's scenes or characters in code.
+- **Buttons.** A, B and C answer on `pointerdown`; the click that follows is ignored unless it came from the keyboard (`e.detail === 0`). Coming back to a hidden tab runs the same catch-up as reopening (`visibilitychange` in `sim.js`).
 - **The device frame is this site's own design** (a rounded body in the shell's colours, a dial, three buttons). It does not copy the shell's shape or carry a logo.
 - **For tests**: `tamaSim.debug` and `tamaLab.debug` (state, `press`, `turn`, `step(dt)` to run faster than real time), `tamaSim.labStart(id)`.
 - Storage: `paradise-sim-v1` (all shells, My Lab, settings; included in backup and device sync).
@@ -225,7 +228,7 @@ Still unpublished anywhere that could be found:
 
 - `dist/dark.css` and the lists in `dist/sw.js` are generated. Run `node tools/build-offline.mjs`.
 - Browser-storage keys starting with `paradise-`, and the IndexedDB database `tama-atlas-sprites` (a visitor's loaded sprite pack).
-- No extracted firmware sprites in the repository without the owner's yes (section 10, item 0).
+- No extracted firmware sprites in the repository without the owner's yes (section 10, item 0). No hand-drawn copies of them either: guide graphics stay simple shapes of our own.
 - The unofficial-fan-site notice and source credits. The guide uses Bandai's names and artwork and credited community charts.
 - The DNS records and custom domains in section 9.
 
@@ -244,5 +247,6 @@ Still unpublished anywhere that could be found:
 - Zoom Arcade second pass (Dec 6): bonuses, power-ups, new germ kinds, fever, a broom, livelier scenery in all four games (`CHANGES.md` has the list). The star thresholds were left alone on purpose: raising them would take stars away from players. `tools/check-zoom.py`: the Feed robot now steps out from under wrong food, and the check taps the arcade's own card now that the simulator card shares its style.
 - Later the same day: simulator touches (strolling Tama, drifting cells, field moods, a first-time hint, Neon's Egg Hunt sprites), three new kinds of trivia question, stars on a finished Memory match board, `tools/sim-data/bundle.py` (report-only unless the owner says yes).
 - After that: a Missions list that fits the screen (`MISSION_SHORT` in `sim.js`), a short buzz on the on-screen buttons, Lab mode pictures in guide graphics.
+- Second round on the simulators (Dec 6, early morning): the double farewell after the Grim Gotchi fixed; buttons answer on touch; painted scenery for all nine fields; sweep and cooking scenes; the squat notice; shooting stars and two calendar touches in Space view; list labels that fit; `tools/check-sim-random.py`. A lesson from it: a rule in `sim-core.js` that posts a note (`death`, `evolve`) and a screen in `sim.js` that shows the same thing at once will show it twice unless the screen removes the note.
 
 Earlier work (Dec 4): device sync, the www domain, My Lab Tama Search, the move to automatic publishing. See `CHANGES.md`.
