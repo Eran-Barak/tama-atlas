@@ -1109,7 +1109,14 @@ const tamaLab = (() => {
     on(el, 'pointerleave', letGo);
     on(el, 'click', (e) => {
       const b = e.target.closest('[data-ts]');
-      if (b && 'ABC'.includes(b.dataset.ts)) press(b.dataset.ts);
+      if (b && 'ABC'.includes(b.dataset.ts)) {
+        try {
+          if (navigator.vibrate) navigator.vibrate(8);
+        } catch {
+          /* no haptics */
+        }
+        press(b.dataset.ts);
+      }
     });
     on(view, 'contextmenu', (e) => e.preventDefault());
     offs.push(A.onChange(() => tell(A.has(FW) ? 'Device graphics loaded.' : 'Guide graphics.')));

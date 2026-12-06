@@ -605,7 +605,7 @@ const simArt = (() => {
     }
     const EMO = { e_sparkle: 'star', e_heart: 'heart', e_heartbig: 'heart', e_note: 'note', e_sun: 'sun', e_q: 'q', e_anger: 'cross', e_sweat: 'drop', e_excl: 'excl', e_exclbig: 'excl',
       e_scribble: 'spiral', e_steam: 'cloud', e_drops: 'drop', e_zzz: 'z', e_bolt: 'bolt', e_skull: 'skull', e_shock: 'star', e_star: 'star', gheart: 'heart', ic_spiral: 'spiral', ic_rice: 'rice',
-      ic_sun: 'sun', vitamin: 'shield', germ: 'germ', gift: 'gift', cake: 'cake', santa: 'gift', reindeer: 'bot', sleigh: 'box', shootstar: 'star', warning: 'excl', meteor: 'rock',
+      ic_sun: 'sun', lab0: 'q', lab1: 'heart', lab2: 'bag', lab3: 'star', lab4: 'card', lab5: 'sun', vitamin: 'shield', germ: 'germ', gift: 'gift', cake: 'cake', santa: 'gift', reindeer: 'bot', sleigh: 'box', shootstar: 'star', warning: 'excl', meteor: 'rock',
       bigmeteor: 'rock', glove: 'glove', g_flag: 'flag', star3: 'star', coin: 'coin', m_bottle: 'bottle', milk: 'bottle', jelly: 'cone', g_cards: 'card',
       l_pc: 'box', l_egg: 'egg', l_basket: 'box',
       v_hero: 'shield', v_chute: 'cloud', v_fluff: 'cloud', v_imp: 'germ', v_cell: 'heart', v_pill: 'coin', v_bubble: 'bubble', k_chef: 'bot', k_fork: 'up', k_cloche: 'cup', d_shiro: 'bot',
