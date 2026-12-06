@@ -1162,19 +1162,6 @@ const simArt = (() => {
       c.fillRect(8, h / 2 - 3, 12, 2);
       if (f) stamp(c, 'star', 22, 3, 1);
     },
-    v_hero(c, w, h, f) {
-      // a small helper with a capsule on its back; its feet are near the bottom of the frame
-      const dy = f === 1 ? -3 : 0;
-      disc(c, 40, 30 + dy, 6, 9, '#1c2a4a');
-      disc(c, 40, 30 + dy, 4, 7, f === 2 ? '#c9d2de' : '#e8456b');
-      stamp(c, 'bot', 18, 22 + dy, 4);
-      if (f === 2) stamp(c, 'drop', 12, 14, 2);
-      if (f === 4) {
-        c.fillStyle = '#ffffff';
-        c.fillRect(30, 34, 4, 3);
-        c.fillRect(38, 34, 4, 3);
-      }
-    },
     /* Matching games: what covers a place before it is opened */
     k_cloche(c, w, h) {
       disc(c, 16, 25, 12, 3, '#b9c4d2');
@@ -1266,6 +1253,31 @@ const simArt = (() => {
       c.fillStyle = '#c8a9ff';
       for (let i = 0; i < 6; i++) c.fillRect(Math.round(w - 18 + Math.cos(i * 1.05 + f) * (r + 5)), Math.round(30 + Math.sin(i * 1.05 + f) * (r + 5) * 0.8), 2, 1);
     },
+    /* The one who nibbles the donuts loose: a small mouse */
+    do_kuchi(c, w, h) {
+      disc(c, 4, 4, 3, 3, '#8a93a3');
+      disc(c, 11, 4, 3, 3, '#8a93a3');
+      disc(c, 4, 4, 1, 1, '#ffb1dc');
+      disc(c, 11, 4, 1, 1, '#ffb1dc');
+      disc(c, 8, 9, 6, 5, '#aab2c0');
+      c.fillStyle = '#1c2a4a';
+      c.fillRect(5, 8, 2, 2);
+      c.fillRect(10, 8, 2, 2);
+      c.fillStyle = '#ff8ac0';
+      c.fillRect(7, 11, 2, 1);
+    },
+    /* Whoever was caught in the dust: a ball of fluff with eyes */
+    d_cat(c, w, h, f) {
+      const cy = h / 2 + (f % 2);
+      for (const [dx, dy, r] of [[0, 0, 8], [-6, 2, 4], [6, 2, 4], [-3, -6, 4], [4, -6, 3]]) disc(c, w / 2 + dx, cy + dy, r, r, '#b9a9d6'); // prettier-ignore
+      disc(c, w / 2 - 1, cy - 1, 7, 6, '#d6c9ee');
+      c.fillStyle = '#1c2a4a';
+      c.fillRect(w / 2 - 4, cy - 2, 2, f === 2 ? 1 : 3);
+      c.fillRect(w / 2 + 2, cy - 2, 2, f === 2 ? 1 : 3);
+      c.fillStyle = '#ffffff';
+      c.fillRect(w / 2 - 4, cy - 2, 1, 1);
+      c.fillRect(w / 2 + 2, cy - 2, 1, 1);
+    },
     /* Fruit: four kinds */
     fr_fruit(c, w, h, f) {
       const cx = w / 2,
@@ -1328,8 +1340,278 @@ const simArt = (() => {
     c.fillRect(w / 2 - 1, h / 2 - 5, 2, 6);
     c.fillRect(w / 2 - 1, h / 2 - 5, 5, 2);
   }
+  // Helpers in guide graphics. The device has its own cast for these jobs; here it is one small robot of this
+  // site's own design (a round head with a dark visor and two lit eyes, an aerial, stubby arms), dressed for
+  // each job: a cook, a diver, a photographer, a player on stage, a baker, a flier, a fruit picker, a sweeper,
+  // an egg hunter, a researcher, a courier. Drawn on a 32 x 32 grid and shown larger where the part is larger.
+  const BOT = { navy: '#1c2a4a', shell: '#f4f7fb', shade: '#cfd8e6', glow: '#5fe6f0' };
+  const OUTFITS = {
+    plain: { acc: '#3a8fe0' },
+    chef: {
+      acc: '#e8456b',
+      hat(c, y) {
+        for (const [x, r] of [[11, 3], [16, 4], [21, 3]]) disc(c, x, y + 2, r + 1, r + 1, BOT.navy); // prettier-ignore
+        for (const [x, r] of [[11, 3], [16, 4], [21, 3]]) disc(c, x, y + 2, r, r, '#ffffff'); // prettier-ignore
+        c.fillStyle = '#ffffff';
+        c.fillRect(10, y + 3, 13, 3);
+        c.fillStyle = BOT.shade;
+        c.fillRect(10, y + 5, 13, 1);
+      },
+      over(c, y) {
+        c.fillStyle = '#e8456b';
+        c.fillRect(11, y + 17, 10, 2);
+        c.fillRect(15, y + 19, 2, 2);
+      },
+    },
+    diver: {
+      acc: '#39c6c0',
+      feet: '#39c6c0',
+      under(c, y) {
+        disc(c, 16, y + 11, 13, 11, 'rgba(120,200,255,.55)');
+      },
+      over(c, y) {
+        c.fillStyle = '#ffffff';
+        c.fillRect(6, y + 4, 3, 1);
+        c.fillRect(5, y + 5, 1, 3);
+        c.fillStyle = '#f2c200';
+        c.fillRect(27, y + 2, 2, 10);
+        c.fillRect(25, y + 2, 3, 2);
+      },
+    },
+    camera: {
+      acc: '#ee6fb6',
+      hold: true,
+      hat(c, y) {
+        disc(c, 15, y + 5, 9, 2, '#3a3a6a');
+        disc(c, 14, y + 4, 7, 2, '#4a4a84');
+        c.fillStyle = '#3a3a6a';
+        c.fillRect(19, y + 1, 2, 2);
+      },
+      over(c, y, f, pose) {
+        box(c, 10, y + 19, 12, 8, '#5a6478', BOT.navy, 2);
+        disc(c, 16, y + 23, 2, 2, '#bfe4ff');
+        c.fillStyle = '#e8456b';
+        c.fillRect(19, y + 20, 2, 1);
+        if (pose === 'look' && f % 2) stamp(c, 'star', 22, y + 12, 1);
+      },
+    },
+    maestro: {
+      acc: '#b79af2',
+      over(c, y, f, pose) {
+        c.fillStyle = '#e8456b';
+        c.fillRect(12, y + 17, 3, 3);
+        c.fillRect(17, y + 17, 3, 3);
+        c.fillRect(15, y + 18, 2, 1);
+        if (pose === 'play' || pose === 'cheer') {
+          c.fillStyle = '#fff6c4';
+          for (let i = 0; i < 6; i++) c.fillRect(26 + (i >> 1), y + 12 - i, 1, 1);
+          stamp(c, 'note', f % 2 ? 1 : 24, y + (f % 2 ? 6 : 1), 1);
+        }
+      },
+    },
+    baker: {
+      acc: '#ee6fb6',
+      hat(c, y) {
+        disc(c, 16, y + 3, 7, 3, BOT.navy);
+        disc(c, 16, y + 3, 6, 2, '#ffffff');
+        c.fillStyle = '#ffffff';
+        c.fillRect(9, y + 4, 14, 2);
+        c.fillStyle = '#ff9ac0';
+        c.fillRect(9, y + 5, 14, 1);
+      },
+      over(c, y) {
+        c.fillStyle = '#ffb1dc';
+        c.fillRect(11, y + 20, 10, 7);
+        c.fillStyle = '#ffffff';
+        c.fillRect(14, y + 23, 4, 3);
+      },
+    },
+    sky: {
+      acc: '#f08a38',
+      over(c, y, f) {
+        c.fillStyle = '#b9783a';
+        c.fillRect(7, y + 8, 18, 1);
+        c.fillStyle = '#f08a38';
+        c.fillRect(10, y + 9, 5, 1);
+        c.fillRect(17, y + 9, 5, 1);
+        c.fillStyle = '#e8456b';
+        c.fillRect(10, y + 17, 12, 2);
+        c.fillRect(5, y + 17 + (f % 2), 5, 2);
+        c.fillRect(2, y + 19 - (f % 2), 4, 2);
+      },
+    },
+    picker: {
+      acc: '#3dae5b',
+      hat(c, y) {
+        disc(c, 16, y + 6, 12, 2, '#d9a93a');
+        disc(c, 16, y + 5, 12, 1, '#f2c85a');
+        disc(c, 16, y + 3, 6, 3, '#f7d97a');
+        c.fillStyle = '#e8456b';
+        c.fillRect(10, y + 4, 12, 1);
+      },
+      over(c, y) {
+        box(c, 21, y + 21, 9, 7, '#c98a3f', '#7a4a2b', 2);
+        c.fillStyle = '#7a4a2b';
+        c.fillRect(23, y + 19, 5, 1);
+        c.fillStyle = '#e8456b';
+        c.fillRect(23, y + 20, 2, 2);
+        c.fillStyle = '#f08a38';
+        c.fillRect(26, y + 20, 2, 2);
+      },
+    },
+    sweeper: {
+      acc: '#ff8ac0',
+      over(c, y, f) {
+        c.fillStyle = '#ff8ac0';
+        c.fillRect(7, y + 6, 18, 2);
+        c.fillRect(24, y + 4, 3, 3);
+        c.fillStyle = '#b9783a';
+        c.fillRect(28, y + 11, 1, 15);
+        c.fillStyle = '#f2c85a';
+        c.fillRect(26 + (f % 2), 26, 5, 4);
+        c.fillStyle = '#d9a93a';
+        c.fillRect(26 + (f % 2), 26, 5, 1);
+      },
+    },
+    hunter: {
+      acc: '#3dae5b',
+      hat(c, y) {
+        disc(c, 16, y + 6, 11, 2, '#b89858');
+        disc(c, 16, y + 5, 11, 1, '#c9a86a');
+        disc(c, 16, y + 3, 6, 3, '#d9bb80');
+        c.fillStyle = '#7a4a2b';
+        c.fillRect(10, y + 4, 12, 1);
+      },
+      over(c, y) {
+        c.fillStyle = '#b9783a';
+        c.fillRect(28, y + 10, 1, 16);
+        disc(c, 28, y + 6, 4, 4, '#b9783a');
+        disc(c, 28, y + 6, 3, 3, 'rgba(255,255,255,.75)');
+      },
+    },
+    researcher: {
+      acc: '#3a8fe0',
+      body: '#ffffff',
+      over(c, y) {
+        c.fillStyle = BOT.shade;
+        c.fillRect(15, y + 19, 2, 8);
+        c.fillRect(12, y + 19, 3, 1);
+        c.fillRect(17, y + 19, 3, 1);
+        c.fillRect(18, y + 23, 3, 1);
+        box(c, 22, y + 20, 7, 8, '#f2c85a', BOT.navy, 1);
+        c.fillStyle = '#ffffff';
+        c.fillRect(24, y + 22, 3, 1);
+        c.fillRect(24, y + 24, 3, 1);
+      },
+    },
+    courier: {
+      acc: '#e8456b',
+      hat(c, y) {
+        disc(c, 16, y + 4, 8, 2, BOT.navy);
+        disc(c, 16, y + 4, 7, 1, '#e8456b');
+        c.fillStyle = '#e8456b';
+        c.fillRect(9, y + 4, 14, 2);
+        c.fillRect(21, y + 6, 6, 1);
+      },
+      under(c, y) {
+        disc(c, 5, y + 21, 4, 6, BOT.navy);
+        disc(c, 5, y + 21, 3, 5, '#fff6d6');
+        c.fillStyle = '#e8456b';
+        c.fillRect(2, y + 16, 7, 5);
+      },
+    },
+  };
+  function helperBot(c, outfit, pose, f) {
+    const O = OUTFITS[outfit] || OUTFITS.plain,
+      cheer = pose === 'cheer',
+      y = cheer ? -2 : pose === 'step' || pose === 'play' ? f % 2 : 0,
+      armUp = (side) => cheer || (pose === 'look' && side > 0) || (pose === 'play' && (f % 2 ? side > 0 : side < 0)) || (pose === 'step' && O.hold);
+    disc(c, 16, 30, cheer ? 7 : 9, 1, 'rgba(28,42,74,.22)');
+    if (O.under) O.under(c, y, f, pose);
+    c.fillStyle = O.feet || BOT.navy;
+    c.fillRect(10 - (pose === 'step' && f % 2 ? 1 : 0), 27 + y, 5, 3);
+    c.fillRect(17 + (pose === 'step' && f % 2 ? 0 : 1), 27 + y, 5, 3);
+    for (const side of [-1, 1]) {
+      const ax = side < 0 ? 6 : 23,
+        ay = (armUp(side) ? 13 : 19) + y;
+      c.fillStyle = BOT.navy;
+      c.fillRect(ax, ay, 3, 7);
+      c.fillStyle = BOT.shell;
+      c.fillRect(ax + 1, ay + 1, 1, 5);
+    }
+    box(c, 9, 18 + y, 14, 10, O.body || '#e6ecf4', BOT.navy, 3);
+    c.fillStyle = O.acc;
+    c.fillRect(15, 21 + y, 2, 2);
+    // the head: ears, shell, visor, eyes
+    c.fillStyle = BOT.navy;
+    c.fillRect(5, 9 + y, 2, 5);
+    c.fillRect(25, 9 + y, 2, 5);
+    box(c, 7, 5 + y, 18, 13, BOT.shell, BOT.navy, 4);
+    c.fillStyle = BOT.shade;
+    c.fillRect(9, 16 + y, 14, 1);
+    c.fillStyle = BOT.navy;
+    c.fillRect(10, 9 + y, 12, 6);
+    c.fillRect(9, 10 + y, 14, 4);
+    c.fillStyle = BOT.glow;
+    for (const ex of [11, 18]) {
+      if (pose === 'blink') c.fillRect(ex, 12 + y, 3, 1);
+      else if (pose === 'oops') c.fillRect(ex, 11 + y, 3, 1);
+      else if (cheer) {
+        c.fillRect(ex, 12 + y, 1, 1);
+        c.fillRect(ex + 1, 11 + y, 1, 1);
+        c.fillRect(ex + 2, 12 + y, 1, 1);
+      } else c.fillRect(ex, 10 + y, 3, 3);
+    }
+    if (O.hat) O.hat(c, y, f, pose);
+    else {
+      c.fillStyle = BOT.navy;
+      c.fillRect(15, 2 + y, 2, 3);
+      disc(c, 16, 2 + y, 2, 2, BOT.navy);
+      disc(c, 16, 2 + y, 1, 1, O.acc);
+    }
+    if (O.over) O.over(c, y, f, pose);
+    if (pose === 'oops') {
+      c.fillStyle = '#7fd0ff';
+      c.fillRect(27, 4 + y, 2, 2);
+      c.fillRect(27, 6 + y, 2, 1);
+    }
+    if (cheer) stamp(c, 'star', 26, 1, 1);
+  }
+  // Which outfit and which pose each frame of a helper part shows.
+  const STEP = ['step', 'step', 'step', 'step', 'step', 'step', 'step', 'step', 'step', 'step'];
+  const HELPERS = {
+    k_chef: ['chef', ['idle', 'look', 'look', 'oops', 'blink']],
+    f_diver: ['diver', ['idle', 'blink', 'look', 'oops', 'cheer', 'idle']],
+    ph_cam: ['camera', ['idle', 'look', 'blink', 'oops']],
+    co_shiro: ['maestro', ['idle', 'play', 'play', 'play', 'idle', 'idle', 'blink']],
+    do_chef: ['baker', ['idle', 'cheer']],
+    cl_monk: ['sky', ['idle', 'cheer', 'blink', 'idle', 'oops']],
+    fr_shiro: ['picker', ['idle', 'step', 'idle', 'cheer']],
+    d_shiro: ['sweeper', ['idle']],
+    v_hero: ['courier', ['idle', 'cheer', 'oops', 'idle', 'blink']],
+    s_shiro: ['plain', STEP],
+    shiro: ['plain', STEP],
+    cleaner: ['sweeper', STEP],
+    cleanersm: ['sweeper', ['step', 'step', 'step', 'cheer']],
+    hunter: ['hunter', STEP],
+    chef: ['chef', ['step', 'look', 'step']],
+    chefsm: ['chef', STEP],
+    l_shiro: ['researcher', STEP],
+    l_shirobig: ['researcher', ['idle', 'blink', 'look', 'cheer', 'idle', 'oops', 'idle', 'look', 'cheer']],
+    l_coat: ['researcher', STEP],
+    l_coatbig: ['researcher', ['idle', 'look']],
+  };
+  function paintHelper(c, role, w, h, f) {
+    const [outfit, poses] = HELPERS[role],
+      k = Math.min(w, h) >= 64 ? 2 : Math.min(w, h) >= 48 ? 1.5 : 1,
+      t = mk(32, 32);
+    helperBot(t.c, outfit, poses[f % poses.length], f);
+    c.imageSmoothingEnabled = false;
+    c.drawImage(t.cv, Math.round((w - 32 * k) / 2), Math.round((h - 32 * k) / 2), 32 * k, 32 * k);
+  }
   // One frame of a part that no pack supplies. The role's name picks the picture.
   function paintLite(c, role, w, h, f, n, pal) {
+    if (HELPERS[role]) return paintHelper(c, role, w, h, f); // the helpers come first: several older rules below would also match their names
     const mid = (name, remap) => fitIcon(c, name, 0, 0, w, h, remap);
     if (/^(box|tag|g_box|g_panel)/.test(role) || role === 'pill' || role === 'boxhdr') {
       box(c, 0, 0, w, h, f ? '#e3e6f2' : '#ffffff');
