@@ -1,6 +1,12 @@
-# Publishes the site to Cloudflare whenever main changes.
+# Publishes the site to Cloudflare whenever main changes, then checks the live site.
 # Needs one repository secret: CLOUDFLARE_API_TOKEN (Settings > Secrets and variables > Actions).
 # Until that secret exists, the workflow checks the settings and skips the deploy.
+#
+# Two jobs, so two results on each commit:
+#   deploy      publishes.
+#   live-check  runs after a publish. It asks tamaatlas.com whether it serves this commit, and walks one
+#               throwaway account through the account server (tools/check-live.mjs). If it fails, the
+#               site IS published but something on it does not work: read the job's annotation.
 #
 # This repository uses Git's SHA-256 format. Older checkout actions and Cloudflare's own
 # Git builds cannot fetch it, so the code is fetched here with a plain "git clone".
@@ -23,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_ACCOUNT_ID: 6bff2ec6837a9e951def86df4290a862
+    outputs:
+      published: ${{ steps.wrangler.outputs.published }}
     steps:
       - name: Get the code
         run: |
@@ -71,6 +79,7 @@ jobs:
           fi
 
       - name: Deploy with Wrangler
+        id: wrangler
         if: steps.token.outputs.present == 'true'
         env:
           RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN || secrets.CLOUDFLARE_TOKEN || secrets.CLOUDFLARE_API_KEY || secrets.API_TOKEN }}
@@ -112,5 +121,30 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # Show the end of the log as an annotation so the cause is visible without opening the run.
             tail -n 40 deploy.log | sed -e 's/\x1b\[[0-9;]*m//g' -e 's/%/%25/g' | awk 'BEGIN{printf "::error title=Wrangler deploy failed::"} {printf "%s%%0A", $0} END{print ""}'
+          else
+            echo "published=true" >> "$GITHUB_OUTPUT"
           fi
           exit "$status"
+
+  live-check:
+    needs: deploy
+    if: needs.deploy.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        run: |
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+          git log -1 --format='%H %s'
+
+      - name: Refresh the generated files
+        run: |
+          # The same step the deploy job runs, so that sw.js here carries the version that was published.
+          node tools/build-offline.mjs
+
+      - name: Check the live site
+        run: |
+          # Is tamaatlas.com serving this commit, and does the account server work from sign-up to deletion?
+          # The check makes one throwaway account (a made-up address at example.com) and deletes it again.
+          node --version
+          sleep 10
+          node tools/check-live.mjs https://tamaatlas.com
