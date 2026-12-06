@@ -313,6 +313,21 @@ const SOURCES = {
     'In-game character sprite reference. Character designs and Tamagotchi are © Bandai.',
     'https://www.spriters-resource.com/lcd_handhelds/tamagotchiparadise/',
   ],
+  labCodes: [
+    'Tamagotchi Center · Lab sticker codes',
+    'The Lab codes on the Codes page, and where each one is typed in.',
+    'https://tamagotchicenter.com/paradise/microscope-lab-sticker-codes',
+  ],
+  labSticker: [
+    'Bandai · Tama Lab Stickers',
+    'Where the stickers come from and what a Lab code shows.',
+    'https://tamagotchi-official.com/us/news/01_1010/',
+  ],
+  shopCodes: [
+    'Tamagotchi Center · Shop codes',
+    'Shop codes with item names, types and prices, and where each one is typed in.',
+    'https://tamagotchicenter.com/paradise/shop-codes',
+  ],
 };
 
 // Community-reported drain rates: minutes per heart for Hunger and Happy (TamaVault character database; Fandom wiki agrees where both list a value)

@@ -1,6 +1,6 @@
 # Tama Atlas
 
-An unofficial fan guide to Tamagotchi Paradise: growth charts, food cells, minigame solutions and a raising tracker for all seven models. Address: <https://tamaatlas.com>
+An unofficial fan guide to Tamagotchi Paradise: growth charts, food cells, minigame solutions, Lab codes and a raising tracker for all seven models. Address: <https://tamaatlas.com>
 
 Not affiliated with or endorsed by Bandai. Tamagotchi and its characters, names and artwork belong to Bandai. The growth charts and solution sheets belong to the players credited on them.
 
@@ -33,6 +33,7 @@ node tools/dev-server.mjs             # the site on http://localhost:8766 for te
 python3 tools/check-site.py           # open every page, sheet and game; must end with "problems: 0"
 python3 tools/check-ufo.py            # the UFO game must not give its answer away
 python3 tools/check-zoom.py           # a robot plays the four Zoom Arcade games; must end with "problems: 0"
+node tools/check-codes.mjs            # the lists behind the Codes page; must end with "problems: 0"
 node tools/check-links.mjs --quick    # test the outside links
 node tools/set-domain.mjs example.com # only if the address ever changes
 ```

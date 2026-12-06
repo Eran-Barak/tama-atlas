@@ -170,6 +170,7 @@ const slugView = {
   'find-food': 'Find food',
   compare: 'Compare models',
   characters: 'Characters',
+  codes: 'Codes',
   search: 'Search the guide',
 };
 const sourceLink = (url, label) => '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>';
@@ -1053,6 +1054,7 @@ function renderPage() {
     'find-food': foodFinder,
     compare,
     characters,
+    codes: codesPage,
     search: guideSearchPage,
   };
   guide.innerHTML = pages[state.view]();
@@ -1110,6 +1112,8 @@ function applyHash() {
   } else if (view === 'play') {
     if (Object.hasOwn(modelsById, model) && state.model !== model) selectModel(model);
     setPlayRoute(state.model, field, branch);
+  } else if (view === 'codes') {
+    setCodesRoute(model, field, branch);
   } else if (view === 'compare' && Object.hasOwn(modelsById, model) && Object.hasOwn(modelsById, field) && model !== field) {
     state.left = model;
     state.right = field;
@@ -1124,6 +1128,7 @@ function rememberHash() {
   if (h === 'foods') h += '/' + [state.model, state.field, state.branch, ...(state.foodTarget ? [state.foodTarget] : [])].join('/');
   if (h === 'find-food') h += '/' + [state.model, state.sourceAll ? 'all' : state.field, state.sourceMethod].join('/');
   if (h === 'play') h += '/' + playPath();
+  if (h === 'codes') h += '/' + codesPath();
   if (h === 'search') h = searchAddress(state.searchScope, state.searchQuery).slice(1);
   if (h === 'compare') h += '/' + [state.left, state.right].join('/');
   history.replaceState(null, '', '#' + h);
@@ -1361,7 +1366,7 @@ function routeDetail(id, routeIndex) {
     tail +=
       '<div class="note">On the original English screens the Flap and Chirp names are swapped. Follow the food cell and sprite shown here.</div>';
   if (NEEDS[id] && (r.kind === 'Adult' || r.kind === 'Secret')) tail = needsNote(id) + tail;
-  tail += labSearchNote(id);
+  tail += labSearchNote(id) + labCodeNote(id);
   const actions =
     '<div class="route-actions">' +
     action('save', saved.has(id) ? '★ Saved character' : '☆ Save character', 'bookmark', selected(saved.has(id))) +
@@ -1423,6 +1428,9 @@ function showSources(modelOnly = false) {
       sourceLink(ATLAS.neonSources['neon-tamayuu'], 'Yuu · Tamagotchi Planet') +
       '<small>Alternative Pochitchi and Kuchipatchi care order.</small></li></ul>' +
       listSources(['collection', 'sprites', 'wiki', 'levels']) +
+      '<h3>Codes</h3>' +
+      listSources(SHOP_CODES.length ? ['labCodes', 'shopCodes', 'labSticker'] : ['labCodes', 'labSticker']) +
+      '<p class="sheet-p">The codes are a community list, copied on December 5, 2026 and not tried on a device by this guide. What a code does, and that it can be used again, comes from Bandai’s news post and its FAQ below.</p>' +
       '<h3>Food cells and artwork</h3>' +
       listSources(['cosmicChart', 'huntManual', 'itemWiki', 'pointTable', 'cooking', 'foodArt', 'forestReport']) +
       '<p class="sheet-p">Food sprites are from the English item catalog and the Japanese food list. The field, planet, food and care icons come from Neo_Mametchi’s illustrated growth charts. Use View illustrated chart on any growth route to see its credited diagram. The original-shell and Jade overviews are also available there. Game artwork © Bandai.</p><h3>Minigames, daily timing and space travel</h3><p class="sheet-p">The Play &amp; care guide uses Bandai’s English handheld manuals. The illustrated solutions credit Cyanic. The Lab ranks and travel chart credit Neo_Mametchi and the Tamagotchi Collectors contributors. Each reference opens alongside its interactive guide.</p><h3>Official model and care sources</h3>' +
@@ -1636,6 +1644,10 @@ document.addEventListener('click', (e) => {
   }
   if (d.action.startsWith('arc-')) {
     arcadeClick(a);
+    return;
+  }
+  if (d.action.startsWith('code-')) {
+    codesClick(a);
     return;
   }
   if (d.action.startsWith('jr-') && !(sheet.open && sheet.contains(a) && ['jr-levels', 'jr-missions'].includes(d.action))) {
@@ -1915,6 +1927,10 @@ document.addEventListener('input', (e) => {
     careCounts[key] = Math.min(CARE_MAX[key] ?? Infinity, Math.max(0, Math.floor(Number(e.target.value) || 0)));
     const output = document.getElementById('predicted');
     if (output) output.innerHTML = predictionResult();
+    return;
+  }
+  if (e.target.dataset.input === 'code-query') {
+    codesInput(e.target.value);
     return;
   }
   if (e.target.dataset.input === 'source-query') {

@@ -105,7 +105,8 @@
 .search-guide-link[aria-current='page'] {
   background: #d7eacb;
 }
-@media (max-width: 1100px) {
+/* Eight tabs need about 1,160px to share one row with the logo and Search. */
+@media (max-width: 1269px) {
   .navigation a {
     padding: 9px 9px;
     gap: 6px;
@@ -115,8 +116,8 @@
     gap: 8px;
   }
 }
-/* Two rows from tablet down: logo and search, then the tabs. Only the tab row stays on screen while scrolling. */
-@media (max-width: 940px) {
+/* Two rows on tablets and small laptops: logo and search, then the tabs. Only the tab row stays on screen while scrolling. */
+@media (max-width: 1160px) {
   .masthead {
     top: -56px;
   }
@@ -144,8 +145,8 @@
     justify-content: center;
   }
 }
-/* Phones: icon above a small label, like an app's tab bar */
-@media (max-width: 640px) {
+/* Phones and small tablets: icon above a small label, like an app's tab bar */
+@media (max-width: 820px) {
   .masthead {
     top: -52px;
   }
@@ -188,10 +189,23 @@
     font-size: 0.9rem;
   }
 }
-@media (max-width: 350px) {
+/* Small tablets have room for a slightly larger label */
+@media (min-width: 560px) and (max-width: 820px) {
+  .navigation a {
+    font-size: 0.76rem;
+  }
+}
+/* Small phones: eight labels still need a little air between them */
+@media (max-width: 374px) {
   .navigation a {
     padding-inline: 1px;
-    font-size: 0.62rem;
+    font-size: 0.64rem;
+  }
+}
+@media (max-width: 350px) {
+  .navigation a {
+    font-size: 0.6rem;
+    letter-spacing: -0.02em;
   }
 }
 html {
@@ -210,7 +224,7 @@ html {
 }
 
 /* Desktop: logo, tabs, then search */
-@media (min-width: 941px) {
+@media (min-width: 1161px) {
   .search-guide-link {
     order: 3;
     margin-left: 0;

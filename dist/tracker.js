@@ -1160,22 +1160,28 @@ const ANSWERS = [
         ['shooting star', 'event', 'birthday', 'christmas', 'new year', 'calendar'],
       ],
       [
+        'code-where',
+        'Where do I type a code?',
+        'Hold the Zoom dial to open the Lab menu. A SHOP CODE goes under <b>Shop › Shop Code</b>. A LAB CODE goes under <b>Lab Log › Microscope › Lab Code</b>. The <a href="#codes" data-dismiss-sheet>Codes page</a> shows the steps.',
+        ['code', 'codes', 'enter', 'type', 'where', 'shop code', 'lab code', 'menu'],
+      ],
+      [
         'shop-code',
         'Can I reuse a SHOP CODE?',
         'Yes. Once unlocked, the item stays in the shop, and the same code works on any Paradise shell.',
-        ['code', 'shop', 'password'],
+        ['code', 'codes', 'shop', 'password'],
       ],
       [
         'shop-code-fail',
         'I entered a SHOP CODE and nothing arrived',
         'Check the code for typos, make sure you have enough Gotchi Points, and free up item storage if it is full.',
-        ['code', 'not working', 'gotchi points', 'storage'],
+        ['code', 'codes', 'not working', 'gotchi points', 'storage'],
       ],
       [
         'lab-code',
         'Can I reuse a LAB CODE?',
-        'Yes. See what it unlocked under <b>Lab Log › Microscope › Collection</b>.',
-        ['code', 'lab log', 'microscope'],
+        'Yes. See what it unlocked under <b>Lab Log › Microscope › Collection</b>. The <a href="#codes/lab" data-dismiss-sheet>Codes page</a> lists Lab codes to try.',
+        ['code', 'codes', 'lab log', 'microscope', 'sticker'],
       ],
     ],
   ],
@@ -1295,7 +1301,7 @@ document.addEventListener('keydown', (e) => {
   const t = e.target;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   e.preventDefault();
-  const field = guide.querySelector('#hero-query,[data-input="guide-query"],[data-input="query"]');
+  const field = guide.querySelector('#hero-query,[data-input="guide-query"],[data-input="query"],[data-input="code-query"]');
   if (field) {
     field.focus();
     field.select?.();
@@ -1428,6 +1434,7 @@ const BACKUP_KEYS = [
   'paradise-arcade-v1',
   'paradise-history-v1',
   'paradise-planet-v1',
+  'paradise-codes-v1',
 ];
 let pendingRestore = null;
 function dataPanel() {
