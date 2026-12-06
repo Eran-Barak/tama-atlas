@@ -201,11 +201,35 @@ const simArt = (() => {
       await wait(last);
       batch = [];
     };
-    for (const [fw, key, entry] of jobs) {
-      batch.push([key, await zipRead(file, entry)]);
-      have[fw].add(key);
-      if (batch.length >= 120) await flush();
-      if (++done % 40 === 0) onProgress(done, jobs.length);
+    // The sprites sit in runs inside the zip. Reading a run in one go (up to 4 MB, skipping small gaps) takes a few
+    // hundred reads where one read per sprite would take several thousand; phones read a large file slowly per call.
+    jobs.sort((a, b) => a[2].lho - b[2].lho);
+    const endOf = (e) => e.lho + 30 + e.nlen + 96 + e.csize;
+    for (let i = 0; i < jobs.length; ) {
+      const start = jobs[i][2].lho;
+      let end = endOf(jobs[i][2]),
+        j = i + 1;
+      while (j < jobs.length && jobs[j][2].lho - end <= 131072 && endOf(jobs[j][2]) - start <= 4194304) end = Math.max(end, endOf(jobs[j++][2]));
+      const buf = await file.slice(start, Math.min(file.size, end)).arrayBuffer(),
+        v = new DataView(buf);
+      for (; i < j; i++) {
+        const [fw, key, e] = jobs[i],
+          at = e.lho - start;
+        let data = null;
+        if (at + 30 <= buf.byteLength && u32(v, at) === 0x04034b50) {
+          const from = at + 30 + u16(v, at + 26) + u16(v, at + 28);
+          if (from + e.csize <= buf.byteLength) {
+            data = buf.slice(from, from + e.csize);
+            if (e.method === 8 && window.DecompressionStream)
+              data = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+            else if (e.method !== 0) throw new Error('This zip uses a compression this browser cannot open.');
+          }
+        }
+        batch.push([key, data || (await zipRead(file, e))]); // an entry that did not fit the run is read by itself
+        have[fw].add(key);
+        if (batch.length >= 120) await flush();
+        if (++done % 40 === 0) onProgress(done, jobs.length);
+      }
     }
     await flush();
     onProgress(jobs.length, jobs.length);
