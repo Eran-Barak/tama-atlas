@@ -71,12 +71,12 @@ const tamaLab = (() => {
   const room = (c) =>
     A.draw(
       c,
-      A.byId(FW, SIM_DATA.fw.mylab.rooms[L.room], W, H, 1, () => A.lite('l_room', W, H, 1)),
+      A.byId(FW, SIM_DATA.fw.mylab.rooms[L.room], W, H, 1, () => A.lite('l_room', W, H, 1, L.room)),
       0,
       0,
       0,
     );
-  const fieldPic = (fid) => A.byId(FW, SIM_DATA.fw.mylab.labfields[fid], 160, 192, 1, () => A.lite('l_garden', 160, 192, 1));
+  const fieldPic = (fid) => A.byId(FW, SIM_DATA.fw.mylab.labfields[fid], 160, 192, 1, () => A.scene(fid, 'far', 0, 160, 192));
   const tama = (c, id, pose, x, y, o) => A.drawChar(c, FW, id, pose, x, y, o);
 
   /* ---------- Scenes: the same pattern as the shells ---------- */
