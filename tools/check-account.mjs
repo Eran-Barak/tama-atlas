@@ -187,6 +187,7 @@ check('saved progress survives a reset', r.body.entries['paradise-sim-v1'].v ===
     });
   for (const [code, says] of [
     ['E_SENDER_DOMAIN_NOT_CONFIGURED', /not switched on/],
+    ['E_SENDER_DOMAIN_NOT_AVAILABLE', /not switched on/],
     ['E_RECIPIENT_NOT_ALLOWED', /not switched on/],
     ['E_DELIVERY_FAILED', /could not be sent/],
   ]) {
