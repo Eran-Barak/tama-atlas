@@ -30,8 +30,9 @@ binding = "DB"
 database_name = "tama-atlas-accounts"
 database_id = "aad14a8e-04dc-4b7f-be08-87db8b1f95b7"
 
-# Password-reset emails use Cloudflare Email Service. It is OFF until the owner has (1) a Workers Paid plan and
-# (2) onboarded tamaatlas.com under Compute > Email Service > Email Sending in the Cloudflare dashboard.
-# After both, remove the two "#" marks below and publish; nothing else needs changing. See HANDOFF.md.
-# [[send_email]]
-# name = "EMAIL"
+# Password-reset emails use Cloudflare Email Service (the EMAIL binding below). Two things in the owner's Cloudflare
+# account decide whether a mail actually goes out: the Workers Paid plan, and tamaatlas.com onboarded under
+# Compute > Email Service > Email Sending. Until both are there the mail service refuses, and the account server
+# tells the visitor that reset by email is not switched on (worker/account.js). Nothing here needs changing then.
+[[send_email]]
+name = "EMAIL"

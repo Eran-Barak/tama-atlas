@@ -93,7 +93,20 @@ with sync_playwright() as p:
     LIVE = " && typeof account !== 'undefined' && account.signedIn()"
     get = lambda page, key: ev(page, "localStorage.getItem(%s)" % json.dumps(key))
     put = lambda page, key, value: ev(page, "localStorage.setItem(%s, %s)" % (json.dumps(key), json.dumps(value)))
-    sync = lambda page: (ev(page, "void account.debug.sync()"), page.wait_for_timeout(700))  # not awaited: the page may start again
+    def settled(page, clean=False):
+        """Wait until the page's exchange with the server is over (and, if asked, nothing is left to send)."""
+        page.wait_for_timeout(150)
+        ok = waits(page, "typeof account !== 'undefined' && !account.debug.busy" + (" && account.debug.dirty.size === 0" if clean else ""), 10000)
+        page.wait_for_timeout(250)
+        return ok
+
+    def sync(page):
+        ev(page, "void account.debug.sync()")  # not awaited: the page may start again
+        settled(page)
+
+    def says(page, words, timeout=20000):
+        """Wait for the message under the form to contain these words. The password is stretched first, which takes a moment."""
+        return waits(page, "(document.querySelector('#acct-msg') || {textContent: ''}).textContent.includes(%s)" % json.dumps(words), timeout)
     hide = lambda page: page.evaluate("Object.defineProperty(document, 'hidden', {get: () => true, configurable: true}); document.dispatchEvent(new Event('visibilitychange'))")
     show = lambda page: page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
 
@@ -166,8 +179,7 @@ with sync_playwright() as p:
     # ---- device B is empty and signs in: the account's progress arrives
     B = device("B", theme="dark")
     sign_in(B, WRONG)
-    B.wait_for_timeout(1500)
-    check("a wrong password is refused", "do not match" in msg(B), msg(B))
+    check("a wrong password is refused", says(B, "do not match"), msg(B))
     login = [json.loads(b) for path, b in sent if path == "/login"]
     check("letters typed in another form (full-width, accents) are stretched the same way", len(login) == 1 and login[0].get("key") == stretched(WRONG), json.dumps(login)[:200])
     B.fill("#acct-pass", PASS1)
@@ -188,7 +200,7 @@ with sync_playwright() as p:
     A.locator('[data-action="acct-load"]').click()
     A.wait_for_function("localStorage.getItem('paradise-quiz-best-v1') === '9'", timeout=15000)
     A.wait_for_function("typeof account !== 'undefined'", timeout=15000)
-    A.wait_for_timeout(900)
+    settled(A)
     check("loaded, and nothing is sent back as if it were new", A.evaluate("account.debug.dirty.size") == 0 and get(A, "paradise-account-incoming") is None and get(A, "paradise-account-applied") is None)
     use(A)
     put(A, "paradise-arcade-v1", '{"best":{"blast":2000}}')
@@ -216,7 +228,7 @@ with sync_playwright() as p:
     A.clock.fast_forward(61000)  # nobody touches A for a minute
     A.evaluate("void account.debug.sync()")
     came = waits(A, "localStorage.getItem('paradise-planet-v1') === 'B-planet'" + LIVE, 12000)
-    A.wait_for_timeout(600)
+    settled(A)
     check("a page left alone for a minute loads it by itself, so it cannot save over the other device later", came and A.evaluate("account.debug.dirty.size") == 0 and not A.locator("#acct-banner:not([hidden])").count())
     if not came:  # put A where the rest of the check expects it
         A.locator('[data-action="acct-load"]').click()
@@ -289,7 +301,7 @@ with sync_playwright() as p:
     C.wait_for_function("localStorage.getItem('paradise-arcade-v1') === '{\"best\":{\"blast\":2000}}'", timeout=15000)
     C.wait_for_function("typeof account !== 'undefined' && account.signedIn()", timeout=15000)
     check("'use my account' takes the account's values and keeps what only this device had", get(C, "paradise-quiz-best-v1") == "9" and get(C, "paradise-codes-v1") == "only-on-C")
-    C.wait_for_timeout(600); sync(C)
+    settled(C); sync(C); settled(C, clean=True)
     check("what only that device had reaches the account", held(C).get("paradise-codes-v1") == "only-on-C")
 
     # ---- signing out keeps the device's progress; signing in again with 'keep this device'
@@ -302,7 +314,7 @@ with sync_playwright() as p:
     C.wait_for_selector(".acct-choice", timeout=20000)
     C.locator('[data-action="acct-settle"][data-winner="device"]').click()
     C.wait_for_selector(".acct-who", timeout=15000)
-    C.wait_for_timeout(600)
+    settled(C, clean=True)
     check("'keep this device' leaves the device as it was", get(C, "paradise-quiz-best-v1") == "3")
     check("…and sends it to the account", held(C).get("paradise-quiz-best-v1") == "3")
     check("…from where the other devices get it", arrive(B, "paradise-quiz-best-v1", "3"))
@@ -316,7 +328,7 @@ with sync_playwright() as p:
     if not came:  # it was asked after all: answer, so that the rest of the check can go on
         E.locator('[data-action="acct-settle"][data-winner="account"]').click()
         E.wait_for_function("localStorage.getItem('paradise-quiz-best-v1') === '3'" + LIVE, timeout=15000)
-    E.wait_for_timeout(900)
+    settled(E, clean=True)
     account_now = held(E)
     check("no clash, no question: each side receives what only the other had", came and get(E, "paradise-travel-v1") == "only-on-E" and account_now.get("paradise-travel-v1") == "only-on-E" and account_now.get("paradise-quiz-best-v1") == "3", json.dumps(account_now)[:300])
     open_account(E)
@@ -371,21 +383,21 @@ with sync_playwright() as p:
     A.locator('[data-action="acct-view"][data-view="login"]').first.click()
     check("…and has the address ready for signing in again", A.input_value("#acct-email") == EMAIL)
     A.fill("#acct-pass", PASS1)
-    A.locator('form[data-acct="login"] button[type=submit]').click(); A.wait_for_timeout(1500)
-    check("the old password no longer works", "do not match" in msg(A), msg(A))
+    A.locator('form[data-acct="login"] button[type=submit]').click()
+    check("the old password no longer works", says(A, "do not match"), msg(A))
 
     # ---- signing in again after being signed out from elsewhere: nothing is asked and nothing is lost
     D.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
     use(D)
     put(D, "paradise-arcade-v1", '{"best":{"blast":3000}}')
-    D.wait_for_timeout(300); sync(D)
+    D.wait_for_timeout(300); sync(D); settled(D, clean=True)
     put(B, "paradise-quiz-best-v1", "4")  # changed on B while it was signed out
     sign_in(B, PASS2)
     came = waits(B, "localStorage.getItem('paradise-arcade-v1') === '{\"best\":{\"blast\":3000}}'" + LIVE, 12000)
     if not came:  # it was asked after all: keep the device's, so that the rest of the check can go on
         B.locator('[data-action="acct-settle"][data-winner="device"]').click()
         B.wait_for_function("document.querySelector('.acct-who')" + LIVE, timeout=15000)
-    B.wait_for_timeout(900)
+    settled(B, clean=True)
     account_now = held(B)
     check("signed in again after being signed out elsewhere: no question, this device's change is kept and the other device's arrives", came and get(B, "paradise-quiz-best-v1") == "4" and account_now.get("paradise-quiz-best-v1") == "4" and account_now.get("paradise-arcade-v1") == '{"best":{"blast":3000}}', json.dumps(account_now)[:300])
 
@@ -405,8 +417,8 @@ with sync_playwright() as p:
         return fresh
 
     F = device("F", bare=True, clock=True)
-    F.wait_for_timeout(600)
-    check("a browser with nothing stored asks the server once who is signed in", asked.count("F") == 1 and get(F, "paradise-account-asked") is not None and not F.evaluate("account.signedIn()"), str(asked.count("F")))
+    noted = waits(F, "localStorage.getItem('paradise-account-asked') !== null", 10000)
+    check("a browser with nothing stored asks the server once who is signed in", noted and asked.count("F") == 1 and not F.evaluate("account.signedIn()"), str(asked.count("F")))
     F.reload(); F.wait_for_function("typeof account !== 'undefined'", timeout=15000); F.wait_for_timeout(600)
     check("…and does not ask again", asked.count("F") == 1, str(asked.count("F")))
     H = device("H")  # like the others: its theme is stored, so storage is not empty
@@ -418,7 +430,7 @@ with sync_playwright() as p:
     F = wipe(F, "F")
     F.goto(URL + "#tama")
     came = waits(F, "localStorage.getItem('paradise-quiz-best-v1') === '4'" + LIVE, 12000)
-    F.wait_for_timeout(600)
+    settled(F, clean=True)
     check("a browser that lost its storage but is still signed in gets its progress back by itself", came and get(F, "paradise-arcade-v1") == '{"best":{"blast":3000}}' and F.evaluate("account.debug.dirty.size") == 0)
     def slow_start(page):
         """Open the guide with the answer to "who is signed in" held back, and tap the page meanwhile."""
@@ -456,18 +468,28 @@ with sync_playwright() as p:
     D.wait_for_function("document.querySelector('#acct-msg') && /Password changed/.test(document.querySelector('#acct-msg').textContent)", timeout=15000)
     check("password changed", True)
     open_account(D, "delete")
-    D.fill("#acct-pass", "not my password"); D.locator('form[data-acct="delete"] button[type=submit]').click(); D.wait_for_timeout(1500)
-    check("deleting needs the right password", "Nothing was deleted" in msg(D), msg(D))
+    D.fill("#acct-pass", "not my password"); D.locator('form[data-acct="delete"] button[type=submit]').click()
+    check("deleting needs the right password", says(D, "Nothing was deleted"), msg(D))
     D.fill("#acct-pass", PASS3); D.locator('form[data-acct="delete"] button[type=submit]').click()
     D.wait_for_function("!account.signedIn()", timeout=15000)
     check("account deleted; the device keeps its progress", "deleted" in msg(D) and get(D, "paradise-quiz-best-v1") == "3")
-    sign_in(D, PASS3); D.wait_for_timeout(1500)
-    check("a deleted account cannot sign in", "do not match" in msg(D), msg(D))
+    sign_in(D, PASS3)
+    check("a deleted account cannot sign in", says(D, "do not match"), msg(D))
 
     # ---- the privacy page opens from the sheet
     open_account(D)
     D.locator('[data-action="acct-view"][data-view="privacy"]').first.click()
     privacy = D.locator(".acct").inner_text()
+
+    # ---- the mail binding is on, but the domain cannot send yet: the server only finds out by trying
+    D.route("**/api/account/reset/request", lambda route: route.fulfill(status=503, content_type="application/json", body='{"error":"Resetting a password by email is not switched on yet."}'))
+    open_account(D, "login")
+    D.locator('[data-action="acct-view"][data-view="forgot"]').click()
+    D.fill("#acct-email", EMAIL)
+    D.locator('form[data-acct="forgot"] button[type=submit]').click()
+    told = waits(D, "/cannot be recovered for now/.test((document.querySelector('.acct') || {}).textContent || '') && !document.querySelector('form[data-acct=\"forgot\"]')", 8000)
+    check("when the mail service is not set up yet, the forgotten-password screen says so plainly", told, D.locator(".acct").inner_text()[:160])
+    D.unroute("**/api/account/reset/request")
     check("the privacy page says what is kept and how to delete it", "scrambled form of your password" in privacy and "Delete account" in privacy)
     check("…and that tries are counted with the internet address for a while", "internet address" in privacy and "erased the next time someone signs in" in privacy)
 

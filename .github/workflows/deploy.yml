@@ -147,4 +147,6 @@ jobs:
           # The check makes one throwaway account (a made-up address at example.com) and deletes it again.
           node --version
           sleep 10
-          node tools/check-live.mjs https://tamaatlas.com
+          # For this one run: also ask for a reset while the domain is known not to be set up for sending, to see
+          # what a visitor is told (nothing is sent; see tools/check-live.mjs). Removed again in the next commit.
+          LIVE_CHECK_RESET=refusal node tools/check-live.mjs https://tamaatlas.com

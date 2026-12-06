@@ -15,6 +15,7 @@
 // Each run uses two of the six sign-ups an hour that one place may make.
 // Ends with "problems: 0" when all is well.
 import { readFileSync } from 'node:fs';
+import { promises as dns } from 'node:dns';
 import { randomBytes, webcrypto } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,6 +84,22 @@ function device() {
   call.use = (kept) => (cookie = kept); // put back a cookie the server told this device to forget
   return call;
 }
+// Is the site's domain set up at Cloudflare for sending mail? Setting it up adds a bounce address under
+// "cf-bounce", so looking for that in DNS tells: 'yes', 'no', or 'unknown' (a test copy, or the lookup failed).
+async function mailRecords(host) {
+  if (!host.includes('.') || /^[\d.:]+$/.test(host)) return 'unknown';
+  const apex = host.replace(/^www\./, ''),
+    name = 'cf-bounce.' + apex;
+  const look = (ask) =>
+    ask.then(
+      (found) => (found.length ? 'yes' : 'no'),
+      (err) => (['ENOTFOUND', 'ENODATA'].includes(err.code) ? 'no' : 'unknown'),
+    );
+  const [mx, txt, works] = await Promise.all([look(dns.resolveMx(name)), look(dns.resolveTxt(name)), look(dns.resolve(apex, 'AAAA'))]);
+  if (mx === 'yes' || txt === 'yes') return 'yes';
+  // "No" only counts if looking names up works at all here (the site's own name must be found).
+  return works === 'yes' && mx === 'no' && txt === 'no' ? 'no' : 'unknown';
+}
 // What a reply looked like, for a problem line. The sign-in cookie is never printed.
 const show = (r) => r.status + ' ' + r.text.replace(/\s+/g, ' ').slice(0, 220);
 
@@ -108,7 +125,8 @@ const A = device(),
   B = device();
 let made = false,
   gone = false,
-  resetOn = null;
+  resetOn = null,
+  records = 'unknown';
 // Every sign-up sent from here is noted, so that an account a faulty server should have refused is removed too.
 const signUp = async (dev, body, how) => {
   const r = await dev('/signup', body, how);
@@ -195,10 +213,16 @@ try {
 
   r = await B('/reset/confirm', { token: 'x'.repeat(43), email, key: key1 });
   check('a made-up reset link is refused', r.status === 400, show(r));
+  records = await mailRecords(new URL(base).hostname);
   if (!resetOn) {
     r = await B('/reset/request', { email });
     check('reset by email says it is not switched on', r.status === 503, show(r));
-  } // When it is on, no reset is asked for here: that would send a real email to an address nobody reads.
+  } else if (process.env.LIVE_CHECK_RESET === 'refusal' && records === 'no') {
+    // Asked for by hand, once, while the domain was known not to be set up for sending: the mail service refuses, so
+    // nothing goes out, and the visitor must be told that reset is not switched on.
+    r = await B('/reset/request', { email });
+    check('reset by email: the domain cannot send yet, and the visitor is told it is not switched on', r.status === 503 && /not switched on/.test(r.body.error || ''), show(r));
+  } // Otherwise no reset is asked for here, ever: it would send a real email to an address nobody reads.
 
   let kept = B.cookie();
   r = await B('/logout', {});
@@ -250,6 +274,8 @@ if (process.env.GITHUB_ACTIONS) {
             mine +
             '. A throwaway account was created, used on two devices and deleted. Reset by email is ' +
             (resetOn ? 'on' : 'off') +
+            '; mail records for sending from this domain: ' +
+            (records === 'yes' ? 'in place' : records === 'no' ? 'not there yet' : 'not looked up') +
             '.',
         ),
     );

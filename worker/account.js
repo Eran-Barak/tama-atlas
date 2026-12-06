@@ -228,6 +228,9 @@ async function removeAccount(env, user, body) {
 }
 
 const RESET_OFF = 'Resetting a password by email is not switched on yet.';
+// What the mail service answers while tamaatlas.com is not (or not yet) set up for sending, or the plan does not
+// allow it. To a visitor that is the same as "not switched on". The day the domain is set up, sending just works.
+const MAIL_NOT_SET_UP = ['E_SENDER_DOMAIN_NOT_CONFIGURED', 'E_EMAIL_SENDING_NOT_READY', 'E_SENDER_NOT_VERIFIED', 'E_RECIPIENT_NOT_ALLOWED', 'E_RECIPIENT_PLAN_RESTRICTED'];
 async function resetRequest(request, env, body, now, ip) {
   if (!env.EMAIL) return fail(RESET_OFF, 503);
   const email = cleanEmail(body.email);
@@ -262,11 +265,13 @@ async function resetRequest(request, env, body, now, ip) {
           ' minutes).</p><p>If that was not you, ignore this message. Your password stays as it is.</p><p>Tama Atlas, an unofficial fan guide</p>',
       });
     } catch (err) {
-      // The mail was not accepted: the sending domain is not ready, the day's allowance is used up, or Cloudflare
+      // The mail was not accepted: the sending domain is not set up, the day's allowance is used up, or Cloudflare
       // will not send to that address. The link is withdrawn, since nobody would ever see it, and the visitor is told.
       await env.DB.prepare('DELETE FROM resets WHERE user_id = ?1').bind(user.id).run();
-      console.log('reset mail not sent: ' + ((err && (err.code || err.name)) || 'unknown reason')); // the reason only, never the address
-      return fail('The reset email could not be sent just now. Try again later.', 503);
+      const code = (/E_[A-Z_]+/.exec(String(err && err.code) + ' ' + String(err && err.message)) || [])[0] || (err && err.name) || 'unknown reason';
+      console.log('reset mail not sent: ' + code); // the reason only, never the address
+      // "why" is the mail service's own word for it; the page does not show it, the live check and whoever looks into a report do.
+      return json({ error: MAIL_NOT_SET_UP.includes(code) ? RESET_OFF : 'The reset email could not be sent just now. Try again later.', why: String(code).slice(0, 60) }, 503);
     }
   }
   // The same answer whether or not the address has an account, as long as the mail could be sent.

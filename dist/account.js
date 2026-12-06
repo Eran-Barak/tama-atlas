@@ -581,6 +581,12 @@ const account = (() => {
       open();
     } catch (err) {
       delete form.dataset.busy;
+      if (kind === 'forgot' && err.status === 503 && /not switched on/.test(err.message)) {
+        // The mail service is not set up for this site yet (the server only finds out by trying). Say it properly.
+        resetOn = false;
+        note = '';
+        return open('forgot');
+      }
       say(navigator.onLine === false ? 'You seem to be offline. This needs an internet connection.' : err.message);
     }
   }
@@ -737,5 +743,5 @@ const account = (() => {
   });
   setTimeout(route, 0);
 
-  return { click, open, line, signedIn: live, debug: { get meta() { return meta; }, get pending() { return pending; }, get choice() { return choice; }, get awake() { return awake; }, dirty, sync, scan, load } }; // prettier-ignore
+  return { click, open, line, signedIn: live, debug: { get meta() { return meta; }, get pending() { return pending; }, get choice() { return choice; }, get awake() { return awake; }, get busy() { return Boolean(running); }, dirty, sync, scan, load } }; // prettier-ignore
 })();
