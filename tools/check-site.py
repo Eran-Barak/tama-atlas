@@ -41,7 +41,7 @@ AUDIT = r"""() => {
 }"""
 
 ROUTES = ["", "growth", "foods", "find-food", "play", "play/pink/timing", "play/pink/travel", "play/pink/games/flags",
-          "play/neon", "tama", "compare", "characters", "search", "fun"]
+          "play/neon", "tama", "compare", "characters", "codes", "codes/lab/all/mame", "search", "search/all/mametchi", "fun"]
 # Sheets and games, opened by calling the site's own functions.
 OPENERS = [
     "showQuiz()", "showStickers('all')", "openDetail({id:'mametchi'})", "showAnswers()", "showTamaSearch('land')",

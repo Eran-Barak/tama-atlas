@@ -1,15 +1,15 @@
 # Handoff: Tama Atlas (tamaatlas.com)
 
-State as of December 5, 2026, 8 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
+State as of December 5, 2026, 10 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
 
 Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Cloudflare dashboard-assistant audit the owner relayed on Dec 5 UTC; not independently confirmed. **[Unknown]** nobody could read it.
 
 ## 1. What this is
 
-Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth charts, food, minigame answers, a raising tracker, and a Fun zone of small games, including four action games (the Zoom Arcade). It is a static site (plain HTML, CSS and JavaScript, no framework, no build step beyond one script) with a tiny Cloudflare Worker for device sync.
+Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth charts, food, minigame answers, a raising tracker, a Codes page (Lab codes), and a Fun zone of small games, including four action games (the Zoom Arcade). It is a static site (plain HTML, CSS and JavaScript, no framework, no build step beyond one script) with a tiny Cloudflare Worker for device sync.
 
 - Live: <https://tamaatlas.com> and <https://www.tamaatlas.com>. [Verified Dec 5]
-- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `0f92fd7`.
+- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: the Codes page (section 13).
 - Every push to `main` publishes the site automatically in about a minute.
 
 ## 2. Start here
@@ -17,7 +17,7 @@ Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth ch
 1. Get the repository with push access (in a Claude cloud session: add the repo `Eran-Barak/tama-atlas` with push access, then `git clone`).
 2. Read this file, then skim `CHANGES.md` (the full list of what was built and fixed).
 3. Start the test copy: `node tools/dev-server.mjs` (port 8766).
-4. Make the change in `dist/`. Run `node tools/build-offline.mjs`. Run `python3 tools/check-site.py` and wait for `problems: 0`.
+4. Make the change in `dist/`. Run `node tools/build-offline.mjs`. Run `python3 tools/check-site.py` and wait for `problems: 0` (about ten minutes).
 5. Commit, push to `main`, then confirm the deploy (section 4).
 
 ## 3. Working with the owner
@@ -41,16 +41,18 @@ The cloud session's shell has no general internet access (git and `gh` work; pac
 
 ## 5. Testing
 
-Four tools are in the repository. The `check-` ones need Python Playwright with Chromium, which Claude's cloud sessions have.
+Five tools are in the repository. The Python `check-` ones need Python Playwright with Chromium, which Claude's cloud sessions have.
 
 - `node tools/dev-server.mjs [port]`: the site on localhost, with the Worker's `/api/*` running and sync kept in memory.
-- `python3 tools/check-site.py [port]`: opens every page, sheet and game in light and dark at 320, 390 and 1280 px wide. Reports script errors, sideways overflow, unnamed buttons, unlabelled fields, repeated ids and broken pictures. About eight minutes. Must end with `problems: 0`.
+- `python3 tools/check-site.py [port]`: opens every page, sheet and game in light and dark at 320, 390 and 1280 px wide. Reports script errors, sideways overflow, unnamed buttons, unlabelled fields, repeated ids and broken pictures. About ten minutes. Must end with `problems: 0`.
 - `python3 tools/check-ufo.py [touch|mouse|keys] [light|dark]`: plays 24 rounds of UFO shuffle and fails if one UFO is drawn differently before the pick.
 - `python3 tools/check-zoom.py [light|dark]`: opens the Zoom Arcade by taps and by links on a phone-sized touch screen, then a robot plays each of the four games, once doing nothing and once with care. Fails if a round never ends, if doing nothing earns a star, if a score is not saved, if the screen does not fit the sheet, or if the planet names and food lines stop matching the guide's data. About a minute. Must end with `problems: 0`. Run it after any change to `zoom.js`.
+- `node tools/check-codes.mjs`: checks the two lists in `dist/codes-data.js` (code shapes, repeats, unknown characters, types, icons, pictures). One second, needs only Node. Must end with `problems: 0`. Run it after adding or changing a code. It cannot tell whether a code works on a device.
 
 Other checks that were done by hand-written scripts and are worth repeating when you touch those areas:
 
-- **Layout at many widths** (320 to 1920) for the top bar: one row of tabs, nothing clipped or overlapping.
+- **Layout at many widths** (320 to 1920) for the top bar: one row of tabs, nothing clipped or overlapping. Measure it again whenever a tab is added or renamed (section 7, Navigation).
+- **Codes page**: search by name, place and code; ticks saved, hidden and restored after a reload; focus after each tap; the address after each change; a character opening its route; the Shop tab with a filled `SHOP_CODES` (filters, the item with two types, prices, search).
 - **Dark mode**: screenshots of old and new versions side by side. For a change to the dark-theme tool, compare every page with pictures hidden; differences should be text edges only.
 - **Game logic**: all 144 outcomes of Which Tama are you? map to a real route; the daily puzzle never equals the Tama of the day; Flags and UFO practice replay the pattern sheets exactly.
 - **Zoom Arcade by keyboard**: the whole arcade with no pointer (Enter on the card, arrows on the dial, Space to fly, arrows to scoop, catch and swing); Space during a round must not press the Close button; Escape closes; after closing, no key listener is left behind. Also with reduced motion, with storage blocked, with sound on, and after turning the phone sideways.
@@ -63,24 +65,24 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 **Files**
 
 - `dist/index.html`: the shell. Holds the icon sprite, the top bar, the footer and the script order. `dist/404.html` is a separate plain page.
-- Data: `meta.js` (models, fields, care tiers), `data.js` (`ATLAS`: fields, branches, names, special routes, notes), `food-data.js`, `play-data.js` (minigames, Flags and UFO patterns, travel, day windows).
-- Pages: `app.js` (routing, home and growth, characters, compare, sheets, shared helpers), `foods.js`, `food-sources.js`, `play.js`, `tracker.js` (My Tama, quick answers, backup and device sync), `search.js`, `lab.js` (My Lab Tama Search).
+- Data: `meta.js` (models, fields, care tiers), `data.js` (`ATLAS`: fields, branches, names, special routes, notes), `food-data.js`, `play-data.js` (minigames, Flags and UFO patterns, travel, day windows), `codes-data.js` (Lab codes, shop codes, item types).
+- Pages: `app.js` (routing, home and growth, characters, compare, sheets, shared helpers), `foods.js`, `food-sources.js`, `play.js`, `tracker.js` (My Tama, quick answers, backup and device sync), `search.js`, `lab.js` (My Lab Tama Search), `codes.js` (the Codes page; section 7).
 - Fun and extras: `fun.js` (silhouette quiz, sticker book, badges, Tama of the day), `arcade.js` (Fun zone hub, daily puzzle, memory, trivia, egg, banner and promo), `practice.js` (Flags and UFO practice), `journey.js` (evolution celebration, diary, planet level, missions, Tama clock, petting), `extras.js` (Which Tama are you?, My Tama card picture, parade), `zoom.js` (Zoom Arcade: the four action games and their tile pictures; section 7).
-- Styles: `style.css`, `play.css`, `tracker.css`, `fun.css`, `arcade.css`, `journey.css`, `extras.css`, `ui.css` (icons, top bar, Fun banner, short-text helpers), `zoom.css`. `dark.css` is **generated**.
+- Styles: `style.css`, `play.css`, `tracker.css`, `fun.css`, `arcade.css`, `journey.css`, `extras.css`, `ui.css` (icons, top bar, Fun banner, short-text helpers), `zoom.css`, `codes.css`. `dark.css` is **generated**.
 - `dist/sw.js`: offline copy; its lists are generated. `dist/art/`: sprites, charts, photos.
 - `worker/index.js`, `wrangler.toml`, `.github/workflows/deploy.yml`, `tools/`.
 
 **How it runs**
 
-- Classic scripts loaded with `defer`; they share globals. Order in `index.html` matters: data files, then page scripts, `fun.js`, `arcade.js`, `practice.js`, `journey.js`, `extras.js`, `zoom.js`, and `app.js` last.
-- Hash routing: `#growth` (home), `#foods`, `#find-food`, `#play/<model>/<tab>`, `#tama`, `#fun`, `#fun/<game>`, `#compare`, `#characters`, `#search`. `renderPage()` in `app.js` draws the page.
+- Classic scripts loaded with `defer`; they share globals. Order in `index.html` matters: data files, then page scripts, `fun.js`, `arcade.js`, `practice.js`, `journey.js`, `extras.js`, `zoom.js`, `codes-data.js`, `codes.js`, and `app.js` last.
+- Hash routing: `#growth` (home), `#foods`, `#find-food`, `#play/<model>/<tab>`, `#tama`, `#fun`, `#fun/<game>`, `#compare`, `#characters`, `#codes`, `#codes/lab`, `#codes/shop/<filter>`, `#codes/<tab>/<filter>/<search words>`, `#search`. `renderPage()` in `app.js` draws the page.
 - One `<dialog id="sheet">` shows every sheet and game: `showSheet(title, html)`, `closeSheet()`, with Back support.
-- Clicks are delegated by `data-action`. Prefixes route to handlers: `arc-` to `arcadeClick` (then `practiceClick`, `extrasClick`), `jr-` to `journeyClick`, `my-` and `fun-` in `tracker.js` and `fun.js`.
+- Clicks are delegated by `data-action`. Prefixes route to handlers: `arc-` to `arcadeClick` (then `practiceClick`, `extrasClick`), `jr-` to `journeyClick`, `code-` to `codesClick`, `my-` and `fun-` in `tracker.js` and `fun.js`.
 - Games read the guide's own data, so a data correction flows into the games automatically. The daily puzzle is picked from the date (puzzle #1 is December 5, 2026), so it is the same for everyone with no server.
 
 **Saved data (browser storage)**. Never rename these keys; renaming wipes visitors' data. `BACKUP_KEYS` in `tracker.js` lists what backups and device sync carry.
 
-`paradise-my-tama-v1`, `paradise-raised-v1`, `paradise-timer-alert`, `paradise-field-guide-favorites-v1`, `paradise-preferred-model`, `paradise-travel-v1`, `paradise-theme`, `paradise-start-dismissed`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound, puzzle state, last Fun zone visit, and under `zoom` the Zoom Arcade's best scores and biofuel), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions).
+`paradise-my-tama-v1`, `paradise-raised-v1`, `paradise-timer-alert`, `paradise-field-guide-favorites-v1`, `paradise-preferred-model`, `paradise-travel-v1`, `paradise-theme`, `paradise-start-dismissed`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound, puzzle state, last Fun zone visit, and under `zoom` the Zoom Arcade's best scores and biofuel), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions), `paradise-codes-v1` (the codes a visitor has ticked as done, as a list of the codes themselves).
 
 ## 7. Design rules that came from the owner
 
@@ -94,9 +96,13 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 - Anything longer: `more('Label', html)`, closed until tapped. Do not delete facts; fold them.
 - Do not add paragraphs to pages. Measure with sentence words per page if in doubt (main pages went from 969 to 653 on Dec 5).
 
-**Icons.** One sprite at the top of `dist/index.html` (`<symbol id="i-name">`, 24 × 24 line art, drawn for this site). In scripts use `ic('name')`. Buttons made with `action()` get an icon from `ACTION_ICONS` in `app.js`. Names: growth, food, play, egg, star, compare, faces, search, clock, moon, sun, sunrise, sunset, heart, alert, planet, gift, book, trophy, flame, help, cards, flag, ufo, image, share, info, arrow, check, list, swap, tag, pin, sparkle, dice, target, smile, drop, calendar, chart, bulb, pencil, sound.
+**Icons.** One sprite at the top of `dist/index.html` (`<symbol id="i-name">`, 24 × 24 line art, drawn for this site). In scripts use `ic('name')`. Buttons made with `action()` get an icon from `ACTION_ICONS` in `app.js`. Names: growth, food, play, egg, star, compare, faces, search, clock, moon, sun, sunrise, sunset, heart, alert, planet, gift, book, trophy, flame, help, cards, flag, ufo, image, share, info, arrow, check, list, swap, tag, pin, sparkle, dice, target, smile, drop, calendar, chart, bulb, pencil, sound, key, scope (a microscope), bag, cone, hat, glasses, ribbon, slide, ball. That is 52. `tools/check-codes.mjs` fails if a type on the Codes page names an icon that is missing.
 
-**Navigation** is in `dist/ui.css`. Seven tabs, Fun last and highlighted. Below 941 px the logo row scrolls away and the tab row sticks: `.masthead { top: -56px }` (and `-52px` on phones) equals the logo row's height, so change them together.
+**Navigation** is in `dist/ui.css`. Eight tabs: Growth, Food, Play, My Tama, Compare, Characters, Codes, Fun. Fun stays last and highlighted. The tabs' natural width decides three layouts, so measure again if a tab is added or a label changes:
+
+- 1,161 px and wider: one row (logo, tabs, Search). Up to 1,269 px the tabs use tighter spacing.
+- 821 to 1,160 px: logo and Search on a first row, the tabs on a second. The first row scrolls away and the tab row sticks: `.masthead { top: -56px }` equals the first row's height, so change them together.
+- 820 px and narrower: icons above small labels, like an app's tab bar (`top: -52px`). Labels shrink again at 374 and 350 px so that eight still fit at 320.
 
 **Dark mode.**
 
@@ -121,6 +127,16 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 - The file is laid out with `prettier --single-quote --print-width 180`. Sprite grids are marked `// prettier-ignore`.
 - Removing one game is not a one-line change: the dial has four fixed positions (`PLAYS`, `LV_NAMES`, `SCENES`, `markerPos`, the `l0` to `l3` buttons) besides its rows in `GAMES` and the tile cases in `arcade.js`.
 
+**Codes page** (`dist/codes.js`, `dist/codes-data.js`, `dist/codes.css`). The owner asked for the codes on two Tamagotchi Center pages as a new category.
+
+- The lists are `LAB_CODES` (`[character id, code]`) and `SHOP_CODES` (`[code, name, price, type, options]`) in `codes-data.js`; the comments there explain each part. Run `node tools/check-codes.mjs` after any change.
+- **`SHOP_CODES` is empty on purpose** (section 10, item 1). Everything for it is built and was tested with all 125 codes: the Shop tab, filters, cards, prices, search results and source credit all appear by themselves when the list has rows, and `#codes` then opens the Shop tab first.
+- A code is drawn on eight tiles, four and four. Number tiles are tinted and the page says that no code uses the letter O or I, because a 0 and a 1 are the usual typing mistakes. The tiles use the body font: the title font's Q looks like an underlined O. If a future Lab code does contain I or O, the checker stops and the sentence on the page must change.
+- Lab cards take their fields and planets from the growth charts (`groups` in `app.js`), not from the code list, so they always agree with the rest of the guide. The first home decides the group; other homes follow a plus sign.
+- Shop items have no pictures in the guide. A card shows the icon of its type. To add real pictures, put PNG files in `dist/art/shop/` and name each in its row with `img`; the card then uses the picture. Do not link to another site's picture files.
+- Ticks are saved under `paradise-codes-v1`. Typing in the search box redraws only the list (`paintCodes()`), so the box keeps its place; the address carries the search.
+- Words on the page follow the less-text rule: one line under the title, three facts, and everything longer under "About Lab codes". The page says plainly that this is a community list and that the guide has not tried the codes on a device. Keep that.
+
 **Accuracy.** Every fact should trace to a source already credited in the guide (Bandai pages, the Neo_Mametchi and Cyanic chart sheets in `dist/art/`, and named community sites). Where sources disagree, the guide says so in a note. Mark community-reported numbers as such.
 
 ## 8. Lessons from this round (avoid repeating)
@@ -135,6 +151,9 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 - The sheet's `close` event arrives late. A link such as `#fun/blast` closes the sheet and opens a game at once, and the old `close` event then fires on the new game. A close handler must check `sheet.open` first (see the end of `zoom.js`).
 - A test robot with perfect aim never loses, which looks like a round that never ends. Give robots human speed.
 - A tap that was meant for the game can land on a button that has just appeared (the score card), and a tap beside the sheet closes it. The arcade ignores both for a moment or during a round.
+- A name on someone else's list is not always the guide's name for that character. Tamagotchi Center's Lab sticker list writes "Potsunentchi" for the Tropics one, which the guide (and Bandai's character list) calls Tropical Potsunentchi; the plain name would have put the code on the Land adult. Compare the picture and the place as well as the name.
+- A new tab changes the top bar at every width. The eighth tab made the tabs run over the logo and the Search button between 941 and about 1,200 px, and made the page scroll sideways near 768 px, until the breakpoints moved. `check-site.py` only looks at 320, 390 and 1,280 px, so it did not see this; measure the widths in between.
+- The web fetch tool returns words, not picture files, and the shell cannot reach outside sites, so pictures cannot be copied from another site in a cloud session. The owner would have to supply them.
 
 ## 9. Cloudflare setup
 
@@ -159,13 +178,18 @@ Only Chromium is available in the cloud session. **Nothing has been tested in Sa
 
 ## 10. Open items, in order
 
-1. **Wait for the owner's phone check.** They were asked to look at the latest version in Safari: the dark mode rebuild, the sticky tab bar, the UFO fix, "Share picture" on the My Tama card, and now the Zoom Arcade (touch play, the dial, sound). No report yet. Fix whatever they find first.
-2. **Design choices they may want reversed** (they were told): the Fun banner sits above the My Tama card on the home page; the Fun tab is the last tab; "Arcade" took the Mystery egg's place among the five buttons in the home banner (the egg is still on the Fun page). The Zoom Arcade itself is not in doubt: the owner saw a picture of it on the site and a playable preview, and said yes to publishing all four games. They were told that leaving a game out later means reworking the dial (section 7).
-3. **More text trimming, if they ask.** Left alone on purpose: the 33 Quick answers, the Sources and credits sheet, the Care thresholds sheet, model detail sheets. `404.html` is plain and light-only.
-4. **Access app** on the workers.dev hostname: remove it only if the backup link should be public. Needs the owner's yes.
-5. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
-6. **Device sync has no rate limit.** Fine at current traffic; add one if codes get abused.
-7. `tools/check-links.mjs` has never run with full internet access. Notifications and add-to-home-screen are untested on a real phone.
+1. **Shop codes: waiting for the owner's decision.** The owner asked for all the codes on Tamagotchi Center's shop-code page (125) and Lab sticker page (39). The Lab codes are live. The shop codes are not, because Bandai's own news posts about shop codes (the Tamagotchi Party posts, for example `tamagotchi-official.com/gb/news/01_1085`) say "Do not share Shop Codes on social media or elsewhere." Tamagotchi Center and other fan sites list them anyway. The owner was told this and asked whether to add them; act on their answer.
+   - If yes: fill `SHOP_CODES` in `dist/codes-data.js`, run `node tools/check-codes.mjs`, `node tools/build-offline.mjs` and `python3 tools/check-site.py`, and publish. Nothing else needs changing. Then add the shop routes to `ROUTES` in `tools/check-site.py` (`codes/shop`, `codes/shop/deco`).
+   - The 125 codes were read three times and compared with a second list on December 5 in the chat that built the page. They were kept out of this public repository on purpose. If that chat's files are gone, read the page again one section at a time (the fetch tool will not copy the whole page at once), read it a second time, and compare the two readings before using them. Notes for that: seven sections have codes (Planet Accessory, Planet Glasses, Planet Hat, Large Outside Toy, Small Outside Toy, Food, Snack); most items on the page have no code; three codes appear twice with two looks (Book, Academic Cap, Gummies) and Book is a small toy under one and a planet accessory under the other; there are two different Soft Serves; the page's "Wave" labels are not explained there, so do not turn them into shell names.
+   - If no: nothing to do. The Shop tab stays hidden while the list is empty.
+2. **Wait for the owner's phone check.** They were asked to look at the latest version in Safari: the dark mode rebuild, the sticky tab bar, the UFO fix, "Share picture" on the My Tama card, the Zoom Arcade (touch play, the dial, sound), and now the Codes page and the eight-tab top bar (on a phone and on a tablet held both ways). No report yet. Fix whatever they find first.
+3. **Design choices they may want reversed** (they were told): the Fun banner sits above the My Tama card on the home page; the Fun tab is the last tab; the new category is called "Codes" and sits just before Fun; "Arcade" took the Mystery egg's place among the five buttons in the home banner (the egg is still on the Fun page). The Zoom Arcade itself is not in doubt: the owner saw a picture of it on the site and a playable preview, and said yes to publishing all four games. They were told that leaving a game out later means reworking the dial (section 7).
+4. **More text trimming, if they ask.** Left alone on purpose: the 34 Quick answers, the Sources and credits sheet, the Care thresholds sheet, model detail sheets. `404.html` is plain and light-only.
+5. **Access app** on the workers.dev hostname: remove it only if the backup link should be public. Needs the owner's yes.
+6. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
+7. **Device sync has no rate limit.** Fine at current traffic; add one if sync codes get abused.
+8. **Pictures for shop items**, if the shop codes go live and the owner wants them: see the Codes page notes in section 7.
+9. `tools/check-links.mjs` has never run with full internet access. Notifications and add-to-home-screen are untested on a real phone.
 
 ## 11. Known gaps in the data
 
@@ -176,6 +200,8 @@ Still unpublished anywhere that could be found:
 - Hunger and Happy drain rates for Tropical, Ice and Neon-only characters.
 - Full level-by-level unlock lists for Orange, White and Neon (the level ladder shows only confirmed unlocks).
 - An English release date for My Lab (the guide lists the Japanese one, November 7, 2026).
+- Which shells each Lab code works on. Bandai only says that characters added with Jade Forest cannot be scanned on Pink Land, Blue Water or Purple Sky; the page repeats that and claims nothing more.
+- Whether the codes work at all: they are a community list and no agent can try one on a device. A report from the owner or a visitor that a code fails is worth acting on.
 - The Tamagotchi Wiki lists Jade Forest's third field as Sky; Bandai's FAQ says Land then Water. The guide follows Bandai.
 
 ## 12. Do not break

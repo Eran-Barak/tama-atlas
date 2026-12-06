@@ -104,6 +104,7 @@ function searchSections(query, scope) {
         href: '#fun/' + id,
       });
   }
+  sections.Codes = codeMatches(query);
   sections.Answers = answerMatches(query);
   for (const list of Object.values(sections)) list.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title, 'en'));
   return sections;
@@ -137,6 +138,7 @@ function renderLookupResults() {
       guideLink(scope === 'all' ? 'characters' : 'characters/' + mid, 'Character index') +
       guideLink('find-food/' + mid + '/all/all', 'Ingredient locations · ' + modelsById[mid].name) +
       guideLink('play/' + mid + '/games', 'Minigames · ' + modelsById[mid].name) +
+      guideLink('codes', 'Codes') +
       '</div></div>'
     );
   }
@@ -190,8 +192,8 @@ function guideSearchPage() {
   const options = choice('all', 'All seven models', state.searchScope === 'all') + attrModelOptions(state.searchScope);
   return (
     '<div class="lookup-page">' +
-    intro('Field guide', 'Search the guide', 'Characters, foods and games.', 'search') +
-    '<div class="lookup-controls"><label class="control"><span>Character, food, game or question</span><input type="search" data-input="guide-query" value="' +
+    intro('Field guide', 'Search the guide', 'Characters, foods, games and codes.', 'search') +
+    '<div class="lookup-controls"><label class="control"><span>Character, food, game, code or question</span><input type="search" data-input="guide-query" value="' +
     esc(state.searchQuery) +
     '" placeholder="Enter a name" autocomplete="off"></label>' +
     '<label class="control"><span>Search on</span><select data-change="searchScope">' +
