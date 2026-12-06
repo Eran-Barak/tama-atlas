@@ -37,7 +37,16 @@ window.__sim = {
     for (let i = 0; i < d.length; i += 4 * 97) seen.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]);
     return seen.size;
   },
-  noon() { const S = tamaSim.debug.S, d = new Date(); d.setHours(12, 0, 0, 0); S.clock = d.getTime(); if (S.tama) { S.tama.asleep = false; S.tama.nap = 0; } },
+  // Midday in the game, so the Tama is awake. Always the same moment: the first noon at or after the time this
+  // page opened. Never an earlier one: the game's clock would then stand before the egg was laid, and nothing would
+  // hatch (this check used to pick today's noon, and so only passed when run in the morning).
+  noonAt: 0,
+  noon() {
+    const S = tamaSim.debug.S;
+    if (!this.noonAt) { const d = new Date(); if (d.getHours() >= 12) d.setDate(d.getDate() + 1); d.setHours(12, 0, 0, 0); this.noonAt = d.getTime(); }
+    S.clock = this.noonAt;
+    if (S.tama) { S.tama.asleep = false; S.tama.nap = 0; }
+  },
   // A robot plays one game to the end: random buttons, about four a second.
   play(kind, id, limit) {
     const D = tamaSim.debug; this.clear(); this.noon();
