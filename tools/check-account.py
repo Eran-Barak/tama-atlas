@@ -11,13 +11,19 @@ sending it), changing the password, being signed out from elsewhere, and deletin
 node tools/check-account.mjs checks the server's rules; this one checks the screens and the syncing.
 Ends with "problems: 0" when all is well. About half a minute.
 """
-import json, sys, time, urllib.request
+import hashlib, json, sys, time, unicodedata, urllib.request
 from playwright.sync_api import sync_playwright
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else "8766"
 URL = "http://localhost:%s/" % PORT
 EMAIL = "tester%d@example.com" % int(time.time())
 PASS1, PASS2, PASS3 = "correct horse battery", "second staple pass", "third time lucky!"
+WRONG = "ｗrong pässword ①"  # full-width and accented letters: typed differently on different keyboards, stretched the same
+
+def stretched(password, email=EMAIL):
+    """What the browser must send for a password: the recipe every existing account depends on."""
+    text = unicodedata.normalize("NFKC", password).encode()
+    return hashlib.pbkdf2_hmac("sha256", text, ("tama-atlas-account-v1:" + email).encode(), 600000).hex()
 
 problems = 0
 checks = 0
@@ -33,12 +39,14 @@ urllib.request.urlopen(URL + "__test/reset").read()  # start from an empty test 
 with sync_playwright() as p:
     browser = p.chromium.launch()
     errors = []
+    sent = []  # every account request the pages make: (path, body)
 
     def device(name, theme="light"):
         ctx = browser.new_context(viewport={"width": 390, "height": 844})
         ctx.add_init_script("try{ if(!localStorage.getItem('paradise-theme')) localStorage.setItem('paradise-theme','%s') }catch(e){}" % theme)
         page = ctx.new_page()
         page.on("pageerror", lambda e: errors.append(name + " script error " + str(e)[:300]))
+        page.on("request", lambda q: sent.append((q.url.split("/api/account")[-1], q.post_data or "")) if "/api/account/" in q.url and q.method == "POST" else None)
         page.goto(URL + "#tama")
         page.wait_for_function("typeof account !== 'undefined'", timeout=15000)
         page.wait_for_timeout(300)
@@ -89,12 +97,17 @@ with sync_playwright() as p:
     session = [c for c in cookies if c["name"] == "ta_s"]
     check("the sign-in cookie cannot be read by scripts", len(session) == 1 and session[0]["httpOnly"] and session[0]["secure"] and session[0]["sameSite"] == "Lax")
     check("no password is kept in the browser's storage", PASS1 not in A.evaluate("JSON.stringify(Object.entries(localStorage))"))
+    signup = [json.loads(b) for path, b in sent if path == "/signup"]
+    check("the password is stretched by the fixed recipe before it is sent (a change here locks every account out)", len(signup) == 1 and signup[0].get("key") == stretched(PASS1), json.dumps(signup)[:200])
+    check("the password itself is never sent", not any(PASS1 in b for _, b in sent))
 
     # ---- device B is empty and signs in: the account's progress arrives
     B = device("B", theme="dark")
-    sign_in(B, "wrong password!")
+    sign_in(B, WRONG)
     B.wait_for_timeout(1500)
     check("a wrong password is refused", "do not match" in msg(B), msg(B))
+    login = [json.loads(b) for path, b in sent if path == "/login"]
+    check("letters typed in another form (full-width, accents) are stretched the same way", len(login) == 1 and login[0].get("key") == stretched(WRONG), json.dumps(login)[:200])
     B.fill("#acct-pass", PASS1)
     B.locator('form[data-acct="login"] button[type=submit]').click()
     B.wait_for_function("localStorage.getItem('paradise-arcade-v1') !== null", timeout=20000)
@@ -206,7 +219,9 @@ with sync_playwright() as p:
     # ---- the privacy page opens from the sheet
     open_account(D)
     D.locator('[data-action="acct-view"][data-view="privacy"]').first.click()
-    check("the privacy page says what is kept and how to delete it", "scrambled form of your password" in D.locator(".acct").inner_text() and "Delete account" in D.locator(".acct").inner_text())
+    privacy = D.locator(".acct").inner_text()
+    check("the privacy page says what is kept and how to delete it", "scrambled form of your password" in privacy and "Delete account" in privacy)
+    check("…and that tries are counted with the internet address for a while", "internet address" in privacy and "erased the next time someone signs in" in privacy)
 
     check("no script errors", not errors, json.dumps(errors[:3]))
     browser.close()

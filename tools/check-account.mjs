@@ -193,6 +193,8 @@ check('saved progress survives a reset', r.body.entries['paradise-sim-v1'].v ===
   env2.DB.raw.prepare('UPDATE limits SET until = ?').run(Date.now() - 1);
   r = await device(env2, '203.0.113.10')('/login', { email: 'limit@example.com', key: key('pw') });
   check('…and allowed again later', r.status === 200);
+  const stale = env2.DB.raw.prepare('SELECT count(*) n FROM limits WHERE until < ?').get(Date.now()).n;
+  check('counts that have run out are erased by the next sign-in (the privacy page says so)', stale === 0 && env2.DB.raw.prepare('SELECT count(*) n FROM limits').get().n > 0, 'left: ' + stale);
   let made = 0;
   for (let i = 0; i < 9; i++) if ((await device(env2, '203.0.113.11')('/signup', { email: 'many' + i + '@example.com', key: key('pw'), ageOk: true })).status === 201) made++;
   check('sign-ups from one place are limited', made === 6, 'made ' + made);
