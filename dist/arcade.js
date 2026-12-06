@@ -391,7 +391,9 @@ let factIndex = -1;
 function factCard() {
   if (factIndex < 0) factIndex = textHash(dayKey()) % FACTS.length;
   return (
-    '<section class="arc-fact"><h2>' + ic('bulb') + ' Did you know?</h2><p id="arc-fact-text">' +
+    '<section class="arc-fact"><h2>' +
+    ic('bulb') +
+    ' Did you know?</h2><p id="arc-fact-text">' +
     esc(FACTS[factIndex]) +
     '</p>' +
     action('arc-fact', 'Another fact', 'text-link') +
@@ -412,7 +414,9 @@ function funPage() {
       .join('') +
     '</div>' +
     factCard() +
-    '<section class="arc-shelf"><h2>' + ic('trophy') + ' Trophies</h2>' +
+    '<section class="arc-shelf"><h2>' +
+    ic('trophy') +
+    ' Trophies</h2>' +
     trophyShelf() +
     '</section><div class="arc-page-foot">' +
     soundButton() +
@@ -488,7 +492,17 @@ function funPromo() {
         tileArt('match') +
         '</span><span class="fun-daily-text"><b>Take a break</b><small>Arcade, memory, trivia and more</small></span><span class="fun-cta">Play</span></a>'
       : funDaily('a');
-  return '<aside class="fun-promo" aria-label="Fun zone"><p>' + ic('star') + ' Fun zone</p>' + card + '<a class="fun-all" href="#fun">All ' + gameCount() + ' games ' + ic('arrow') + '</a></aside>';
+  return (
+    '<aside class="fun-promo" aria-label="Fun zone"><p>' +
+    ic('star') +
+    ' Fun zone</p>' +
+    card +
+    '<a class="fun-all" href="#fun">All ' +
+    gameCount() +
+    ' games ' +
+    ic('arrow') +
+    '</a></aside>'
+  );
 }
 // After a game closes, show the fresh puzzle result wherever today's card is on the page.
 function refreshFunDaily() {
@@ -564,11 +578,7 @@ function clueChips(guess, answer) {
   const chip = (cls, label, sr) => '<span class="clue clue-' + cls + '">' + label + '<span class="sr-only"> ' + sr + '.</span></span>';
   const arrow = (s) => '<b aria-hidden="true">' + s + '</b>';
   return (
-    chip(
-      c.field,
-      esc(HABITATS[g.field].short),
-      c.field === 'hit' ? 'Right field' : c.field === 'near' ? 'Wrong field, but one shell has both' : 'Wrong field',
-    ) +
+    chip(c.field, esc(HABITATS[g.field].short), c.field === 'hit' ? 'Right field' : c.field === 'near' ? 'Wrong field, but one shell has both' : 'Wrong field') +
     chip(
       c.young,
       esc(nm(ATLAS.fields[g.field].branches[g.branch].id).replace(/ Young$/, '')),
@@ -591,9 +601,7 @@ function puzzleBody() {
     answer = puzzleAnswer(),
     r = adultRoute(answer),
     left = PUZZLE_TRIES - st.guesses.length;
-  const title = practice
-    ? 'Practice round'
-    : 'Puzzle #' + puzzleNumber() + ' · ' + new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+  const title = practice ? 'Practice round' : 'Puzzle #' + puzzleNumber() + ' · ' + new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
   const rows = st.guesses
     .map((id) => {
       const gr = adultRoute(id);
@@ -615,7 +623,9 @@ function puzzleBody() {
   if (st.done) {
     const s = arcade.stats;
     main =
-      '<div class="puzzle-reveal" style="' + toneVars('tile', HABITATS[r.field].tone) + '"><span class="quiz-rays" aria-hidden="true"></span>' +
+      '<div class="puzzle-reveal" style="' +
+      toneVars('tile', HABITATS[r.field].tone) +
+      '"><span class="quiz-rays" aria-hidden="true"></span>' +
       nimg(answer, 'puzzle-art') +
       '</div><p class="quiz-prompt">' +
       (st.won ? 'Solved in ' + st.guesses.length + (st.guesses.length === 1 ? ' guess!' : ' guesses!') : 'It was ' + esc(nm(answer)) + '.') +
@@ -710,11 +720,7 @@ function guessPuzzle(id) {
   if (!practice) saveArcade();
   redrawGame(puzzleBody(), st.done ? '.puzzle .tama-row button' : '#arc-guess');
   broadcast(
-    won
-      ? 'Solved. It was ' + nm(answer)
-      : st.done
-        ? 'Out of guesses. It was ' + nm(answer)
-        : nm(id) + ' is not it. ' + (PUZZLE_TRIES - st.guesses.length) + ' guesses left',
+    won ? 'Solved. It was ' + nm(answer) : st.done ? 'Out of guesses. It was ' + nm(answer) : nm(id) + ' is not it. ' + (PUZZLE_TRIES - st.guesses.length) + ' guesses left',
   );
 }
 function sharePuzzle() {
@@ -759,6 +765,11 @@ function newMatch(size) {
     seconds: 0,
   });
 }
+// Stars for a finished board: three for close to a perfect memory, two for under two looks a pair, one for finishing.
+const matchStars = () => {
+  const pairs = match.cards.length / 2;
+  return match.moves <= pairs + Math.ceil(pairs / 3) ? 3 : match.moves <= pairs * 2 ? 2 : 1;
+};
 const cardLabel = (c, i) => 'Card ' + (i + 1) + ', ' + (c.done ? nm(c.id) + ', matched' : c.open ? nm(c.id) : 'face down');
 function matchBody() {
   const best = arcade.match[match.size];
@@ -778,7 +789,9 @@ function matchBody() {
         esc(cardLabel(c, i)) +
         '"' +
         (c.done ? ' disabled' : '') +
-        '><span class="mcard-back" aria-hidden="true"></span><span class="mcard-face" aria-hidden="true" style="' + toneVars('tile', funTone(r)) + '">' +
+        '><span class="mcard-back" aria-hidden="true"></span><span class="mcard-face" aria-hidden="true" style="' +
+        toneVars('tile', funTone(r)) +
+        '">' +
         nimg(c.id) +
         '</span></button>'
       );
@@ -796,7 +809,12 @@ function matchBody() {
     (best || '–') +
     '</b></span></div>' +
     (won
-      ? '<p class="quiz-verdict match-win">All pairs found in ' +
+      ? '<p class="quiz-verdict match-win"><span class="match-stars" aria-label="' +
+        matchStars() +
+        ' of 3 stars">' +
+        '★'.repeat(matchStars()) +
+        '☆'.repeat(3 - matchStars()) +
+        '</span> All pairs found in ' +
         match.moves +
         ' moves and ' +
         match.seconds +
@@ -880,20 +898,44 @@ function flipCard(i) {
 
 /* ---------- Growth trivia ---------- */
 const TRIVIA_FACTS = [
-  ['When are Food and Snacks half price in the Lab shop?', ['On the 5th, 15th and 25th', 'On the 10th, 20th and 30th', 'Every Sunday', 'On the 1st of each month'], 'Toys and Deco items take the 10th, 20th and 30th.'],
+  [
+    'When are Food and Snacks half price in the Lab shop?',
+    ['On the 5th, 15th and 25th', 'On the 10th, 20th and 30th', 'Every Sunday', 'On the 1st of each month'],
+    'Toys and Deco items take the 10th, 20th and 30th.',
+  ],
   ['From what time can you wake your Tama in the morning?', ['6:00 AM', '5:00 AM', '8:00 AM', '10:00 AM'], 'Left alone, it wakes on its own at 10:00 AM.'],
   ['When does your Tama fall asleep on its own?', ['10:00 PM', '7:00 PM', '9:00 PM', 'Midnight'], 'You can put it to bed yourself from 7:00 PM.'],
   ['How many released Tamas fit in one Tama Field before any expansion?', ['Four', 'Two', 'Six', 'Eight'], 'The expansion on newer shells raises it to eight.'],
-  ['How long can a call go unanswered before it becomes a care mistake?', ['About 15 minutes', 'About 5 minutes', 'About 30 minutes', 'About an hour'], 'The call comes from an empty Hunger or Happy meter.'],
+  [
+    'How long can a call go unanswered before it becomes a care mistake?',
+    ['About 15 minutes', 'About 5 minutes', 'About 30 minutes', 'About an hour'],
+    'The call comes from an empty Hunger or Happy meter.',
+  ],
   ['How many matching field cells turn Babymarutchi into a Kid?', ['Four', 'Two', 'Three', 'Five'], 'One cell arrives about every 15 minutes awake.'],
   ['How many points of one food type make a food cell?', ['Five', 'Three', 'Four', 'Ten'], 'A +4 dish plus a +1 ingredient does it in two servings.'],
   ['Perfect care needs zero mistakes and how many full refills of each meter during Young?', ['Five', 'Three', 'Four', 'Ten'], 'Five full Hunger and five full Happy refills.'],
   ['What is the highest number of care mistakes the device counts?', ['Six', 'Five', 'Ten', 'Nine'], 'Six always gives the last adult of that Young.'],
   ['How many adults fit in My Lab’s garden?', ['Six', 'Four', 'Eight', 'Ten'], 'A seventh swaps with one already inside.'],
-  ['Which shells can play the two-player Link minigames?', ['Orange Tropics, White Glacier and Neon Planets', 'Every shell', 'Only Neon Planets', 'Pink Land, Blue Water and Purple Sky'], 'The first four shells do not have them.'],
-  ['How do you open Lab Mode?', ['Press and hold the zoom dial', 'Press A and C together', 'Turn the dial all the way in', 'Press B three times'], 'Minigames, the shop and settings live there.'],
-  ['On which days may shooting stars appear at night?', ['Days that are multiples of seven', 'The 1st of the month', 'Every Friday', 'Days ending in 5'], 'That is the 7th, 14th, 21st and 28th.'],
-  ['What does a Golden Peach do?', ['Removes one care mistake', 'Fills both meters', 'Hatches a new egg', 'Doubles Gotchi Points'], 'It comes from Egg Hunt on Orange Tropics and White Glacier.'],
+  [
+    'Which shells can play the two-player Link minigames?',
+    ['Orange Tropics, White Glacier and Neon Planets', 'Every shell', 'Only Neon Planets', 'Pink Land, Blue Water and Purple Sky'],
+    'The first four shells do not have them.',
+  ],
+  [
+    'How do you open Lab Mode?',
+    ['Press and hold the zoom dial', 'Press A and C together', 'Turn the dial all the way in', 'Press B three times'],
+    'Minigames, the shop and settings live there.',
+  ],
+  [
+    'On which days may shooting stars appear at night?',
+    ['Days that are multiples of seven', 'The 1st of the month', 'Every Friday', 'Days ending in 5'],
+    'That is the 7th, 14th, 21st and 28th.',
+  ],
+  [
+    'What does a Golden Peach do?',
+    ['Removes one care mistake', 'Fills both meters', 'Hatches a new egg', 'Doubles Gotchi Points'],
+    'It comes from Egg Hunt on Orange Tropics and White Glacier.',
+  ],
   ['Which of these cannot breed?', ['Bbmarutchi', 'Mametchi', 'Kuchipatchi', 'Meowtchi'], 'Release it to start the next generation.'],
   ['At which Planet Level does your second field open?', ['Level 4', 'Level 2', 'Level 6', 'Level 10'], 'The third field opens at Level 6.'],
   ['In Flags, how many rounds must you complete for the full +10 Happy?', ['All ten', 'Five', 'Eight', 'Seven'], 'Eight or nine rounds give +5.'],
@@ -901,7 +943,7 @@ const TRIVIA_FACTS = [
 const TRIVIA_CARE = ['perfect care', 'zero or one care mistake, short of perfect care', 'two to five care mistakes', 'six care mistakes'];
 const trivia = { list: [], at: 0, picked: null, score: 0, done: false };
 function triviaQuestion() {
-  const kind = pick(['food', 'adult', 'adult', 'care', 'young', 'secret', 'field', 'fact', 'fact']);
+  const kind = pick(['food', 'adult', 'adult', 'care', 'young', 'secret', 'field', 'fact', 'fact', 'souvenir', 'stars', 'menu']);
   const fid = pick(Object.keys(ATLAS.fields)),
     f = ATLAS.fields[fid],
     bi = Math.floor(Math.random() * 4),
@@ -911,7 +953,13 @@ function triviaQuestion() {
   const withArt = (id) => ({ label: nm(id), img: id });
   if (kind === 'food') {
     const options = f.branches.map((x, i) => ({ label: i < 3 ? familyTitle(familyAt(fid, i)) : 'No leading cell (pellets or a tie)' }));
-    return { q: 'In ' + place + ', which food cell leads to ' + nm(b.id) + '?', art: b.id, options, answer: bi, why: nm(b.id) + ' comes from ' + options[bi].label.toLowerCase() + '.' };
+    return {
+      q: 'In ' + place + ', which food cell leads to ' + nm(b.id) + '?',
+      art: b.id,
+      options,
+      answer: bi,
+      why: nm(b.id) + ' comes from ' + options[bi].label.toLowerCase() + '.',
+    };
   }
   if (kind === 'adult')
     return {
@@ -956,7 +1004,10 @@ function triviaQuestion() {
   }
   if (kind === 'field') {
     const id = b.adults[t],
-      homes = groups.get(id).filter((r) => r.field).map((r) => r.field),
+      homes = groups
+        .get(id)
+        .filter((r) => r.field)
+        .map((r) => r.field),
       others = shuffled(Object.keys(ATLAS.fields).filter((x) => !homes.includes(x))).slice(0, 3),
       options = shuffled([fid, ...others]);
     return {
@@ -966,6 +1017,45 @@ function triviaQuestion() {
       answer: options.indexOf(fid),
       why: nm(id) + ' grows from ' + nm(b.id) + ' in ' + place + '.',
       detail: [id, fid, bi, t],
+    };
+  }
+  if (kind === 'souvenir') {
+    // Travel souvenirs, from the guide's travel table.
+    const ids = Object.keys(TRAVEL_PAIRS),
+      right = pick(ids),
+      gift = pick(TRAVEL_PAIRS[right][1]),
+      options = shuffled([right, ...shuffled(ids.filter((x) => x !== right)).slice(0, 3)]);
+    return {
+      q: 'Which planet do you travel to for the ' + gift + '?',
+      options: options.map((x) => ({ label: TRAVEL_PAIRS[x][0] })),
+      answer: options.indexOf(right),
+      why: TRAVEL_PAIRS[right][0] + ' gives the ' + TRAVEL_PAIRS[right][1].join(' or the ') + '.',
+    };
+  }
+  if (kind === 'stars') {
+    // Three-star scores in the Lab minigames, from the guide's rank table.
+    const g = pick(['milk', 'meals', 'poo', 'dust', 'meteor']),
+      [, two, three] = SCORE_GAMES[g].cuts,
+      big = three >= 20,
+      options = shuffled([three, two, three + (big ? 5 : 2), Math.max(1, two - (big ? 6 : 2))]);
+    return {
+      q: 'In ' + PLAY_GAMES[g][0] + ', how many ' + SCORE_GAMES[g].unit.toLowerCase() + ' earn all three stars?',
+      options: options.map((n) => ({ label: String(n) })),
+      answer: options.indexOf(three),
+      why: 'Two stars start at ' + two + '. Three stars pay the most Gotchi Points.',
+    };
+  }
+  if (kind === 'menu') {
+    // Which shells have which Tama Play games, from the guide's Play menus.
+    const game = pick(['flags', 'ufos']),
+      without = Object.keys(PLAY_MENUS).find((fam) => !PLAY_MENUS[fam].tama.includes(game)),
+      shellOf = { base: 'Pink Land', jade: 'Jade Forest', late: 'Orange Tropics', neon: 'Neon Planets' },
+      options = shuffled(Object.keys(shellOf));
+    return {
+      q: 'Which of these shells does not have ' + PLAY_GAMES[game][0] + ' in its Play menu?',
+      options: options.map((fam) => ({ label: shellOf[fam] })),
+      answer: options.indexOf(without),
+      why: shellOf[without] + ' has ' + PLAY_MENUS[without].tama.map((id) => PLAY_GAMES[id][0]).join(', ') + ' instead.',
     };
   }
   const [q, answers, why] = pick(TRIVIA_FACTS),

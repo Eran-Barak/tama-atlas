@@ -314,6 +314,7 @@ const tamaLab = (() => {
     );
   }
   function fieldPick(title, then) {
+    LAB_SEARCH_FIELDS.forEach(fieldPic); // start fetching the field pictures now, so the hunt opens on one
     const rows = LAB_SEARCH_FIELDS.map((fid, i) => {
       const open = L.level >= FIELD_LV[fid];
       return {
