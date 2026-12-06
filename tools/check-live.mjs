@@ -248,6 +248,8 @@ try {
 
   r = await B('/reset/confirm', { token: 'x'.repeat(43), email, key: key1 });
   check('a made-up reset link is refused', r.status === 400, show(r));
+  r = await B('/reset/check', { token: 'x'.repeat(43) });
+  check('…and the page opened from it is told so before anything is typed', r.status === 400 && /does not work any more/.test(r.body?.error || ''), show(r));
   records = await mailRecords(new URL(base).hostname);
   auth = resetOn ? await mailAuth(new URL(base).hostname).catch(() => '') : '';
   if (!resetOn) {
