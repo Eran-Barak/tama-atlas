@@ -248,6 +248,88 @@ check('saved progress survives a reset', r.body.entries['paradise-sim-v1'].v ===
   check('with no email service the reset says it is not switched on', r.status === 503 && (await device(noMail)('/me')).body.reset === false);
 }
 
+/* ---- confirming an address, and changing it ---- */
+{
+  const envC = makeEnv();
+  const lastLink = (kind) => (new RegExp('#account/' + kind + '/([A-Za-z0-9_-]+)').exec(mail[mail.length - 1]?.text || '') || [])[1] || '';
+  mail.length = 0;
+  const K = device(envC, '198.51.100.20'),
+    L = device(envC, '198.51.100.23'),
+    X = device(envC, '198.51.100.21');
+  r = await K('/signup', { email: 'kiki@tamaatlas.com', key: key('kiki pw'), ageOk: true });
+  check('sign-up sends a welcome email that confirms the address', r.status === 201 && r.body.mailed === true && r.body.confirmed === false && mail.length === 1 && mail[0].to === 'kiki@tamaatlas.com' && /Confirm your email/.test(mail[0].subject) && /Welcome/.test(mail[0].text), JSON.stringify(r.body));
+  const first = lastLink('confirm');
+  check('…with a link to confirm it, in both versions, going to the site', first.length > 20 && mail[0].html.includes('#account/confirm/' + first) && mail[0].text.includes('http://localhost/#account/confirm/' + first));
+  check('the database holds only a hash of the confirmation token', !JSON.stringify(envC.DB.raw.prepare('SELECT * FROM confirms').all()).includes(first));
+  r = await K('/me');
+  check('the account says it is not confirmed yet', r.body.confirmed === false);
+  r = await K('/sync', { rev: 0, entries: { 'paradise-kiki': { v: 'saved', t: Date.now() - 1000 } } });
+  r = await X('/signup', { email: 'tester@example.com', key: key('x'), ageOk: true });
+  check('no email at all goes to a made-up address (example.com): it would only bounce', r.status === 201 && r.body.mailed === false && mail.length === 1);
+  r = await X('/confirm/send', {});
+  check('…not even when asked for again', r.status === 200 && r.body.mailed === false && mail.length === 1);
+  r = await L('/confirm', { token: 'x'.repeat(43) });
+  check('a made-up confirmation link is refused', r.status === 400 && /does not work any more/.test(r.body.error));
+  r = await L('/confirm', { token: first });
+  check('the link confirms the address, on any device, signed in or not', r.status === 200 && r.body.email === 'kiki@tamaatlas.com');
+  r = await K('/me');
+  check('…and the account says so', r.body.confirmed === true);
+  r = await L('/confirm', { token: first });
+  check('a confirmation link works once', r.status === 400);
+  r = await K('/confirm/send', {});
+  check('asking again once confirmed sends nothing', r.status === 200 && r.body.confirmed === true && mail.length === 1);
+  r = await L('/login', { email: 'kiki@tamaatlas.com', key: key('kiki pw') });
+  check('signing in says whether the address is confirmed', r.status === 200 && r.body.confirmed === true);
+
+  r = await K('/email', { email: 'kiki2@tamaatlas.com', key: key('wrong'), newKey: key('kiki pw @2') });
+  check('changing the address needs the password', r.status === 401 && /Nothing was changed/.test(r.body.error));
+  r = await K('/email', { email: 'tester@example.com', key: key('kiki pw'), newKey: key('kiki pw @2') });
+  check('…and an address no other account uses', r.status === 409);
+  r = await K('/email', { email: ' KIKI@tamaatlas.com', key: key('kiki pw'), newKey: key('kiki pw @2') });
+  check('…and an address other than the current one', r.status === 400);
+  r = await device(envC, '198.51.100.24')('/email', { email: 'kiki2@tamaatlas.com', key: key('kiki pw'), newKey: key('kiki pw @2') });
+  check('…and being signed in', r.status === 401);
+  r = await K('/email', { email: ' Kiki2@TamaAtlas.com ', key: key('kiki pw'), newKey: key('kiki pw @2') });
+  check('the address is changed (tidied like any other)', r.status === 200 && r.body.email === 'kiki2@tamaatlas.com' && r.body.confirmed === false && r.body.mailed === true, JSON.stringify(r.body));
+  check('…and an email to confirm it goes to the new address', mail.length === 2 && mail[1].to === 'kiki2@tamaatlas.com' && /now uses this email address/.test(mail[1].text));
+  const second = lastLink('confirm');
+  r = await K('/me');
+  check('…this device stays signed in, with the new address, not confirmed', r.body.email === 'kiki2@tamaatlas.com' && r.body.confirmed === false);
+  r = await L('/me');
+  check('…and the other devices are signed out', r.body.email === null);
+  r = await L('/login', { email: 'kiki@tamaatlas.com', key: key('kiki pw') });
+  check('the old address no longer signs in', r.status === 401);
+  r = await L('/login', { email: 'kiki2@tamaatlas.com', key: key('kiki pw @2') });
+  check('the new one does, with the same password stretched with the new address', r.status === 200 && r.body.confirmed === false);
+  r = await L('/sync', { rev: 0, entries: {} });
+  check('saved progress stays with the account', r.status === 200 && r.body.entries?.['paradise-kiki']?.v === 'saved');
+  r = await K('/confirm/send', {});
+  check('asking for the confirmation email again sends it', r.status === 200 && r.body.mailed === true && mail.length === 3 && mail[2].to === 'kiki2@tamaatlas.com' && r.body.from === 'account@tamaatlas.com');
+  const third = lastLink('confirm');
+  r = await L('/confirm', { token: second });
+  check('…and the earlier link stops working', r.status === 400);
+  await K('/confirm/send', {});
+  await K('/confirm/send', {});
+  r = await K('/confirm/send', {});
+  check('asking again is limited to three an hour', r.status === 429 && mail.length === 5);
+  const newest = lastLink('confirm');
+  r = await K('/email', { email: 'kiki3@tamaatlas.com', key: key('kiki pw @2'), newKey: key('kiki pw @3') });
+  r = await L('/confirm', { token: newest });
+  check('a link for an earlier address stops working once the address changes', r.status === 400 && third !== newest);
+  // A finished password reset proves the mailbox too.
+  r = await L('/reset/request', { email: 'kiki3@tamaatlas.com' });
+  const resetToken = lastLink('reset');
+  r = await L('/reset/confirm', { token: resetToken, email: 'kiki3@tamaatlas.com', key: key('kiki pw @4') });
+  check('a finished reset counts as confirming the address', r.status === 200 && r.body.confirmed === true && (await L('/me')).body.confirmed === true, JSON.stringify(r.body));
+  r = await L('/delete', { key: key('kiki pw @4') });
+  const left = (table) => envC.DB.raw.prepare('SELECT count(*) n FROM ' + table + ' WHERE user_id NOT IN (SELECT id FROM users)').get().n;
+  check('deleting the account removes its confirmation rows too', r.status === 200 && left('confirms') === 0 && left('confirmed') === 0);
+  // A mail service that refuses: the sign-up still works.
+  const refusing = makeEnv({ EMAIL: { send: async () => { throw Object.assign(new Error('no'), { code: 'E_DELIVERY_FAILED' }); } } }); // prettier-ignore
+  r = await device(refusing, '198.51.100.25')('/signup', { email: 'momo@tamaatlas.com', key: key('pw'), ageOk: true });
+  check('a refused welcome email does not spoil the sign-up, and leaves no link behind', r.status === 201 && refusing.DB.raw.prepare('SELECT count(*) n FROM confirms').get().n === 0);
+}
+
 /* ---- limits ---- */
 {
   const env2 = makeEnv(),

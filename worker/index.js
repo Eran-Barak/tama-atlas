@@ -95,7 +95,7 @@ async function claim(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/sync' || pathname === '/api/sync/claim') {
       if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -108,7 +108,7 @@ export default {
     }
     if (pathname.startsWith('/api/account/')) {
       try {
-        return await handleAccount(request, env);
+        return await handleAccount(request, env, ctx);
       } catch {
         return json({ error: 'Something went wrong on the server. Try again in a minute.' }, 500);
       }

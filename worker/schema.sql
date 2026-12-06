@@ -2,7 +2,8 @@
 -- Apply once to a new database. Safe to run again: every statement is "IF NOT EXISTS".
 --
 -- What is kept for an account: the email address, a scrambled form of the password (never the
--- password itself), the box the visitor ticked about age, and their saved guide progress.
+-- password itself), the box the visitor ticked about age, whether and when the address was confirmed,
+-- and their saved guide progress.
 -- Deleting an account removes its rows from every table.
 
 CREATE TABLE IF NOT EXISTS users (
@@ -34,6 +35,20 @@ CREATE TABLE IF NOT EXISTS resets (
   id TEXT PRIMARY KEY,           -- SHA-256 of the token in the emailed link
   user_id TEXT NOT NULL,
   expires INTEGER NOT NULL
+);
+
+-- Confirming an email address (added Dec 6): a link sent to the address, and a note once it was used.
+CREATE TABLE IF NOT EXISTS confirms (
+  id TEXT PRIMARY KEY,           -- SHA-256 of the token in the emailed link
+  user_id TEXT NOT NULL,
+  email TEXT NOT NULL,           -- the address the link confirms (a link stops working once the address changes)
+  expires INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS confirmed (
+  user_id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,           -- the address that was confirmed; the account counts as confirmed while it still uses it
+  at INTEGER NOT NULL            -- when (ms)
 );
 
 CREATE TABLE IF NOT EXISTS limits (
