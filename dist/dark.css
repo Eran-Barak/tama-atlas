@@ -444,8 +444,7 @@ html[data-theme="dark"] .mini-flag.red:not(.lit,.lit *)::after{background:#e9696
 html[data-theme="dark"] .mini-ufo:not(.lit,.lit *){border:2px solid #c1c5e9;background:linear-gradient(#055f95, #2c8ddc)}
 html[data-theme="dark"] .mini-ufo:not(.lit,.lit *)::before{border:2px solid #c1c5e9;border-bottom:0;background:#e858b3}
 html[data-theme="dark"] .mini-ufo:not(.lit,.lit *)::after{background:linear-gradient(rgb(42 28 5 / 0.9), rgb(42 28 5 / 0.2))}
-html[data-theme="dark"] .mini-egg:not(.lit,.lit *){background:radial-gradient(circle at 34% 26%, #050505 0 8%, transparent 9%),
-    linear-gradient(160deg, #411f05, #8e4605);box-shadow:inset -4px -5px 0 rgb(233 233 233 / 0.08)}
+html[data-theme="dark"] .mini-egg:not(.lit,.lit *){background:radial-gradient(circle at 34% 26%, #050505 0 8%, transparent 9%), linear-gradient(160deg, #411f05, #8e4605);box-shadow:inset -4px -5px 0 rgb(233 233 233 / 0.08)}
 html[data-theme="dark"] .mini-egg.big:not(.lit,.lit *){box-shadow:inset -9px -11px 0 rgb(233 233 233 / 0.08)}
 html[data-theme="dark"] .arc-fact:not(.lit,.lit *){border:1px solid #372805;background:#0e0a05}
 html[data-theme="dark"] .arc-foot:not(.lit,.lit *){border-top:1px solid var(--line)}
@@ -481,14 +480,12 @@ html[data-theme="dark"] .trivia-score:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .trivia-score b:not(.lit,.lit *){color:var(--ink)}
 html[data-theme="dark"] .egg-stage:not(.lit,.lit *){background:var(--shell-tint, #251305)}
 html[data-theme="dark"] .egg-button:not(.lit,.lit *){border:0;background:none}
-html[data-theme="dark"] .egg-shell:not(.lit,.lit *){background:radial-gradient(circle at 34% 26%, #050505 0 7%, transparent 8%),
-    linear-gradient(160deg, color-mix(in srgb, var(--shell, #8e4605) 45%, #050505), var(--shell, #8e4605));box-shadow:inset -9px -11px 0 rgb(233 233 233 / 0.09),
+html[data-theme="dark"] .egg-shell:not(.lit,.lit *){background:radial-gradient(circle at 34% 26%, #050505 0 7%, transparent 8%), linear-gradient(160deg, color-mix(in srgb, var(--shell, #8e4605) 45%, #050505), var(--shell, #8e4605));box-shadow:inset -9px -11px 0 rgb(233 233 233 / 0.09),
     0 10px 0 -4px rgb(233 233 233 / 0.1)}
 html[data-theme="dark"] .egg-crack:not(.lit,.lit *){background:#050505}
 html[data-theme="dark"] .egg-count:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .egg-half:not(.lit,.lit *){background:var(--shell, #8e4605)}
-html[data-theme="dark"] .flag-stage:not(.lit,.lit *){background:radial-gradient(ellipse 60px 18px at 50% 78%, rgb(233 233 233 / 0.12), transparent 70%),
-    linear-gradient(#054705, #056205)}
+html[data-theme="dark"] .flag-stage:not(.lit,.lit *){background:radial-gradient(ellipse 60px 18px at 50% 78%, rgb(233 233 233 / 0.12), transparent 70%), linear-gradient(#054705, #056205)}
 html[data-theme="dark"] .flag:not(.lit,.lit *){background:#b78c62}
 html[data-theme="dark"] .flag:not(.lit,.lit *)::after{border:3px solid #abbbcb}
 html[data-theme="dark"] .flag.white:not(.lit,.lit *)::after{background:#050505}
@@ -498,14 +495,14 @@ html[data-theme="dark"] .flag-timer i:not(.lit,.lit *){background:#864d05}
 html[data-theme="dark"] .flag-key:not(.lit,.lit *){border:2px solid var(--line);background:#050505;color:var(--ink)}
 html[data-theme="dark"] .flag-key span:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .flag-key:active:not(:disabled):not(.lit,.lit *){background:#0e130b}
-html[data-theme="dark"] .ufo-sky:not(.lit,.lit *){background:radial-gradient(ellipse 46% 17% at 18% 46%, #054805 0 99%, transparent 100%),
-    radial-gradient(ellipse 40% 14% at 84% 46%, #055109 0 99%, transparent 100%),
+html[data-theme="dark"] .ufo-sky:not(.lit,.lit *){background:radial-gradient(ellipse 46% 17% at 18% 46%, #054805 0 99%, transparent 100%), radial-gradient(ellipse 40% 14% at 84% 46%, #055109 0 99%, transparent 100%),
     linear-gradient(#05272a 0 45%, #056305 45%)}
 html[data-theme="dark"] .ufo-ship:not(.lit,.lit *){border:0;background:none}
 html[data-theme="dark"] .ufo-dome:not(.lit,.lit *){border:3px solid #c1c5e9;border-bottom:0;background:radial-gradient(circle at 50% 72%, #502f05 0 20%, #d4823d 21% 26%, transparent 27%), #e858b3}
 html[data-theme="dark"] .ufo-rim:not(.lit,.lit *){border:3px solid #c1c5e9;background:linear-gradient(#055f95, #2c8ddc)}
 html[data-theme="dark"] .ufo-sky:focus:not(.lit,.lit *),html[data-theme="dark"] .quiz-options:focus:not(.lit,.lit *),html[data-theme="dark"] .flag-pad:focus:not(.lit,.lit *),html[data-theme="dark"] .mgrid:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .ufo-beam:not(.lit,.lit *){background:linear-gradient(rgb(30 22 5 / 0.9), rgb(30 22 5 / 0.3))}
+html[data-theme="dark"] .match-stars:not(.lit,.lit *){color:#e98455}
 /* journey.css */
 html[data-theme="dark"] .stage-track:not(.lit,.lit *){background:#151a14}
 html[data-theme="dark"] .stage-track i:not(.lit,.lit *){background:linear-gradient(90deg, #503305, #864d05)}

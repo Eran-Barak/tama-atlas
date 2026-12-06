@@ -391,6 +391,16 @@ const simArt = (() => {
       c.fillRect(x, y, 3, 1);
       c.fillRect(x + 1, y - 1, 1, 1);
     }
+    // A scattering of small flowers.
+    for (let i = 0; i < (w * h) / 2600; i++) {
+      const x = Math.floor(rnd() * (w - 4)) + 2,
+        y = horizon + 6 + Math.floor(rnd() * Math.max(1, h - horizon - 10));
+      c.fillStyle = ['#ffffff', '#ffe07a', '#ffb1dc'][i % 3];
+      c.fillRect(x - 1, y, 3, 1);
+      c.fillRect(x, y - 1, 1, 3);
+      c.fillStyle = '#f08a38';
+      c.fillRect(x, y, 1, 1);
+    }
     if (kind === 'map') {
       c.fillStyle = sky;
       for (let x = 0; x < w; x++) c.fillRect(x, Math.floor(h * 0.62 + Math.sin(x / 38) * 9), 1, 9);

@@ -423,9 +423,13 @@ const tamaSim = (() => {
   const wanderers = [];
   function fieldMapVariant() {
     const l = lightNow();
+    // The device keeps seven pictures of each field: clear, misty, bright, grey, sunset, night and dark night.
+    const t = S.tama,
+      dark = S.poops.filter((p) => p.dark && p.field === S.field).length,
+      grim = dark >= 6 || !!(t && (t.ill || t.dying));
     if (l === 2) return gloomy() ? 6 : 5;
     if (l === 1) return 4;
-    return gloomy() ? 1 : S.planet.level >= 6 ? 2 : 0;
+    return grim ? 3 : gloomy() ? 1 : S.planet.level >= 6 ? 2 : 0;
   }
   function viewField(c, zoomOut = 0) {
     const map = A.field.map(fw, S.field, fieldMapVariant()),
@@ -1476,9 +1480,9 @@ const tamaSim = (() => {
     if (lv < 1) return message('The Lab shop opens at planet level 1. Raise your first Kid.');
     menu(
       [
-        ['Food' + (sale === 'food' ? ' ½' : ''), () => shopList('food', 'Food')],
-        ['Snacks' + (sale === 'food' ? ' ½' : ''), () => shopList('snack', 'Snacks')],
-        ['Outside Toys' + (sale === 'toys' ? ' ½' : ''), () => shopList('toys', 'Toys'), lv < 2 ? { off: 'Outside toys open at planet level 2.' } : null],
+        ['Food' + (sale === 'food' ? ' -50%' : ''), () => shopList('food', 'Food')],
+        ['Snacks' + (sale === 'food' ? ' -50%' : ''), () => shopList('snack', 'Snacks')],
+        ['Toys' + (sale === 'toys' ? ' -50%' : ''), () => shopList('toys', 'Toys'), lv < 2 ? { off: 'Outside toys open at planet level 2.' } : null],
         ['Cooking', cookList, lv < 5 ? { off: 'Chef Shirotama cooks from planet level 5.' } : null],
       ],
       { keep: true },
@@ -1829,8 +1833,16 @@ const tamaSim = (() => {
     const notes = S.notes;
     S.notes = [];
     for (const n of notes) {
-      if (n.kind === 'hatch') queue.push(() => hatchScene());
-      else if (n.kind === 'evolve') queue.push(() => evolveScene(n.from, n.to));
+      if (n.kind === 'hatch') {
+        queue.push(() => hatchScene());
+        // The first Tama ever hatched in this browser comes with a word on the controls.
+        if (T.store.set.hint) {
+          T.store.set.hint = false;
+          queue.push(() =>
+            message('This is Tama view. Press A to feed, clean or play. Turn the dial to zoom out to the Field and Space, or in to the Cells.', null, { optional: true }),
+          );
+        }
+      } else if (n.kind === 'evolve') queue.push(() => evolveScene(n.from, n.to));
       else if (n.kind === 'call') {
         snd.call();
         tell(charName(S.tama.id) + ' is calling! ' + (n.what === 'hunger' ? 'Hunger' : 'Happy') + ' is empty.');
