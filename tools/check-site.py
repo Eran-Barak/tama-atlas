@@ -51,6 +51,7 @@ OPENERS = [
     "openGame('zoom')", "openGame('blast')", "openGame('scoop')", "openGame('feed')", "openGame('guard')",
     "showSheet('Levels', levelsBody('pink'))", "showSheet('Missions', missionsBody('pink'))",
     "evolutionReveal('mametchi','toddle-young',['First steps'])", "evolutionReveal('mametchi','no-such-id',[])",
+    "openGame('sim')", "openGame('sim-pink')", "openGame('sim-neon')", "openGame('sim-lab')",
 ]
 
 problems = 0
@@ -82,7 +83,8 @@ with sync_playwright() as p:
                     page.goto(URL + "#growth")
                     page.wait_for_timeout(300)
                     page.evaluate("(()=>{" + opener + "})()")
-                    page.wait_for_timeout(350)
+                    # The simulators fetch their own files when first opened: give them time to arrive and draw.
+                    page.wait_for_timeout(1500 if "sim-" in opener else 350)
                     check(opener)
             context.close()
     browser.close()

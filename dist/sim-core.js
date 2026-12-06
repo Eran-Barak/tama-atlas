@@ -1,0 +1,805 @@
+'use strict';
+// Shell simulators: the rules. No drawing here.
+// Loaded only when a simulator is opened, after sim-data.js and sim-art.js and before sim.js.
+//
+// Growth, food cells, care levels, unlocks, missions, minigame patterns and sleep times are read from
+// the guide's own data (ATLAS, FOOD_CELLS, TIERS, PLANET_STEPS, MISSIONS, PLAY_MENUS, DAY_WINDOWS, NEEDS),
+// so a correction to the guide corrects the simulators too. Numbers the guide cannot source (how fast a
+// Baby, Kid or Young gets hungry, how often a Tama poops, shop prices for snacks and toys) are stand-ins,
+// kept together in TUNE below and listed as such on the simulator's "About" fold.
+const TSIM = (() => {
+  const SAVE_KEY = 'paradise-sim-v1';
+  const MAX = 20; // the device's Hunger and Happy gauges have 20 steps
+  const MIN = 60000;
+  const TUNE = {
+    hatch: 2, // minutes from egg to Baby
+    cell: 15, // a Baby gains one field cell every 15 minutes awake (guide)
+    babyAuto: 210, // a Baby with four matching cells evolves by itself after about 3.5 hours (guide: 3 to 4)
+    bb: 240, // four hours as a Baby with no four matching cells makes Bbmarutchi (guide)
+    kid: 26 * 60, // guide: about 26 hours
+    young: 24 * 60, // guide: about 24 hours
+    call: 15, // an empty gauge ignored for 15 minutes is a care mistake (guide)
+    drain: { baby: [7, 10], kid: [35, 45], young: [45, 55], adult: [60, 60], bb: [60, 60] }, // minutes per step; adults use NEEDS when listed
+    poop: { baby: 35, kid: 90, young: 120, adult: 180, bb: 180 },
+    dark: 60, // poop turns dark after about an hour (guide)
+    darkSick: 6, // six dark poops make a Tama sick (guide)
+    sickDeath: 5, // five illnesses in one stage (guide)
+    starve: 24 * 60, // an empty Hunger gauge for this many waking minutes ends the Tama's life (stand-in)
+    mash: 8, // presses to beat a germ or chase the Grim Gotchi away
+    foodPoint: 5, // five food points make one cell (guide)
+  };
+  // Which firmware collection, and which family of the guide's Play data, each shell uses.
+  const SHELLS = {
+    pink: { fw: 'water', family: 'base' },
+    blue: { fw: 'water', family: 'base' },
+    purple: { fw: 'water', family: 'base' },
+    jade: { fw: 'jade', family: 'jade' },
+    orange: { fw: 'tropical', family: 'late' },
+    white: { fw: 'tropical', family: 'late' },
+    neon: { fw: 'neon', family: 'neon' },
+  };
+  const STAGES = ['egg', 'baby', 'kid', 'young', 'adult'];
+  const stageNo = (st) => (st === 'bb' ? 4 : STAGES.indexOf(st));
+
+  /* ---------- Shop (prices marked ~ are stand-ins; meal prices and Be Green Juice come from the guide's sources) ---------- */
+  // key, name, price, happy, planet level, effect
+  const SNACKS = [
+    ['jelly', 'Jelly Stick', 0, 1, 0],
+    ['s_donut', 'Donut', 80, 2, 1],
+    ['s_pudding', 'Pudding', 120, 3, 1],
+    ['s_cake', 'Cake', 150, 3, 1],
+    ['j_vivid', 'Be Vivid Juice', 5000, 1, 6, 'hue:300'],
+    ['j_pastel', 'Be Pastel Juice', 5000, 1, 6, 'hue:0:pastel'],
+    ['s_love', 'Love-Love Ice Cream', 3000, 5, 6, 'love'],
+    ['s_randomjelly', 'Random Jelly', 500, 3, 6, 'random'],
+    ['s_popcorn', 'Cheerful Popcorn', 800, 5, 7, 'vitamin'],
+    ['j_red', 'Be Red Juice', 5000, 1, 8, 'hue:350'],
+    ['j_blue', 'Be Blue Juice', 5000, 1, 8, 'hue:220'],
+    ['j_green', 'Be Green Juice', 5000, 1, 8, 'hue:120'],
+    ['s_softserve', 'Large Soft Serve', 1000, 20, 8],
+    ['s_tea', 'Sleepy Herbal Tea', 800, 20, 8, 'nap'],
+    ['j_pink', 'Be Pink Juice', 5000, 1, 9, 'hue:320'],
+    ['j_sky', 'Be Sky Blue Juice', 5000, 1, 9, 'hue:195'],
+    ['j_purple', 'Be Purple Juice', 5000, 1, 9, 'hue:270'],
+    ['s_cotton', 'Dancing Cotton Candy', 600, 5, 9, 'dance'],
+    ['s_soda', 'Sparkling Drink', 1000, 20, 9],
+  ];
+  const TOYS = [
+    ['toy_ball', 'Ball', 300],
+    ['toy_balloon', 'Balloons', 400],
+    ['toy_parasol', 'Parasol', 500],
+    ['toy_bear', 'Teddy Bear', 700],
+    ['toy_horse', 'Rocking Horse', 800],
+    ['toy_tramp', 'Trampoline', 1200],
+    ['toy_piano', 'Piano', 1500],
+    ['toy_pool', 'Pool', 2000],
+    ['toy_house', 'Big House', 3000],
+  ];
+  const HUNT_SITES = ['volcano', 'spring'];
+
+  /* ---------- Saved games (one per shell, in this browser) ---------- */
+  let store = { v: 1, shells: {}, set: { speed: 1, sitter: true, hint: true }, lab: null, gifts: {} };
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (raw && raw.v === 1 && raw.shells && typeof raw.shells === 'object') {
+      store = raw;
+      store.set = Object.assign({ speed: 1, sitter: true, hint: true }, raw.set || {});
+      store.gifts = raw.gifts || {};
+    }
+  } catch {
+    /* start fresh */
+  }
+  function save() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(store));
+    } catch {
+      /* storage full or blocked: the game still plays, it just is not kept */
+    }
+  }
+  function fresh(shell) {
+    const m = modelsById[shell];
+    return {
+      shell,
+      clock: Date.now(),
+      seen: Date.now(),
+      boot: 0,
+      planet: { name: '', level: 0, kid: false, young: false, adults: 0, gens: 1, switched: false },
+      gp: 300,
+      fuel: 0,
+      fields: [m.start],
+      field: m.start,
+      food: {},
+      snack: {},
+      toys: [],
+      placed: {},
+      tama: null,
+      poops: [],
+      released: {},
+      stars: [],
+      log: [],
+      trips: [],
+      souvenirs: [],
+      huntDay: '',
+      huntFree: 0,
+      miss: {},
+      done: {},
+      sets: { foods: [], recipes: [], kinds: {}, colors: [] },
+      ufo: 0,
+      flag: 0,
+      card: 0,
+      notes: [],
+      peach: 0,
+    };
+  }
+  const game = (shell) => store.shells[shell] || null;
+  function start(shell) {
+    store.shells[shell] = fresh(shell);
+    save();
+    return store.shells[shell];
+  }
+  function wipe(shell) {
+    delete store.shells[shell];
+    save();
+  }
+
+  /* ---------- Clock ---------- */
+  const dayMin = (ms) => {
+    const d = new Date(ms);
+    return d.getHours() * 60 + d.getMinutes();
+  };
+  const dayKeyOf = (ms) => {
+    const d = new Date(ms);
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  };
+  // 0 day, 1 sunset, 2 night: which background the screen shows.
+  const light = (ms) => {
+    const m = dayMin(ms);
+    return m >= 360 && m < 1020 ? 0 : m >= 1020 && m < 1140 ? 1 : 2;
+  };
+  const windowOf = (ms) => {
+    const m = dayMin(ms);
+    return DAY_WINDOWS.find((w) => (w.start < w.end ? m >= w.start && m < w.end : m >= w.start || m < w.end)) || DAY_WINDOWS[1];
+  };
+  const saleToday = (ms) => {
+    const d = new Date(ms).getDate();
+    return [5, 15, 25].includes(d) ? 'food' : [10, 20, 30].includes(d) ? 'toys' : '';
+  };
+  const starNightAt = (ms) => new Date(ms).getDate() % 7 === 0 && light(ms) === 2;
+
+  /* ---------- A new Tama ---------- */
+  function newEgg(s, genes = {}) {
+    s.tama = {
+      id: ATLAS.baby,
+      stage: 'egg',
+      field: s.field,
+      born: s.clock,
+      since: s.clock,
+      hunger: 5,
+      happy: 5,
+      hAcc: 0,
+      pAcc: 0,
+      cAcc: 0,
+      cells: {}, // field cells gathered as a Baby
+      pts: [0, 0, 0], // food points per food cell
+      rice: 0,
+      sun: 0,
+      mistakes: 0,
+      sick: 0,
+      ill: 0, // 0 well, otherwise the clock time it fell ill
+      vitamin: false,
+      call: { hunger: 0, happy: 0 }, // 0 none, >0 calling since, -1 already counted
+      empty: 0,
+      asleep: false,
+      up: 0,
+      nap: 0,
+      poopAt: s.clock + TUNE.poop.baby * MIN,
+      squat: 0,
+      ready: '',
+      fullH: 0,
+      fullP: 0,
+      linked: [],
+      eyes: genes.eyes || '',
+      hue: genes.hue || 0,
+      pastel: !!genes.pastel,
+      love: false,
+      dying: '',
+      branch: -1,
+      gen: s.planet.gens,
+    };
+    s.poops = s.poops.filter((p) => p.field !== s.field || !p.dark);
+    return s.tama;
+  }
+
+  /* ---------- Growth ---------- */
+  const fieldData = (fid) => ATLAS.fields[fid];
+  function youngBranch(t) {
+    const cells = t.pts.map((p) => Math.floor(p / TUNE.foodPoint));
+    const top = Math.max(...cells);
+    const lead = cells.map((c, i) => (c === top ? i : -1)).filter((i) => i >= 0);
+    return top >= 1 && lead.length === 1 ? lead[0] : 3;
+  }
+  function adultFor(s, t) {
+    const f = fieldData(t.field),
+      b = f.branches[t.branch < 0 ? 3 : t.branch];
+    const special = ATLAS.specials.find((sp) => sp.field === t.field && sp.model === modelsById[s.shell].name && sp.branches.includes(b.id));
+    if (special && new Set(t.linked).size >= 2) return special.id;
+    return b.adults[predictedTier(t.mistakes, t.fullH, t.fullP)];
+  }
+  // What the Tama is heading for, for the status screen.
+  function heading(s) {
+    const t = s.tama;
+    if (!t) return '';
+    if (t.stage === 'baby') return t.ready ? fieldData(t.ready).kid : '';
+    if (t.stage === 'kid') return fieldData(t.field).branches[youngBranch(t)].id;
+    if (t.stage === 'young') return adultFor(s, t);
+    return '';
+  }
+  function note(s, kind, data) {
+    s.notes.push(Object.assign({ kind, at: s.clock }, data || {}));
+    if (s.notes.length > 12) s.notes.shift();
+  }
+  function logChar(s, id) {
+    if (!s.log.includes(id)) s.log.push(id);
+  }
+  function evolve(s, to, extra) {
+    const t = s.tama,
+      from = t.id;
+    t.id = to;
+    t.since = s.clock;
+    t.sick = 0;
+    t.hAcc = t.pAcc = 0;
+    Object.assign(t, extra);
+    t.poopAt = s.clock + (TUNE.poop[t.stage] || 180) * MIN * 0.5;
+    s.huntFree = 1; // a fresh Egg Hunt comes with every evolution (guide)
+    logChar(s, to);
+    if (t.hue || t.pastel) addSet(s, 'colors', (t.pastel ? 'p' : 'h') + t.hue);
+    else addSet(s, 'colors', 'original');
+    if (t.stage === 'kid') s.planet.kid = true;
+    if (t.stage === 'young') s.planet.young = true;
+    if (t.stage === 'adult' || t.stage === 'bb') {
+      s.planet.adults++;
+      if (t.stage === 'adult') {
+        const k = (s.sets.kinds[t.field] = s.sets.kinds[t.field] || []);
+        if (!k.includes(to)) k.push(to);
+      }
+    }
+    levelUp(s);
+    note(s, 'evolve', { from, to });
+    checkMissions(s);
+  }
+  function grow(s) {
+    const t = s.tama,
+      age = (s.clock - t.since) / MIN;
+    if (t.asleep) return;
+    if (t.stage === 'baby') {
+      // A Baby's clock only runs while it is awake.
+      if (t.ready && t.up >= TUNE.babyAuto) hatchKid(s);
+      else if (!t.ready && t.up >= TUNE.bb) evolve(s, ATLAS.bb, { stage: 'bb' });
+    } else if (t.stage === 'kid' && age >= TUNE.kid) {
+      const b = youngBranch(t);
+      evolve(s, fieldData(t.field).branches[b].id, { stage: 'young', branch: b, fullH: 0, fullP: 0 });
+    } else if (t.stage === 'young' && age >= TUNE.young) evolve(s, adultFor(s, t), { stage: 'adult' });
+  }
+  // The player presses the evolve mark in Cell view (or the Baby's time runs out).
+  function hatchKid(s) {
+    const t = s.tama;
+    if (!t || t.stage !== 'baby' || !t.ready) return false;
+    if (t.field !== t.ready) t.field = s.field;
+    evolve(s, fieldData(t.field).kid, { stage: 'kid', pts: [0, 0, 0], mistakes: 0, ready: '' });
+    return true;
+  }
+
+  /* ---------- Planet level and unlocks ---------- */
+  function levelUp(s) {
+    const p = s.planet;
+    const steps = [true, p.kid, p.young, p.adults >= 1, p.gens >= 2, p.switched, p.adults >= 2, p.adults >= 3, p.adults >= 4, p.adults >= 5, p.adults >= 6];
+    let lv = 0;
+    while (lv < 10 && steps[lv + 1]) lv++;
+    if (lv > p.level) {
+      p.level = lv;
+      note(s, 'level', { level: lv });
+    }
+    const order = modelsById[s.shell].fields;
+    if (p.level >= 4 && !s.fields.includes(order[1])) s.fields.push(order[1]);
+    if (p.level >= 6 && !s.fields.includes(order[2])) s.fields.push(order[2]);
+  }
+  const hunters = (s) => (s.planet.level >= 10 ? 4 : s.planet.level >= 6 ? 3 : 2);
+  const capacity = () => 4; // a field holds four released Tamas (guide); the paid expansion on newer shells is not simulated
+  const difficulty = (s) => (s.planet.level >= 9 ? 'Hard' : s.planet.level >= 6 ? 'Normal' : 'Easy');
+  const playList = (s) => PLAY_MENUS[SHELLS[s.shell].family];
+
+  /* ---------- Missions ---------- */
+  function addSet(s, name, value) {
+    if (!s.sets[name].includes(value)) s.sets[name].push(value);
+  }
+  const bump = (s, id, n = 1) => {
+    s.miss[id] = (s.miss[id] || 0) + n;
+    checkMissions(s);
+  };
+  function missionValue(s, row) {
+    const id = row[0];
+    if (id === 'hunt-food') return s.sets.foods.length;
+    if (id === 'chef') return s.sets.recipes.length;
+    if (id === 'colors') return s.sets.colors.length;
+    if (id === 'planets') return s.trips.length;
+    if (id.startsWith('field-')) return (s.sets.kinds[modelsById[s.shell].fields[row[4]]] || []).length;
+    return s.miss[id] || 0;
+  }
+  function checkMissions(s) {
+    for (const row of MISSIONS) {
+      if (s.done[row[0]]) continue;
+      if (missionValue(s, row) >= Number(row[2].replace(/,/g, ''))) {
+        s.done[row[0]] = true;
+        s.gp += 1000;
+        note(s, 'mission', { title: row[1] });
+      }
+    }
+  }
+  function earn(s, n) {
+    s.gp += n;
+    bump(s, 'points', n);
+  }
+
+  /* ---------- One minute of a Tama's life ---------- */
+  const rates = (t) => (t.stage === 'adult' && NEEDS[t.id]) || TUNE.drain[t.stage] || TUNE.drain.adult;
+  function fallIll(s) {
+    const t = s.tama;
+    if (t.ill) return;
+    if (t.vitamin) {
+      t.vitamin = false; // a vitamin cell blocks one illness (guide)
+      note(s, 'vitamin');
+      return;
+    }
+    t.ill = s.clock;
+    t.sick++;
+    note(s, 'sick');
+    if (t.sick >= TUNE.sickDeath) t.dying = 'Tama Sick';
+  }
+  function mistake(s) {
+    const t = s.tama;
+    if (t.stage === 'kid' || t.stage === 'young') t.mistakes = Math.min(6, t.mistakes + 1);
+    t.slips = (t.slips || 0) + 1;
+    note(s, 'mistake');
+    // The first, fifth and seventh slip may bring illness: 35%, or 30% in Forest, Tropical and Ice (guide).
+    if (t.slips % 2 && t.slips % 3 && Math.random() < (['forest', 'tropical', 'ice'].includes(t.field) ? 0.3 : 0.35)) fallIll(s);
+  }
+  function minute(s, cared) {
+    s.clock += MIN;
+    const t = s.tama;
+    if (!t || t.stage === 'dead') return;
+    if (t.stage === 'egg') {
+      if ((s.clock - t.since) / MIN >= TUNE.hatch) {
+        t.stage = 'baby';
+        t.born = t.since = s.clock;
+        logChar(s, t.id);
+        note(s, 'hatch');
+      }
+      return;
+    }
+    const m = dayMin(s.clock);
+    if (t.nap && s.clock >= t.nap) {
+      t.nap = 0;
+      t.asleep = false;
+    }
+    if (!t.asleep && (m >= 1320 || m < 360)) t.asleep = true;
+    else if (t.asleep && !t.nap && m >= 600 && m < 1140) t.asleep = false;
+    grow(s);
+    if (t.asleep) return;
+    t.up = (t.up || 0) + 1;
+    // A Baby gathers the cell of the field it is in.
+    if (t.stage === 'baby' && !t.ready && ++t.cAcc >= TUNE.cell) {
+      t.cAcc = 0;
+      t.cells[s.field] = (t.cells[s.field] || 0) + 1;
+      if (t.cells[s.field] >= 4) {
+        t.ready = s.field;
+        note(s, 'ready');
+      }
+    }
+    // The Tama Sitter holds everything below while the page is closed.
+    if (cared) return;
+    const [hr, pr] = rates(t);
+    if (++t.hAcc >= hr) ((t.hAcc = 0), (t.hunger = Math.max(0, t.hunger - 1)));
+    if (++t.pAcc >= pr) ((t.pAcc = 0), (t.happy = Math.max(0, t.happy - 1)));
+    for (const k of ['hunger', 'happy']) {
+      if (t[k] > 0) t.call[k] = 0;
+      else if (t.call[k] === 0) {
+        t.call[k] = s.clock;
+        note(s, 'call', { what: k });
+      } else if (t.call[k] > 0 && (s.clock - t.call[k]) / MIN >= TUNE.call) {
+        t.call[k] = -1;
+        mistake(s);
+      }
+    }
+    t.empty = t.hunger === 0 ? t.empty + 1 : 0;
+    if (t.empty >= TUNE.starve && !t.dying) t.dying = 'Hunger';
+    if (t.ill && t.ill > 0 && (s.clock - t.ill) / MIN >= TUNE.call && !t.illCounted) {
+      t.illCounted = true;
+      mistake(s);
+    }
+    // Poop: a short squat first (the moment mission 7 rewards), then it lands in the field.
+    if (!t.squat && s.clock >= t.poopAt) t.squat = s.clock;
+    if (t.squat && s.clock - t.squat >= MIN) {
+      t.squat = 0;
+      const here = s.poops.filter((p) => p.field === s.field);
+      if (here.length < 9) s.poops.push({ field: s.field, x: 0.12 + Math.random() * 0.76, y: 0.2 + Math.random() * 0.6, at: s.clock, dark: false });
+      t.poopAt = s.clock + (TUNE.poop[t.stage] || 180) * MIN * (0.75 + Math.random() * 0.5);
+      note(s, 'poop');
+    }
+    let dark = 0;
+    for (const p of s.poops) {
+      if (!p.dark && (s.clock - p.at) / MIN >= TUNE.dark) p.dark = true;
+      if (p.dark) dark++;
+    }
+    if (dark >= TUNE.darkSick && !t.ill && !t.darkHit) {
+      t.darkHit = true;
+      fallIll(s);
+    }
+    if (dark < TUNE.darkSick) t.darkHit = false;
+    // Left alone at death's door, the Tama goes after half an hour.
+    if (t.dying && !t.dyingAt) t.dyingAt = s.clock;
+    if (t.dying && (s.clock - t.dyingAt) / MIN >= 30) die(s);
+  }
+  function die(s) {
+    const t = s.tama;
+    if (!t || t.stage === 'dead') return;
+    const age = Math.floor((s.clock - t.born) / (1440 * MIN));
+    s.stars.push({ id: t.id, age, cause: t.dying || 'Hunger', smile: age >= 30 });
+    if (s.stars.length > 12) s.stars.shift();
+    t.stage = 'dead';
+    t.dying = '';
+    note(s, 'death');
+  }
+  // Chasing the Grim Gotchi away gives the Tama another chance.
+  function rescue(s) {
+    const t = s.tama;
+    t.dying = '';
+    t.dyingAt = 0;
+    t.sick = Math.max(0, TUNE.sickDeath - 2);
+    t.empty = 0;
+    t.hunger = Math.max(t.hunger, 4);
+  }
+  // Run the clock forward. "cared" is the Tama Sitter: time passes, needs wait.
+  function advance(s, minutes, cared) {
+    for (let i = 0; i < minutes; i++) minute(s, cared);
+  }
+  // Called when a simulator opens: catch up on the time the page was closed.
+  function wakeUp(s) {
+    const now = Date.now(),
+      away = Math.max(0, Math.min(now - s.seen, 14 * 1440 * MIN));
+    const mins = Math.floor(away / MIN);
+    const before = s.tama ? s.tama.id : '';
+    if (mins > 0) {
+      advance(s, mins, store.set.sitter);
+      if (s.boot >= 2 && mins >= 30) note(s, 'away', { mins, sitter: store.set.sitter, changed: !!s.tama && s.tama.id !== before });
+    }
+    // At real-time speed the device clock simply shows the time of day.
+    if (store.set.speed === 1 && now > s.clock) s.clock = now;
+    s.seen = now;
+    levelUp(s);
+  }
+
+  /* ---------- Care ---------- */
+  const awake = (s) => s.tama && !s.tama.asleep && !['egg', 'dead'].includes(s.tama.stage);
+  function foodInfo(s, key) {
+    if (key === 'milk') return { key, name: 'Baby Milk', hunger: 6, points: 0, cell: -1 };
+    if (key === 'pellets') return { key, name: fieldPellets(s.field), hunger: 4, points: 0, cell: -1 };
+    if (key === 'peach') return { key, name: 'Golden Peach', hunger: 2, points: 0, cell: -1, peach: true };
+    const shop = SHOP_FOOD.find((r) => r[0] === key);
+    if (shop) return { key, name: shop[1], hunger: 5, points: 0, cell: -1, price: shop[2] };
+    for (const fid of Object.keys(FOOD_CELLS))
+      for (let i = 0; i < FOOD_CELLS[fid].length; i++) {
+        const it = FOOD_CELLS[fid][i].items.find((x) => String(x.id) === String(key));
+        if (it)
+          return {
+            key: String(it.id),
+            name: it.name,
+            hunger: it.type === 'Prepared meal' ? 6 : 2 + it.points,
+            points: it.points,
+            cell: i,
+            field: fid,
+            price: it.price,
+            recipe: it.recipe,
+            hunt: it.hunt,
+          };
+      }
+    return null;
+  }
+  const fieldPellets = (fid) => (fid === 'tama' ? 'Cereal' : 'Pellets');
+  // Neutral shop meals: they fill Hunger and add no food-cell points. Names follow the sprites; prices are stand-ins.
+  const SHOP_FOOD = [
+    ['f_sandwich', 'Sandwich', 100, 1074],
+    ['f_ramen', 'Ramen', 150, 1081],
+    ['f_spaghetti', 'Spaghetti', 160, 1076],
+    ['f_curry', 'Curry Rice', 180, 1084],
+    ['f_sushi', 'Sushi', 200, 1078],
+    ['f_burger', 'Hamburger', 200, 1079],
+  ];
+  function fill(s, k, n) {
+    const t = s.tama,
+      was = t[k];
+    t[k] = Math.min(MAX, t[k] + n);
+    if (t[k] > 0 && t.call[k]) t.call[k] = 0;
+    // A gauge filled to the top earns a rice ball (Hunger) or a sun (Happy): the device counts six of each.
+    if (t[k] === MAX && was < MAX) {
+      if (k === 'hunger') {
+        t.rice = Math.min(6, t.rice + 1);
+        if (t.stage === 'young') t.fullH = Math.min(6, t.fullH + 1);
+      } else {
+        t.sun = Math.min(6, t.sun + 1);
+        if (t.stage === 'young') t.fullP = Math.min(6, t.fullP + 1);
+      }
+      return true;
+    }
+    return false;
+  }
+  function feed(s, key) {
+    const t = s.tama,
+      info = foodInfo(s, key);
+    if (!info || !awake(s)) return { ok: false, why: 'asleep' };
+    if (t.hunger >= MAX) return { ok: false, why: 'full' };
+    if (key !== 'pellets' && key !== 'milk') {
+      if (!(s.food[key] > 0)) return { ok: false, why: 'none' };
+      s.food[key]--;
+    }
+    const full = fill(s, 'hunger', info.hunger);
+    if (info.cell >= 0 && info.field === t.field && t.stage === 'kid') t.pts[info.cell] += info.points;
+    if (info.peach && t.mistakes > 0) t.mistakes--; // the Golden Peach takes one care mistake away (guide)
+    bump(s, 'fed-food');
+    return { ok: true, info, full };
+  }
+  function snack(s, key) {
+    const t = s.tama,
+      row = SNACKS.find((r) => r[0] === key);
+    if (!row || !awake(s)) return { ok: false, why: 'asleep' };
+    if (key !== 'jelly') {
+      if (!(s.snack[key] > 0)) return { ok: false, why: 'none' };
+      s.snack[key]--;
+    }
+    const full = fill(s, 'happy', row[3]);
+    const fx = row[5] || '';
+    if (fx === 'vitamin') t.vitamin = true;
+    if (fx === 'love') t.love = true;
+    if (fx === 'nap') ((t.asleep = true), (t.nap = s.clock + 30 * MIN));
+    if (fx === 'random') fill(s, 'happy', Math.floor(Math.random() * 6));
+    if (fx.startsWith('hue:')) {
+      const [, hue, pastel] = fx.split(':');
+      t.hue = Number(hue);
+      t.pastel = !!pastel;
+      addSet(s, 'colors', (t.pastel ? 'p' : 'h') + t.hue);
+      checkMissions(s);
+    }
+    bump(s, 'fed-snacks');
+    return { ok: true, row, full, fx };
+  }
+  function bath(s) {
+    if (!awake(s)) return false;
+    fill(s, 'happy', 2);
+    bump(s, 'cleaned');
+    return true;
+  }
+  function played(s, happy, perfect) {
+    const full = fill(s, 'happy', happy);
+    if (perfect) bump(s, 'play');
+    return full;
+  }
+  function cure(s) {
+    const t = s.tama;
+    if (!t || !t.ill) return false;
+    t.ill = 0;
+    t.illCounted = false;
+    return true;
+  }
+  // Clean Poop at Field level. Fresh poop becomes travel biofuel; dark poop does not count (guide).
+  function cleanPoop(s) {
+    const here = s.poops.filter((p) => p.field === s.field);
+    const t = s.tama;
+    let quick = false;
+    if (t && t.squat) {
+      // Caught just before it poops: a Shirotama tidies up at once (mission 7).
+      t.squat = 0;
+      t.poopAt = s.clock + (TUNE.poop[t.stage] || 180) * MIN;
+      quick = true;
+      bump(s, 'poop-efficient');
+      s.fuel = Math.min(100, s.fuel + 6);
+      bump(s, 'poop-collected');
+    }
+    if (!here.length && !quick) return { n: 0, fresh: 0, quick };
+    const fresh = here.filter((p) => !p.dark).length;
+    s.poops = s.poops.filter((p) => p.field !== s.field);
+    s.fuel = Math.min(100, s.fuel + fresh * 6);
+    if (here.length) bump(s, 'clean-poop');
+    if (fresh) bump(s, 'poop-collected', fresh);
+    return { n: here.length, fresh, quick };
+  }
+  function sleepNow(s) {
+    const t = s.tama,
+      m = dayMin(s.clock);
+    if (!awake(s) || m < 1140 || m >= 1320) return false;
+    t.asleep = true;
+    bump(s, 'sleep');
+    return true;
+  }
+  function wakeNow(s) {
+    const t = s.tama,
+      m = dayMin(s.clock);
+    if (!t || !t.asleep || t.nap || m < 360 || m >= 600) return false;
+    t.asleep = false;
+    bump(s, 'wake');
+    return true;
+  }
+  function switchField(s, fid) {
+    if (!s.fields.includes(fid) || fid === s.field) return false;
+    const t = s.tama;
+    if (t && t.stage === 'young') return false; // a Young cannot change field (guide)
+    s.field = fid;
+    s.planet.switched = true;
+    if (t && t.stage === 'kid') {
+      // A Kid takes on the new field, and food cells from the old field do not carry over.
+      t.field = fid;
+      t.id = fieldData(fid).kid;
+      t.pts = [0, 0, 0];
+      logChar(s, t.id);
+    } else if (t && (t.stage === 'baby' || t.stage === 'egg')) t.field = fid;
+    levelUp(s);
+    return true;
+  }
+
+  /* ---------- Egg Hunt ---------- */
+  const canHunt = (s) => s.planet.level >= 1 && (s.huntFree > 0 || s.huntDay !== dayKeyOf(s.clock));
+  function huntPool(s, site) {
+    const rows = [];
+    FOOD_CELLS[s.field].forEach((cell) => cell.items.forEach((it) => it.hunt && it.hunt.includes(site) && rows.push(it)));
+    return rows;
+  }
+  // skill: 0 to 1, how well the player timed the send-off.
+  function hunt(s, site, skill) {
+    if (!canHunt(s)) return null;
+    if (s.huntFree > 0) s.huntFree--;
+    else s.huntDay = dayKeyOf(s.clock);
+    const pool = huntPool(s, site);
+    const n = Math.max(3, Math.min(9, Math.round(3 + hunters(s) * 0.8 + skill * 4 + Math.random() * 1.2)));
+    const got = [];
+    for (let i = 0; i < n; i++) {
+      // One-point ingredients turn up more often than two-point ones.
+      const ones = pool.filter((x) => x.points === 1),
+        twos = pool.filter((x) => x.points !== 1);
+      const from = ones.length && (Math.random() < 0.62 || !twos.length) ? ones : twos.length ? twos : pool;
+      const it = from[Math.floor(Math.random() * from.length)];
+      if (!it) break;
+      got.push(String(it.id));
+      s.food[it.id] = (s.food[it.id] || 0) + 1;
+      addSet(s, 'foods', String(it.id));
+    }
+    let peach = false;
+    if (n === 9) {
+      bump(s, 'egg-hunt');
+      // A perfect hunt may bring a Golden Peach: about half the time on Orange Tropics and White Glacier, rarely elsewhere (guide).
+      if (Math.random() < (SHELLS[s.shell].family === 'late' ? 0.5 : 0.1)) {
+        peach = true;
+        s.food.peach = (s.food.peach || 0) + 1;
+      }
+    }
+    checkMissions(s);
+    return { got, n, peach };
+  }
+
+  /* ---------- Shop and cooking ---------- */
+  const priceOf = (s, price, kind) => (saleToday(s.clock) === kind ? Math.ceil(price / 2) : price);
+  function shopRows(s, tab) {
+    const lv = s.planet.level;
+    if (tab === 'food') {
+      const rows = SHOP_FOOD.map(([key, name, price]) => ({ key, name, price, kind: 'food' }));
+      // Cooked meals join the Food menu at level 6 (guide).
+      if (lv >= 6)
+        for (const fid of s.fields)
+          FOOD_CELLS[fid].forEach((cell) => cell.items.forEach((it) => it.price && rows.push({ key: String(it.id), name: it.name, price: it.price, kind: 'food' })));
+      return rows;
+    }
+    if (tab === 'snack') return SNACKS.filter((r) => r[2] > 0 && lv >= r[4]).map(([key, name, price]) => ({ key, name, price, kind: 'snack' }));
+    if (tab === 'toys') return TOYS.filter(([key]) => !s.toys.includes(key)).map(([key, name, price]) => ({ key, name, price, kind: 'toys' }));
+    return [];
+  }
+  function buy(s, row) {
+    const price = priceOf(s, row.price, row.kind === 'toys' ? 'toys' : 'food');
+    if (s.gp < price) return false;
+    s.gp -= price;
+    if (row.kind === 'food') s.food[row.key] = (s.food[row.key] || 0) + 1;
+    else if (row.kind === 'snack') s.snack[row.key] = (s.snack[row.key] || 0) + 1;
+    else s.toys.push(row.key);
+    return true;
+  }
+  function recipes(s) {
+    const rows = [];
+    for (const fid of s.fields)
+      FOOD_CELLS[fid].forEach((cell) =>
+        cell.items.forEach(
+          (it) =>
+            it.recipe && rows.push({ key: String(it.id), name: it.name, from: String(it.recipe.ingredient), need: it.recipe.quantity, have: s.food[it.recipe.ingredient] || 0 }),
+        ),
+      );
+    return rows;
+  }
+  function cook(s, row) {
+    if ((s.food[row.from] || 0) < row.need) return false;
+    s.food[row.from] -= row.need;
+    s.food[row.key] = (s.food[row.key] || 0) + 1;
+    addSet(s, 'recipes', row.key);
+    checkMissions(s);
+    return true;
+  }
+
+  /* ---------- A new generation ---------- */
+  // The adult moves out into its field (four live there; the eldest makes room), and a new egg arrives.
+  function release(s) {
+    const t = s.tama;
+    if (!t || !['adult', 'bb'].includes(t.stage)) return false;
+    const list = (s.released[t.field] = s.released[t.field] || []);
+    list.push({ id: t.id, eyes: t.eyes, hue: t.hue, pastel: t.pastel });
+    while (list.length > capacity(s)) list.shift();
+    return true;
+  }
+  function nextEgg(s, genes) {
+    release(s);
+    s.planet.gens++;
+    newEgg(s, genes);
+    levelUp(s);
+    checkMissions(s);
+  }
+  // Breeding: the baby takes the eye shape of one parent and the colour of one (guide). The body is decided afresh.
+  function breed(s, partner) {
+    const t = s.tama;
+    if (!t || t.stage !== 'adult') return { ok: false, why: 'adult' };
+    const chance = t.love ? 1 : 0.35 + (t.hunger / MAX) * 0.25 + (t.happy / MAX) * 0.25;
+    if (Math.random() > chance) return { ok: false, why: 'shy' };
+    const genes = {
+      eyes: Math.random() < 0.5 ? t.eyes || t.id : partner.eyes || partner.id,
+      hue: Math.random() < 0.5 ? t.hue : partner.hue || 0,
+      pastel: Math.random() < 0.5 ? t.pastel : !!partner.pastel,
+    };
+    bump(s, 'breed');
+    nextEgg(s, genes);
+    return { ok: true, genes };
+  }
+  // Playdate with another shell's simulator in this browser. Two different shells during Young open the way to the shell's secret adult.
+  function playdate(s, other) {
+    const t = s.tama;
+    if (!awake(s) || !other || !other.tama || ['egg', 'dead'].includes(other.tama.stage)) return false;
+    fill(s, 'happy', 4);
+    if (t.stage === 'young' && !t.linked.includes(other.shell)) t.linked.push(other.shell);
+    bump(s, 'connection');
+    return true;
+  }
+  function travel(s, trip) {
+    if (s.fuel < 100) return false;
+    s.fuel = 0;
+    if (!s.trips.includes(trip)) s.trips.push(trip);
+    const gift = TRAVEL_PAIRS[trip][1][s.trips.length % 2];
+    if (!s.souvenirs.includes(gift)) s.souvenirs.push(gift);
+    checkMissions(s);
+    return gift;
+  }
+  const tripList = (s) => {
+    const fam = SHELLS[s.shell].family,
+      levels = TRAVEL_LEVELS[fam === 'neon' ? 'late' : fam] || TRAVEL_LEVELS.base;
+    return Object.keys(levels).map((id) => ({ id, name: TRAVEL_PAIRS[id][0], level: levels[id], open: s.planet.level >= levels[id] }));
+  };
+  // Items crafted in the My Lab simulator arrive here (one way, as on the devices).
+  function collectGifts(s) {
+    const list = store.gifts[s.shell] || [];
+    if (!list.length) return [];
+    store.gifts[s.shell] = [];
+    for (const g of list) if (!s.toys.includes(g.key)) s.toys.push(g.key);
+    return list;
+  }
+
+  return {
+    MAX, TUNE, SHELLS, SNACKS, TOYS, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
+    get store() { return store; },
+    save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
+    dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,
+    youngBranch, adultFor, heading, hatchKid, levelUp, hunters, capacity, difficulty, playList,
+    missionValue, checkMissions, bump, earn, addSet, note, logChar,
+    awake, foodInfo, fieldPellets, fill, feed, snack, bath, played, cure, cleanPoop, sleepNow, wakeNow, switchField,
+    canHunt, huntPool, hunt, priceOf, shopRows, buy, recipes, cook, release, nextEgg, breed, playdate, travel, tripList, collectGifts, die, rescue, rates,
+  }; // prettier-ignore
+})();

@@ -1537,7 +1537,8 @@ function showModelInfo() {
       '<h3>Shell-exclusive adult</h3>' +
       imgButton(s.id, s.field, null, null, nimg(s.id) + nm(s.id), 'special-button') +
       '<div class="compare-actions">' +
-      action('compare-this', 'Compare this model', 'primary') +
+      packed('arc-open', 'game', 'sim-' + m.id, ic('egg') + ' Play this shell', 'primary') +
+      action('compare-this', 'Compare this model', 'bookmark') +
       action('editions', 'Editions &amp; My Lab', 'text-link') +
       '</div><div class="source-links">' +
       sourceLink(ATLAS.modelPages[m.image], 'Bandai product photos and details') +
@@ -1648,6 +1649,10 @@ document.addEventListener('click', (e) => {
   }
   if (d.action.startsWith('code-')) {
     codesClick(a);
+    return;
+  }
+  if (d.action.startsWith('sim-')) {
+    simHub.click(a);
     return;
   }
   if (d.action.startsWith('jr-') && !(sheet.open && sheet.contains(a) && ['jr-levels', 'jr-missions'].includes(d.action))) {

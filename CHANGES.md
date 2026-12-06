@@ -8,12 +8,19 @@
 - `extras.js`, `extras.css`: Which Tama are you?, the My Tama card picture, and the hidden parade.
 - `zoom.js`, `zoom.css`: the Zoom Arcade, four action games on one pixel screen, and the pictures on its tiles.
 - `codes.js`, `codes-data.js`, `codes.css`: the Codes page (`#codes`). The lists of codes are in `codes-data.js`.
+- `sim-hub.js`, `sim-data.js`, `sim-art.js`, `sim-core.js`, `sim.js`, `sim-games.js`, `sim-lab.js`, `sim.css`, `art/sim/index.json`: the shell simulators. Only `sim-hub.js` loads with the page; the rest arrives when a simulator is opened.
 - `ui.css`: icons, the top bar and navigation, the Fun zone banner, and the short-text helpers (icon facts, picture steps, detail folds).
 - `journey.js`, `journey.css`: the evolution celebration, generations diary, planet-level tracker, mission checklist, rough stage timer, Tama clock, home-page sky and petting.
 - `tracker.js`, `tracker.css`: the My Tama raising tracker, collection progress, Quick answers and the `/` search shortcut.
 - `sw.js`, `manifest.webmanifest`, `art/icons/`: offline support and install-to-home-screen.
 
 ## Features added
+
+- **Shell simulators** (Fun → Shell simulators, or "Play this shell" on a model's sheet): one simulator for each of the seven Paradise shells, each with its own planet and Tama, plus My Lab. A 128 × 128 pixel screen, the zoom dial (Space, Field, Tama, Cell), buttons A, B and C, and Lab mode. Growth follows the guide's charts: field cells as a Baby, food cells as a Kid, care mistakes and full refills as a Young. Feeding, snacks with their effects, baths, poop and biofuel, Egg Hunt, cooking, the shop with sale days, planet levels and unlocks, 22 missions, travel and souvenirs, sickness, the Grim Gotchi and Tama Stars, breeding with inherited eyes and colour, playdates between two shells, sleep at 10 PM. Runs in real time, or 10, 60 or 300 times faster.
+- **Every minigame on each shell's menus**, laid out after the device: Flags, 3 UFOs, Arrows, Walking, Matching, Catch and Shirotamas for Tama Play; Feeding Baby Milk, Delivering Vitamin, Matching Meals, Catching Poo, Cleaning Dust, Punching Meteorite, Cloudy Coin Collection, Fish Matching, Fruit Gathering, Curling, Flee Blackholetchi, Donut-Munching Kuchipatchi, Bouncy Space Jump, Harmonious Concert and Photo Match in the Lab, with the guide's star thresholds and Gotchi Point rewards. Flags, 3 UFOs and Matching replay the device's own pattern sheets.
+- **My Lab simulator**: a researcher's room, Egg Hunts, a Tama Search that follows the guide's table (the field and three foods decide who you can meet, with the My Lab exclusives and each field's rare visitor), a Garden for six Tamas, a Craft Room that sprays toys and accessories ten colours, room themes, a part-time job, and one-way gifts of crafted toys to the seven shells.
+- **Two looks**: guide graphics for everyone, and the device's own graphics for a visitor who loads their copy of the Paradise Sprite Browser zip. The zip is read on their device and never uploaded; the site itself carries no firmware graphics.
+- A **Caretaker** trophy for raising an adult in a simulator. The Fun banner on the home page now has a Simulator button where Growth trivia was (trivia is still on the Fun page). Simulator saves are part of backup and device sync.
 
 - **My Tama** (`#tama`): track one Tama from egg to adult. Tap counters for care mistakes and full refills, a live "heading for" prediction, a goal with what it still needs, and a 15-minute cell and care-call timer. Saved in the browser.
 - **Collection**: mark adults as raised, progress bar per model, "Not raised yet" filter, "Surprise me".

@@ -1,7 +1,7 @@
 'use strict';
 // Fun zone: hub page, Mystery Tama daily puzzle, memory match, growth trivia, mystery egg,
 // trophies, facts and optional sound effects. Flags and UFO practice live in practice.js.
-// The four action games (Zoom Arcade) live in zoom.js.
+// The four action games (Zoom Arcade) live in zoom.js. The shell simulators live in sim-hub.js and the sim files.
 // All scores sit in one browser-storage key so backups and device sync carry them.
 
 const ARCADE_KEY = 'paradise-arcade-v1';
@@ -193,10 +193,13 @@ const GAMES = [
   ['stickers', 'Sticker book', 'Your collection, field by field, with badges.', ['collection', 'badges', 'album']],
 ];
 // The Zoom Arcade entry is the dial that leads to its four games, so it is not counted as a game.
-const gameCount = () => GAMES.length - 1;
+// The shell simulators (rows added by sim-hub.js) count as one.
+const isSim = (id) => id === 'sim' || id.startsWith('sim-');
+const gameCount = () => GAMES.filter(([id]) => id !== 'zoom' && !id.startsWith('sim-')).length;
 function openGame(id) {
   markFunSeen();
   stopTimers();
+  if (isSim(id)) return simHub.open(id);
   switch (id) {
     case 'mystery':
       practice = null;
@@ -239,6 +242,7 @@ function openGame(id) {
   }
 }
 function tileStat(id) {
+  if (isSim(id)) return simHub.stat(id);
   switch (id) {
     case 'mystery': {
       const p = arcade.puzzle && arcade.puzzle.day === dayKey() ? arcade.puzzle : null;
@@ -279,6 +283,7 @@ function tileStat(id) {
 function tileArt(id) {
   const sprite = (cid, cls = '') => '<img class="' + cls + '" src="' + esc(ATLAS.names[cid].img) + '" alt="" loading="lazy" decoding="async">';
   const mine = FEATURED[state.model] || FEATURED.pink;
+  if (isSim(id)) return simHub.art(id);
   switch (id) {
     case 'mystery':
       return '<i class="art-q">?</i><i class="art-chip c1"></i><i class="art-chip c2"></i><i class="art-chip c3"></i>';
@@ -336,6 +341,7 @@ const TROPHIES = [
   ['Flag ace', 'Complete all 10 rounds of Flags practice', () => [arcade.flags, 10]],
   ['Sky watcher', 'Win 3 perfect UFO shuffles', () => [arcade.ufo, 3]],
   ['Arcade star', 'Earn 6 stars in the Zoom Arcade', () => [zoomArcade.stars(), 6]],
+  ['Caretaker', 'Raise an adult in a shell simulator', () => [simHub.adults(), 1]],
   ['Egg hatcher', 'Hatch 5 mystery eggs', () => [arcade.eggs, 5]],
   ['Best friend', 'Pet a Tama 25 times (tap its portrait)', () => [arcade.pets, 25]],
 ];
@@ -399,8 +405,9 @@ function funPage() {
     '<div class="arc-daily">' +
     funDaily() +
     zoomCard() +
+    simHub.card() +
     '</div><div class="arc-grid">' +
-    GAMES.filter(([id]) => id !== 'mystery' && id !== 'zoom')
+    GAMES.filter(([id]) => id !== 'mystery' && id !== 'zoom' && !isSim(id))
       .map(gameTile)
       .join('') +
     '</div>' +
@@ -465,8 +472,8 @@ function funStrip() {
     '<div class="fun-minis">' +
     mini('zoom', 'Arcade') +
     mini('quiz', 'Who’s that?') +
+    mini('sim', 'Simulator') +
     mini('match', 'Memory') +
-    mini('trivia', 'Trivia') +
     mini('you', 'Which Tama?') +
     '</div></section>'
   );
@@ -499,8 +506,10 @@ function refreshFunTiles() {
     const stat = tile.querySelector('em');
     if (stat) stat.textContent = tileStat(tile.dataset.game);
   });
-  const card = document.querySelector('main .zoom-card small');
+  const card = document.querySelector('main .zoom-card:not(.sim-card) small');
   if (card) card.textContent = tileStat('zoom');
+  const sim = document.querySelector('main .sim-card small');
+  if (sim) sim.textContent = tileStat('sim');
   const shelf = document.querySelector('main .trophies');
   if (shelf) shelf.outerHTML = trophyShelf();
 }
