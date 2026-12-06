@@ -917,6 +917,417 @@ const simArt = (() => {
     disc(c, w - 23, fy - 22, 4, 4, '#58cf7c');
     disc(c, w - 16, fy - 21, 4, 3, '#58cf7c');
   }
+  // Minigames in guide graphics: backdrops and pieces painted from simple shapes of our own (a kitchen wall, an ice
+  // sheet, a dome over a dish, a round baby face). They stand in for a part; they are not copies of the device's pictures.
+  const dark = (col, t) => mix(col, '#1c2a4a', t),
+    light = (col, t) => mix(col, '#ffffff', t);
+  // A ball with a darker rim and a shine.
+  function ball(c, x, y, r, col) {
+    disc(c, x, y, r, r, dark(col, 0.3));
+    disc(c, x - 1, y - 1, r - 1, r - 1, col);
+    disc(c, x - r * 0.36, y - r * 0.42, Math.max(1, r * 0.26), Math.max(1, r * 0.18), light(col, 0.65));
+  }
+  const GAME_ART = {
+    /* backdrops */
+    v_bg(c, w, h) {
+      // a warm sky that joins up top to bottom, since it scrolls
+      bands(c, w, 0, h, ['#ffb59c', '#ffa48e', '#ff9a88', '#ffa48e', '#ffb59c'], 10);
+      const rnd = seeded(41);
+      for (let i = 0; i < 7; i++) {
+        const x = Math.floor(rnd() * w),
+          y = Math.floor(rnd() * h),
+          r = 6 + Math.floor(rnd() * 5);
+        for (const dy of [0, -h, h]) puff(c, x, y + dy, r, 'rgba(255,255,255,.5)');
+      }
+      c.fillStyle = 'rgba(255,255,255,.85)';
+      for (let i = 0; i < 18; i++) c.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1);
+    },
+    k_bg(c, w, h) {
+      // a tiled kitchen wall above a wooden counter
+      c.fillStyle = '#fff5df';
+      c.fillRect(0, 0, w, h);
+      const rnd = seeded(7);
+      for (let i = 0; i < 10; i++) {
+        c.fillStyle = ['#ffe6c6', '#ffdce8', '#dff1fb'][i % 3];
+        c.fillRect(Math.floor(rnd() * 8) * 16, Math.floor(rnd() * 6) * 16, 16, 16);
+      }
+      c.fillStyle = '#f1dfba';
+      for (let y = 0; y < h - 22; y += 16) c.fillRect(0, y, w, 1);
+      for (let x = 0; x < w; x += 16) c.fillRect(x, 0, 1, h - 22);
+      c.fillStyle = '#b9783a';
+      c.fillRect(0, h - 24, w, 3);
+      c.fillStyle = '#e2b877';
+      c.fillRect(0, h - 21, w, 21);
+      c.fillStyle = '#d2a465';
+      for (let x = 10; x < w; x += 31) c.fillRect(x, h - 21, 1, 21);
+    },
+    d_bg(c, w, h) {
+      // a dusty attic: striped wall, skirting, floorboards
+      c.fillStyle = '#e6f2fa';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#d6e8f4';
+      for (let x = 4; x < w; x += 12) c.fillRect(x, 0, 4, h - 16);
+      c.fillStyle = '#b9cfe0';
+      c.fillRect(0, h - 18, w, 3);
+      c.fillStyle = '#e9d2a6';
+      c.fillRect(0, h - 15, w, 15);
+      c.fillStyle = '#d6bb8a';
+      for (let x = 14; x < w; x += 28) c.fillRect(x, h - 15, 1, 15);
+    },
+    cl_bg(c, w, h, f) {
+      const rnd = seeded(60 + f);
+      if (f === 0) {
+        // the sky above the clouds
+        bands(c, w, 0, h, ['#7f9cf6', '#a9b8ff', '#d6dcff'], 9);
+        c.fillStyle = 'rgba(255,255,255,.8)';
+        for (let i = 0; i < 14; i++) c.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h * 0.5), 1, 1);
+        return;
+      }
+      if (f === 1) {
+        // thin high cloud
+        c.fillStyle = 'rgba(255,255,255,.35)';
+        for (let i = 0; i < 5; i++) c.fillRect(Math.floor(rnd() * (w - 40)), 8 + i * 9 + Math.floor(rnd() * 5), 26 + Math.floor(rnd() * 30), 2);
+        return;
+      }
+      // four panels that scroll past: banks of cloud along the bottom, each with its own towers
+      for (let x = -6; x < w + 12; x += 17) puff(c, x + Math.floor(rnd() * 6), h - 6 - Math.floor(rnd() * 5), 13 + Math.floor(rnd() * 5), '#e9e4ff');
+      for (let i = 0; i < 1 + (f % 3); i++) {
+        const x = 16 + Math.floor(rnd() * (w - 32)),
+          top = h - 34 - Math.floor(rnd() * 26);
+        for (let y = h - 8; y > top; y -= 9) puff(c, x + Math.floor(rnd() * 5) - 2, y, 9 + Math.floor(rnd() * 4), '#f4f1ff');
+      }
+      for (let x = -4; x < w + 10; x += 15) puff(c, x + Math.floor(rnd() * 5), h - 1 - Math.floor(rnd() * 3), 11 + Math.floor(rnd() * 4), '#ffffff');
+    },
+    f_bg: (c, w, h) => paintScene(c, w, h, 'water', 0, 'far'),
+    fr_bg: (c, w, h) => paintScene(c, w, h, 'land', 0, 'far'),
+    fr_bg1: (c, w, h) => paintScene(c, w, h, 'forest', 0, 'far'),
+    cu_bg(c, w, h) {
+      // a sheet of ice with the rings of the house in the middle
+      bands(c, w, 0, h, ['#e8f8ff', '#d6f0fc', '#c8e8f8'], 7);
+      [
+        [34, '#3a8fe0'],
+        [26, '#f4fbff'],
+        [17, '#e8456b'],
+        [8, '#f4fbff'],
+      ].forEach(([r, col]) => disc(c, w / 2, 62, r, Math.round(r * 0.8), col));
+      c.fillStyle = 'rgba(58,143,224,.5)';
+      c.fillRect(w / 2, 0, 1, h);
+      c.fillRect(0, 100, w, 1);
+      const rnd = seeded(23);
+      c.fillStyle = '#ffffff';
+      for (let i = 0; i < 40; i++) c.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 2 + Math.floor(rnd() * 3), 1);
+    },
+    ph_bg(c, w, h) {
+      // a photo wall: dotted paper above a floor
+      c.fillStyle = '#ffd0e2';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#ffe2ee';
+      for (let y = 5, i = 0; y < h - 26; y += 10, i++) for (let x = (i % 2) * 6 + 3; x < w; x += 12) c.fillRect(x, y, 2, 2);
+      c.fillStyle = '#f29ac0';
+      c.fillRect(0, h - 28, w, 3);
+      c.fillStyle = '#ffeef5';
+      c.fillRect(0, h - 25, w, 25);
+      c.fillStyle = '#f8d6e4';
+      for (let x = 12; x < w; x += 26) c.fillRect(x, h - 25, 1, 25);
+    },
+    es_bg: (c, w, h) => stars(c, w, h, 5, '#0d1140'),
+    co_bg(c, w, h) {
+      // a stage: deep hall, curtains at the sides, a row of lamps, boards underfoot
+      bands(c, w, 0, h - 28, ['#231a6a', '#3a2f9a', '#4a3aae'], 7);
+      c.fillStyle = '#7a4a2b';
+      c.fillRect(0, h - 28, w, 28);
+      c.fillStyle = '#93602f';
+      for (let y = h - 26; y < h; y += 7) c.fillRect(0, y, w, 1);
+      for (const x0 of [0, w - 12]) {
+        c.fillStyle = '#b0306a';
+        c.fillRect(x0, 0, 12, h - 24);
+        c.fillStyle = '#d04a86';
+        for (let x = x0 + 2; x < x0 + 12; x += 4) c.fillRect(x, 0, 1, h - 26);
+      }
+      c.fillStyle = '#8a245a';
+      c.fillRect(0, 0, w, 6);
+      for (let x = 20, i = 0; x < w - 14; x += 18, i++) disc(c, x, 8, 2, 2, ['#ffe07a', '#ff9ad0', '#7fe6f0'][i % 3]);
+    },
+    do_bg(c, w, h) {
+      // a bakery: three shelves for the racks, a counter with a checked edge
+      c.fillStyle = '#fff1c4';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#ffe7a4';
+      for (let x = 0; x < w; x += 16) c.fillRect(x, 0, 8, h - 34);
+      for (const y of [25, 49, 73]) {
+        c.fillStyle = '#b9783a';
+        c.fillRect(0, y + 3, w, 2);
+        c.fillStyle = '#e2b877';
+        c.fillRect(0, y, w, 3);
+      }
+      c.fillStyle = '#ffffff';
+      c.fillRect(0, h - 34, w, 6);
+      c.fillStyle = '#ee6fb6';
+      for (let x = 0; x < w; x += 12) c.fillRect(x, h - 34, 6, 6);
+      c.fillStyle = '#ffd98a';
+      c.fillRect(0, h - 28, w, 28);
+    },
+    /* Feeding the babies: a nursery with two shelves and six round faces */
+    m_room(c, w, h) {
+      c.fillStyle = '#cfeeff';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#e6f7ff';
+      for (let y = 6, i = 0; y < h; y += 11, i++) for (let x = (i % 2) * 8 + 4; x < w; x += 16) c.fillRect(x, y, 2, 2);
+      // bunting along the top
+      c.fillStyle = '#ffffff';
+      c.fillRect(0, 2, w, 1);
+      for (let x = 2, i = 0; x < w; x += 12, i++) downTri(c, x + 5, 3, 4, 6, ['#ff9ac0', '#ffe07a', '#8fe0c8', '#b79af2'][i % 4]);
+    },
+    m_floor(c, w, h) {
+      c.fillStyle = '#fff0d0';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#f0dcb0';
+      for (let y = 10; y < h; y += 12) c.fillRect(0, y, w, 1);
+    },
+    m_shelf: (c, w, h) => plank(c, w, 14),
+    m_shelf2: (c, w, h) => plank(c, w, 26),
+    m_baby(c, w, h, f, pal) {
+      const col = ['#ffd84a', '#ffe9a0', '#ff9a8a', '#9fe08a', '#ffb1dc', '#c8a9ff'][pal] || '#ffe9a0',
+        cx = w / 2,
+        cy = h / 2 + 3 - (f === 3 ? 2 : 0),
+        crying = f === 2 || f === 4;
+      disc(c, cx, h - 5, 13, 2, 'rgba(28,42,74,.18)');
+      ball(c, cx, cy, 17, col);
+      c.fillStyle = dark(col, 0.35);
+      c.fillRect(cx - 1, cy - 21, 2, 4);
+      c.fillRect(cx + 1, cy - 22, 2, 2);
+      if (pal % 2) c.fillRect(cx - 3, cy - 21, 2, 2);
+      for (const sx of [-10, 10]) disc(c, cx + sx, cy + 4, 3, 2, 'rgba(255,110,140,.5)');
+      c.fillStyle = '#1c2a4a';
+      if (crying) {
+        for (const sd of [-1, 1]) {
+          const ex = cx + sd * 6;
+          c.fillRect(ex - 2, cy - 3, 4, 1);
+          c.fillRect(ex - 1 + sd, cy - 2, 2, 1);
+          c.fillRect(ex - 2, cy - 1, 4, 1);
+        }
+      } else if (f === 1 || f === 3) {
+        c.fillRect(cx - 8, cy - 1, 5, 1);
+        c.fillRect(cx + 4, cy - 1, 5, 1);
+        if (f === 3) for (const x of [-8, -4, 4, 8]) c.fillRect(cx + x, cy - 2, 1, 1);
+      } else {
+        c.fillRect(cx - 8, cy - 3, 4, 4);
+        c.fillRect(cx + 5, cy - 3, 4, 4);
+        c.fillStyle = '#ffffff';
+        c.fillRect(cx - 7, cy - 3, 1, 1);
+        c.fillRect(cx + 6, cy - 3, 1, 1);
+      }
+      c.fillStyle = crying ? '#b0306a' : '#1c2a4a';
+      if (crying) {
+        c.fillRect(cx - 3, cy + 5, 7, f === 2 ? 5 : 4);
+        c.fillStyle = '#7fd0ff';
+        c.fillRect(cx - 13, cy + (f === 4 ? 4 : 1), 2, 3);
+        c.fillRect(cx + 12, cy + (f === 4 ? 2 : 5), 2, 3);
+      } else if (f === 3) {
+        c.fillRect(cx - 4, cy + 5, 9, 1);
+        c.fillRect(cx - 3, cy + 6, 7, 2);
+        stamp(c, 'star', cx + 11, cy - 20, 1);
+      } else c.fillRect(cx - 2, cy + 6, 5, 1);
+    },
+    /* Delivering Vitamin and Space Jump: landings, the goal, the one who hops */
+    v_fluff(c, w, h, f) {
+      c.fillStyle = 'rgba(160,90,90,.25)';
+      c.fillRect(w / 2 - 10, h / 2 + 9, 20, 2);
+      puff(c, w / 2 + (f % 2), h / 2 + 2, 11, '#ffffff');
+      disc(c, w / 2 - 4, h / 2 - 2, 3, 2, 'rgba(255,220,220,.9)');
+    },
+    v_bubble(c, w, h, f) {
+      const r = 15 + (f % 2);
+      disc(c, w / 2, h / 2, r, r, 'rgba(58,143,224,.9)');
+      disc(c, w / 2, h / 2, r - 2, r - 2, 'rgba(210,240,255,.85)');
+      disc(c, w / 2 - 6, h / 2 - 7, 4, 2, '#ffffff');
+    },
+    v_cell(c, w, h, f) {
+      ball(c, w / 2, h / 2, 10, '#5fd6c8');
+      disc(c, w / 2 + 2 - (f % 2), h / 2 + 1, 4, 3, '#2a9c96');
+    },
+    v_pill(c, w, h, f) {
+      // the vitamin at the top: a two-coloured capsule
+      disc(c, 10, h / 2, 7, 7, '#1c2a4a');
+      disc(c, 22, h / 2, 7, 7, '#1c2a4a');
+      c.fillStyle = '#1c2a4a';
+      c.fillRect(10, h / 2 - 7, 12, 15);
+      disc(c, 10, h / 2, 5, 5, '#e8456b');
+      disc(c, 22, h / 2, 5, 5, '#fff6d6');
+      c.fillStyle = '#e8456b';
+      c.fillRect(10, h / 2 - 5, 6, 11);
+      c.fillStyle = '#fff6d6';
+      c.fillRect(16, h / 2 - 5, 6, 11);
+      c.fillStyle = 'rgba(255,255,255,.7)';
+      c.fillRect(8, h / 2 - 3, 12, 2);
+      if (f) stamp(c, 'star', 22, 3, 1);
+    },
+    v_hero(c, w, h, f) {
+      // a small helper with a capsule on its back; its feet are near the bottom of the frame
+      const dy = f === 1 ? -3 : 0;
+      disc(c, 40, 30 + dy, 6, 9, '#1c2a4a');
+      disc(c, 40, 30 + dy, 4, 7, f === 2 ? '#c9d2de' : '#e8456b');
+      stamp(c, 'bot', 18, 22 + dy, 4);
+      if (f === 2) stamp(c, 'drop', 12, 14, 2);
+      if (f === 4) {
+        c.fillStyle = '#ffffff';
+        c.fillRect(30, 34, 4, 3);
+        c.fillRect(38, 34, 4, 3);
+      }
+    },
+    /* Matching games: what covers a place before it is opened */
+    k_cloche(c, w, h) {
+      disc(c, 16, 25, 12, 3, '#b9c4d2');
+      disc(c, 16, 24, 12, 2, '#f1f4f8');
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, w, 24);
+      c.clip();
+      disc(c, 16, 24, 11, 13, '#8492a8');
+      disc(c, 16, 24, 10, 12, '#dfe6ee');
+      disc(c, 12, 17, 2, 5, '#ffffff');
+      c.restore();
+      disc(c, 16, 10, 2, 2, '#8492a8');
+      c.fillStyle = '#f2c85a';
+      c.fillRect(15, 8, 2, 2);
+    },
+    f_shell(c, w, h) {
+      // a closed scallop
+      disc(c, 12, 13, 10, 8, '#d9659a');
+      disc(c, 12, 12, 9, 7, '#ffb1dc');
+      c.fillStyle = '#f08ac0';
+      for (const dx of [-6, -3, 0, 3, 6]) for (let i = 0; i < 9; i++) c.fillRect(Math.round(12 + (dx * (9 - i)) / 9), 19 - i - Math.round(Math.abs(dx) / 3), 1, 1);
+      c.fillStyle = '#d9659a';
+      c.fillRect(9, 19, 7, 2);
+    },
+    f_open(c, w, h) {
+      // an open shell with nothing to pair
+      disc(c, 12, 17, 10, 4, '#d9659a');
+      disc(c, 12, 16, 9, 3, '#ffd0e6');
+      disc(c, 12, 8, 9, 5, '#d9659a');
+      disc(c, 12, 8, 8, 4, '#ffe6f2');
+      ball(c, 12, 14, 3, '#f4f8ff');
+    },
+    ph_back(c, w, h) {
+      box(c, 3, 3, w - 6, h - 6, '#ffffff', '#ee6fb6', 3);
+      disc(c, w / 2, h / 2, 6, 6, '#3a8fe0');
+      disc(c, w / 2, h / 2, 3, 3, '#bfe4ff');
+      c.fillStyle = '#ee6fb6';
+      c.fillRect(7, 7, 4, 2);
+    },
+    g_cards(c, w, h, f) {
+      if (f) {
+        box(c, 2, 1, w - 4, h - 2, '#ffffff', '#3a8fe0', 3);
+        return fitIcon(c, ['heart', 'star', 'note', 'leaf', 'sun', 'drop'][f - 1], 0, 0, w, h, null, 8);
+      }
+      // the back of a card: a blue diamond pattern
+      box(c, 2, 1, w - 4, h - 2, '#3a8fe0', '#1c2a6a', 3);
+      c.fillStyle = '#7fc4f6';
+      for (let y = 6, i = 0; y < h - 6; y += 5, i++) for (let x = 6 + (i % 2) * 3; x < w - 7; x += 6) c.fillRect(x, y, 2, 2);
+      box(c, w / 2 - 5, h / 2 - 5, 10, 10, '#ffe07a', '#1c2a6a', 2);
+    },
+    g_table(c, w, h) {
+      // a round table seen from the front
+      disc(c, w / 2, h / 2 + 8, w / 2 - 6, h / 2 - 12, 'rgba(28,42,74,.2)');
+      disc(c, w / 2, h / 2 + 2, w / 2 - 4, h / 2 - 9, '#a8322a');
+      disc(c, w / 2, h / 2 - 1, w / 2 - 4, h / 2 - 10, '#e0584a');
+      disc(c, w / 2, h / 2 - 2, w / 2 - 10, h / 2 - 14, '#ec6c5c');
+    },
+    /* Catch: the ball comes from the front and shrinks as it flies */
+    ca_ball(c, w, h, f) {
+      const r = [26, 22, 18, 14, 11, 8][f] || 8;
+      ball(c, w / 2, h / 2, r, '#ff8ac0');
+      c.save();
+      c.beginPath();
+      c.arc(w / 2, h / 2, r - 2, 0, Math.PI * 2);
+      c.clip();
+      c.fillStyle = '#ffffff';
+      c.fillRect(0, h / 2 - Math.max(1, r >> 3) + ((f % 2) * r) / 4, w, Math.max(2, r >> 2));
+      c.restore();
+    },
+    /* Curling: stones and blocks of ice */
+    cu_red: (c, w, h) => stone(c, w, h, '#e8456b'),
+    cu_yel: (c, w, h) => stone(c, w, h, '#f2c200'),
+    cu_ice(c, w, h) {
+      box(c, 2, 4, w - 4, h - 8, '#bfe6fa', '#6aa9d6', 3);
+      c.fillStyle = '#f2fbff';
+      c.fillRect(5, 7, w - 12, 3);
+      c.fillRect(5, 7, 3, h - 16);
+      c.fillStyle = '#9fd0ee';
+      c.fillRect(w - 9, 12, 3, h - 20);
+    },
+    /* Escape: the dark hole on the right, smaller as the planet gets away */
+    es_hole(c, w, h, f) {
+      const r = 48 - f * 7; // the harder the planet pulls away, the smaller it looks
+      disc(c, w - 18, 30, r + 8, Math.round((r + 8) * 0.8), 'rgba(143,116,196,.35)');
+      disc(c, w - 18, 30, r + 3, Math.round((r + 3) * 0.8), '#5a3aa8');
+      disc(c, w - 18, 30, r, Math.round(r * 0.8), '#1a1040');
+      disc(c, w - 18, 30, Math.round(r * 0.5), Math.round(r * 0.4), '#05030f');
+      c.fillStyle = '#c8a9ff';
+      for (let i = 0; i < 6; i++) c.fillRect(Math.round(w - 18 + Math.cos(i * 1.05 + f) * (r + 5)), Math.round(30 + Math.sin(i * 1.05 + f) * (r + 5) * 0.8), 2, 1);
+    },
+    /* Fruit: four kinds */
+    fr_fruit(c, w, h, f) {
+      const cx = w / 2,
+        cy = h / 2 + 2;
+      if (f === 2) {
+        // a bunch of grapes
+        for (const [dx, dy] of [[-5, -4], [0, -4], [5, -4], [-3, 1], [3, 1], [0, 6]]) ball(c, cx + dx, cy + dy, 4, '#8f74c4'); // prettier-ignore
+      } else if (f === 3) {
+        // a pear
+        ball(c, cx, cy + 3, 8, '#b7d84a');
+        ball(c, cx, cy - 4, 5, '#b7d84a');
+      } else ball(c, cx, cy, 9, f ? '#f08a38' : '#e8456b'); // an orange, or an apple
+      c.fillStyle = '#7a4a2b';
+      c.fillRect(cx, cy - (f === 3 ? 12 : 11), 1, 3);
+      if (f !== 1) {
+        c.fillStyle = '#3dae5b';
+        c.fillRect(cx + 1, cy - (f === 3 ? 12 : 11), 4, 2);
+      }
+    },
+    /* Donuts: on the rack, falling, and the gap where one was taken */
+    do_donut(c, w, h, f) {
+      if (f === 2) return disc(c, w / 2, h / 2 + 4, 8, 2, 'rgba(120,80,30,.18)');
+      const ice = f ? '#ff9ac0' : '#8a5a2b';
+      disc(c, w / 2, h / 2 + 1, 10, 8, '#b9783a');
+      disc(c, w / 2, h / 2, 10, 7, '#e2a45a');
+      disc(c, w / 2, h / 2 - 1, 9, 5, ice);
+      disc(c, w / 2, h / 2, 3, 2, '#fff1c4');
+      c.fillStyle = f ? '#ffffff' : '#ffe07a';
+      for (const [dx, dy] of [[-6, -2], [5, -3], [-2, -5], [6, 1], [-6, 2]]) c.fillRect(w / 2 + dx, h / 2 + dy, 2, 1); // prettier-ignore
+    },
+  };
+  // A triangle hanging point down (bunting).
+  function downTri(c, x, y, halfW, height, col) {
+    c.fillStyle = col;
+    for (let i = 0; i < height; i++) {
+      const hw = Math.round((halfW * (height - i)) / height);
+      c.fillRect(x - hw, y + i, hw * 2 + 1, 1);
+    }
+  }
+  // A wooden shelf across the screen, its top edge at the given row.
+  function plank(c, w, y) {
+    c.fillStyle = '#e2b877';
+    c.fillRect(0, y, w, 4);
+    c.fillStyle = '#f0cf98';
+    c.fillRect(0, y, w, 1);
+    c.fillStyle = '#b9783a';
+    c.fillRect(0, y + 4, w, 2);
+    for (const x of [14, w - 18]) {
+      c.fillRect(x, y + 6, 3, 6);
+      c.fillRect(x - 2, y + 6, 7, 2);
+    }
+  }
+  // A curling stone seen from above: a grey rim, a coloured top, a handle.
+  function stone(c, w, h, col) {
+    disc(c, w / 2, h / 2 + 1, 10, 9, 'rgba(28,42,74,.25)');
+    disc(c, w / 2, h / 2, 10, 9, '#8a93a3');
+    disc(c, w / 2, h / 2 - 1, 9, 8, '#c3cad6');
+    disc(c, w / 2, h / 2 - 1, 6, 5, col);
+    c.fillStyle = dark(col, 0.35);
+    c.fillRect(w / 2 - 1, h / 2 - 5, 2, 6);
+    c.fillRect(w / 2 - 1, h / 2 - 5, 5, 2);
+  }
   // One frame of a part that no pack supplies. The role's name picks the picture.
   function paintLite(c, role, w, h, f, n, pal) {
     const mid = (name, remap) => fitIcon(c, name, 0, 0, w, h, remap);
@@ -1084,6 +1495,7 @@ const simArt = (() => {
       for (let i = 0; i < 8; i++) stamp(c, 'bubble', (i * 41) % (w - 12), (i * 67) % (h - 12), 2);
       return;
     }
+    if (GAME_ART[role]) return GAME_ART[role](c, w, h, f, pal);
     const EMO = { e_sparkle: 'star', e_heart: 'heart', e_heartbig: 'heart', e_note: 'note', e_sun: 'sun', e_q: 'q', e_anger: 'cross', e_sweat: 'drop', e_excl: 'excl', e_exclbig: 'excl',
       e_scribble: 'spiral', e_steam: 'cloud', e_drops: 'drop', e_zzz: 'z', e_bolt: 'bolt', e_skull: 'skull', e_shock: 'star', e_star: 'star', gheart: 'heart', ic_spiral: 'spiral', ic_rice: 'rice',
       ic_sun: 'sun', lab0: 'q', lab1: 'heart', lab2: 'bag', lab3: 'star', lab4: 'card', lab5: 'sun', vitamin: 'shield', germ: 'germ', gift: 'gift', cake: 'cake', santa: 'gift', reindeer: 'bot', sleigh: 'box', shootstar: 'star', warning: 'excl', meteor: 'rock',
@@ -1121,7 +1533,15 @@ const simArt = (() => {
       for (let y = 10 + f * 6; y < h; y += 26) c.fillRect(0, y, w, 3);
       return;
     }
-    if (role === 'g_frame') return box(c, 2, 2, w - 4, h - 4, 'rgba(255,255,255,0)', pal ? '#f2c200' : '#22c8e8', 4);
+    if (role === 'g_frame') {
+      // a hollow frame around the chosen card
+      c.fillStyle = pal ? '#f2c200' : '#22c8e8';
+      c.fillRect(3, 1, w - 6, 3);
+      c.fillRect(3, h - 4, w - 6, 3);
+      c.fillRect(1, 3, 3, h - 6);
+      c.fillRect(w - 4, 3, 3, h - 6);
+      return;
+    }
     if (/^th_/.test(role)) return box(c, 2, 2, w - 4, h - 4, '#eef4ff');
     if (role === 'v_bar' || role === 'es_gauge' || role === 'ca_gauge') {
       const tall = h > w,

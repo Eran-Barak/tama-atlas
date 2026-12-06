@@ -667,15 +667,32 @@ html[data-theme='dark'] img.art-shadow {
 .quiz-options.one-col {
   grid-template-columns: 1fr;
 }
+/* A long name in one answer must not push the sheet wider than a phone: columns may shrink, names may wrap. */
+.arc.trivia .quiz-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.arc.trivia .quiz-options.one-col {
+  grid-template-columns: minmax(0, 1fr);
+}
 .trivia-option {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-width: 0;
   text-align: left;
+}
+.trivia-option span,
+.trivia-q h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .quiz-options.with-art .trivia-option {
   justify-content: flex-start;
+  gap: 6px;
+  padding-left: 6px;
+  padding-right: 6px;
+  font-size: 0.92rem;
 }
 .trivia-option img {
   flex: none;
@@ -683,6 +700,22 @@ html[data-theme='dark'] img.art-shadow {
   height: 34px;
   object-fit: contain;
   image-rendering: pixelated;
+}
+.quiz-options.with-art .trivia-option img {
+  width: 30px;
+  height: 30px;
+}
+/* On phones the longest single-word names need slightly smaller letters to stay on one line. */
+@media (max-width: 400px) {
+  .quiz-options.with-art .trivia-option {
+    font-size: 0.86rem;
+  }
+}
+/* On the narrowest phones, answers with pictures go one to a row so a long name stays whole. */
+@media (max-width: 384px) {
+  .arc.trivia .quiz-options.with-art {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .trivia-why {
   text-align: center;
