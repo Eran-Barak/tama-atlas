@@ -145,6 +145,60 @@ const account = (() => {
     return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
   }
   const tidyEmail = (v) => String(v || '').trim().toLowerCase(); // prettier-ignore
+  /* Slips in the part after the @ are common and costly: a mistyped address can never receive a reset link. So an
+     address whose domain is a near miss of a well-known one gets a suggestion (gmial.com, hotmail.con, outlok.com,
+     icloud.co, gmail with no ending). Only suggested, never changed by itself. Each provider with a single address
+     (gmail.com, icloud.com …) is also suggested for a wrong ending; providers with addresses in many countries
+     (hotmail, yahoo, live …) are not, since hotmail.fr and the like are real. */
+  const MAIL_ONE = 'gmail.com googlemail.com icloud.com me.com mac.com ymail.com comcast.net verizon.net att.net sbcglobal.net bellsouth.net cox.net charter.net earthlink.net optonline.net msn.com aim.com'.split(' '); // prettier-ignore
+  const MAIL_MANY = ('yahoo.com hotmail.com outlook.com live.com aol.com mail.com email.com gmx.com gmx.net gmx.de web.de zoho.com yandex.com yandex.ru mail.ru protonmail.com protonmail.ch proton.me pm.me ' +
+    'hotmail.co.uk hotmail.fr hotmail.de hotmail.it hotmail.es hotmail.ca live.co.uk live.fr live.de live.nl live.ca live.com.au outlook.fr outlook.de outlook.es ' +
+    'outlook.it outlook.co.uk yahoo.co.uk yahoo.fr yahoo.de yahoo.es yahoo.it yahoo.ca yahoo.com.au yahoo.co.jp yahoo.co.in yahoo.com.br aol.co.uk aol.de ' +
+    'orange.fr free.fr laposte.net libero.it btinternet.com sky.com virginmedia.com shaw.ca rogers.com bigpond.com qq.com 163.com naver.com').split(' '); // prettier-ignore
+  const MAIL_KNOWN = new Set([...MAIL_ONE, ...MAIL_MANY]);
+  // How many single-letter changes (a letter added, dropped, changed, or two swapped) turn one word into the other.
+  function slips(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++)
+      for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    return d[a.length][b.length];
+  }
+  function suggestEmail(value) {
+    const text = String(value || '').trim(),
+      at = text.lastIndexOf('@');
+    if (at < 1) return '';
+    const domain = text.slice(at + 1).toLowerCase();
+    if (!domain || MAIL_KNOWN.has(domain) || /[^a-z0-9.-]/.test(domain)) return '';
+    const dot = domain.indexOf('.'),
+      name = dot < 0 ? domain : domain.slice(0, dot),
+      end = dot < 0 ? '' : domain.slice(dot + 1);
+    const comSlip = /^(con|cmo|ocm|vom|xom|cpm|clm|cim|comm|coom|cm|om|co)$/.test(end), // a slip for .com next to a well-known name
+      badEnd = /^(con|cmo|ocm|vom|xom|cpm|clm|cim|comm|coom)$/.test(end); // and endings that are never real (.co, .cm and .om are)
+    let best = '',
+      score = 9;
+    for (const known of MAIL_KNOWN) {
+      const kdot = known.indexOf('.'),
+        kname = known.slice(0, kdot),
+        kend = known.slice(kdot + 1);
+      let d;
+      if (end === kend || (kend === 'com' && (comSlip || !end)))
+        d = slips(name, kname); // a slip in the name, or none at all
+      else if (name === kname && MAIL_ONE.includes(known))
+        d = 1; // gmail.net, icloud.org …: that provider has one address only
+      else continue;
+      const allowed = kname.length >= 6 ? 2 : kname.length >= 4 ? 1 : 0;
+      if ((d <= allowed || (d === 0 && end !== kend)) && d < score) {
+        best = known;
+        score = d;
+      }
+    }
+    if (!best && badEnd && name.length > 1) best = name + '.com'; // shop.con, and the like
+    return best && best !== domain ? text.slice(0, at + 1) + best : '';
+  }
 
   /* ---- syncing ---- */
   // Take in the server's map. Values newer than this device's wait in "pending". True when some are waiting.
@@ -266,14 +320,22 @@ const account = (() => {
     dirty.clear();
     pending = null;
   }
+  // Whether the account's address is confirmed, as the server last said (undefined: not known here).
+  const learn = (res) => {
+    if (typeof res.confirmed === 'boolean') meta.confirmed = res.confirmed;
+  };
   async function signUp(email, password, ageOk) {
     const res = await api('/signup', { email, key: await stretch(email, password), ageOk });
     start(res.email);
+    learn(res);
     meta.offset = res.now - Date.now();
     scan(now()); // everything on this device goes up
     await sync();
     view = 'home';
-    note = 'Your account is ready, and your progress on this device is saved to it. Check that the address above is right: a link for a forgotten password goes there.';
+    // With mail on, the box under the address asks to confirm it; without, at least ask for a look at it.
+    note = res.mailed
+      ? 'Your account is ready, and your progress on this device is saved to it.'
+      : 'Your account is ready, and your progress on this device is saved to it. Check that the address above is right: a link for a forgotten password goes there.';
   }
   async function signIn(email, password) {
     const res = await api('/login', { email, key: await stretch(email, password) });
@@ -282,6 +344,7 @@ const account = (() => {
       // carries on: what changed here meanwhile goes up, what changed elsewhere comes down.
       delete meta.was;
       meta.email = res.email;
+      learn(res);
       meta.offset = res.now - Date.now();
       save();
       view = 'home';
@@ -296,6 +359,7 @@ const account = (() => {
   // Signed in on the server, but nothing is exchanged yet (see "hold" at the top).
   function begin(res) {
     start(res.email);
+    learn(res);
     meta.hold = true;
     meta.offset = res.now - Date.now();
     save();
@@ -387,8 +451,9 @@ const account = (() => {
     '></label>';
   // "username" on the sign-in form lets a password manager offer the saved account; "email" elsewhere offers the
   // visitor's own address.
-  const emailField = (value = '', auto = 'email') =>
-    field('acct-email', 'Email', 'email', auto, 'inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" value="' + esc(value) + '"');
+  const emailField = (value = '', auto = 'email', label = 'Email') =>
+    field('acct-email', label, 'email', auto, 'inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" value="' + esc(value) + '"') +
+    '<p class="acct-hint" id="acct-email-hint" aria-live="polite"></p>';
   // A password box with a Show button. "both" lists the boxes that button shows and hides together.
   const passField = (id, label, auto, both = id) =>
     '<div class="acct-pass">' +
@@ -418,8 +483,8 @@ const account = (() => {
     if (view === 'privacy')
       return (
         '<p class="sheet-p">Tama Atlas works fully without an account. An account is only for keeping your progress on more than one device.</p>' +
-        '<h3 class="acct-h">If you create an account, the site keeps</h3><ul class="acct-list"><li>your email address;</li><li>a scrambled form of your password. Your password itself never leaves your device, and nobody, including the site, can read it back;</li><li>the date you ticked the age box;</li><li>a copy of your saved guide progress: your tracker and history, collection and favourites, travel and planet notes, game scores, redeemed codes, simulator saves and a few settings.</li></ul>' +
-        '<h3 class="acct-h">What it is used for</h3><p class="sheet-p">Signing you in and bringing your progress to your other devices. Nothing else. No advertising, no tracking, nothing sold or shared. Password-reset emails, if you ask for one, are the only emails sent.</p>' +
+        '<h3 class="acct-h">If you create an account, the site keeps</h3><ul class="acct-list"><li>your email address, and whether and when you confirmed it;</li><li>a scrambled form of your password. Your password itself never leaves your device, and nobody, including the site, can read it back;</li><li>the date you ticked the age box;</li><li>a copy of your saved guide progress: your tracker and history, collection and favourites, travel and planet notes, game scores, redeemed codes, simulator saves and a few settings.</li></ul>' +
+        '<h3 class="acct-h">What it is used for</h3><p class="sheet-p">Signing you in and bringing your progress to your other devices. Nothing else. No advertising, no tracking, nothing sold or shared. The only emails sent are one to confirm your address (when you create the account or change its address, or ask for it again) and a password-reset email when you ask for one.</p>' +
         '<h3 class="acct-h">Stopping password guessing</h3><p class="sheet-p">Tries at signing in, creating an account or resetting a password are counted for up to an hour, together with the internet address (IP address) they came from and the email address that was tried. That stops anyone guessing a password by trying again and again. Counts that have run out are erased the next time someone signs in.</p>' +
         '<h3 class="acct-h">Where it is kept</h3><p class="sheet-p">In a database at Cloudflare, the company that hosts this site. A signed-in browser also keeps one cookie, used only to keep you signed in.</p>' +
         '<h3 class="acct-h">Deleting it</h3><p class="sheet-p">Open Account and choose Delete account. Your email, password record and saved copy are erased from the server at once. What is saved on your own device stays there until you clear it.</p>' +
@@ -450,7 +515,7 @@ const account = (() => {
       );
     if (view === 'signup')
       return (
-        '<form data-acct="signup" class="acct-form" novalidate><p class="sheet-p">An account keeps your progress safe and brings it to your other phones and computers.</p>' +
+        '<form data-acct="signup" class="acct-form" novalidate><p class="sheet-p">An account keeps your progress safe and brings it to your other phones and computers.' + (resetOn ? ' One email, to confirm your address, is all it sends.' : '') + '</p>' +
         emailField(typed) +
         newPass('Password (8 characters or more)', 'Type the password again') +
         '<label class="acct-check"><input type="checkbox" id="acct-age" required><span>I am 13 or older, or a parent or guardian is creating this account for me.</span></label>' +
@@ -506,6 +571,15 @@ const account = (() => {
         '<div class="tama-row"><button type="submit" class="primary">Change password</button>' + action('acct-view', 'Back', 'bookmark', 'data-view="home"') + '</div>' + message() +
         '<p class="acct-small"><button type="button" class="text-link" data-action="acct-view" data-view="forgot">Forgot your current password?</button></p></form>'
       ); // prettier-ignore
+    if (view === 'email')
+      return (
+        '<form data-acct="email" class="acct-form" novalidate><p class="sheet-p">Your account uses <b>' + esc(meta.email) + '</b>. Type the new address and your password.' + (resetOn ? ' An email goes to the new address to confirm it.' : '') + '</p>' +
+        '<input type="email" autocomplete="username" value="' + esc(meta.email) + '" hidden>' +
+        emailField(typed && typed !== meta.email ? typed : '', 'email', 'New email address') +
+        passField('acct-pass', 'Your password', 'current-password') +
+        '<p class="note">Your other devices are signed out: sign in there with the new address.</p>' +
+        '<div class="tama-row"><button type="submit" class="primary">Change email</button>' + action('acct-view', 'Back', 'bookmark', 'data-view="home"') + '</div>' + message() + '</form>'
+      ); // prettier-ignore
     if (view === 'delete')
       return (
         '<form data-acct="delete" class="acct-form" novalidate><p class="sheet-p"><b>Delete the account ' + esc(meta.email) + '?</b> Your email, password record and the saved copy of your progress are erased from the server at once. This cannot be undone.</p><p class="sheet-p">What is saved on this device stays here.</p><input type="email" autocomplete="username" value="' + esc(meta.email) + '" hidden>' +
@@ -515,11 +589,16 @@ const account = (() => {
       ); // prettier-ignore
     if (live())
       return (
-        '<p class="acct-who">Signed in as <b>' + esc(meta.email) + '</b></p><p class="sheet-p" id="acct-ago">' + esc(ago()) + '</p>' +
+        '<p class="acct-who">Signed in as <b>' + esc(meta.email) + '</b>' + (meta.confirmed === true ? ' <span class="acct-ok">✓ Confirmed</span>' : '') + '</p>' +
+        (meta.confirmed === false && resetOn
+          ? '<div class="acct-confirm"><p class="sheet-p"><b>Please confirm your email address.</b> Tap the link in the email we sent to it. Not there? Look in Junk or Spam, send it again, or change the address if it is wrong.</p>' +
+            '<div class="tama-row">' + action('acct-confirm-send', 'Send it again', 'bookmark') + action('acct-view', 'Change email', 'bookmark', 'data-view="email"') + '</div></div>'
+          : '') +
+        '<p class="sheet-p" id="acct-ago">' + esc(ago()) + '</p>' +
         '<p class="sheet-p">Your tracker, collection, scores, simulator saves and settings are saved to your account as you go. Sign in on another device to find them there.</p>' +
         '<div class="tama-row">' + action('acct-sync', 'Save now', 'primary') + action('acct-out', 'Sign out', 'bookmark') + '</div>' +
         message() +
-        '<div class="tama-row acct-more">' + action('acct-view', 'Change password', 'bookmark', 'data-view="password"') + action('acct-view', 'Delete account', 'bookmark', 'data-view="delete"') + '</div><p class="acct-small">' + privacyLink + '</p>'
+        '<div class="tama-row acct-more">' + action('acct-view', 'Change email', 'bookmark', 'data-view="email"') + action('acct-view', 'Change password', 'bookmark', 'data-view="password"') + action('acct-view', 'Delete account', 'bookmark', 'data-view="delete"') + '</div><p class="acct-small">' + privacyLink + '</p>'
       ); // prettier-ignore
     return (
       '<p class="sheet-p">Everything you save in the guide lives on this device. With a free account it is also kept safe on the server and follows you to your other phones and computers: your tracker and history, collection, game scores, simulator saves and settings.</p>' +
@@ -536,12 +615,13 @@ const account = (() => {
     sent: 'Check your email',
     reset: 'Choose a new password',
     password: 'Change password',
+    email: 'Change email',
     delete: 'Delete account',
   };
   let shown = false;
   function open(next) {
     if (next) view = next;
-    if (!meta.email && ['password', 'delete', 'choose'].includes(view)) view = 'home';
+    if (!meta.email && ['password', 'delete', 'choose', 'email'].includes(view)) view = 'home';
     if (meta.hold && choice && view !== 'privacy') view = 'choose'; // one step is still open
     shown = true;
     lines();
@@ -599,8 +679,16 @@ const account = (() => {
       email = tidyEmail(val('acct-email')) || meta.email,
       pass = val('acct-pass');
     if (form.dataset.busy) return;
-    if (['signup', 'login', 'forgot', 'reset'].includes(kind) && !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)) return say('That does not look like an email address.');
-    if (kind !== 'forgot' && kind !== 'login' && pass.length < 8) return say('A password needs 8 characters or more.');
+    if (kind === 'email' && !val('acct-email').trim()) return say('Type the new email address.');
+    if (['signup', 'login', 'forgot', 'reset', 'email'].includes(kind) && !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)) return say('That does not look like an email address.');
+    if ((kind === 'signup' || kind === 'email') && suggestEmail(email) && form.dataset.asked !== email) {
+      // A near miss of a well-known address: ask once. The same address sent again goes through as typed.
+      form.dataset.asked = email;
+      hintEmail(form);
+      return say('Is the address right? Tap the suggestion to use it, or tap ' + (kind === 'signup' ? 'Create account' : 'Change email') + ' again to keep it as typed.');
+    }
+    if (['signup', 'reset', 'password'].includes(kind) && pass.length < 8) return say('A password needs 8 characters or more.');
+    if (!pass && ['login', 'email', 'delete'].includes(kind)) return say('Type your password.');
     const again = form.querySelector('#acct-pass2');
     if (again && !compare(form)) {
       again.focus();
@@ -637,6 +725,14 @@ const account = (() => {
         await api('/password', { key: await stretch(meta.email, val('acct-old')), newKey: await stretch(meta.email, pass) });
         view = 'home';
         note = 'Password changed.';
+      } else if (kind === 'email') {
+        // The password is stretched with the address: once with the old one, to prove it, and once with the new one, to keep.
+        const res = await api('/email', { email, key: await stretch(meta.email, pass), newKey: await stretch(email, pass) });
+        meta.email = typed = res.email;
+        learn(res);
+        save();
+        view = 'home';
+        note = 'Your account now uses ' + res.email + '.' + (res.mailed ? ' We sent an email there: tap the link in it to confirm the address.' : '');
       } else if (kind === 'delete') {
         await api('/delete', { key: await stretch(meta.email, pass) });
         signedOut('Your account was deleted. What is saved on this device is still here.');
@@ -667,12 +763,18 @@ const account = (() => {
       open();
       api('/me')
         .then((me) => {
+          const shown = [resetOn, meta.confirmed].join();
           resetOn = Boolean(me.reset);
           if (meta.email && me.email !== meta.email) {
             if (me.email) signedOut('');
             else lapsed();
-            paint();
+            return paint();
           }
+          if (meta.email) {
+            learn(me);
+            save();
+          }
+          if ([resetOn, meta.confirmed].join() !== shown) paint();
         })
         .catch(() => {});
     } else if (d.action === 'acct-view') {
@@ -692,6 +794,28 @@ const account = (() => {
         button.textContent = on ? 'Hide' : 'Show';
         button.setAttribute('aria-pressed', String(on));
       });
+    } else if (d.action === 'acct-fix-email') {
+      const box = document.getElementById('acct-email');
+      if (box) box.value = typed = d.to;
+      const hint = document.getElementById('acct-email-hint');
+      if (hint) hint.textContent = '';
+      say('');
+      const next = box && box.form && [...box.form.querySelectorAll('input:not([hidden]):not([type=checkbox])')].find((input) => !input.value);
+      if (next) next.focus();
+    } else if (d.action === 'acct-confirm-send') {
+      say('Sending…');
+      api('/confirm/send', {}).then(
+        (res) => {
+          if (res.confirmed) {
+            meta.confirmed = true;
+            save();
+            note = 'Your email address is confirmed already.';
+            return open();
+          }
+          say(res.mailed === false ? 'That address cannot receive email.' : 'Sent. Tap the link in the newest email (look in Junk too).');
+        },
+        (err) => say(err.message),
+      );
     } else if (d.action === 'acct-again' && sentTo) {
       say('Sending…');
       api('/reset/request', { email: sentTo }).then(
@@ -722,9 +846,24 @@ const account = (() => {
   }
 
   /* ---- start ---- */
+  function hintEmail(form) {
+    const box = form.querySelector('#acct-email'),
+      hint = form.querySelector('#acct-email-hint');
+    if (!box || !hint) return;
+    const better = suggestEmail(box.value);
+    hint.innerHTML = better ? 'Did you mean <button type="button" class="text-link" data-action="acct-fix-email" data-to="' + esc(better) + '">' + esc(better) + '</button>?' : '';
+  }
   document.addEventListener('input', (e) => {
     const form = e.target.closest && e.target.closest('form[data-acct]');
     if (form && (e.target.id === 'acct-pass' || e.target.id === 'acct-pass2')) compare(form);
+    if (form && e.target.id === 'acct-email') {
+      const hint = form.querySelector('#acct-email-hint');
+      if (hint && hint.textContent) hint.textContent = '';
+    }
+  });
+  document.addEventListener('change', (e) => {
+    const form = e.target.closest && e.target.closest('form[data-acct]');
+    if (form && e.target.id === 'acct-email') hintEmail(form);
   });
   document.addEventListener('submit', (e) => {
     if (e.target.matches && e.target.matches('form[data-acct]')) {
@@ -760,10 +899,31 @@ const account = (() => {
   for (const type of ['pointerdown', 'keydown', 'wheel', 'touchmove']) document.addEventListener(type, touch, { passive: true, capture: true });
   // #account opens the sheet; #account/reset/<token> is the link from a reset email.
   function route() {
-    const m = /^#account(?:\/reset\/([A-Za-z0-9_-]{20,100}))?$/.exec(location.hash);
+    const m = /^#account(?:\/(reset|confirm)\/([A-Za-z0-9_-]{20,100}))?$/.exec(location.hash);
     if (!m) return;
-    if (m[1]) {
-      resetToken = m[1];
+    if (m[1] === 'confirm') {
+      history.replaceState(null, '', location.pathname + location.search + '#account'); // keep the token out of the address bar
+      view = 'home';
+      note = 'Confirming your email address…';
+      open();
+      api('/confirm', { token: m[2] })
+        .then(
+          (res) => {
+            if (meta.email === res.email) {
+              meta.confirmed = true;
+              save();
+            }
+            note = 'Thank you: ' + res.email + ' is confirmed.' + (meta.email ? '' : ' Sign in with it on any of your devices.');
+          },
+          (err) => {
+            note = err.message;
+          },
+        )
+        .then(() => {
+          if (typeof sheet !== 'undefined' && sheet.open && sheetBody.querySelector('[data-acct-root]')) open('home');
+        });
+    } else if (m[1] === 'reset') {
+      resetToken = m[2];
       history.replaceState(null, '', location.pathname + location.search + '#account'); // keep the token out of the address bar
       note = '';
       resetEmail = '';
@@ -771,7 +931,7 @@ const account = (() => {
       open('reset');
       // Which account is it for, and does it still work? If the server cannot say (offline, say), the form asks
       // for the email address instead, as it always used to.
-      api('/reset/check', { token: m[1] })
+      api('/reset/check', { token: m[2] })
         .then(
           (res) => {
             resetEmail = res.email || '';
@@ -782,7 +942,7 @@ const account = (() => {
           },
         )
         .then(() => {
-          if (view === 'reset' && resetToken === m[1] && typeof sheet !== 'undefined' && sheet.open && sheetBody.querySelector('[data-acct-root]')) open('reset');
+          if (view === 'reset' && resetToken === m[2] && typeof sheet !== 'undefined' && sheet.open && sheetBody.querySelector('[data-acct-root]')) open('reset');
         });
     } else click({ dataset: { action: 'acct-open' } });
   }
@@ -804,6 +964,7 @@ const account = (() => {
     }
     if (meta.email || (lastTouch && Date.now() - born > 8000)) return; // the answer was slow and the visitor is busy by now; signing in by hand still works
     start(me.email);
+    learn(me);
     meta.offset = me.now - Date.now();
     meta.rev = 0;
     scan(1); // whatever the page wrote while opening counts as older than anything in the account

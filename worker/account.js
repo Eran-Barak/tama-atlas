@@ -20,6 +20,11 @@
 const COOKIE = 'ta_s';
 const SESSION_DAYS = 180;
 const RESET_MINUTES = 60;
+const CONFIRM_DAYS = 7;
+// Addresses that can never receive mail (example.com and the like, RFC 2606 and 6761). The live check signs up with
+// one after every publish. No confirmation email goes there: it would bounce, and bounces count against the site's
+// standing with mail providers.
+const NO_MAIL = /@(?:.+\.)?(?:example\.(?:com|net|org)|test|example|invalid|localhost)$/;
 const MAIL_FROM = { email: 'account@tamaatlas.com', name: 'Tama Atlas' };
 // Links in emails always point at the site's own address, whichever address the request came in on (www, or the
 // workers.dev backup address): mail providers trust a message less when its links go somewhere other than its
@@ -148,7 +153,7 @@ export function mergeEntries(base, incoming) {
   return { out, changed };
 }
 
-async function signup(request, env, body, now, ip) {
+async function signup(request, env, body, now, ip, ctx) {
   const email = cleanEmail(body.email);
   if (!email) return fail('That does not look like an email address.');
   if (!KEY_HEX.test(String(body.key || ''))) return fail('The password did not arrive properly. Reload the page and try again.');
@@ -160,7 +165,12 @@ async function signup(request, env, body, now, ip) {
     .bind(id, email, salt, await passHash(salt, body.key), now)
     .run();
   if (!res.meta.changes) return fail('That email already has an account. Sign in instead.', 409);
-  return json({ email, now }, 201, await newSession(env.DB, id, now));
+  const cookie = await newSession(env.DB, id, now);
+  // The welcome email confirms the address. It is sent after the answer, so a slow or refusing mail service cannot
+  // hold up or spoil a sign-up.
+  const mailed = mailable(env, email);
+  if (mailed) await later(ctx, sendConfirm(request, env, id, email, now, 'new'));
+  return json({ email, now, confirmed: false, mailed }, 201, cookie);
 }
 
 async function login(request, env, body, now, ip) {
@@ -178,7 +188,7 @@ async function login(request, env, body, now, ip) {
     env.DB.prepare('DELETE FROM sessions WHERE expires < ?1').bind(now),
     env.DB.prepare('DELETE FROM limits WHERE until < ?1').bind(now),
   ]);
-  return json({ email, now }, 200, await newSession(env.DB, user.id, now));
+  return json({ email, now, confirmed: await isConfirmed(env.DB, user.id, email) }, 200, await newSession(env.DB, user.id, now));
 }
 
 async function sync(env, user, body, now) {
@@ -227,6 +237,8 @@ async function removeAccount(env, user, body) {
     env.DB.prepare('DELETE FROM saves WHERE user_id = ?1').bind(user.id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id),
     env.DB.prepare('DELETE FROM resets WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('DELETE FROM confirms WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('DELETE FROM confirmed WHERE user_id = ?1').bind(user.id),
     env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(user.id),
   ]);
   return json({ ok: true }, 200, setCookie('gone', 0));
@@ -245,28 +257,88 @@ const MAIL_NOT_SET_UP = [
 ];
 // The reset email. Plain words, the sender named, no pictures, and only links to the site itself: what mail
 // providers look for in a message they can trust. The plain-text and HTML versions say the same thing.
-export function resetMail(link) {
-  const lasts = 'The link works for ' + RESET_MINUTES + ' minutes, and only once.';
-  const asked = 'Someone asked to reset the password of the Tama Atlas account that uses this email address. If that was you, choose a new password with this link:';
-  const notYou = 'If you did not ask for this, you can ignore this email. Your password stays the same, and your saved progress is not touched.';
-  const text = 'Hello,\n\n' + asked + '\n\n' + link + '\n\n' + lasts + '\n\n' + notYou + '\n\nTama Atlas, an unofficial fan guide\n' + SITE + '\n';
+function letter(subject, intro, button, link, lasts, after) {
+  const text = 'Hello,\n\n' + intro + '\n\n' + link + '\n\n' + lasts + '\n\n' + after.join('\n\n') + '\n\nTama Atlas, an unofficial fan guide\n' + SITE + '\n';
   const p = (style, inner) => '<p style="margin:0 0 16px;' + style + '">' + inner + '</p>';
   const body = 'font-size:16px;line-height:1.5;';
   const html =
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="color-scheme" content="light"><title>Reset your Tama Atlas password</title></head>' +
+    '<meta name="color-scheme" content="light"><title>' + subject + '</title></head>' +
     '<body style="margin:0;padding:24px 12px;background:#f2f6f5;color:#17322e;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' +
     '<div style="max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #cdd9d6;border-radius:14px;">' +
     p('font-size:19px;font-weight:700;', 'Tama Atlas') +
     p(body, 'Hello,') +
-    p(body, asked) +
-    p('', '<a href="' + link + '" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#21705d;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none;">Choose a new password</a>') +
+    p(body, intro) +
+    p('', '<a href="' + link + '" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#21705d;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none;">' + button + '</a>') +
     p(body, lasts + ' If the button does not work, open this address:<br><a href="' + link + '" style="color:#1d5f50;word-break:break-all;">' + link + '</a>') +
-    p(body, notYou) +
+    after.map((line) => p(body, line)).join('') +
     '<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#4b625e;">Tama Atlas, an unofficial fan guide &middot; <a href="' + SITE + '/" style="color:#1d5f50;">tamaatlas.com</a></p>' +
-    '</div></body></html>';
-  return { subject: 'Reset your Tama Atlas password', text, html };
+    '</div></body></html>'; // prettier-ignore
+  return { subject, text, html };
 }
+export const resetMail = (link) =>
+  letter(
+    'Reset your Tama Atlas password',
+    'Someone asked to reset the password of the Tama Atlas account that uses this email address. If that was you, choose a new password with this link:',
+    'Choose a new password',
+    link,
+    'The link works for ' + RESET_MINUTES + ' minutes, and only once.',
+    ['If you did not ask for this, you can ignore this email. Your password stays the same, and your saved progress is not touched.'],
+  );
+// The email that confirms an address: on sign-up ("new"), after the address was changed ("changed"), or when asked for
+// again ("again"). Confirming shows the visitor that the address works, which matters most for a forgotten password.
+export const confirmMail = (link, why) =>
+  letter(
+    'Confirm your email for Tama Atlas',
+    why === 'new'
+      ? 'Welcome to Tama Atlas! Your new account uses this email address. Please confirm it with this link:'
+      : why === 'changed'
+        ? 'Your Tama Atlas account now uses this email address. Please confirm it with this link:'
+        : 'Please confirm the email address of your Tama Atlas account with this link:',
+    'Confirm my email',
+    link,
+    'The link works for ' + CONFIRM_DAYS + ' days.',
+    [
+      'Confirming shows that the address works. It is where a link goes if you ever forget your password.',
+      ...(why === 'new' ? ['Your saved progress now follows you: sign in with this address on your other phones and computers.'] : []),
+      why === 'changed' ? 'If you did not make this change, you can ignore this email.' : 'If you did not create this account, you can ignore this email.',
+    ],
+  );
+// The mail service's own word for a refusal (E_…), for logs and for the "why" in an answer. Never the address.
+const mailCode = (err) => (/E_[A-Z_]+/.exec(String(err && err.code) + ' ' + String(err && err.message)) || [])[0] || (err && err.name) || 'unknown reason';
+// Work that may finish after the answer has gone (Cloudflare keeps the Worker running for it). Locally: done first.
+const later = async (ctx, work) => (ctx && ctx.waitUntil ? ctx.waitUntil(work) : await work);
+
+// Whether the account's current address has been confirmed. null if that cannot be told just now.
+async function isConfirmed(db, userId, email) {
+  try {
+    return Boolean(await db.prepare('SELECT 1 AS yes FROM confirmed WHERE user_id = ?1 AND email = ?2').bind(userId, email).first());
+  } catch {
+    return null;
+  }
+}
+const markConfirmed = (db, userId, email, now) =>
+  db.prepare('INSERT INTO confirmed (user_id, email, at) VALUES (?1, ?2, ?3) ON CONFLICT(user_id) DO UPDATE SET email = ?2, at = ?3').bind(userId, email, now);
+// Send the confirmation email. Returns null, or the mail service's reason it was not sent. Never throws: a sign-up
+// or a change of address must not fail because of it.
+async function sendConfirm(request, env, userId, email, now, why) {
+  try {
+    const token = randomToken();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM confirms WHERE user_id = ?1 OR expires < ?2').bind(userId, now),
+      env.DB.prepare('INSERT INTO confirms (id, user_id, email, expires) VALUES (?1, ?2, ?3, ?4)').bind(await sha256(token), userId, email, now + CONFIRM_DAYS * 86400000),
+    ]);
+    const { subject, text, html } = confirmMail(linkBase(new URL(request.url)) + '/#account/confirm/' + token, why);
+    await env.EMAIL.send({ from: MAIL_FROM, to: email, subject, text, html });
+    return null;
+  } catch (err) {
+    await env.DB.prepare('DELETE FROM confirms WHERE user_id = ?1').bind(userId).run().catch(() => {});
+    const code = mailCode(err);
+    console.log('confirmation mail not sent: ' + code);
+    return code;
+  }
+}
+const mailable = (env, email) => Boolean(env.EMAIL) && !NO_MAIL.test(email);
 async function resetRequest(request, env, body, now, ip) {
   if (!env.EMAIL) return fail(RESET_OFF, 503);
   const email = cleanEmail(body.email);
@@ -286,7 +358,7 @@ async function resetRequest(request, env, body, now, ip) {
       // The mail was not accepted: the sending domain is not set up, the day's allowance is used up, or Cloudflare
       // will not send to that address. The link is withdrawn, since nobody would ever see it, and the visitor is told.
       await env.DB.prepare('DELETE FROM resets WHERE user_id = ?1').bind(user.id).run();
-      const code = (/E_[A-Z_]+/.exec(String(err && err.code) + ' ' + String(err && err.message)) || [])[0] || (err && err.name) || 'unknown reason';
+      const code = mailCode(err);
       console.log('reset mail not sent: ' + code); // the reason only, never the address
       // "why" is the mail service's own word for it; the page does not show it, the live check and whoever looks into a report do.
       return json({ error: MAIL_NOT_SET_UP.includes(code) ? RESET_OFF : 'The reset email could not be sent just now. Try again later.', why: String(code).slice(0, 60) }, 503);
@@ -329,10 +401,65 @@ async function resetConfirm(env, body, now, ip) {
     env.DB.prepare('DELETE FROM resets WHERE user_id = ?1').bind(row.user_id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(row.user_id), // every device is signed out
   ]);
-  return json({ email, now }, 200, await newSession(env.DB, row.user_id, now));
+  // The link came to this address, so the address works: it counts as confirmed.
+  const confirmed = await markConfirmed(env.DB, row.user_id, email, now)
+    .run()
+    .then(() => true)
+    .catch(() => null);
+  return json({ email, now, confirmed }, 200, await newSession(env.DB, row.user_id, now));
 }
 
-export async function handleAccount(request, env) {
+/* ---- confirming an address ---- */
+const CONFIRM_GONE = 'That confirmation link does not work any more. It may be more than a week old, or a newer email replaced it. Signed in, you can send a new one from Account.';
+async function confirmAddress(env, body, now, ip) {
+  const token = String(body.token || '');
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return fail(CONFIRM_GONE);
+  if (!(await allow(env.DB, 'confirm-use:' + ip, 20, 3600, now))) return fail(TOO_MANY, 429);
+  // A link confirms the address it was sent to, and only while the account still uses that address.
+  const row = await env.DB.prepare('SELECT c.user_id, u.email FROM confirms c JOIN users u ON u.id = c.user_id AND u.email = c.email WHERE c.id = ?1 AND c.expires > ?2')
+    .bind(await sha256(token), now)
+    .first();
+  if (!row) return fail(CONFIRM_GONE);
+  await env.DB.batch([markConfirmed(env.DB, row.user_id, row.email, now), env.DB.prepare('DELETE FROM confirms WHERE user_id = ?1').bind(row.user_id)]);
+  return json({ email: row.email });
+}
+async function confirmAgain(request, env, user, now) {
+  if (await isConfirmed(env.DB, user.id, user.email)) return json({ ok: true, confirmed: true });
+  if (!env.EMAIL) return fail('Sending email is not switched on yet.', 503);
+  if (!(await allow(env.DB, 'confirm-for:' + user.email, 3, 3600, now))) return fail(TOO_MANY, 429);
+  if (NO_MAIL.test(user.email)) return json({ ok: true, mailed: false, from: MAIL_FROM.email }); // an address that cannot receive mail
+  const code = await sendConfirm(request, env, user.id, user.email, now, 'again');
+  if (code) return json({ error: MAIL_NOT_SET_UP.includes(code) ? 'Sending email is not switched on yet.' : 'The email could not be sent just now. Try again later.', why: String(code).slice(0, 60) }, 503); // prettier-ignore
+  return json({ ok: true, mailed: true, from: MAIL_FROM.email });
+}
+
+/* ---- changing the address ---- */
+// The password is stretched with the email address, so the browser sends the key made with the old address (to
+// prove the password) and the key made with the new one (to keep). Other devices are signed out, as after a
+// password change: they sign in again with the new address.
+async function changeEmail(request, env, user, body, now, ctx) {
+  const key = String(body.key || ''),
+    next = String(body.newKey || ''),
+    email = cleanEmail(body.email);
+  if (!KEY_HEX.test(key) || !same(await passHash(user.salt, key), user.hash)) return fail('That is not your password. Nothing was changed.', 401);
+  if (!email) return fail('That does not look like an email address.');
+  if (email === user.email) return fail('That is the address the account uses already.');
+  if (!KEY_HEX.test(next)) return fail('The password did not arrive properly. Reload the page and try again.');
+  if (!(await allow(env.DB, 'email-for:' + user.id, 5, 3600, now))) return fail(TOO_MANY, 429);
+  if (await env.DB.prepare('SELECT 1 AS taken FROM users WHERE email = ?1').bind(email).first()) return fail('That email already has an account.', 409);
+  const salt = randomHex(32);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET email = ?1, salt = ?2, hash = ?3 WHERE id = ?4').bind(email, salt, await passHash(salt, next), user.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1 AND id <> ?2').bind(user.id, user.sid),
+    env.DB.prepare('DELETE FROM resets WHERE user_id = ?1').bind(user.id),
+  ]);
+  await env.DB.batch([env.DB.prepare('DELETE FROM confirms WHERE user_id = ?1').bind(user.id), env.DB.prepare('DELETE FROM confirmed WHERE user_id = ?1').bind(user.id)]).catch(() => {});
+  const mailed = mailable(env, email);
+  if (mailed) await later(ctx, sendConfirm(request, env, user.id, email, now, 'changed'));
+  return json({ email, now, confirmed: false, mailed });
+}
+
+export async function handleAccount(request, env, ctx) {
   const url = new URL(request.url),
     path = url.pathname.slice('/api/account'.length),
     now = Date.now(),
@@ -341,7 +468,9 @@ export async function handleAccount(request, env) {
 
   if (path === '/me' && request.method === 'GET') {
     const user = await signedIn(request, env.DB, now);
-    return user ? json({ email: user.email, now, reset: Boolean(env.EMAIL) }) : json({ email: null, now, reset: Boolean(env.EMAIL) });
+    return user
+      ? json({ email: user.email, now, reset: Boolean(env.EMAIL), confirmed: await isConfirmed(env.DB, user.id, user.email) })
+      : json({ email: null, now, reset: Boolean(env.EMAIL) });
   }
   if (request.method !== 'POST') return fail('Use POST.', 405);
   // A page on another site must not be able to act for a signed-in visitor.
@@ -351,11 +480,12 @@ export async function handleAccount(request, env) {
   if (read.error) return read.error;
   const body = read.value;
 
-  if (path === '/signup') return signup(request, env, body, now, ip);
+  if (path === '/signup') return signup(request, env, body, now, ip, ctx);
   if (path === '/login') return login(request, env, body, now, ip);
   if (path === '/reset/request') return resetRequest(request, env, body, now, ip);
   if (path === '/reset/check') return resetCheck(env, body, now, ip);
   if (path === '/reset/confirm') return resetConfirm(env, body, now, ip);
+  if (path === '/confirm') return confirmAddress(env, body, now, ip);
   if (path === '/logout') {
     const token = cookieToken(request);
     if (token) await env.DB.prepare('DELETE FROM sessions WHERE id = ?1').bind(await sha256(token)).run();
@@ -367,5 +497,7 @@ export async function handleAccount(request, env) {
   if (path === '/sync') return sync(env, user, body, now);
   if (path === '/password') return changePassword(request, env, user, body, now);
   if (path === '/delete') return removeAccount(env, user, body);
+  if (path === '/confirm/send') return confirmAgain(request, env, user, now);
+  if (path === '/email') return changeEmail(request, env, user, body, now, ctx);
   return fail('Not found.', 404);
 }

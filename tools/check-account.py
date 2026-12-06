@@ -519,7 +519,47 @@ with sync_playwright() as p:
     check("when the mail service is not set up yet, the forgotten-password screen says so plainly", told, D.locator(".acct").inner_text()[:160])
     D.unroute("**/api/account/reset/request")
     check("the privacy page says what is kept and how to delete it", "scrambled form of your password" in privacy and "Delete account" in privacy)
+    check("…and which emails are sent", "confirm your address" in privacy and "whether and when you confirmed it" in privacy)
     check("…and that tries are counted with the internet address for a while", "internet address" in privacy and "erased the next time someone signs in" in privacy)
+
+    # ---- a welcome email confirms the address; a near miss of a well-known address is caught; the address can change
+    KIKI = "kiki%d@tamaatlas.com" % int(time.time())
+    NEWKIKI = KIKI.replace("kiki", "kiki-new")
+    K = device("K")
+    open_account(K, "signup")
+    K.fill("#acct-email", KIKI[:-1] + "n")  # …@tamaatlas.con
+    K.locator("#acct-pass").click()  # leaving the box
+    hint = K.locator("#acct-email-hint").inner_text()
+    check("leaving the email box with a near miss of an address suggests the fix", "Did you mean" in hint and KIKI in hint, hint)
+    K.fill("#acct-pass", PASS1); K.fill("#acct-pass2", PASS1); K.check("#acct-age")
+    signups = sum(1 for path, _ in sent if path == "/signup")
+    K.locator('form[data-acct="signup"] button[type=submit]').click(); K.wait_for_timeout(200)
+    check("…and creating the account waits for a second look", "Is the address right" in msg(K) and sum(1 for path, _ in sent if path == "/signup") == signups, msg(K))
+    K.locator('[data-action="acct-fix-email"]').click()
+    check("…one tap puts the suggestion in", K.input_value("#acct-email") == KIKI and K.locator("#acct-email-hint").inner_text() == "")
+    K.locator('form[data-acct="signup"] button[type=submit]').click()
+    K.wait_for_selector(".acct-who", timeout=20000)
+    mail = json.load(urllib.request.urlopen(URL + "__test/mail"))
+    check("a new account gets a welcome email that confirms the address", mail["to"] == KIKI and "Confirm your email" in mail["subject"] and "#account/confirm/" in mail["text"], mail.get("subject", ""))
+    check("…and the sheet asks to confirm it, with a way to send it again or change the address", K.locator(".acct-confirm [data-action='acct-confirm-send']").count() == 1 and K.locator(".acct-confirm [data-view='email']").count() == 1)
+    K.locator(".acct-confirm [data-action='acct-confirm-send']").click()
+    check("Send it again sends a new one", says(K, "Sent", 8000) and json.load(urllib.request.urlopen(URL + "__test/mail"))["text"] != mail["text"], msg(K))
+    link = [w for w in json.load(urllib.request.urlopen(URL + "__test/mail"))["text"].split() if "#account/confirm/" in w][0]
+    other = device("K2")  # another browser, signed out: the mail app's own browser, say
+    other.goto(link)
+    check("the link confirms the address in any browser, signed out too", waits(other, "/is confirmed/.test((document.querySelector('.acct') || {}).textContent || '')", 10000), other.locator(".acct").inner_text()[:160] if other.locator(".acct").count() else "")
+    check("…and takes its token out of the address bar", "confirm" not in other.url)
+    open_account(K)
+    check("the signed-in device then shows the address as confirmed", waits(K, "!!document.querySelector('.acct-ok') && !document.querySelector('.acct-confirm')", 8000))
+    K.locator('.acct-more [data-view="email"]').click()
+    K.fill("#acct-email", NEWKIKI); K.fill("#acct-pass", PASS1)
+    K.locator('form[data-acct="email"] button[type=submit]').click()
+    changed = says(K, "now uses", 20000)
+    mail = json.load(urllib.request.urlopen(URL + "__test/mail"))
+    check("the address can be changed; an email goes to the new one to confirm it", changed and K.evaluate("account.debug.meta.email") == NEWKIKI and mail["to"] == NEWKIKI and K.locator(".acct-confirm").count() == 1, msg(K))
+    sign_in(other, PASS1, email=NEWKIKI)
+    check("…and the same password signs in elsewhere with the new address", waits(other, "typeof account !== 'undefined' && account.signedIn() && account.debug.meta.email === %s" % json.dumps(NEWKIKI), 20000))
+    K.context.close(); other.context.close()
 
     # ---- two devices, one account, and the real simulator. Its saved game is one value, which the simulator
     # rewrites by itself every four seconds and once more as the page is put aside.

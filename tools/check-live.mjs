@@ -5,9 +5,10 @@
 //   1. Is it serving this commit? (the version line in sw.js; run node tools/build-offline.mjs first)
 //   2. Does the account server work from start to finish? One throwaway account is walked through it
 //      on two "devices": sign up, save, sign in elsewhere and find the save there, two devices saving
-//      at once, change the password, sign out, delete.
+//      at once, change the password, change the address, sign out, delete.
 // The throwaway account uses a made-up address at example.com (a domain kept for tests) and random
-// passwords. It is deleted again before the check ends, whatever happens on the way. No mail is sent.
+// passwords. It is deleted again before the check ends, whatever happens on the way. No mail is sent: the server
+// never mails an example.com address (it would bounce), and the check makes sure of that too.
 //
 // The publishing workflow runs this against the live site after every deploy (job "live-check"). It has
 // to reach the site over the internet, which an assistant's cloud workspace cannot do; there, point it
@@ -153,8 +154,10 @@ for (let tries = 0; tries < 12 && (!theirs || theirs !== mine); tries++) {
 check('the site serves this commit', Boolean(mine) && theirs === mine, 'this commit is ' + (mine || 'unknown') + ', the site says ' + theirs);
 
 /* ---- 2. one throwaway account, from sign-up to deletion ---- */
-const email = 'live-check-' + randomBytes(8).toString('hex') + '@example.com';
-const [key1, key2] = await Promise.all([stretch(email, randomBytes(12).toString('hex')), stretch(email, randomBytes(12).toString('hex'))]);
+const email = 'live-check-' + randomBytes(8).toString('hex') + '@example.com',
+  email2 = email.replace('@', '-moved@'); // the address it is changed to on the way
+const pass2 = randomBytes(12).toString('hex');
+const [key1, key2, key2b] = await Promise.all([stretch(email, randomBytes(12).toString('hex')), stretch(email, pass2), stretch(email2, pass2)]);
 const A = device(),
   B = device();
 let made = false,
@@ -189,6 +192,7 @@ try {
     show(r) + (r.status === 429 ? ' (6 sign-ups an hour are allowed from one place; on the test copy, open /__test/reset and run this again)' : ''),
   );
   if (r.status !== 201) throw new Error('no account could be created, so the rest was not tried');
+  check('no welcome email goes to a made-up address (it would bounce), and the account is not confirmed', r.body.mailed === false && r.body.confirmed === false, show(r));
   const c = r.set;
   check(
     'the sign-in cookie is HttpOnly, Secure, SameSite=Lax, for the account paths only, for 180 days',
@@ -203,7 +207,11 @@ try {
   r = await signUp(B, { email, key: key2, ageOk: true });
   check('the same email cannot sign up twice', r.status === 409, show(r));
   r = await A('/me');
-  check('signed in after sign-up', r.body.email === email, show(r));
+  check('signed in after sign-up', r.body.email === email && r.body.confirmed === false, show(r));
+  r = await A('/confirm/send', {});
+  check('asking for the confirmation email again sends nothing to a made-up address', r.status === 200 && r.body.mailed === false, show(r));
+  r = await B('/confirm', { token: 'x'.repeat(43) });
+  check('a made-up confirmation link is refused', r.status === 400 && /does not work any more/.test(r.body?.error || ''), show(r));
 
   const t0 = Date.now() - 60000;
   r = await A('/sync', { rev: 0, entries: { 'paradise-live-check': { v: 'one', t: t0 }, 'paradise-live-check-2': { v: '{"n":1}', t: t0 } } });
@@ -246,6 +254,23 @@ try {
   r = await B('/sync', { rev: 0, entries: {} });
   check('saved progress is still there after the password change', r.status === 200 && r.body.entries?.['paradise-live-check']?.v === 'two', show(r));
 
+  r = await A('/email', { email: email2, key: key1, newKey: key2b });
+  check('changing the address needs the password', r.status === 401, show(r));
+  r = await A('/email', { email: email2, key: key2, newKey: key2b });
+  check(
+    'the address is changed (and no email goes to a made-up one)',
+    r.status === 200 && r.body.email === email2 && r.body.mailed === false && r.body.confirmed === false,
+    show(r),
+  );
+  r = await B('/me');
+  check('…which signs the other device out', r.status === 200 && r.body.email === null, show(r));
+  r = await B('/login', { email, key: key2 });
+  check('the old address no longer signs in', r.status === 401, show(r));
+  r = await B('/login', { email: email2, key: key2b });
+  check('the new one does, with the same password', r.status === 200 && r.body.email === email2, show(r));
+  r = await B('/sync', { rev: 0, entries: {} });
+  check('saved progress stays with the account', r.status === 200 && r.body.entries?.['paradise-live-check']?.v === 'two', show(r));
+
   r = await B('/reset/confirm', { token: 'x'.repeat(43), email, key: key1 });
   check('a made-up reset link is refused', r.status === 400, show(r));
   r = await B('/reset/check', { token: 'x'.repeat(43) });
@@ -269,16 +294,16 @@ try {
   r = await B('/me');
   check('…and a copy of the old cookie is worth nothing afterwards', r.status === 200 && r.body.email === null, show(r));
 
-  r = await A('/delete', { key: key1 });
+  r = await A('/delete', { key: key2 });
   check('deleting needs the right password', r.status === 401, show(r));
   kept = A.cookie();
-  r = await A('/delete', { key: key2 });
+  r = await A('/delete', { key: key2b });
   gone = r.status === 200;
   check('the account is deleted', gone && A.cookie() === '', show(r));
   A.use(kept);
   r = await A('/me');
   check('…and its sign-in is gone with it', r.status === 200 && r.body.email === null, show(r));
-  r = await B('/login', { email, key: key2 });
+  r = await B('/login', { email: email2, key: key2b });
   check('a deleted account cannot sign in', r.status === 401, show(r));
   if (r.status === 200) gone = false; // still there after all: try once more below
 } catch (err) {
@@ -286,12 +311,16 @@ try {
 } finally {
   if (made && !gone) {
     // Something went wrong on the way. Remove the throwaway account all the same.
-    for (const key of [key2, key1]) {
+    for (const [address, key] of [
+      [email2, key2b],
+      [email, key2],
+      [email, key1],
+    ]) {
       const C = device();
-      if ((await C('/login', { email, key })).status === 200 && (await C('/delete', { key })).status === 200) gone = true;
+      if ((await C('/login', { email: address, key })).status === 200 && (await C('/delete', { key })).status === 200) gone = true;
       if (gone) break;
     }
-    check('the throwaway account was removed afterwards', gone, email + ' is still in the database; it holds nothing personal and can be deleted there');
+    check('the throwaway account was removed afterwards', gone, email + ' (or ' + email2 + ') is still in the database; it holds nothing personal and can be deleted there');
   }
 }
 
