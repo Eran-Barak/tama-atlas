@@ -11,13 +11,26 @@
    memory and would write them straight back). They wait in "pending" until a safe moment, then are handed to
    account-boot.js through storage and the page reloads, starting from them.
 
+   Only a page somebody is using saves. Pages write to storage by themselves: an open simulator saves every few
+   seconds, and once more as the page is put aside. If that counted as new, a phone picked up again would save
+   its old game over what the tablet did in between. So a change is stamped as new only while the page is in
+   use: the visitor has touched it within the last minute, and the page is "awake", meaning that since they
+   came back to it (the page opened, became visible again, or was left alone for a minute) it has first asked
+   the account what is newer. If something is, it is loaded before anything on this page counts.
+
+   Nothing is exchanged before it is known which side wins. Signing in on a device that has progress of its own,
+   where the account's differs, sets "hold" until the visitor has chosen; while it is set nothing is sent and
+   nothing is taken. A page that opens with "hold" still set (the choice was left open) signs out again.
+
    The password never leaves the device: it is stretched here first (PBKDF2-SHA-256, 600,000 rounds, salted with
    the email) and only that result is sent. */
 const account = (() => {
   const META = 'paradise-account-v1', // this device's notes: who is signed in, what was last seen. Never synced.
     INCOMING = 'paradise-account-incoming',
     APPLIED = 'paradise-account-applied',
+    ASKED = 'paradise-account-asked', // "this browser asked the server and was not signed in" (see recover)
     ROUNDS = 600000,
+    IDLE = 60000, // a page nobody has touched for this long is at rest: it stops saving, and can start again unasked
     LIGHT_KEYS = ['paradise-theme', 'paradise-start-dismissed', 'paradise-preferred-model']; // settings, not progress
   const enc = new TextEncoder();
   const store = {
@@ -44,6 +57,8 @@ const account = (() => {
       }
     },
   };
+  // Two more notes appear only when needed: "hold" (signed in, but which side wins is not settled yet) and
+  // "was" (signed out by the server; the notes still describe that account, see lapsed).
   const blank = () => ({ email: '', rev: 0, seen: {}, dirty: [], offset: 0, last: 0 });
   let meta = blank();
   try {
@@ -51,10 +66,14 @@ const account = (() => {
   } catch {
     meta = blank();
   }
-  const dirty = new Set(meta.dirty);
+  const dirty = new Set(meta.dirty),
+    born = Date.now(); // when this page started
   let pending = null, // newer entries from the server, waiting to be loaded
-    busy = false,
-    touched = false, // has the visitor done anything on this page yet
+    running = null, // the exchange with the server that is on its way, if any
+    lastTouch = 0, // when the visitor last did anything on this page (0: not yet)
+    awake = false, // the visitor is here, and the page has caught up with the account since they came (see the top)
+    waking = false,
+    leaving = false, // the page is starting again to load newer progress: nothing more is stamped or sent from it
     note = '', // the last thing worth telling the visitor in the sheet
     resetOn = false,
     view = 'home',
@@ -64,6 +83,9 @@ const account = (() => {
   // What an account carries: everything a backup file does, except the light or dark theme, which belongs to the device.
   const keys = () => (typeof BACKUP_KEYS !== 'undefined' ? BACKUP_KEYS.filter((k) => k !== 'paradise-theme') : []);
   const now = () => Date.now() + (meta.offset || 0);
+  const live = () => Boolean(meta.email) && !meta.hold; // signed in, and saving to the account
+  const resting = () => !lastTouch || Date.now() - lastTouch > IDLE; // nobody has touched this page for a minute
+  const using = () => awake && !resting() && !leaving;
   const save = () => {
     meta.dirty = [...dirty];
     store.set(META, JSON.stringify(meta));
@@ -75,8 +97,10 @@ const account = (() => {
     for (let i = 0; i < v.length; i++) h = Math.imul(h ^ v.charCodeAt(i), 16777619);
     return (h >>> 0).toString(36) + ':' + v.length;
   }
-  // Stamp every key whose value changed since the last look.
+  // Stamp every key whose value changed since the last look. Only while the page is in use: what a page writes by
+  // itself while nobody is there is not news (see the top). stampAll gives every key the same time, whatever the page is doing.
   function scan(stampAll) {
+    if (stampAll === undefined && !using()) return false;
     let changed = false;
     for (const k of keys()) {
       const m = mark(store.get(k)),
@@ -92,11 +116,20 @@ const account = (() => {
     return changed;
   }
 
+  const UNREACHED = 'The server could not be reached just now. Try again in a moment.';
   async function api(path, body) {
-    const res = await fetch(
-      '/api/account' + path,
-      body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
-    );
+    // A request that hangs is given up after 20 seconds, so that one bad connection cannot stop all later saving.
+    const stop = typeof AbortController === 'undefined' ? null : new AbortController(),
+      timer = stop && setTimeout(() => stop.abort(), 20000),
+      how = body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+    let res;
+    try {
+      res = await fetch('/api/account' + path, stop ? Object.assign(how, { signal: stop.signal }) : how);
+    } catch {
+      throw new Error(UNREACHED);
+    } finally {
+      clearTimeout(timer);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data.error || 'The server did not answer properly. Try again in a minute.'), { status: res.status });
     return data;
@@ -124,9 +157,17 @@ const account = (() => {
     pending = Object.assign(pending || {}, newer);
     return true;
   }
-  async function sync() {
-    if (!meta.email || busy) return;
-    busy = true;
+  // Send what changed and take in what is newer. One exchange at a time: a second call gets the one on its way.
+  function sync() {
+    if (!live()) return Promise.resolve();
+    if (!running)
+      running = exchange().finally(() => {
+        running = null;
+        paint();
+      });
+    return running;
+  }
+  async function exchange() {
     try {
       scan();
       const sent = {};
@@ -142,16 +183,9 @@ const account = (() => {
       note = '';
       if (waiting) offer();
     } catch (err) {
-      if (err.status === 401) {
-        // Signed out from somewhere else (a password change or reset), or the sign-in ran out.
-        const email = meta.email;
-        meta.email = '';
-        save();
-        note = 'You were signed out of ' + email + '. Sign in again to keep saving to your account. Nothing on this device was lost.';
-      } else note = navigator.onLine === false ? 'Offline. Your progress is safe on this device and will be sent when you are back online.' : err.message;
-    } finally {
-      busy = false;
-      paint();
+      if (err.status === 401) lapsed();
+      else if (navigator.onLine === false) note = 'Offline. Your progress is safe on this device and will be sent when you are back online.';
+      else note = err.message === UNREACHED ? 'The server could not be reached just now. Your progress is safe on this device and will be sent again.' : err.message;
     }
   }
   // Hand the waiting values to account-boot.js and start the page again from them.
@@ -163,23 +197,31 @@ const account = (() => {
     pending = null;
     if (!Object.keys(incoming).length) return hideBanner();
     if (!store.set(INCOMING, JSON.stringify(incoming))) return;
+    const [count, last] = restarts();
     try {
-      sessionStorage.setItem('ta-account-reload', String(Date.now()));
+      sessionStorage.setItem('ta-account-reload', (Date.now() - last < 20000 ? count + 1 : 1) + ':' + Date.now());
     } catch {
       /* fine */
     }
+    leaving = true; // a page that is going away reports itself hidden, and must not save on the way out
     location.reload();
   }
-  // Newer progress is waiting. Right after the page opened, and before the visitor has touched anything, just load
-  // it. Otherwise ask, so a game in progress is not interrupted.
-  function offer() {
-    let recent = 0;
+  // How many times in a row this tab has started again to load progress, and when it last did.
+  function restarts() {
     try {
-      recent = Number(sessionStorage.getItem('ta-account-reload')) || 0;
+      const [count, last] = (sessionStorage.getItem('ta-account-reload') || '').split(':').map(Number);
+      return count > 0 && last > 0 ? [count, last] : [0, 0];
     } catch {
-      /* fine */
+      return [0, 0];
     }
-    const quiet = !touched && performance.now() < 8000 && !(typeof sheet !== 'undefined' && sheet.open) && Date.now() - recent > 20000;
+  }
+  // Newer progress is waiting. If the page is not in use (it has just opened, the visitor has just come back to
+  // it, or it has been left alone for a minute), load it at once: an open simulator comes back by its address.
+  // If somebody is in the middle of something, ask instead; every later exchange asks again, so it loads once
+  // the page is left alone. A guard against starting again in a loop: after three in quick succession, ask too.
+  function offer() {
+    const [count, last] = restarts();
+    const quiet = !using() && !(count >= 3 && Date.now() - last < 20000);
     if (quiet) return load();
     let bar = document.getElementById('acct-banner');
     if (!bar) {
@@ -230,29 +272,85 @@ const account = (() => {
   }
   async function signIn(email, password) {
     const res = await api('/login', { email, key: await stretch(email, password) });
-    start(res.email);
-    meta.offset = res.now - Date.now();
-    save();
-    const first = await api('/sync', { rev: 0, entries: {} });
-    const entries = first.entries || {},
-      serverHas = Object.values(entries).some((e) => e && e.v !== null);
-    if (serverHas && hasProgress()) {
-      // Both sides hold progress. The visitor decides which wins where they differ.
-      choice = { entries };
-      view = 'choose';
+    if (!meta.email && meta.was === res.email) {
+      // Back in the account this device was signed out of (see lapsed). Its notes are still right, so it simply
+      // carries on: what changed here meanwhile goes up, what changed elsewhere comes down.
+      delete meta.was;
+      meta.email = res.email;
+      meta.offset = res.now - Date.now();
+      save();
+      view = 'home';
+      note = 'Signed in.';
+      await sync();
+      if (pending) load();
       return;
     }
-    await settle(serverHas ? 'account' : 'device', entries);
+    begin(res);
+    await decideOrLeave();
+  }
+  // Signed in on the server, but nothing is exchanged yet (see "hold" at the top).
+  function begin(res) {
+    start(res.email);
+    meta.hold = true;
+    meta.offset = res.now - Date.now();
+    save();
+  }
+  // Does this device hold progress that the account holds differently? Settings do not count.
+  const differs = (entries) =>
+    keys().some((k) => {
+      const mine = store.get(k),
+        theirs = entries[k];
+      return !LIGHT_KEYS.includes(k) && mine !== null && Boolean(theirs) && theirs.v !== mine;
+    });
+  // Look at what the account holds. If this device's progress differs from it, the visitor decides which to keep.
+  // If not, nothing can be lost: each side simply receives what only the other one has.
+  async function decide() {
+    const first = await api('/sync', { rev: 0, entries: {} });
+    const entries = first.entries || {};
+    if (differs(entries)) {
+      choice = { entries };
+      view = 'choose';
+      note = '';
+      return;
+    }
+    await settle(Object.values(entries).some((e) => e && e.v !== null) ? 'account' : 'device', entries);
+  }
+  // If the account cannot be looked at just now, sign out again rather than stay half signed in.
+  async function decideOrLeave() {
+    try {
+      await decide();
+    } catch (err) {
+      const shown = view;
+      api('/logout', {}).catch(() => {});
+      signedOut('');
+      view = shown;
+      throw err;
+    }
   }
   // After signing in: 'account' means the account's values win over this device's; 'device' the other way round.
   async function settle(winner, entries) {
     choice = null;
     scan(winner === 'account' ? 1 : now());
     receive(entries);
+    delete meta.hold;
+    save();
     view = 'home';
     note = 'Signed in.';
     if (pending && winner === 'account') return load();
     await sync();
+  }
+  // The server no longer knows this sign-in: the password was changed or reset on another device, or the sign-in
+  // ran out. This device's notes about what it last saw are kept under "was", so that signing in to the same
+  // account again carries on from them instead of asking which side to keep.
+  function lapsed() {
+    const email = meta.email;
+    if (!live()) return signedOut('You were signed out. Sign in again when you are ready. Nothing was changed.');
+    meta.was = email;
+    meta.email = '';
+    pending = null;
+    save();
+    hideBanner();
+    note = 'You were signed out of ' + email + '. Sign in again to keep saving to your account. Nothing on this device was lost.';
   }
   function signedOut(message) {
     meta = blank();
@@ -329,7 +427,10 @@ const account = (() => {
           'choice-card',
           'data-winner="device"',
         ) +
-        '</div><p class="note">Not sure? Close this, download a backup from My Tama first, then sign in again. Nothing is changed until you choose.</p>' +
+        '</div><p class="note">Not sure? Close this, download a backup from My Tama first, then come back. Nothing is saved to your account or taken from it until you choose.</p>' +
+        '<div class="tama-row">' +
+        action('acct-out', 'Sign out instead', 'bookmark') +
+        '</div>' +
         message()
       );
     if (view === 'signup')
@@ -344,7 +445,7 @@ const account = (() => {
     if (view === 'login')
       return (
         '<form data-acct="login" class="acct-form" novalidate>' +
-        emailField() +
+        emailField(meta.was || '') +
         passField('acct-pass', 'Password', 'current-password') +
         '<div class="tama-row"><button type="submit" class="primary">Sign in</button>' + action('acct-view', 'Create an account', 'bookmark', 'data-view="signup"') + '</div>' +
         message() + '<p class="acct-small"><button type="button" class="text-link" data-action="acct-view" data-view="forgot">Forgot your password?</button></p></form>'
@@ -378,7 +479,7 @@ const account = (() => {
         passField('acct-pass', 'Your password, to confirm', 'current-password') +
         '<div class="tama-row"><button type="submit" class="primary acct-danger">Delete my account</button>' + action('acct-view', 'Keep it', 'bookmark', 'data-view="home"') + '</div>' + message() + '</form>'
       ); // prettier-ignore
-    if (meta.email)
+    if (live())
       return (
         '<p class="acct-who">Signed in as <b>' + esc(meta.email) + '</b></p><p class="sheet-p" id="acct-ago">' + esc(ago()) + '</p>' +
         '<p class="sheet-p">Your tracker, collection, scores, simulator saves and settings are saved to your account as you go. Sign in on another device to find them there.</p>' +
@@ -406,15 +507,21 @@ const account = (() => {
   function open(next) {
     if (next) view = next;
     if (!meta.email && ['password', 'delete', 'choose'].includes(view)) view = 'home';
+    if (meta.hold && choice && view !== 'privacy') view = 'choose'; // one step is still open
     shown = true;
+    lines();
     showSheet(TITLES[view] || 'Account', '<div class="acct" data-acct-root>' + body() + '</div>');
     const first = sheetBody.querySelector('.acct input:not([hidden]):not([type=checkbox])');
     if (first && !first.value) first.focus({ preventScroll: true });
   }
-  // Redraw if the account sheet is the one on screen.
-  function paint() {
+  // What My Tama says about where progress is saved.
+  function lines() {
     document.querySelectorAll('[data-acct-line]').forEach((el) => (el.innerHTML = line()));
-    document.querySelectorAll('.tama-privacy').forEach((el) => (el.textContent = meta.email ? 'Saved on this device and in your account.' : 'Saved on this device only.'));
+    document.querySelectorAll('.tama-privacy').forEach((el) => (el.textContent = live() ? 'Saved on this device and in your account.' : 'Saved on this device only.'));
+  }
+  // Redraw those lines, and the account sheet if it is the one on screen.
+  function paint() {
+    lines();
     if (shown && typeof sheet !== 'undefined' && sheet.open && sheetBody.querySelector('[data-acct-root]')) open();
   }
   function say(text) {
@@ -424,7 +531,13 @@ const account = (() => {
   }
   // The short line shown in My Tama.
   const line = () =>
-    meta.email ? 'Signed in as <b>' + esc(meta.email) + '</b>. Your progress is saved to your account.' : 'Keep your progress on every device with a free account.';
+    live()
+      ? 'Signed in as <b>' + esc(meta.email) + '</b>. Your progress is saved to your account.'
+      : meta.hold
+        ? 'Signed in as <b>' + esc(meta.email) + '</b>. One step left: choose which progress to keep.'
+        : meta.was
+          ? 'You were signed out of <b>' + esc(meta.was) + '</b>. Sign in again to keep saving to your account.'
+          : 'Keep your progress on every device with a free account.';
 
   async function submit(form) {
     const kind = form.dataset.acct,
@@ -449,12 +562,14 @@ const account = (() => {
       } else if (kind === 'reset') {
         const res = await api('/reset/confirm', { token: resetToken, email, key: await stretch(email, pass) });
         resetToken = '';
-        start(res.email);
-        meta.offset = res.now - Date.now();
-        save();
-        const first = await api('/sync', { rev: 0, entries: {} });
-        await settle(Object.values(first.entries || {}).some((e) => e && e.v !== null) && !hasProgress() ? 'account' : 'device', first.entries || {});
-        note = 'Your new password is saved, and you are signed in.';
+        begin(res);
+        try {
+          await decideOrLeave();
+          note = choice ? 'Your new password is saved.' : 'Your new password is saved, and you are signed in.';
+        } catch {
+          view = 'login';
+          note = 'Your new password is saved. Sign in with it to finish.';
+        }
       } else if (kind === 'password') {
         await api('/password', { key: await stretch(meta.email, val('acct-old')), newKey: await stretch(meta.email, pass) });
         view = 'home';
@@ -473,13 +588,14 @@ const account = (() => {
     const d = a.dataset;
     if (d.action === 'acct-open') {
       view = 'home';
-      note = '';
+      note = meta.was && !meta.email ? 'You were signed out of ' + meta.was + '. Sign in again to keep saving to your account. Nothing on this device was lost.' : '';
       open();
       api('/me')
         .then((me) => {
           resetOn = Boolean(me.reset);
           if (meta.email && me.email !== meta.email) {
-            signedOut(me.email ? '' : 'You were signed out. Sign in again to keep saving to your account. Nothing on this device was lost.');
+            if (me.email) signedOut('');
+            else lapsed();
             paint();
           }
         })
@@ -495,12 +611,14 @@ const account = (() => {
       a.setAttribute('aria-pressed', String(on));
     } else if (d.action === 'acct-sync') {
       say('Saving…');
-      sync().then(() => {
-        if (!note) say('Saved.');
-      });
+      sync() // the first exchange may be the catching-up one, which sends nothing new (see wake)
+        .then(() => sync())
+        .then(() => {
+          if (!note) say('Saved.');
+        });
     } else if (d.action === 'acct-out') {
-      scan();
-      (dirty.size ? sync() : Promise.resolve())
+      if (live()) scan();
+      (live() && dirty.size ? sync() : Promise.resolve())
         .then(() => api('/logout', {}))
         .catch(() => {})
         .then(() => {
@@ -521,9 +639,32 @@ const account = (() => {
       submit(e.target);
     }
   });
-  const touch = () => (touched = true);
-  document.addEventListener('pointerdown', touch, { once: true, passive: true });
-  document.addEventListener('keydown', touch, { once: true });
+  // Taps, keys, the wheel and swipes count as the visitor doing something. Scroll events do not: a page scrolls
+  // by itself when it opens.
+  function touch() {
+    const away = resting();
+    lastTouch = Date.now();
+    if (away) awake = false; // been away: catch up before anything here counts as new
+    if (!awake) wake();
+  }
+  // The visitor has just arrived. Catch up with the account, then count the page as in use. If newer progress
+  // turns up it is loaded now, whatever was tapped in the meantime: that was done on older progress.
+  async function wake() {
+    if (!live()) return void (awake = true); // not saving to an account: nothing to catch up with
+    if (waking) return;
+    waking = true;
+    try {
+      // Ask the account, unless it was asked this very moment. If no answer comes within 8 seconds (a bad
+      // connection), carry on: better to save with what is known than not to save at all.
+      const asked = running || (Date.now() - meta.last > 3000 ? sync() : null);
+      if (asked) await Promise.race([asked, new Promise((done) => setTimeout(done, 8000))]);
+    } finally {
+      waking = false;
+    }
+    if (pending) offer();
+    awake = !leaving;
+  }
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'touchmove']) document.addEventListener(type, touch, { passive: true, capture: true });
   // #account opens the sheet; #account/reset/<token> is the link from a reset email.
   function route() {
     const m = /^#account(?:\/reset\/([A-Za-z0-9_-]{20,100}))?$/.exec(location.hash);
@@ -535,12 +676,45 @@ const account = (() => {
       open('reset');
     } else click({ dataset: { action: 'acct-open' } });
   }
+  /* A browser can lose what it saved and still remember the sign-in: Safari empties a site's storage after a week
+     without a visit, but keeps its cookies. So when storage was empty as this page opened (account-boot.js saw
+     that), the server is asked whether this browser is still signed in. If it is, the account's progress is put
+     back and the page starts again from it; this takes a moment at most, and the guide is empty anyway. If it
+     is not, a note is kept so the question is not asked again, and nothing else happens. */
+  async function recover() {
+    if (meta.email || !window.taEmptyStart) return;
+    let me, first;
+    try {
+      me = await api('/me');
+      resetOn = Boolean(me.reset);
+      if (!me.email) return void store.set(ASKED, new Date().toISOString().slice(0, 10));
+      first = await api('/sync', { rev: 0, entries: {} });
+    } catch {
+      return; // offline, or the sign-in just ran out: the next page that opens tries again
+    }
+    if (meta.email || (lastTouch && Date.now() - born > 8000)) return; // the answer was slow and the visitor is busy by now; signing in by hand still works
+    start(me.email);
+    meta.offset = me.now - Date.now();
+    meta.rev = 0;
+    scan(1); // whatever the page wrote while opening counts as older than anything in the account
+    save();
+    if (receive(first.entries || {})) return load();
+    paint();
+    sync();
+  }
   window.addEventListener('hashchange', route);
   adopt();
-  if (meta.email) sync();
+  if (meta.hold) {
+    // On an earlier page the visitor was asked which progress to keep and did not choose. Nothing was exchanged,
+    // and it stays that way: this device is signed out again, and signing in asks afresh.
+    api('/logout', {}).catch(() => {});
+    signedOut('');
+  } else if (meta.email) sync();
+  else recover();
+  lines(); // My Tama may have been drawn before this file knew who is signed in
   let lastLook = Date.now();
   setInterval(() => {
-    if (!meta.email || document.hidden) return;
+    if (!live() || document.hidden) return;
     scan();
     const since = Date.now() - Math.max(meta.last, lastLook);
     if ((dirty.size && since > 60000) || since > 180000) {
@@ -549,11 +723,12 @@ const account = (() => {
     }
   }, 15000);
   document.addEventListener('visibilitychange', () => {
-    if (!meta.email) return;
+    if (!document.hidden) awake = false; // back from elsewhere: catch up before anything here counts as new
+    if (!live()) return;
     if (document.hidden) {
-      // Leaving: send what changed. keepalive lets a small request finish even if the page closes.
+      // Put aside or closed: send what changed. keepalive lets a small request finish even if the page closes.
       scan();
-      if (!dirty.size || busy) return;
+      if (!dirty.size || running || leaving) return;
       const sent = {};
       for (const k of dirty) sent[k] = { v: store.get(k), t: meta.seen[k].t };
       const text = JSON.stringify({ rev: meta.rev, entries: sent });
@@ -562,5 +737,5 @@ const account = (() => {
   });
   setTimeout(route, 0);
 
-  return { click, open, line, signedIn: () => Boolean(meta.email), debug: { get meta() { return meta; }, get pending() { return pending; }, dirty, sync, scan, load } }; // prettier-ignore
+  return { click, open, line, signedIn: live, debug: { get meta() { return meta; }, get pending() { return pending; }, get choice() { return choice; }, get awake() { return awake; }, dirty, sync, scan, load } }; // prettier-ignore
 })();

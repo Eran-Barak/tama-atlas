@@ -3,13 +3,21 @@
 
     python3 tools/check-account.py [port]
 
-Three browser profiles stand in for three devices. The check creates an account on one, signs in on the
-others, and follows saved progress from device to device; then walks the rest: which progress to keep
-when both sides have some, signing out, a forgotten password (the test copy keeps the email instead of
-sending it), changing the password, being signed out from elsewhere, and deleting the account.
+Several browser profiles stand in for several devices. The check creates an account on one, signs in on
+the others, and follows saved progress from device to device; then walks the rest: which progress to keep
+when both sides have some (and that nothing at all is exchanged before the choice is made), a page left
+alone picking up newer progress by itself, a device that is picked up again not saving its old state over
+what another device did, signing out, a forgotten password (the test copy keeps the email instead of
+sending it), signing in again after being signed out from elsewhere, a browser that lost its storage but
+kept its sign-in, changing the password, and deleting the account. It ends with the real simulator on a
+"phone" and a "tablet" that share a second account.
+
+Time matters in most of this (a timer that fires after 15 seconds, a page left alone for a minute), so some
+devices get a clock the check can move forward. A change written straight to storage only counts as the
+visitor's if the visitor is there: use(page) stands for that.
 
 node tools/check-account.mjs checks the server's rules; this one checks the screens and the syncing.
-Ends with "problems: 0" when all is well. About half a minute.
+Ends with "problems: 0" when all is well. About a minute and a half.
 """
 import hashlib, json, sys, time, unicodedata, urllib.request
 from playwright.sync_api import sync_playwright
@@ -39,22 +47,76 @@ urllib.request.urlopen(URL + "__test/reset").read()  # start from an empty test 
 with sync_playwright() as p:
     browser = p.chromium.launch()
     errors = []
-    sent = []  # every account request the pages make: (path, body)
+    sent = []  # every account request the pages send: (path, body)
+    asked = []  # every time a page asks the server who is signed in: the device's name
 
-    def device(name, theme="light"):
-        ctx = browser.new_context(viewport={"width": 390, "height": 844})
-        ctx.add_init_script("try{ if(!localStorage.getItem('paradise-theme')) localStorage.setItem('paradise-theme','%s') }catch(e){}" % theme)
-        page = ctx.new_page()
+    def watch(page, name):
         page.on("pageerror", lambda e: errors.append(name + " script error " + str(e)[:300]))
         page.on("request", lambda q: sent.append((q.url.split("/api/account")[-1], q.post_data or "")) if "/api/account/" in q.url and q.method == "POST" else None)
+        page.on("request", lambda q: asked.append(name) if q.url.endswith("/api/account/me") else None)
+
+    def device(name, theme="light", clock=False, bare=False):
+        """A new browser profile on the My Tama page. clock: its time can be moved forward. bare: nothing stored at all."""
+        ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        if not bare:
+            ctx.add_init_script("try{ if(!localStorage.getItem('paradise-theme')) localStorage.setItem('paradise-theme','%s') }catch(e){}" % theme)
+        page = ctx.new_page()
+        if clock:
+            page.clock.install()
+        watch(page, name)
         page.goto(URL + "#tama")
         page.wait_for_function("typeof account !== 'undefined'", timeout=15000)
         page.wait_for_timeout(300)
         return page
 
-    get = lambda page, key: page.evaluate("localStorage.getItem(%s)" % json.dumps(key))
-    put = lambda page, key, value: page.evaluate("localStorage.setItem(%s, %s)" % (json.dumps(key), json.dumps(value)))
-    sync = lambda page: (page.evaluate("account.debug.sync()"), page.wait_for_timeout(700))
+    # What the account holds right now, asked from a signed-in page without sending anything.
+    held = lambda page: ev(page, "fetch('/api/account/sync', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({rev: 0, entries: {}})}).then((r) => r.json()).then((d) => Object.fromEntries(Object.entries(d.entries || {}).map(([k, e]) => [k, e.v])))")
+
+    def waits(page, js, timeout=20000):
+        """True once the page says so. False if it never does, so that the check reports it and carries on."""
+        try:
+            page.wait_for_function(js, timeout=timeout)
+            return True
+        except Exception:
+            return False
+
+    def ev(page, js):
+        """Run a line in the page. If the page is just starting again, wait for it and try once more."""
+        for attempt in range(4):
+            try:
+                return page.evaluate(js)
+            except Exception as e:
+                if "context was destroyed" not in str(e) or attempt == 3:
+                    raise
+                page.wait_for_function("typeof account !== 'undefined'", timeout=15000)
+
+    LIVE = " && typeof account !== 'undefined' && account.signedIn()"
+    get = lambda page, key: ev(page, "localStorage.getItem(%s)" % json.dumps(key))
+    put = lambda page, key, value: ev(page, "localStorage.setItem(%s, %s)" % (json.dumps(key), json.dumps(value)))
+    sync = lambda page: (ev(page, "void account.debug.sync()"), page.wait_for_timeout(700))  # not awaited: the page may start again
+    hide = lambda page: page.evaluate("Object.defineProperty(document, 'hidden', {get: () => true, configurable: true}); document.dispatchEvent(new Event('visibilitychange'))")
+    show = lambda page: page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
+
+    def use(page):
+        """The visitor does something on the page. The page catches up with the account first; from then on,
+        and for a minute after each tap, what changes on it counts as new."""
+        for _ in range(4):
+            page.mouse.click(10, 400)
+            if waits(page, "typeof account !== 'undefined' && account.debug.awake", 3000):
+                page.wait_for_timeout(300)
+                if waits(page, "typeof account !== 'undefined' && account.debug.awake", 1000):
+                    return
+        raise Exception("the page never counted as in use")
+
+    def arrive(page, key, value):
+        """Bring a device up to date, whichever way the page does it: by itself, or through the bar."""
+        js = "localStorage.getItem(%s) === %s" % (json.dumps(key), json.dumps(value)) + LIVE
+        page.evaluate("void account.debug.sync()")
+        if waits(page, js, 2500):
+            return True
+        if page.locator("#acct-banner:not([hidden]) [data-action='acct-load']").count():
+            page.locator("#acct-banner [data-action='acct-load']").click()
+        return waits(page, js, 12000)
     msg = lambda page: page.locator("#acct-msg").inner_text() if page.locator("#acct-msg").count() else ""
 
     def open_account(page, view=None):
@@ -70,7 +132,7 @@ with sync_playwright() as p:
         page.locator('form[data-acct="login"] button[type=submit]').click()
 
     # ---- device A has progress and creates the account
-    A = device("A")
+    A = device("A", clock=True)
     put(A, "paradise-arcade-v1", '{"best":{"blast":1234}}')
     put(A, "paradise-quiz-best-v1", "7")
     A.reload(); A.wait_for_timeout(400)
@@ -115,48 +177,120 @@ with sync_playwright() as p:
     check("progress arrives on the second device", get(B, "paradise-arcade-v1") == '{"best":{"blast":1234}}' and get(B, "paradise-quiz-best-v1") == "7")
     check("the theme stays the device's own", get(B, "paradise-theme") == "dark" and get(A, "paradise-theme") == "light")
 
-    # ---- B makes progress; A is offered it, and loads it
-    B.wait_for_timeout(600)
+    # ---- B makes progress while A is in use too: A is offered it, not handed it
+    A.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    use(A)
+    use(B)
     put(B, "paradise-quiz-best-v1", "9")
     sync(B)
-    A.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
-    A.mouse.click(10, 400)  # the visitor has touched the page: newer progress is offered, not loaded straight away
     sync(A)
-    check("newer progress is offered, not forced", A.locator("#acct-banner").is_visible() and get(A, "paradise-quiz-best-v1") == "7")
+    check("newer progress is offered, not forced, on a page that is in use", A.locator("#acct-banner").is_visible() and get(A, "paradise-quiz-best-v1") == "7")
     A.locator('[data-action="acct-load"]').click()
     A.wait_for_function("localStorage.getItem('paradise-quiz-best-v1') === '9'", timeout=15000)
     A.wait_for_function("typeof account !== 'undefined'", timeout=15000)
     A.wait_for_timeout(900)
     check("loaded, and nothing is sent back as if it were new", A.evaluate("account.debug.dirty.size") == 0 and get(A, "paradise-account-incoming") is None and get(A, "paradise-account-applied") is None)
+    use(A)
     put(A, "paradise-arcade-v1", '{"best":{"blast":2000}}')
     sync(A)
-    # B loaded progress by itself a few seconds ago (when it signed in). A second automatic reload so soon is not
-    # allowed (a guard against reloading in a loop), so this time it is offered instead.
+    # A page may start again by itself to load progress, but not in a loop: after three times in quick
+    # succession the next one is offered instead.
+    B.evaluate("sessionStorage.setItem('ta-account-reload', '3:' + Date.now())")
     B.reload()
     B.wait_for_selector("#acct-banner:not([hidden])", timeout=15000)
-    check("a second automatic reload within 20 seconds is offered instead", get(B, "paradise-arcade-v1") == '{"best":{"blast":1234}}')
-    # Later (the guard has run out), a freshly opened page that nobody has touched takes newer progress by itself.
+    check("after three restarts in a row the next one is offered instead", get(B, "paradise-arcade-v1") == '{"best":{"blast":1234}}')
+    # Otherwise a freshly opened page that nobody is using takes newer progress by itself.
     B.evaluate("sessionStorage.removeItem('ta-account-reload')")
     B.reload()
     B.wait_for_function("localStorage.getItem('paradise-arcade-v1') === '{\"best\":{\"blast\":2000}}'", timeout=15000)
     B.wait_for_function("typeof account !== 'undefined' && account.signedIn()", timeout=15000)
     check("a freshly opened page picks up newer progress by itself", True)
 
+    # ---- a page that is in use is asked; a page left alone for a minute loads newer progress by itself
+    use(A)
+    use(B)
+    put(B, "paradise-planet-v1", "B-planet")
+    sync(B)
+    sync(A)
+    check("while the page is in use, newer progress waits behind a bar", A.locator("#acct-banner").is_visible() and get(A, "paradise-planet-v1") is None)
+    A.clock.fast_forward(61000)  # nobody touches A for a minute
+    A.evaluate("void account.debug.sync()")
+    came = waits(A, "localStorage.getItem('paradise-planet-v1') === 'B-planet'" + LIVE, 12000)
+    A.wait_for_timeout(600)
+    check("a page left alone for a minute loads it by itself, so it cannot save over the other device later", came and A.evaluate("account.debug.dirty.size") == 0 and not A.locator("#acct-banner:not([hidden])").count())
+    if not came:  # put A where the rest of the check expects it
+        A.locator('[data-action="acct-load"]').click()
+        A.wait_for_function("localStorage.getItem('paradise-planet-v1') === 'B-planet'" + LIVE, timeout=15000)
+
+    # ---- only a page somebody is using saves. An open simulator writes its game every few seconds by itself,
+    # and once more as the page is put aside; none of that may go over what another device did meanwhile.
+    SIM = "paradise-sim-v1"
+    use(A)
+    put(A, SIM, "A plays")
+    sync(A)
+    hide(A)  # the phone goes into the pocket…
+    put(A, SIM, "A plays (saved once more as the page was put aside)")
+    arrive(B, SIM, "A plays")  # …and the tablet comes out
+    use(B)
+    put(B, SIM, "B plays on")
+    sync(B)
+    show(A)  # back to the phone, its simulator still open
+    came = waits(A, "localStorage.getItem('%s') === 'B plays on'" % SIM + LIVE, 12000)
+    account_now = held(B)
+    check("a device that is picked up again takes what the other device did, and does not save its old game over it", came and account_now.get(SIM) == "B plays on", json.dumps([get(A, SIM), account_now.get(SIM)]))
+    use(A)  # the visitor looks at A for a moment…
+    A.clock.fast_forward(61000)  # …then it sits on the desk, untouched, its simulator ticking
+    put(A, SIM, "A ticking by itself")
+    sync(A)
+    A.clock.fast_forward(16000)  # the 15-second look
+    A.wait_for_timeout(400)
+    account_now = held(B)
+    check("a page nobody is touching does not save what it writes by itself", account_now.get(SIM) == "B plays on" and A.evaluate("account.debug.dirty.size") == 0, json.dumps(account_now.get(SIM)))
+    use(B)
+    put(B, SIM, "B plays further")
+    sync(B)
+    A.clock.fast_forward(5000)
+    A.mouse.click(10, 400)  # the visitor comes back to A and taps, before A has heard of that
+    came = waits(A, "localStorage.getItem('%s') === 'B plays further'" % SIM + LIVE, 12000)
+    account_now = held(B)
+    check("the first tap after a while catches up first: the other device's game is loaded, not saved over", came and account_now.get(SIM) == "B plays further", json.dumps([get(A, SIM), account_now.get(SIM)]))
+    use(A)
+    put(A, SIM, "A plays again")
+    sync(A)
+    check("…and from then on what the visitor does there is saved as before", held(B).get(SIM) == "A plays again")
+
     # ---- device C has progress of its own: it is asked which to keep
-    C = device("C")
+    C = device("C", clock=True)
     put(C, "paradise-arcade-v1", '{"best":{"blast":5}}')
     put(C, "paradise-codes-v1", "only-on-C")
     C.reload(); C.wait_for_function("typeof account !== 'undefined'", timeout=15000)
     sign_in(C, PASS1)
     C.wait_for_selector(".acct-choice", timeout=20000)
     check("nothing changes before the choice", get(C, "paradise-arcade-v1") == '{"best":{"blast":5}}')
+    # The visitor takes their time: more than a minute passes, and the page is put aside and picked up again.
+    C.clock.fast_forward(95000)
+    C.wait_for_timeout(500)
+    C.evaluate("Object.defineProperty(document, 'hidden', {get: () => true, configurable: true}); document.dispatchEvent(new Event('visibilitychange'))")
+    C.wait_for_timeout(300)
+    C.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
+    C.wait_for_timeout(700)
+    account_now = held(B)
+    check("…and nothing reaches the account either, however long the choice takes", account_now.get("paradise-arcade-v1") == '{"best":{"blast":2000}}' and "paradise-codes-v1" not in account_now and get(C, "paradise-arcade-v1") == '{"best":{"blast":5}}', json.dumps(account_now)[:300])
+    check("My Tama says one step is left", "One step left" in C.locator("[data-acct-line]").first.inner_text() and "this device only" in C.locator(".tama-privacy").first.inner_text())
+    # Leaving without choosing: the next page is signed out, and still nothing was exchanged.
+    C.reload(); C.wait_for_function("typeof account !== 'undefined'", timeout=15000)
+    C.wait_for_timeout(900)
+    me = C.evaluate("fetch('/api/account/me').then((r) => r.json())")
+    account_now = held(B)
+    check("leaving the choice open signs the device out again, with nothing exchanged", not C.evaluate("account.signedIn()") and C.evaluate("account.debug.meta.email") == "" and me["email"] is None and get(C, "paradise-arcade-v1") == '{"best":{"blast":5}}' and get(C, "paradise-codes-v1") == "only-on-C" and account_now.get("paradise-arcade-v1") == '{"best":{"blast":2000}}' and "paradise-codes-v1" not in account_now, json.dumps([me, account_now])[:300])
+    sign_in(C, PASS1)
+    C.wait_for_selector(".acct-choice", timeout=20000)
     C.locator('[data-action="acct-settle"][data-winner="account"]').click()
     C.wait_for_function("localStorage.getItem('paradise-arcade-v1') === '{\"best\":{\"blast\":2000}}'", timeout=15000)
     C.wait_for_function("typeof account !== 'undefined' && account.signedIn()", timeout=15000)
     check("'use my account' takes the account's values and keeps what only this device had", get(C, "paradise-quiz-best-v1") == "9" and get(C, "paradise-codes-v1") == "only-on-C")
     C.wait_for_timeout(600); sync(C)
-    A.mouse.click(10, 400); sync(A)
-    check("what only that device had reaches the others", A.evaluate("JSON.stringify(account.debug.pending)").count("only-on-C") == 1)
+    check("what only that device had reaches the account", held(C).get("paradise-codes-v1") == "only-on-C")
 
     # ---- signing out keeps the device's progress; signing in again with 'keep this device'
     open_account(C)
@@ -170,14 +304,46 @@ with sync_playwright() as p:
     C.wait_for_selector(".acct-who", timeout=15000)
     C.wait_for_timeout(600)
     check("'keep this device' leaves the device as it was", get(C, "paradise-quiz-best-v1") == "3")
-    B.mouse.click(10, 400); sync(B)
-    check("…and sends it to the account", '"3"' in B.evaluate("JSON.stringify(account.debug.pending)"))
-    B.locator('[data-action="acct-load"]').click()
-    B.wait_for_function("localStorage.getItem('paradise-quiz-best-v1') === '3'", timeout=15000)
-    B.wait_for_function("typeof account !== 'undefined'", timeout=15000)
+    check("…and sends it to the account", held(C).get("paradise-quiz-best-v1") == "3")
+    check("…from where the other devices get it", arrive(B, "paradise-quiz-best-v1", "3"))
+
+    # ---- a device whose progress does not clash with the account's is asked nothing
+    E = device("E", clock=True)
+    put(E, "paradise-travel-v1", "only-on-E")
+    E.reload(); E.wait_for_function("typeof account !== 'undefined'", timeout=15000)
+    sign_in(E, PASS1)
+    came = waits(E, "localStorage.getItem('paradise-quiz-best-v1') === '3'" + LIVE, 12000)
+    if not came:  # it was asked after all: answer, so that the rest of the check can go on
+        E.locator('[data-action="acct-settle"][data-winner="account"]').click()
+        E.wait_for_function("localStorage.getItem('paradise-quiz-best-v1') === '3'" + LIVE, timeout=15000)
+    E.wait_for_timeout(900)
+    account_now = held(E)
+    check("no clash, no question: each side receives what only the other had", came and get(E, "paradise-travel-v1") == "only-on-E" and account_now.get("paradise-travel-v1") == "only-on-E" and account_now.get("paradise-quiz-best-v1") == "3", json.dumps(account_now)[:300])
+    open_account(E)
+    E.locator('[data-action="acct-out"]').click()
+    E.wait_for_function("!account.signedIn()", timeout=10000)
+    sign_in(E, PASS1)
+    came = waits(E, "document.querySelector('.acct-who')" + LIVE, 12000)
+    check("signing out and in again on the same device asks nothing", came and E.locator(".acct-choice").count() == 0 and get(E, "paradise-travel-v1") == "only-on-E")
+
+    # ---- a connection that never answers must not stop the page from counting as in use (and from saving later)
+    E.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    E.clock.fast_forward(61000)  # E is left alone for a minute
+    stuck = []
+    E.route("**/api/account/sync", lambda route: stuck.append(route))
+    E.mouse.click(10, 400)  # the visitor comes back; the catching-up question gets no answer
+    E.wait_for_timeout(400)
+    waited = E.evaluate("account.debug.awake")
+    E.clock.fast_forward(9000)
+    E.wait_for_timeout(400)
+    check("with no answer from the server the page waits a few seconds, then counts as in use anyway", waited is False and E.evaluate("account.debug.awake") is True, str(waited))
+    for route in stuck:
+        route.abort()
+    E.unroute("**/api/account/sync")
 
     # ---- forgotten password: the link from the email
     D = device("D")
+    put(D, "paradise-quiz-best-v1", "1")  # this device has progress of its own, and it clashes with the account's
     open_account(D, "login")
     D.locator('[data-action="acct-view"][data-view="forgot"]').click()
     D.fill("#acct-email", EMAIL)
@@ -190,15 +356,97 @@ with sync_playwright() as p:
     check("the link's token is taken out of the address bar", "reset" not in D.url)
     D.fill("#acct-email", EMAIL); D.fill("#acct-pass", PASS2)
     D.locator('form[data-acct="reset"] button[type=submit]').click()
-    D.wait_for_function("localStorage.getItem('paradise-quiz-best-v1') === '3' && typeof account !== 'undefined' && account.signedIn()", timeout=20000)
-    check("after a reset this device is signed in and has the progress", True)
+    came = waits(D, "document.querySelector('.acct-choice')", 12000)
+    account_now = held(D)
+    check("after a reset the same question is asked, and nothing is exchanged before the answer", came and get(D, "paradise-quiz-best-v1") == "1" and account_now.get("paradise-quiz-best-v1") == "3" and "new password is saved" in msg(D), json.dumps([account_now.get("paradise-quiz-best-v1"), msg(D)]))
+    if came:
+        D.locator('[data-action="acct-settle"][data-winner="account"]').click()
+    check("after a reset this device is signed in and has the progress", waits(D, "localStorage.getItem('paradise-quiz-best-v1') === '3'" + LIVE, 15000))
     sync(A); sync(B)
     check("a reset signs the other devices out, and says so", not A.evaluate("account.signedIn()") and not B.evaluate("account.signedIn()"))
     check("…without touching their progress", get(B, "paradise-quiz-best-v1") == "3")
+    check("My Tama on the signed-out device says so", "You were signed out of" in B.locator("[data-acct-line]").first.inner_text())
     open_account(A)
-    check("the signed-out device explains what happened", "signed out" in msg(A).lower() or A.locator('[data-view="signup"]').count() > 0)
-    sign_in(A, PASS1); A.wait_for_timeout(1500)
+    check("the signed-out device explains what happened", "You were signed out of " + EMAIL in msg(A), msg(A))
+    A.locator('[data-action="acct-view"][data-view="login"]').first.click()
+    check("…and has the address ready for signing in again", A.input_value("#acct-email") == EMAIL)
+    A.fill("#acct-pass", PASS1)
+    A.locator('form[data-acct="login"] button[type=submit]').click(); A.wait_for_timeout(1500)
     check("the old password no longer works", "do not match" in msg(A), msg(A))
+
+    # ---- signing in again after being signed out from elsewhere: nothing is asked and nothing is lost
+    D.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    use(D)
+    put(D, "paradise-arcade-v1", '{"best":{"blast":3000}}')
+    D.wait_for_timeout(300); sync(D)
+    put(B, "paradise-quiz-best-v1", "4")  # changed on B while it was signed out
+    sign_in(B, PASS2)
+    came = waits(B, "localStorage.getItem('paradise-arcade-v1') === '{\"best\":{\"blast\":3000}}'" + LIVE, 12000)
+    if not came:  # it was asked after all: keep the device's, so that the rest of the check can go on
+        B.locator('[data-action="acct-settle"][data-winner="device"]').click()
+        B.wait_for_function("document.querySelector('.acct-who')" + LIVE, timeout=15000)
+    B.wait_for_timeout(900)
+    account_now = held(B)
+    check("signed in again after being signed out elsewhere: no question, this device's change is kept and the other device's arrives", came and get(B, "paradise-quiz-best-v1") == "4" and account_now.get("paradise-quiz-best-v1") == "4" and account_now.get("paradise-arcade-v1") == '{"best":{"blast":3000}}', json.dumps(account_now)[:300])
+
+    # ---- a browser that lost its storage but kept its sign-in (Safari empties a site's storage after a week away)
+    def wipe(page, name):
+        """Empty the storage while no page of the guide is open, as the browser would. The cookies stay."""
+        ctx = page.context
+        page.close()
+        plain = ctx.new_page()
+        plain.goto(URL + "art/icons/icon-192.png")  # a picture: the same site, but none of the guide's scripts run
+        plain.evaluate("localStorage.clear(); sessionStorage.clear()")
+        left = plain.evaluate("localStorage.length")
+        plain.close()
+        check("(the test emptied the storage)", left == 0, str(left))
+        fresh = ctx.new_page()
+        watch(fresh, name)
+        return fresh
+
+    F = device("F", bare=True, clock=True)
+    F.wait_for_timeout(600)
+    check("a browser with nothing stored asks the server once who is signed in", asked.count("F") == 1 and get(F, "paradise-account-asked") is not None and not F.evaluate("account.signedIn()"), str(asked.count("F")))
+    F.reload(); F.wait_for_function("typeof account !== 'undefined'", timeout=15000); F.wait_for_timeout(600)
+    check("…and does not ask again", asked.count("F") == 1, str(asked.count("F")))
+    H = device("H")  # like the others: its theme is stored, so storage is not empty
+    H.wait_for_timeout(600)
+    check("a browser with anything stored does not ask at all", asked.count("H") == 0, str(asked.count("H")))
+    H.context.close()
+    sign_in(F, PASS2)
+    F.wait_for_function("localStorage.getItem('paradise-quiz-best-v1') === '4' && typeof account !== 'undefined' && account.signedIn()", timeout=20000)
+    F = wipe(F, "F")
+    F.goto(URL + "#tama")
+    came = waits(F, "localStorage.getItem('paradise-quiz-best-v1') === '4'" + LIVE, 12000)
+    F.wait_for_timeout(600)
+    check("a browser that lost its storage but is still signed in gets its progress back by itself", came and get(F, "paradise-arcade-v1") == '{"best":{"blast":3000}}' and F.evaluate("account.debug.dirty.size") == 0)
+    def slow_start(page):
+        """Open the guide with the answer to "who is signed in" held back, and tap the page meanwhile."""
+        waiting = []
+        page.route("**/api/account/me", lambda route: waiting.append(route))
+        page.goto(URL + "#tama")
+        page.wait_for_function("typeof account !== 'undefined'", timeout=15000)
+        page.mouse.click(10, 400)
+        page.wait_for_timeout(200)
+        return waiting
+
+    def answer(page, waiting):
+        for route in waiting:
+            route.continue_()
+        page.unroute("**/api/account/me")
+
+    F = wipe(F, "F")
+    waiting = slow_start(F)
+    answer(F, waiting)
+    check("a tap in the first moments does not leave the guide empty", waits(F, "localStorage.getItem('paradise-quiz-best-v1') === '4'" + LIVE, 12000))
+    F = wipe(F, "F")
+    waiting = slow_start(F)
+    F.clock.fast_forward(9000)  # this time the answer takes many seconds, and the visitor is busy by now
+    answer(F, waiting)
+    F.wait_for_timeout(1500)
+    check("…but after a slow answer nothing is changed under the visitor's fingers", not F.evaluate("account.signedIn()") and get(F, "paradise-quiz-best-v1") is None and get(F, "paradise-account-asked") is None)
+    F.reload()
+    check("…and it is put back the next time the page opens", waits(F, "localStorage.getItem('paradise-quiz-best-v1') === '4'" + LIVE, 12000))
 
     # ---- change the password, then delete the account
     D.wait_for_timeout(400)
@@ -222,6 +470,65 @@ with sync_playwright() as p:
     privacy = D.locator(".acct").inner_text()
     check("the privacy page says what is kept and how to delete it", "scrambled form of your password" in privacy and "Delete account" in privacy)
     check("…and that tries are counted with the internet address for a while", "internet address" in privacy and "erased the next time someone signs in" in privacy)
+
+    # ---- two devices, one account, and the real simulator. Its saved game is one value, which the simulator
+    # rewrites by itself every four seconds and once more as the page is put aside.
+    BOOT = "(() => { const S = tamaSim.debug.S; if (S.boot < 2) { S.planet.name = 'TEST'; S.boot = 2; S.made = Date.now(); TSIM.newEgg(S); tamaSim.kit.clearScenes(); } })()"
+    OPEN = "typeof tamaSim !== 'undefined' && tamaSim.debug && tamaSim.debug.open"
+    points = lambda text: json.loads(text)["shells"]["pink"]["gp"] if text else None
+    in_account = lambda page: points(held(page).get(SIM))
+
+    def press(page):
+        """The visitor presses a key (a tap beside the simulator would close it)."""
+        for _ in range(4):
+            page.keyboard.press("Shift")
+            if waits(page, "typeof account !== 'undefined' && account.debug.awake", 3000):
+                page.wait_for_timeout(300)
+                if waits(page, "typeof account !== 'undefined' && account.debug.awake", 1000):
+                    return
+        raise Exception("the page never counted as in use")
+
+    def play(page, n):
+        """A stretch of play: the game's points change, the visitor presses something, the simulator saves by itself."""
+        ev(page, "tamaSim.debug.S.gp = %d" % n)
+        press(page)
+        saved = waits(page, "(() => { try { return JSON.parse(localStorage.getItem('paradise-sim-v1')).shells.pink.gp === %d } catch (e) { return false } })()" % n, 12000)
+        sync(page)
+        return saved
+
+    def open_sim(page):
+        page.goto(URL + "#fun/sim-pink")
+        if not waits(page, OPEN, 20000):
+            return False
+        ev(page, BOOT)
+        return True
+
+    phone = device("phone", clock=True)
+    open_account(phone, "signup")
+    phone.fill("#acct-email", "sim-" + EMAIL); phone.fill("#acct-pass", PASS1); phone.check("#acct-age")
+    phone.locator('form[data-acct="signup"] button[type=submit]').click()
+    phone.wait_for_selector(".acct-who", timeout=20000)
+    check("simulator: playing on the phone is saved to the account", open_sim(phone) and play(phone, 1111) and in_account(phone) == 1111)
+    hide(phone)  # into the pocket, the simulator still open
+    phone.wait_for_timeout(300)
+    tablet = device("tablet")
+    sign_in(tablet, PASS1, "sim-" + EMAIL)
+    got = waits(tablet, "localStorage.getItem('paradise-sim-v1') !== null" + LIVE, 20000)
+    check("simulator: the tablet receives the game and its simulator starts from it", got and open_sim(tablet) and ev(tablet, "tamaSim.debug.S.gp") == 1111)
+    check("simulator: playing on the tablet is saved to the account", play(tablet, 2222) and in_account(tablet) == 2222)
+    show(phone)  # the phone is picked up again
+    came = waits(phone, OPEN + " && tamaSim.debug.S.gp === 2222" + LIVE, 20000)
+    check("simulator: the phone, picked up again, shows the tablet's game, and the account still holds it", came and in_account(tablet) == 2222, str(in_account(tablet)))
+    press(phone)
+    phone.clock.fast_forward(61000)  # the phone lies on the desk…
+    phone.wait_for_timeout(5500)  # …while its simulator saves by itself
+    sync(phone)
+    check("simulator: left open and untouched, it does not save over the tablet's game", in_account(tablet) == 2222, str(in_account(tablet)))
+    check("simulator: the tablet plays on", play(tablet, 3333) and in_account(tablet) == 3333)
+    phone.clock.fast_forward(181000)  # the phone's look at the account every three minutes
+    came = waits(phone, OPEN + " && tamaSim.debug.S.gp === 3333" + LIVE, 20000)
+    check("simulator: the phone on the desk takes the newer game by itself, simulator and all", came and in_account(tablet) == 3333, str(in_account(tablet)))
+    check("simulator: playing on the phone again is saved as before", play(phone, 4444) and in_account(tablet) == 4444, str(in_account(tablet)))
 
     check("no script errors", not errors, json.dumps(errors[:3]))
     browser.close()

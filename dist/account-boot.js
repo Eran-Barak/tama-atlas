@@ -2,6 +2,16 @@
 // When the account sync has newer progress from another device waiting (see account.js), it is put in place
 // here, before anything reads the saved data, so the page that follows starts from it.
 (() => {
+  // Was nothing of the guide's stored when this page opened? account.js uses the answer (see recover() there).
+  // Asked here because the scripts that follow may store their defaults before account.js runs.
+  let empty = false;
+  try {
+    empty = true;
+    for (let i = 0; i < localStorage.length; i++) if (String(localStorage.key(i)).startsWith('paradise-')) empty = false;
+  } catch {
+    empty = false; // storage is blocked: nothing could be put back anyway
+  }
+  window.taEmptyStart = empty;
   try {
     const raw = localStorage.getItem('paradise-account-incoming');
     if (!raw) return;
