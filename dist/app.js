@@ -1655,6 +1655,10 @@ document.addEventListener('click', (e) => {
     simHub.click(a);
     return;
   }
+  if (d.action.startsWith('acct-')) {
+    account.click(a);
+    return;
+  }
   if (d.action.startsWith('jr-') && !(sheet.open && sheet.contains(a) && ['jr-levels', 'jr-missions'].includes(d.action))) {
     journeyClick(a);
     return;

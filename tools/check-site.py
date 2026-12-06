@@ -52,6 +52,7 @@ OPENERS = [
     "showSheet('Levels', levelsBody('pink'))", "showSheet('Missions', missionsBody('pink'))",
     "evolutionReveal('mametchi','toddle-young',['First steps'])", "evolutionReveal('mametchi','no-such-id',[])",
     "openGame('sim')", "openGame('sim-pink')", "openGame('sim-neon')", "openGame('sim-lab')",
+    "account.open('home')", "account.open('signup')", "account.open('login')", "account.open('forgot')", "account.open('privacy')",
 ]
 
 problems = 0

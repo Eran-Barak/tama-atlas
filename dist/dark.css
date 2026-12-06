@@ -700,6 +700,19 @@ html[data-theme="dark"] .sim-screen b:not(.lit,.lit *){background:#054e05;box-sh
 html[data-theme="dark"] .sim-screen b:not(.lit,.lit *)::after{background:#221605}
 html[data-theme="dark"] .sim-screen:not(.lit,.lit *)::after{background:radial-gradient(circle at 12% 50%, #512b05 0 30%, #e9e9e900 32%), radial-gradient(circle at 50% 50%, #512b05 0 30%, #e9e9e900 32%),
     radial-gradient(circle at 88% 50%, #512b05 0 30%, #e9e9e900 32%)}
+/* account.css */
+html[data-theme="dark"] .acct-field input:not(.lit,.lit *){border:1px solid var(--line, #212c29);background:#050505;color:var(--ink, #afc7c3)}
+html[data-theme="dark"] .acct-check input:not(.lit,.lit *){accent-color:#3b917a}
+html[data-theme="dark"] .acct-small:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .acct-more:not(.lit,.lit *){border-top:1px solid var(--line, #212c29)}
+html[data-theme="dark"] .choice-card:not(.lit,.lit *){border:1px solid var(--line, #212c29);background:#050505;color:var(--ink, #afc7c3)}
+html[data-theme="dark"] .choice-card span:not(.lit,.lit *){color:var(--muted)}
+@media (hover: hover) and (pointer: fine){
+html[data-theme="dark"] .choice-card:hover:not(.lit,.lit *){border-color:var(--ink, #afc7c3)}
+}
+html[data-theme="dark"] .primary.acct-danger:not(.lit,.lit *){background:#e9928b;border-color:#e9928b;color:#050505}
+html[data-theme="dark"] .acct-line:not(.lit,.lit *){border:1px solid var(--line, #212c29);background:#050505}
+html[data-theme="dark"] .acct-banner:not(.lit,.lit *){border:1px solid var(--line, #212c29);background:#050505;color:var(--ink, #afc7c3);box-shadow:0 10px 30px rgb(187 205 202 / 0.22)}
 /* light colours inside the parts that do not change */
 html[data-theme="dark"] .lit{--ink:#1b3437;--muted:#516563;--deep:#174c48;--accent:#12695d;--line:#ccd7cf;--paper:#f8f9f4;--white:#fff;--mint:#d8f0cc}
 /* hand-written dark rules, copied from the stylesheets */

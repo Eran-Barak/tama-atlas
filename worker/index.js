@@ -3,7 +3,11 @@
 //
 // Device sync: one device sends its saved data and gets a short code; another device enters the
 // code within 24 hours and receives the data once. The copy is deleted as soon as it is claimed,
-// or after 24 hours if nobody claims it. No accounts, no names, no tracking.
+// or after 24 hours if nobody claims it. It needs no account.
+//
+// Accounts (optional): /api/account/* is answered by account.js. No tracking either way.
+
+import { handleAccount } from './account.js';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ'; // no 0/O, 1/I/L or U, easy to read aloud
 const CODE_LENGTH = 8;
@@ -98,6 +102,13 @@ export default {
       if (!env.SYNC) return json({ error: 'Sync is not set up on this server.' }, 503);
       try {
         return pathname === '/api/sync' ? await send(request, env) : await claim(request, env);
+      } catch {
+        return json({ error: 'Something went wrong on the server. Try again in a minute.' }, 500);
+      }
+    }
+    if (pathname.startsWith('/api/account/')) {
+      try {
+        return await handleAccount(request, env);
       } catch {
         return json({ error: 'Something went wrong on the server. Try again in a minute.' }, 500);
       }

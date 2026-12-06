@@ -1,0 +1,324 @@
+// Tama Atlas accounts: /api/account/*. Optional for visitors; the guide works without one.
+//
+// An account keeps a copy of the visitor's saved guide progress (the "paradise-…" browser storage
+// keys) so it follows them from one device to the next. Stored in the D1 database bound as DB
+// (tables in schema.sql).
+//
+// Passwords. The browser never sends the password. It stretches it first (PBKDF2-SHA-256, 600,000
+// rounds, salted with the email; see dist/account.js) and sends the 32-byte result, called the "key"
+// here. The server stores HMAC-SHA-256(per-account random salt, key). So a copy of the database does
+// not let anyone sign in, and guessing a password from it costs the full 600,000 rounds per guess.
+// The stretching happens in the browser because a free Cloudflare Worker has only a few
+// milliseconds of processor time per request.
+//
+// Signed in means a random token in an HttpOnly cookie; the database holds only its SHA-256.
+//
+// Saved progress is a map: storage key -> { v: text or null, t: when it last changed }. Devices send
+// what changed; the server keeps, for each key, the entry with the latest time, and hands back the
+// whole map when the device is behind. Merging this way gives the same answer in any order.
+
+const COOKIE = 'ta_s';
+const SESSION_DAYS = 180;
+const RESET_MINUTES = 60;
+const MAIL_FROM = { email: 'account@tamaatlas.com', name: 'Tama Atlas' };
+
+const KEY_HEX = /^[0-9a-f]{64}$/;
+const EMAIL = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
+const STORE_KEY = /^paradise-[a-z0-9-]{1,60}$/;
+const MAX_VALUE = 100_000;
+const MAX_KEYS = 24;
+const MAX_BODY = 500_000;
+const MAX_SAVE = 900_000;
+
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const unhex = (s) => new Uint8Array(s.match(/../g).map((h) => parseInt(h, 16)));
+const sha256 = async (text) => hex(await crypto.subtle.digest('SHA-256', enc.encode(text)));
+const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const randomToken = () =>
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+
+async function passHash(saltHex, keyHex) {
+  const k = await crypto.subtle.importKey('raw', unhex(saltHex), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, unhex(keyHex)));
+}
+// Compare without stopping at the first difference.
+function same(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function json(body, status = 200, cookie) {
+  const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+  if (cookie) headers['set-cookie'] = cookie;
+  return new Response(JSON.stringify(body), { status, headers });
+}
+const fail = (error, status = 400) => json({ error }, status);
+const setCookie = (token, seconds) => COOKIE + '=' + token + '; Path=/api/account; HttpOnly; Secure; SameSite=Lax; Max-Age=' + seconds;
+
+async function readBody(request) {
+  if (!(request.headers.get('content-type') || '').includes('application/json')) return { error: fail('Send JSON.', 415) };
+  const text = await request.text();
+  if (text.length > MAX_BODY) return { error: fail('That is too much data.', 413) };
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value) ? { value } : { error: fail('That is not valid JSON.') };
+  } catch {
+    return { error: fail('That is not valid JSON.') };
+  }
+}
+
+export const cleanEmail = (raw) => {
+  const email = String(raw || '')
+    .trim()
+    .toLowerCase();
+  return email.length <= 254 && EMAIL.test(email) ? email : null;
+};
+
+// Count one try against a limit. True while the count is within it.
+async function allow(db, id, max, seconds, now) {
+  const row = await db
+    .prepare(
+      'INSERT INTO limits (id, count, until) VALUES (?1, 1, ?2) ON CONFLICT(id) DO UPDATE SET count = CASE WHEN until < ?3 THEN 1 ELSE count + 1 END, until = CASE WHEN until < ?3 THEN ?2 ELSE until END RETURNING count',
+    )
+    .bind(id, now + seconds * 1000, now)
+    .first();
+  return row.count <= max;
+}
+const TOO_MANY = 'Too many tries. Wait a few minutes and try again.';
+
+async function newSession(db, userId, now) {
+  const token = randomToken();
+  await db
+    .prepare('INSERT INTO sessions (id, user_id, created, expires) VALUES (?1, ?2, ?3, ?4)')
+    .bind(await sha256(token), userId, now, now + SESSION_DAYS * 86400000)
+    .run();
+  return setCookie(token, SESSION_DAYS * 86400);
+}
+function cookieToken(request) {
+  const m = /(?:^|;\s*)ta_s=([A-Za-z0-9_-]{20,100})/.exec(request.headers.get('cookie') || '');
+  return m ? m[1] : null;
+}
+async function signedIn(request, db, now) {
+  const token = cookieToken(request);
+  if (!token) return null;
+  return await db
+    .prepare('SELECT u.id, u.email, u.salt, u.hash, s.id AS sid FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?1 AND s.expires > ?2')
+    .bind(await sha256(token), now)
+    .first();
+}
+
+// Keep only well-formed entries for the guide's own storage keys. Times from a clock that runs ahead are pulled back to now.
+export function cleanEntries(raw, now) {
+  if (raw === undefined) return {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  let count = 0;
+  for (const [key, e] of Object.entries(raw)) {
+    if (!STORE_KEY.test(key) || !e || typeof e !== 'object') continue;
+    const v = e.v === null ? null : typeof e.v === 'string' && e.v.length <= MAX_VALUE ? e.v : undefined;
+    const t = Math.floor(Number(e.t));
+    if (v === undefined || !Number.isFinite(t) || t <= 0) continue;
+    if (++count > MAX_KEYS) return null;
+    out[key] = { v, t: Math.min(t, now + 5 * 60000) };
+  }
+  return out;
+}
+// For each key the entry with the later time wins. Equal times: the same rule on every device, so they agree.
+export function mergeEntries(base, incoming) {
+  const out = { ...base };
+  let changed = false;
+  for (const [key, e] of Object.entries(incoming)) {
+    const cur = out[key];
+    if (!cur || e.t > cur.t || (e.t === cur.t && e.v !== cur.v && String(e.v) > String(cur.v))) {
+      out[key] = e;
+      changed = true;
+    }
+  }
+  return { out, changed };
+}
+
+async function signup(request, env, body, now, ip) {
+  const email = cleanEmail(body.email);
+  if (!email) return fail('That does not look like an email address.');
+  if (!KEY_HEX.test(String(body.key || ''))) return fail('The password did not arrive properly. Reload the page and try again.');
+  if (body.ageOk !== true) return fail('Please tick the box about your age first.');
+  if (!(await allow(env.DB, 'signup:' + ip, 6, 3600, now))) return fail(TOO_MANY, 429);
+  const id = randomHex(16),
+    salt = randomHex(32);
+  const res = await env.DB.prepare('INSERT INTO users (id, email, salt, hash, kdf, age_ok, created) VALUES (?1, ?2, ?3, ?4, 1, ?5, ?5) ON CONFLICT(email) DO NOTHING')
+    .bind(id, email, salt, await passHash(salt, body.key), now)
+    .run();
+  if (!res.meta.changes) return fail('That email already has an account. Sign in instead.', 409);
+  return json({ email, now }, 201, await newSession(env.DB, id, now));
+}
+
+async function login(request, env, body, now, ip) {
+  const email = cleanEmail(body.email),
+    key = String(body.key || '');
+  const wrong = () => fail('That email and password do not match.', 401);
+  if (!email || !KEY_HEX.test(key)) return wrong();
+  if (!(await allow(env.DB, 'login:' + ip, 30, 900, now)) || !(await allow(env.DB, 'login-for:' + email, 10, 900, now))) return fail(TOO_MANY, 429);
+  const user = await env.DB.prepare('SELECT id, salt, hash FROM users WHERE email = ?1').bind(email).first();
+  // Do the same work whether or not the account exists, so the answer takes as long either way.
+  const hash = await passHash(user ? user.salt : '00'.repeat(32), key);
+  if (!user || !same(hash, user.hash)) return wrong();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM limits WHERE id = ?1').bind('login-for:' + email),
+    env.DB.prepare('DELETE FROM sessions WHERE expires < ?1').bind(now),
+    env.DB.prepare('DELETE FROM limits WHERE until < ?1').bind(now),
+  ]);
+  return json({ email, now }, 200, await newSession(env.DB, user.id, now));
+}
+
+async function sync(env, user, body, now) {
+  const incoming = cleanEntries(body.entries, now);
+  if (!incoming) return fail('That saved data is not in the right shape.');
+  if (!(await allow(env.DB, 'sync:' + user.id, 600, 3600, now))) return fail(TOO_MANY, 429);
+  const have = Number(body.rev) || 0;
+  for (let tries = 0; tries < 4; tries++) {
+    const row = await env.DB.prepare('SELECT data, rev FROM saves WHERE user_id = ?1').bind(user.id).first();
+    const { out, changed } = mergeEntries(row ? JSON.parse(row.data) : {}, incoming);
+    let rev = row ? row.rev : 0;
+    if (changed) {
+      const text = JSON.stringify(out);
+      if (Object.keys(out).length > MAX_KEYS || text.length > MAX_SAVE) return fail('That is more than an account can hold.', 413);
+      const res = row
+        ? await env.DB.prepare('UPDATE saves SET data = ?1, rev = rev + 1, updated = ?2 WHERE user_id = ?3 AND rev = ?4').bind(text, now, user.id, row.rev).run()
+        : await env.DB.prepare('INSERT INTO saves (user_id, data, rev, updated) VALUES (?1, ?2, 1, ?3) ON CONFLICT(user_id) DO NOTHING').bind(user.id, text, now).run();
+      if (!res.meta.changes) continue; // another device saved in between: read again and merge again
+      rev += 1;
+    }
+    // A device that was up to date before this call already has everything it just sent. Others get the whole map.
+    const upToDate = (row ? row.rev : 0) === have;
+    return json({ rev, now, entries: upToDate ? undefined : out });
+  }
+  return fail('The server is busy. Your progress is safe on this device and will be sent again.', 503);
+}
+
+async function changePassword(request, env, user, body, now) {
+  const key = String(body.key || ''),
+    next = String(body.newKey || '');
+  if (!KEY_HEX.test(key) || !same(await passHash(user.salt, key), user.hash)) return fail('That is not your current password.', 401);
+  if (!KEY_HEX.test(next)) return fail('The new password did not arrive properly. Reload the page and try again.');
+  const salt = randomHex(32);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET salt = ?1, hash = ?2 WHERE id = ?3').bind(salt, await passHash(salt, next), user.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1 AND id <> ?2').bind(user.id, user.sid), // other devices are signed out
+    env.DB.prepare('DELETE FROM resets WHERE user_id = ?1').bind(user.id),
+  ]);
+  return json({ ok: true });
+}
+
+async function removeAccount(env, user, body) {
+  const key = String(body.key || '');
+  if (!KEY_HEX.test(key) || !same(await passHash(user.salt, key), user.hash)) return fail('That is not your password. Nothing was deleted.', 401);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM saves WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('DELETE FROM resets WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(user.id),
+  ]);
+  return json({ ok: true }, 200, setCookie('gone', 0));
+}
+
+const RESET_OFF = 'Resetting a password by email is not switched on yet.';
+async function resetRequest(request, env, body, now, ip) {
+  if (!env.EMAIL) return fail(RESET_OFF, 503);
+  const email = cleanEmail(body.email);
+  if (!email) return fail('That does not look like an email address.');
+  if (!(await allow(env.DB, 'reset:' + ip, 6, 3600, now)) || !(await allow(env.DB, 'reset-for:' + email, 3, 3600, now))) return fail(TOO_MANY, 429);
+  const user = await env.DB.prepare('SELECT id FROM users WHERE email = ?1').bind(email).first();
+  if (user) {
+    const token = randomToken();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM resets WHERE user_id = ?1 OR expires < ?2').bind(user.id, now),
+      env.DB.prepare('INSERT INTO resets (id, user_id, expires) VALUES (?1, ?2, ?3)').bind(await sha256(token), user.id, now + RESET_MINUTES * 60000),
+    ]);
+    const link = new URL(request.url).origin + '/#account/reset/' + token;
+    const text =
+      'Someone asked to reset the password for the Tama Atlas account with this email address.\n\n' +
+      'To choose a new password, open this link within ' +
+      RESET_MINUTES +
+      ' minutes:\n' +
+      link +
+      '\n\nIf that was not you, ignore this message. Your password stays as it is.\n\nTama Atlas, an unofficial fan guide';
+    await env.EMAIL.send({
+      from: MAIL_FROM,
+      to: email,
+      subject: 'Reset your Tama Atlas password',
+      text,
+      html:
+        '<p>Someone asked to reset the password for the Tama Atlas account with this email address.</p><p><a href="' +
+        link +
+        '">Choose a new password</a> (the link works for ' +
+        RESET_MINUTES +
+        ' minutes).</p><p>If that was not you, ignore this message. Your password stays as it is.</p><p>Tama Atlas, an unofficial fan guide</p>',
+    });
+  }
+  // The same answer whether or not the address has an account.
+  return json({ ok: true });
+}
+
+async function resetConfirm(env, body, now, ip) {
+  const email = cleanEmail(body.email),
+    token = String(body.token || ''),
+    key = String(body.key || '');
+  const bad = () => fail('That link does not work. It may be older than an hour, already used, or for a different email address.');
+  if (!email || !/^[A-Za-z0-9_-]{20,100}$/.test(token)) return bad();
+  if (!KEY_HEX.test(key)) return fail('The new password did not arrive properly. Reload the page and try again.');
+  if (!(await allow(env.DB, 'reset-use:' + ip, 20, 3600, now))) return fail(TOO_MANY, 429);
+  const row = await env.DB.prepare('SELECT r.id, r.user_id, u.email FROM resets r JOIN users u ON u.id = r.user_id WHERE r.id = ?1 AND r.expires > ?2')
+    .bind(await sha256(token), now)
+    .first();
+  if (!row || row.email !== email) return bad();
+  const salt = randomHex(32);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET salt = ?1, hash = ?2 WHERE id = ?3').bind(salt, await passHash(salt, key), row.user_id),
+    env.DB.prepare('DELETE FROM resets WHERE user_id = ?1').bind(row.user_id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(row.user_id), // every device is signed out
+  ]);
+  return json({ email, now }, 200, await newSession(env.DB, row.user_id, now));
+}
+
+export async function handleAccount(request, env) {
+  const url = new URL(request.url),
+    path = url.pathname.slice('/api/account'.length),
+    now = Date.now(),
+    ip = request.headers.get('cf-connecting-ip') || 'local';
+  if (!env.DB) return fail('Accounts are not set up on this server.', 503);
+
+  if (path === '/me' && request.method === 'GET') {
+    const user = await signedIn(request, env.DB, now);
+    return user ? json({ email: user.email, now, reset: Boolean(env.EMAIL) }) : json({ email: null, now, reset: Boolean(env.EMAIL) });
+  }
+  if (request.method !== 'POST') return fail('Use POST.', 405);
+  // A page on another site must not be able to act for a signed-in visitor.
+  const origin = request.headers.get('origin');
+  if (origin && origin !== url.origin) return fail('Not allowed from another site.', 403);
+  const read = await readBody(request);
+  if (read.error) return read.error;
+  const body = read.value;
+
+  if (path === '/signup') return signup(request, env, body, now, ip);
+  if (path === '/login') return login(request, env, body, now, ip);
+  if (path === '/reset/request') return resetRequest(request, env, body, now, ip);
+  if (path === '/reset/confirm') return resetConfirm(env, body, now, ip);
+  if (path === '/logout') {
+    const token = cookieToken(request);
+    if (token) await env.DB.prepare('DELETE FROM sessions WHERE id = ?1').bind(await sha256(token)).run();
+    return json({ ok: true }, 200, setCookie('gone', 0));
+  }
+
+  const user = await signedIn(request, env.DB, now);
+  if (!user) return fail('You are signed out. Sign in again to keep saving.', 401);
+  if (path === '/sync') return sync(env, user, body, now);
+  if (path === '/password') return changePassword(request, env, user, body, now);
+  if (path === '/delete') return removeAccount(env, user, body);
+  return fail('Not found.', 404);
+}

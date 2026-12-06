@@ -20,6 +20,7 @@
 <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{var t=localStorage.getItem('paradise-theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){document.documentElement.dataset.theme='light'}</script>
 <link rel="stylesheet" href="style.css">
+<script defer src="account-boot.js"></script>
 <script defer src="meta.js"></script>
 <script defer src="data.js"></script>
 <script defer src="food-data.js"></script>
@@ -35,6 +36,7 @@
 <link rel="stylesheet" href="zoom.css">
 <link rel="stylesheet" href="codes.css">
 <link rel="stylesheet" href="sim.css">
+<link rel="stylesheet" href="account.css">
 <link rel="stylesheet" href="dark.css">
 <link rel="manifest" href="manifest.webmanifest">
 <script defer src="play-data.js"></script>
@@ -52,6 +54,7 @@
 <script defer src="codes-data.js"></script>
 <script defer src="codes.js"></script>
 <script defer src="app.js"></script>
+<script defer src="account.js"></script>
 </head>
 <body>
 <svg class="icon-sprite" aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute">
@@ -129,7 +132,7 @@
  <div id="guide"><div class="loading">Opening your field guide…</div></div>
  <noscript><p>This is an unofficial fan guide to Tamagotchi Paradise with growth charts, food cells, minigame solutions and a raising tracker for all seven models. Turn on JavaScript to use it.</p></noscript>
 </main>
-<footer class="wrap footer"><span>Independent Tamagotchi Paradise guide · Updated December 5, 2026</span><span class="footer-actions"><a class="text-link" href="#fun"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star" xlink:href="#i-star"></use></svg> Fun zone</a><button type="button" class="text-link" data-action="my-answers"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-help" xlink:href="#i-help"></use></svg> Quick answers</button><button type="button" class="text-link" id="theme-toggle" aria-pressed="false">Dark mode</button><button type="button" class="text-link" data-action="sources"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-book" xlink:href="#i-book"></use></svg> Sources &amp; credits</button></span></footer>
+<footer class="wrap footer"><span>Independent Tamagotchi Paradise guide · Updated December 5, 2026</span><span class="footer-actions"><a class="text-link" href="#fun"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star" xlink:href="#i-star"></use></svg> Fun zone</a><button type="button" class="text-link" data-action="my-answers"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-help" xlink:href="#i-help"></use></svg> Quick answers</button><button type="button" class="text-link" data-action="acct-open"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-smile" xlink:href="#i-smile"></use></svg> Account</button><button type="button" class="text-link" id="theme-toggle" aria-pressed="false">Dark mode</button><button type="button" class="text-link" data-action="sources"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-book" xlink:href="#i-book"></use></svg> Sources &amp; credits</button></span></footer>
 <dialog id="sheet" aria-labelledby="sheet-title"><div id="sheet-content"></div></dialog>
 <div class="sr-only" role="status" aria-live="polite" id="notice"></div>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>

@@ -545,7 +545,7 @@ function myTamaPage() {
     esc(run ? run.model : state.model) +
     '">My collection</a></div>';
   if (!run)
-    return '<div class="tama-page">' + head + startForm() + '<p class="tama-privacy">Saved on this device only.</p>' + foot + '</div>';
+    return '<div class="tama-page">' + head + startForm() + '<p class="tama-privacy">' + (typeof account !== 'undefined' && account.signedIn() ? 'Saved on this device and in your account.' : 'Saved on this device only.') + '</p>' + foot + '</div>';
   const m = modelsById[run.model],
     fid = run.field,
     index = STAGES.indexOf(run.stage);
@@ -1440,7 +1440,12 @@ const BACKUP_KEYS = [
 let pendingRestore = null;
 function dataPanel() {
   return (
-    '<details class="fold tama-data"><summary>Back up or move my data</summary><p>Your tracker, collection and saved characters live in this browser only. Download a backup to keep them safe, or to carry them to another phone or computer.</p>' +
+    '<div class="acct-line"><p data-acct-line>' +
+    (typeof account !== 'undefined' ? account.line() : 'Keep your progress on every device with a free account.') +
+    '</p>' +
+    action('acct-open', 'Account', 'bookmark') +
+    '</div>' +
+    '<details class="fold tama-data"><summary>Back up or move my data</summary><p>Your tracker, collection and saved characters live in this browser, and in your account if you are signed in to one. Download a backup to keep a copy of your own, or to carry them to another phone or computer.</p>' +
     '<div class="tama-row">' +
     action('my-backup', 'Download backup', 'bookmark') +
     '<label class="bookmark tama-file">Restore from a file<input type="file" accept=".json,application/json" data-my-file class="sr-only"></label></div>' +
