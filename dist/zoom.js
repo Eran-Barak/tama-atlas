@@ -492,7 +492,14 @@ const zoomArcade = (() => {
         sprite(['...w...', '..www..', '.wwwww.', 'www.www', '.wwwww.', '..www..', '...w...']),
         sprite(['.....ww', '...wwww', '..wwww.', '.wwwww.', '.wwww..', 'ww.w...', 'w......']),
         sprite(['..wwwww', '..w...w', '..w...w', '..w...w', '.ww..ww', 'www.www', '.w...w.'])
-      ]
+      ],
+      // bonus things: a golden poop and fuel drop, a magnet, a shield, a broom and a vitamin
+      poopGold: sprite(POOP, { n: '#ffd23f', e: '#d98a1c', w: '#fff6bf' }),
+      dropGold: sprite(['...k...', '..kyk..', '..kyk..', '.kyyyk.', 'kyywyyk', 'kyyyyyk', 'kyyyyyk', '.kkkkk.']),
+      magnet: sprite(['kkk.kkk', 'kwk.kwk', 'kwk.kwk', 'krk.krk', 'krk.krk', 'krrkrrk', '.krrrk.', '..kkk..']),
+      shield: sprite(['.kkkkkkk.', 'kssssssbk', 'kswsssbbk', 'kssssbbbk', 'ksssbbbbk', '.kssbbbk.', '..ksbbk..', '...kbk...', '....k....']),
+      broom: sprite(['........kk', '.......knk', '......knk.', '.....knk..', '....knk...', '..kkkk....', '.kyyok....', 'kyyyok....', 'kyyok.....', '.kkk......']),
+      vitamin: sprite(['..kkkkkk..', '.krrrwwwk.', 'krwrrwwwwk', 'krrrrwwwwk', 'krrrrwwwwk', '.krrrwwwk.', '..kkkkkk..'])
     });
   }
 
@@ -1465,6 +1472,11 @@ const zoomArcade = (() => {
         beep: 0,
         note: null,
         tanked: false,
+        powers: [], // golden drops, magnets and shields drifting by
+        powerT: 6,
+        magnet: 0,
+        shield: false,
+        tours: 0,
       });
       // A fuller tank from Poop Scoop means a longer first leg.
       this.fuel = clamp(55 + zs().fuel * 0.45, 55, 100);
@@ -1548,6 +1560,13 @@ const zoomArcade = (() => {
           for (let i = 0; i < n; i++) this.drops.push({ x: W + 8 + i * 13, y: y0 + (kind === 2 ? Math.sin(i * 1.1) * 14 : 0), ph: rnd(TAU) });
           this.dropT = lerp(1.3, 2.1, clamp(this.t / 90, 0, 1)) * rnd(0.8, 1.25) + (n - 1) * 0.26;
         }
+        // Now and then something better drifts by: mostly a golden drop, sometimes a magnet or a shield.
+        this.powerT -= dt;
+        if (this.powerT <= 0) {
+          const roll = Math.random();
+          this.powers.push({ kind: roll < 0.5 ? 'gold' : roll < 0.78 || this.shield ? 'magnet' : 'shield', x: W + 10, y: rnd(48, H - 34), ph: rnd(TAU) });
+          this.powerT = rnd(7, 11);
+        }
         if (!this.planet && this.dist >= this.nextPlanet) this.planet = { k: this.stamps.length % TRIPS.length, x: W + 26, y: rnd(74, H - 56), got: false };
       }
 
@@ -1564,6 +1583,14 @@ const zoomArcade = (() => {
           buzz(25);
           burst(p.x, p.y, [P.y, '#ffffff', P.p], 20, 70, 0.7);
           pop(p.x, p.y - 22, '+50', P.y);
+          // All seven planets of the guide's travel list: a grand tour, and round again.
+          if (this.stamps.length % TRIPS.length === 0) {
+            this.tours++;
+            this.bonus += 150;
+            this.note = { str: 'GRAND TOUR! +150', t: 2.8 };
+            fx.shake = 0.3;
+            burst(X + 20, this.y, [P.y, P.p, P.s, P.l, '#ffffff'], 40, 110, 1, 40);
+          }
         }
         if (p.x < -30) {
           this.planet = null;
@@ -1576,27 +1603,75 @@ const zoomArcade = (() => {
         if (alive && this.inv <= 0 && dist(X, this.y, r.x, r.y) < r.r + 5) {
           r.hit = true;
           this.inv = 1;
-          this.fuel = Math.max(0.5, this.fuel - 14);
-          fx.shake = 0.25;
-          beeps.hit();
-          buzz(40);
+          if (this.shield) {
+            // The shield takes the knock and pops.
+            this.shield = false;
+            beeps.soft();
+            buzz(20);
+            burst(X, this.y, [P.s, '#ffffff', P.b], 16, 70, 0.5);
+            pop(X + 12, this.y - 12, 'SAVED!', P.s);
+          } else {
+            this.fuel = Math.max(0.5, this.fuel - 14);
+            fx.shake = 0.25;
+            beeps.hit();
+            buzz(40);
+          }
           burst(r.x, r.y, ['#9aa7b0', '#5f6b75', '#ffffff'], 12, 60, 0.5);
+        } else if (alive && this.inv <= 0 && !r.near && r.x < X && r.x > X - 9 && Math.abs(r.y - this.y) < r.r + 13) {
+          // A rock that slips past with almost no room to spare is worth a little.
+          r.near = true;
+          this.bonus += 5;
+          beeps.tick();
+          pop(X + 12, this.y - 12, 'CLOSE! +5', '#ffffff');
         }
       }
       this.rocks = this.rocks.filter((r) => r.x > -16 && !r.hit);
       this.inv = Math.max(0, this.inv - dt);
       for (const d of this.drops) {
         d.x -= dx;
-        if (alive && dist(X, this.y, d.x, d.y) < 10) {
+        const far = dist(X, this.y, d.x, d.y);
+        if (alive && this.magnet > 0 && far < 62 && far > 1) {
+          d.x += ((X - d.x) / far) * 95 * dt;
+          d.y += ((this.y - d.y) / far) * 95 * dt;
+        }
+        if (alive && far < 10) {
           d.got = true;
           this.fuel = Math.min(100, this.fuel + 6);
           this.combo = this.comboT > 0 ? this.combo + 1 : 0;
           this.comboT = 0.9;
           beeps.pick(Math.min(this.combo, 8));
           burst(d.x, d.y, ['#b8e36b', '#57b85a', '#ffffff'], 5, 30, 0.35);
+          // Every fifth drop of an unbroken chain pays a bonus.
+          if (this.combo % 5 === 4) {
+            this.bonus += 10;
+            pop(X + 14, this.y - 12, 'X' + (this.combo + 1) + ' +10', P.l);
+          }
         }
       }
       this.drops = this.drops.filter((d) => d.x > -8 && !d.got);
+      for (const q of this.powers) {
+        q.x -= dx;
+        if (!alive || dist(X, this.y, q.x, q.y) >= 12) continue;
+        q.got = true;
+        beeps.good();
+        buzz(15);
+        if (q.kind === 'gold') {
+          this.fuel = Math.min(100, this.fuel + 14);
+          this.bonus += 20;
+          pop(q.x, q.y - 10, '+20', P.y);
+          burst(q.x, q.y, [P.y, '#ffffff', '#fff6bf'], 12, 60, 0.5);
+        } else if (q.kind === 'magnet') {
+          this.magnet = 7;
+          this.note = { str: 'MAGNET!', t: 1.4 };
+          burst(q.x, q.y, [P.r, '#ffffff'], 10, 50, 0.4);
+        } else {
+          this.shield = true;
+          this.note = { str: 'SHIELD!', t: 1.4 };
+          burst(q.x, q.y, [P.s, '#ffffff'], 10, 50, 0.4);
+        }
+      }
+      this.powers = this.powers.filter((q) => q.x > -10 && !q.got);
+      this.magnet = Math.max(0, this.magnet - dt);
       this.comboT -= dt;
       if (this.thrust && Math.random() < dt * 45) this.puffs.push({ x: 22, y: this.y + rnd(-1.5, 1.5), life: 0.42, max: 0.42 });
       for (const p of this.puffs) {
@@ -1609,6 +1684,20 @@ const zoomArcade = (() => {
       const t = this.t;
       spaceBack(c);
       drawStars(c, t, this.dist * 2.2);
+      // Far-off worlds drift by slowly, a shooting star now and then, and streaks once the rocket is fast.
+      const far1 = W + 24 - ((this.dist * 0.55) % (W + 110)),
+        far2 = W + 40 - ((this.dist * 0.3 + 150) % (W + 170));
+      disc(c, far1, 176, 8, 8, '#2c2f74');
+      R(c, far1 - 12, 176, 25, 1, '#4a4fa6');
+      disc(c, far1 - 2, 174, 3, 2, '#3a3e8c');
+      disc(c, far2, 54, 5, 5, '#243a70');
+      R(c, far2 - 2, 52, 2, 1, '#3a5a9a');
+      const shoot = t % 9;
+      if (shoot < 0.45 && !reduced) line(c, W - shoot * 240, 34 + shoot * 70, W - shoot * 240 + 9, 31 + shoot * 70, '#ffffff');
+      if (this.speed > 60 && !this.dead && !reduced) {
+        const n = Math.min(7, Math.floor((this.speed - 60) / 5));
+        for (let i = 0; i < n; i++) R(c, W - ((t * 250 + i * 61) % (W + 30)), 30 + ((i * 53 + Math.floor(t * 2) * 17) % (H - 44)), 8, 1, 'rgba(255,255,255,.22)');
+      }
       if (this.planet) {
         const p = this.planet;
         c.drawImage(DEST[p.k], Math.round(p.x) - 16, Math.round(p.y) - 16);
@@ -1618,6 +1707,11 @@ const zoomArcade = (() => {
         }
       }
       for (const d of this.drops) spr(c, S.drop, d.x, d.y + Math.sin(t * 5 + d.ph) * 1.5);
+      for (const q of this.powers) {
+        const y = q.y + Math.sin(t * 4 + q.ph) * 2;
+        dots(c, q.x, y, 8 + (Math.floor(t * 6) % 2), q.kind === 'gold' ? '#fff6bf' : q.kind === 'magnet' ? '#ff9aa2' : '#bfe6ff', 10, t * 2);
+        spr(c, q.kind === 'gold' ? S.dropGold : q.kind === 'magnet' ? S.magnet : S.shield, q.x, y);
+      }
       for (const r of this.rocks) spr(c, ROCKS[r.r][r.v], r.x, r.y);
       for (const p of this.puffs) {
         const k = p.life / p.max;
@@ -1631,6 +1725,8 @@ const zoomArcade = (() => {
           R(c, 23 - Math.ceil(f * 0.6), y, Math.ceil(f * 0.6), 1, '#ffd23f');
         }
         spr(c, S.rocket, 32, y);
+        if (this.shield) dots(c, 32, y, 11, Math.floor(t * 6) % 2 ? '#bfe6ff' : P.s, 20, t * 2);
+        if (this.magnet > 0 && (this.magnet > 1.5 || Math.floor(t * 10) % 2)) dots(c, 32, y, 13 + (Math.floor(t * 9) % 3), '#ff9aa2', 12, -t * 3);
         if (this.dead) {
           R(c, 30, y - 8 - (Math.floor(this.dead * 10) % 3), 2, 2, '#8792a0');
         }
@@ -1644,10 +1740,12 @@ const zoomArcade = (() => {
       R(c, 15, 5, Math.round(50 * f), 6, low ? '#ffffff' : f > 0.5 ? '#8ee06a' : f > 0.2 ? '#ffd23f' : '#e5484d');
       R(c, 15, 5, Math.round(50 * f), 1, 'rgba(255,255,255,.45)');
       text(c, this.score, 129, 5, '#ffffff', { align: 'right', outline: P.k });
+      const lit = this.stamps.length ? ((this.stamps.length - 1) % TRIPS.length) + 1 : 0;
       for (let i = 0; i < TRIPS.length; i++) {
-        const got = this.stamps.length > i;
+        const got = lit > i;
         blob(c, 17 + i * 8, 18, 2, 2, got ? TRIPS[i][3] : '#2b3270', got ? '#ffffff' : '#4a5296');
       }
+      if (this.tours) text(c, 'X' + (this.tours + 1), 75, 15, P.y, { outline: P.k });
       if (this.note) text(c, this.note.str, 75, 28, P.y, { align: 'center', outline: P.k });
     },
   };
@@ -1684,6 +1782,10 @@ const zoomArcade = (() => {
         py: 0,
         tankPulse: 0,
         cur: null,
+        broom: null, // a broom to tap: it sweeps the whole field
+        broomT: rnd(20, 28),
+        sweep: null,
+        quick: 0,
       });
       this.cr = ['cat', 'rabbit', 'lizard', 'baby'].map((type, i) => ({
         type,
@@ -1730,7 +1832,19 @@ const zoomArcade = (() => {
         x = clamp(x + Math.cos(a) * 12, 8, W - 8);
         y = clamp(y + Math.sin(a) * 12, 72, H - 6);
       }
-      this.poops.push({ x, y, age: 0 });
+      // One in a dozen is golden: worth more points and more biofuel.
+      this.poops.push({ x, y, age: 0, gold: this.t > 6 && Math.random() < 0.085 });
+    },
+    // One poop picked up, by the hand or by the broom.
+    collect(p) {
+      p.gone = true;
+      this.score += p.gold && !p.dark ? 3 : 1;
+      if (p.dark) burst(p.x, p.y - 4, ['#5a3a28', '#86573a', '#6f9a3d'], 7, 30, 0.4);
+      else {
+        this.fly.push({ x: p.x, y: p.y - 4, t: 0, gold: p.gold });
+        burst(p.x, p.y - 4, p.gold ? [P.y, '#ffffff', '#fff6bf'] : ['#ffffff', '#b8e36b'], p.gold ? 10 : 4, p.gold ? 44 : 26, 0.3);
+        if (p.gold) pop(p.x, p.y - 16, '+3', P.y);
+      }
     },
     down(p) {
       this.cur = null;
@@ -1753,19 +1867,40 @@ const zoomArcade = (() => {
       if (this.sick) return;
       for (const p of this.poops) {
         if (dist(x, y, p.x, p.y - 4) >= 12) continue;
-        p.gone = true;
-        this.score++;
+        this.collect(p);
         this.combo = this.comboT > 0 ? this.combo + 1 : 0;
         this.comboT = 0.8;
         beeps.pick(Math.min(this.combo, 9));
         buzz(8);
-        if (p.dark) burst(p.x, p.y - 4, ['#5a3a28', '#86573a', '#6f9a3d'], 7, 30, 0.4);
-        else {
-          this.fly.push({ x: p.x, y: p.y - 4, t: 0 });
-          burst(p.x, p.y - 4, ['#ffffff', '#b8e36b'], 4, 26, 0.3);
+        // A long unbroken run of scoops pays a little extra every tenth one.
+        if (this.combo % 10 === 9) {
+          this.score += 2;
+          pop(p.x, p.y - 16, 'X' + (this.combo + 1) + ' +2', P.l);
         }
       }
       this.poops = this.poops.filter((p) => !p.gone);
+      // Caught just in time: tap a Tama while it squats and it holds on, as when a Shirotama tidies up at once on the device.
+      for (const k of this.cr) {
+        if (k.squat <= 0 || dist(x, y, k.x, k.y - 6) >= 11) continue;
+        k.squat = 0;
+        k.pause = 0.5;
+        k.hop = 0.35;
+        this.retarget(k);
+        this.score += 2;
+        this.bank++;
+        this.quick++;
+        this.tankPulse = 0.2;
+        beeps.good();
+        buzz(12);
+        burst(k.x, k.y - 8, ['#ffffff', P.y], 8, 40, 0.35);
+        pop(k.x, k.y - 20, 'QUICK! +2', '#ffffff');
+      }
+      if (this.broom && dist(x, y, this.broom.x, this.broom.y - 5) < 13) {
+        this.sweep = { x: -14 };
+        this.broom = null;
+        beeps.win();
+        buzz(25);
+      }
       if (this.egg && dist(x, y, this.egg.x, this.egg.y - 5) < 12) {
         this.score += 5;
         this.bank += 5;
@@ -1783,10 +1918,11 @@ const zoomArcade = (() => {
         f.t += dt / 0.45;
         if (f.t >= 1) {
           f.done = true;
-          this.bank++;
+          this.bank += f.gold ? 3 : 1;
           this.tankPulse = 0.2;
         }
       }
+      for (const k of this.cr) k.hop = Math.max(0, (k.hop || 0) - dt);
       this.fly = this.fly.filter((f) => !f.done);
       if (this.sick) {
         this.sick += dt;
@@ -1854,6 +1990,28 @@ const zoomArcade = (() => {
         this.egg.life -= dt;
         if (this.egg.life <= 0) this.egg = null;
       }
+      // A broom turns up when the field is getting busy. Tap it and it sweeps from one side to the other.
+      this.broomT -= dt;
+      if (!this.broom && !this.sweep && this.broomT <= 0 && this.poops.length >= 5) {
+        this.broom = { x: rnd(18, W - 18), y: rnd(86, H - 14), life: 4.5 };
+        this.broomT = rnd(22, 32);
+      }
+      if (this.broom && (this.broom.life -= dt) <= 0) this.broom = null;
+      if (this.sweep) {
+        this.sweep.x += 170 * dt;
+        let swept = 0;
+        for (const p of this.poops)
+          if (!p.gone && p.x < this.sweep.x + 4) {
+            this.collect(p);
+            swept++;
+          }
+        if (swept) {
+          beeps.pick(4);
+          this.poops = this.poops.filter((p) => !p.gone);
+        }
+        if (Math.random() < dt * 30) burst(this.sweep.x - 6, rnd(70, H - 6), ['#ffffff', '#d9f3c4'], 1, 18, 0.3);
+        if (this.sweep.x > W + 16) this.sweep = null;
+      }
       this.comboT -= dt;
       // Keyboard play: the arrow keys steer a scooping hand.
       const kx = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0),
@@ -1867,16 +2025,51 @@ const zoomArcade = (() => {
       if (this.press) this.scoop(this.px, this.py);
     },
     draw(c) {
-      const t = this.t;
-      R(c, 0, 0, W, 54, '#bfe9ff');
-      R(c, 0, 34, W, 20, '#d9f3ff');
+      const t = this.t,
+        late = clamp((t - 30) / 90, 0, 1); // the afternoon wears on as the round does
+      R(c, 0, 0, W, 54, mix('#bfe9ff', '#ffc9a0', late));
+      R(c, 0, 34, W, 20, mix('#d9f3ff', '#ffe6c2', late));
+      const sunX = 30 + late * 64,
+        sunY = 22 + late * 16;
+      disc(c, sunX, sunY, 8, 8, mix('#fff3b0', '#ffd08a', late));
+      disc(c, sunX, sunY, 6, 6, mix('#ffe066', '#ff9a4a', late));
       cloud(c, ((t * 3) % (W + 50)) - 25, 30);
+      cloud(c, ((t * 1.7 + 80) % (W + 60)) - 30, 16, '#f4fbff');
+      const birdX = ((t * 11) % (W + 120)) - 20;
+      for (let i = 0; i < 2; i++) {
+        const bx = birdX - i * 9,
+          by = 12 + i * 4 + Math.round(Math.sin(t * 2 + i)),
+          up = Math.floor(t * 5 + i) % 2;
+        R(c, bx - 2, by - up, 2, 1, P.k);
+        R(c, bx, by, 1, 1, P.k);
+        R(c, bx + 1, by - up, 2, 1, P.k);
+      }
       disc(c, 24, 60, 44, 16, '#5fb878');
       disc(c, 104, 62, 50, 18, '#4fa86c');
       volcano(c, 112, 52, t);
       ground(c, 54);
       tree(c, 13, 70);
       tree(c, 139, 66);
+      // Flowers in the grass, and two butterflies.
+      for (let i = 0; i < 9; i++) {
+        const fx0 = 9 + ((i * 53) % (W - 18)),
+          fy = 84 + ((i * 37) % (H - 96)),
+          col = ['#ffffff', '#ffd23f', '#f58fb0'][i % 3],
+          sway = Math.round(Math.sin(t * 1.5 + i));
+        R(c, fx0, fy, 1, 3, '#57b85a');
+        R(c, fx0 - 1 + sway, fy - 2, 3, 1, col);
+        R(c, fx0 + sway, fy - 3, 1, 3, col);
+        R(c, fx0 + sway, fy - 2, 1, 1, '#f58a3c');
+      }
+      for (let i = 0; i < 2; i++) {
+        const a = t * (0.7 + i * 0.25) + i * 3,
+          bx = 75 + Math.cos(a) * (48 - i * 14) + Math.sin(a * 2.3) * 6,
+          by = 96 + i * 50 + Math.sin(a * 1.7) * 14,
+          open = Math.floor(t * 9 + i) % 2;
+        R(c, bx - (open ? 2 : 1), by - 1, open ? 2 : 1, 2, i ? '#f58fb0' : '#7cc8f2');
+        R(c, bx + 1, by - 1, open ? 2 : 1, 2, i ? '#f58fb0' : '#7cc8f2');
+        R(c, bx, by - 1, 1, 3, P.k);
+      }
       const list = [];
       for (const p of this.poops)
         list.push({
@@ -1884,7 +2077,12 @@ const zoomArcade = (() => {
           f: () => {
             const wob = p.warn ? Math.round(Math.sin(t * 24)) : 0,
               drop = Math.max(0, 1 - p.age / 0.14) * 4;
-            spr(c, p.dark ? S.poopDark : S.poop, p.x + wob, p.y - 5 - drop);
+            spr(c, p.dark ? S.poopDark : p.gold ? S.poopGold : S.poop, p.x + wob, p.y - 5 - drop);
+            if (p.gold && !p.dark) {
+              const a = t * 5 + p.x;
+              R(c, p.x + Math.cos(a) * 8, p.y - 6 + Math.sin(a) * 6, 1, 1, '#ffffff');
+              R(c, p.x - Math.cos(a) * 8, p.y - 6 - Math.sin(a) * 6, 1, 1, '#fff6bf');
+            }
             if (p.dark) {
               for (let i = 0; i < 2; i++) {
                 const a = t * 6 + i * Math.PI + p.x;
@@ -1899,17 +2097,32 @@ const zoomArcade = (() => {
       for (const k of this.cr)
         list.push({
           y: k.y,
-          f: () =>
-            drawTama(c, k.x, k.y, {
+          f: () => {
+            const hop = k.hop > 0 ? Math.abs(Math.sin(k.hop * 18)) * 5 : 0;
+            drawTama(c, k.x, k.y - hop, {
               r: 6,
               type: k.type,
               t: t + k.ph,
               ph: k.ph,
               step: k.squat <= 0 && k.pause <= 0 && !this.sick,
               squash: k.squat > 0 ? 0.2 : 0,
-              face: this.sick ? 'sick' : k.squat > 0 ? 'eat' : 'happy',
-            }),
+              face: this.sick ? 'sick' : k.squat > 0 ? 'eat' : k.hop > 0 ? 'wow' : 'happy',
+            });
+            // The tell: a Tama about to poop shows it. Quick fingers can stop it.
+            if (k.squat > 0 && !this.sick) text(c, '!', k.x + 7, k.y - 22, '#e5484d', { outline: '#ffffff' });
+          },
         });
+      if (this.broom) {
+        const b = this.broom;
+        list.push({
+          y: b.y,
+          f: () => {
+            if (b.life < 1 && Math.floor(b.life * 10) % 2) return;
+            dots(c, b.x, b.y - 6, 9 + (Math.floor(t * 6) % 2), '#ffffff', 12, t * 2);
+            spr(c, S.broom, b.x, b.y - 6 - Math.abs(Math.sin(t * 5)) * 2);
+          },
+        });
+      }
       if (this.egg) {
         const e = this.egg;
         list.push({
@@ -1928,7 +2141,13 @@ const zoomArcade = (() => {
         const k = f.t,
           x = lerp(f.x, 118, k),
           y = lerp(f.y, 8, k) - Math.sin(k * Math.PI) * 24;
-        spr(c, S.poop, x, y, { scale: k > 0.6 ? 0.5 : 1 });
+        spr(c, f.gold ? S.poopGold : S.poop, x, y, { scale: k > 0.6 ? 0.5 : 1 });
+      }
+      if (this.sweep) {
+        const sx = this.sweep.x;
+        R(c, sx - 3, 58, 2, H - 58, 'rgba(255,255,255,.35)');
+        R(c, sx - 8, 58, 1, H - 58, 'rgba(255,255,255,.18)');
+        for (let i = 0; i < 3; i++) spr(c, S.broom, sx + 2, 84 + i * 50 + Math.round(Math.sin(t * 14 + i) * 3), { scale: 2 });
       }
       if (this.cur && !this.sick) drawHand(c, this.cur.x, this.cur.y);
       if (this.dark >= 4 && !this.sick && Math.floor(t * 5) % 2) {
@@ -1993,6 +2212,12 @@ const zoomArcade = (() => {
         grow: 0,
         enter: 0,
         ready: true,
+        streak: 0, // right foods in a row
+        run: 0, // right foods in a row since the last fever
+        movedAt: -9, // when the player last steered: runs and fevers are for players, not for a Tama left standing
+        lastTx: 75,
+        fever: 0, // seconds of fever left: only the right food falls
+        said: null,
       });
       this.newPet();
     },
@@ -2029,6 +2254,8 @@ const zoomArcade = (() => {
       if (keys.has('ArrowLeft')) this.tx -= 170 * dt;
       if (keys.has('ArrowRight')) this.tx += 170 * dt;
       this.tx = clamp(this.tx, 12, W - 12);
+      if (Math.abs(this.tx - this.lastTx) > 0.5) this.movedAt = this.t;
+      this.lastTx = this.tx;
       this.x += clamp(this.tx - this.x, -300 * dt, 300 * dt);
       this.chomp = Math.max(0, this.chomp - dt);
       this.oops = Math.max(0, this.oops - dt);
@@ -2052,10 +2279,14 @@ const zoomArcade = (() => {
           x = rnd(12, W - 12);
         } while (Math.abs(x - this.lastX) < 26 && ++n < 8);
         this.lastX = x;
-        const food = Math.random() < Math.max(0.4, 0.56 - lvl * 0.02) ? target : pick(LINES.filter((l) => l.food !== target)).food;
-        this.items.push({ x, y: 42, food, v: Math.min(170, 52 + lvl * 10) * rnd(0.9, 1.12), ph: rnd(TAU) });
-        this.spawnT = Math.max(0.3, 0.78 - lvl * 0.05) * rnd(0.85, 1.2);
+        let food = this.fever > 0 || Math.random() < Math.max(0.4, 0.56 - lvl * 0.02) ? target : pick(LINES.filter((l) => l.food !== target)).food;
+        // A heart falls now and then for a player on a run who has lost one. One right food in ten is golden.
+        if (this.lives < 3 && this.fever <= 0 && this.streak >= 3 && Math.random() < 0.08) food = 'heart';
+        this.items.push({ x, y: 42, food, gold: food === target && Math.random() < 0.1, v: Math.min(170, 52 + lvl * 10) * rnd(0.9, 1.12), ph: rnd(TAU) });
+        this.spawnT = Math.max(0.3, 0.78 - lvl * 0.05) * rnd(0.85, 1.2) * (this.fever > 0 ? 0.7 : 1);
       }
+      this.fever = Math.max(0, this.fever - dt);
+      if (this.said && (this.said.t -= dt) <= 0) this.said = null;
       const r = 11 + this.grow * 5,
         top = PET_Y - r * 2;
       let grown = false;
@@ -2063,16 +2294,38 @@ const zoomArcade = (() => {
         it.y += it.v * dt;
         if (it.y > top && it.y < PET_Y - 3 && Math.abs(it.x - this.x) < r + 5) {
           it.hit = true;
-          if (it.food === target) {
-            this.grow = Math.min(1, this.grow + 1 / 6);
-            this.score += 10;
+          if (it.food === 'heart') {
+            this.lives = Math.min(3, this.lives + 1);
+            beeps.good();
+            buzz(15);
+            burst(it.x, it.y, [P.p, P.r, '#ffffff'], 10, 46, 0.45);
+            pop(this.x, top - 8, 'LIFE!', P.p);
+          } else if (it.food === target) {
+            // Each right food in a row is worth one more, up to five; a golden one is worth 20 more and two steps of growth.
+            const steering = this.t - this.movedAt < 3;
+            this.streak = steering ? this.streak + 1 : 1;
+            if (steering && this.fever <= 0) this.run++;
+            const add = 10 + Math.min(this.streak - 1, 5) + (it.gold ? 20 : 0) + (this.fever > 0 ? 5 : 0);
+            this.grow = Math.min(1, this.grow + (it.gold ? 2 : 1) / 6);
+            this.score += add;
             this.chomp = 0.26;
             beeps.pick(Math.round(this.grow * 6));
             buzz(10);
-            burst(it.x, it.y, ['#ffffff', P.y], 6, 40, 0.35);
-            pop(this.x, top - 8, '+10');
+            burst(it.x, it.y, it.gold ? [P.y, '#ffffff', '#fff6bf', P.o] : ['#ffffff', P.y], it.gold ? 14 : 6, it.gold ? 60 : 40, 0.35);
+            pop(this.x, top - 8, '+' + add, it.gold ? P.y : '#ffffff');
+            if (this.run >= 6 && this.fever <= 0) {
+              this.run = 0;
+              this.fever = 5;
+              this.said = { str: 'FEVER!', t: 1.6 };
+              this.items = this.items.filter((o) => o.food === target || o.food === 'heart');
+              beeps.win();
+              buzz([15, 30, 15]);
+            }
             if (this.grow > 0.999) grown = true;
           } else {
+            this.streak = 0;
+            this.run = 0;
+            this.fever = 0;
             this.lives--;
             this.oops = 1;
             beeps.bad();
@@ -2105,15 +2358,56 @@ const zoomArcade = (() => {
         L = LINES[this.line],
         r = 11 + this.grow * 5,
         top = PET_Y - r * 2;
-      R(c, 0, 0, W, H, '#cdeeff');
-      R(c, 0, 120, W, 90, '#e1f5ff');
-      blob(c, 22, 58, 8, 8, '#ffe066', '#f0b33a');
-      cloud(c, ((t * 3) % (W + 50)) - 25, 62);
-      cloud(c, ((t * 2 + 90) % (W + 50)) - 25, 96);
-      disc(c, 20, PET_Y + 2, 44, 20, '#5fb878');
-      disc(c, 128, PET_Y + 4, 50, 24, '#4fa86c');
+      // Each Tama raised moves the day on: morning, golden afternoon, dusk, then a starry night.
+      const sky = [
+        ['#cdeeff', '#e1f5ff', '#ffe066', '#f0b33a'],
+        ['#ffd9b0', '#ffeccf', '#ffb84a', '#e58a2c'],
+        ['#c7b6f0', '#e8d6f7', '#ff9a7a', '#d9603c'],
+        ['#1d2458', '#2b3478', '#f4f1d8', '#c9c6a8'],
+      ][this.raised % 4];
+      const night = this.raised % 4 === 3;
+      R(c, 0, 0, W, H, sky[0]);
+      R(c, 0, 120, W, 90, sky[1]);
+      if (night) drawStars(c, t);
+      blob(c, 22 + (this.raised % 4) * 34, 58 - (this.raised % 2) * 6, 8, 8, sky[2], sky[3]);
+      cloud(c, ((t * 3) % (W + 50)) - 25, 62, night ? '#4a55a0' : '#ffffff');
+      cloud(c, ((t * 2 + 90) % (W + 50)) - 25, 96, night ? '#3f4a94' : '#ffffff');
+      disc(c, 20, PET_Y + 2, 44, 20, night ? '#3f8a62' : '#5fb878');
+      disc(c, 128, PET_Y + 4, 50, 24, night ? '#347a58' : '#4fa86c');
       ground(c, PET_Y - 3);
-      for (const it of this.items) spr(c, S[it.food], it.x, it.y + Math.sin(t * 6 + it.ph));
+      // By day a butterfly crosses the sky; at night the fireflies come out.
+      if (night) {
+        for (let i = 0; i < 6; i++)
+          if (Math.sin(t * 2.2 + i * 1.9) > 0.1)
+            R(c, 14 + ((i * 47 + Math.sin(t * 0.6 + i) * 10) % (W - 28)), 150 + ((i * 29) % 44) + Math.round(Math.sin(t + i) * 3), 1, 1, '#f4f1a8');
+      } else {
+        const a = t * 0.8,
+          bx = 75 + Math.cos(a) * 52,
+          by = 110 + Math.sin(a * 2.1) * 22,
+          open = Math.floor(t * 9) % 2;
+        R(c, bx - (open ? 2 : 1), by - 1, open ? 2 : 1, 2, '#f58fb0');
+        R(c, bx + 1, by - 1, open ? 2 : 1, 2, '#f58fb0');
+        R(c, bx, by - 1, 1, 3, P.k);
+      }
+      if (this.fever > 0 && Math.floor(t * 8) % 2) {
+        // Fever: the edges of the screen run with colour.
+        const col = [P.y, P.p, P.s, P.l][Math.floor(t * 6) % 4];
+        R(c, 0, 32, 2, H - 32, col);
+        R(c, W - 2, 32, 2, H - 32, col);
+      }
+      for (const it of this.items) {
+        const iy = it.y + Math.sin(t * 6 + it.ph);
+        if (it.food === 'heart') {
+          spr(c, S.heart, it.x, iy, { scale: 2 });
+          continue;
+        }
+        if (it.gold) dots(c, it.x, iy, 9 + (Math.floor(t * 8) % 2), P.y, 10, t * 3);
+        spr(c, S[it.food], it.x, iy);
+        if (it.gold) {
+          R(c, it.x - 7, iy - 6, 1, 1, '#ffffff');
+          R(c, it.x + 6, iy + 4, 1, 1, '#ffffff');
+        }
+      }
       const hop = this.party > 0 ? Math.abs(Math.sin(this.party * 9)) * 9 : 0;
       disc(c, this.x, PET_Y + 1, r + 2 - hop * 0.3, 2, 'rgba(27,42,51,.2)');
       drawTama(c, this.x, PET_Y - hop, {
@@ -2129,6 +2423,8 @@ const zoomArcade = (() => {
       if (this.oops > 0) spr(c, S.swirl, this.x + r + 4, top - 2 - (1 - this.oops) * 8);
       // On-screen gauges: score, the food to catch and what it grows, hearts
       text(c, this.score, 4, 5, '#ffffff', { outline: P.k });
+      if (this.streak >= 2) text(c, 'X' + this.streak, 4, 15, this.fever > 0 ? P.y : P.l, { outline: P.k });
+      if (this.said) text(c, this.said.str, 75, 44, Math.floor(t * 8) % 2 ? P.y : P.p, { align: 'center', outline: P.k, scale: 2 });
       const bx = 47,
         by = 3;
       const rim = this.ready && Math.floor(t * 4) % 2 ? '#f08c00' : P.k; // blinks before the first touch: this is what to catch
@@ -2183,6 +2479,10 @@ const zoomArcade = (() => {
         next: 'sun',
         combo: 0,
         comboT: 0,
+        friendN: 0,
+        shock: 0, // a vitamin's shock wave, in seconds since it began
+        trail: [],
+        said: null,
       });
       this.place();
     },
@@ -2236,15 +2536,31 @@ const zoomArcade = (() => {
       this.perfect = Math.max(0, this.perfect - dt);
       this.comboT -= dt;
 
+      this.trail.unshift({ x: gx, y: gy });
+      if (this.trail.length > 5) this.trail.pop();
+      if (this.shock) {
+        this.shock += dt;
+        if (this.shock > 0.6) this.shock = 0;
+      }
+      if (this.said && (this.said.t -= dt) <= 0) this.said = null;
       this.spawnT -= dt;
       if (this.spawnT <= 0) {
-        this.germs.push(this.spawn('germ', Math.min(62, 17 + T * 0.28) * rnd(0.85, 1.15)));
+        // Later in the round some germs are small and quick, and some are big and need two bumps.
+        const roll = Math.random(),
+          kind = T > 45 && roll < 0.14 ? 'big' : T > 18 && roll < 0.36 ? 'fast' : 'germ',
+          m = this.spawn(kind, Math.min(62, 17 + T * 0.28) * rnd(0.85, 1.15) * (kind === 'fast' ? 1.5 : kind === 'big' ? 0.72 : 1));
+        if (kind === 'big') m.hp = 2;
+        this.germs.push(m);
         this.spawnT = Math.max(0.24, 1.5 * Math.exp(-T / 55)) * rnd(0.75, 1.25);
       }
       this.friendT -= dt;
       if (this.friendT <= 0) {
-        this.friends.push(this.spawn(this.next, 13));
-        this.next = this.next === 'sun' ? 'rice' : 'sun';
+        // Every fifth friend is a vitamin: let it reach the cell and it clears every germ in sight.
+        if (++this.friendN % 5 === 0) this.friends.push(this.spawn('vit', 15));
+        else {
+          this.friends.push(this.spawn(this.next, 13));
+          this.next = this.next === 'sun' ? 'rice' : 'sun';
+        }
         this.friendT = rnd(3, 4.6);
       }
       for (const m of this.germs) {
@@ -2252,15 +2568,29 @@ const zoomArcade = (() => {
         const a = m.a + Math.sin(T * 3 + m.ph) * 0.14 * Math.min(1, m.d / 50);
         m.x = CELL.x + Math.cos(a) * m.d;
         m.y = CELL.y + Math.sin(a) * m.d;
-        if (dist(m.x, m.y, gx, gy) < 11.5) {
-          m.gone = true;
-          this.score++;
+        if (dist(m.x, m.y, gx, gy) < (m.kind === 'big' ? 13.5 : 11.5)) {
           this.chomp = 0.2;
+          buzz(10);
+          if (m.hp > 1) {
+            // A big germ is knocked back by the first bump and beaten by the second.
+            m.hp--;
+            m.d += 26;
+            beeps.soft();
+            burst(m.x, m.y, ['#c9a9ff', '#ffffff'], 6, 40, 0.3);
+            continue;
+          }
+          m.gone = true;
+          const worth = m.kind === 'big' ? 3 : m.kind === 'fast' ? 2 : 1;
+          this.score += worth;
           this.combo = this.comboT > 0 ? this.combo + 1 : 0;
           this.comboT = 1.2;
           beeps.pick(Math.min(this.combo, 9));
-          buzz(10);
-          burst(m.x, m.y, ['#9361e6', '#c9a9ff', '#ffffff'], 8, 46, 0.4);
+          burst(m.x, m.y, ['#9361e6', '#c9a9ff', '#ffffff'], m.kind === 'big' ? 14 : 8, 46, 0.4);
+          if (worth > 1) pop(m.x, m.y - 8, '+' + worth, '#c9a9ff');
+          if (this.combo % 8 === 7) {
+            this.score += 3;
+            pop(gx, gy - 12, 'X' + (this.combo + 1) + ' +3', P.l);
+          }
         } else if (m.d < 15) {
           m.gone = true;
           this.hp--;
@@ -2292,6 +2622,24 @@ const zoomArcade = (() => {
         if (dist(f.x, f.y, gx, gy) < 11.5) {
           f.out = 0.001;
           beeps.soft();
+        } else if (f.d < 15 && f.kind === 'vit') {
+          f.gone = true;
+          this.glad = 0.9;
+          this.shock = 0.001;
+          this.said = { str: 'VITAMIN!', t: 1.4 };
+          let cleared = 0;
+          for (const m of this.germs) {
+            m.gone = true;
+            cleared++;
+            burst(m.x, m.y, ['#9361e6', '#c9a9ff', '#ffffff'], 6, 46, 0.4);
+          }
+          this.germs = [];
+          this.score += 2 + cleared;
+          fx.shake = 0.2;
+          beeps.win();
+          buzz([15, 30, 15]);
+          burst(CELL.x, CELL.y, ['#ffffff', P.r, P.y], 22, 90, 0.6);
+          pop(CELL.x, CELL.y - 20, '+' + (2 + cleared), P.y);
         } else if (f.d < 15) {
           f.gone = true;
           this.score += 3;
@@ -2320,13 +2668,39 @@ const zoomArcade = (() => {
       cellBack(c);
       drawMicro(c, t);
       dots(c, CELL.x, CELL.y, CELL.ring, 'rgba(255,255,255,.3)', 46, t * 0.15);
+      // The cell's slow heartbeat, and the white ring of a vitamin's shock wave.
+      if (!this.end && !reduced) {
+        const beat = (t % 1.4) / 1.4;
+        dots(c, CELL.x, CELL.y, 13 + beat * 15, 'rgba(255,255,255,' + (0.3 * (1 - beat)).toFixed(2) + ')', 28, t * 0.2);
+      }
+      if (this.shock) {
+        const k = this.shock / 0.6;
+        dots(c, CELL.x, CELL.y, 14 + k * 120, '#ffffff', 60, t);
+        dots(c, CELL.x, CELL.y, 10 + k * 104, 'rgba(255,255,255,.6)', 50, -t);
+      }
       drawCore(c, CELL.x, CELL.y, 11, this.end ? 'sick' : this.hurt > 0 ? 'hurt' : this.glad > 0 ? 'glad' : 'calm', t);
       for (const f of this.friends) {
         if (f.out > 0 && Math.floor(f.out * 16) % 2) continue;
         if (f.kind === 'sun') drawSun(c, f.x, f.y, t, f.out > 0);
-        else spr(c, S.rice, f.x, f.y);
+        else if (f.kind === 'vit') {
+          dots(c, f.x, f.y, 8 + (Math.floor(t * 6) % 2), '#ffffff', 10, t * 2);
+          spr(c, S.vitamin, f.x, f.y + Math.round(Math.sin(t * 5 + f.ph)));
+        } else spr(c, S.rice, f.x, f.y);
       }
-      for (const m of this.germs) drawGerm(c, m.x, m.y, t + m.ph);
+      for (const m of this.germs) {
+        if (m.kind === 'fast') {
+          // quick germs leave a streak behind them
+          R(c, m.x + Math.cos(m.a) * 6, m.y + Math.sin(m.a) * 6, 1, 1, '#c9a9ff');
+          R(c, m.x + Math.cos(m.a) * 9, m.y + Math.sin(m.a) * 9, 1, 1, '#9361e6');
+        }
+        drawGerm(c, m.x, m.y, t + m.ph, m.kind === 'big' ? (m.hp > 1 ? 6 : 5) : m.kind === 'fast' ? 3 : 4);
+      }
+      // A swinging guard leaves a faint trail.
+      if (!reduced)
+        this.trail.forEach((p, i) => {
+          if (i > 1 && dist(p.x, p.y, this.gx, this.gy) > 4)
+            disc(c, p.x, p.y, 3 - Math.floor(i / 2), 3 - Math.floor(i / 2), 'rgba(255,255,255,' + (0.22 - i * 0.035).toFixed(2) + ')');
+        });
       drawGuard(c, this.gx, this.gy, t, this.chomp, this.a);
       if (this.end) {
         c.globalAlpha = Math.min(0.4, this.end * 0.5);
@@ -2346,6 +2720,7 @@ const zoomArcade = (() => {
         tri(c, x2 - 2, H - 7, x2 + 2, H - 7, x2, H - 11, on2 ? '#ffffff' : '#0b565c');
       }
       if (this.perfect > 0 && Math.floor(this.perfect * 8) % 2) text(c, 'PERFECT CARE!', 75, 62, P.y, { align: 'center', outline: P.k });
+      else if (this.said) text(c, this.said.str, 75, 62, Math.floor(t * 8) % 2 ? '#ffffff' : P.y, { align: 'center', outline: P.k });
     },
   };
 
@@ -2507,10 +2882,16 @@ const zoomArcade = (() => {
   const IDS = PLAYS.map((G) => G.id);
   // One line under the screen says how to play: [by touch, by mouse or keyboard].
   const HINTS = {
-    hold: ['Hold to fly up. Let go to sink.', 'Hold the mouse button or Space to fly up.'],
-    tap: ['Tap or swipe the poops before they go dark.', 'Click or drag over the poops, or steer with the arrow keys.'],
-    drag: ['Drag to catch the food shown in the bubble.', 'Move the mouse or press ← → to catch the food in the bubble.'],
-    spin: ['Drag around the middle to bump the germs.', 'Move the mouse or press ← → to swing the guard into the germs.'],
+    hold: ['Hold to fly up. Let go to sink. Gold drops, magnets and shields help.', 'Hold the mouse button or Space to fly up. Gold drops, magnets and shields help.'],
+    tap: [
+      'Tap or swipe the poops before they go dark. Tap a squatting Tama to stop it.',
+      'Click or drag over the poops, or steer with the arrow keys. A squatting Tama can be stopped.',
+    ],
+    drag: ['Drag to catch the food in the bubble. Six in a row starts a fever.', 'Move the mouse or press ← → to catch the food in the bubble. Six in a row starts a fever.'],
+    spin: [
+      'Drag around the middle to bump the germs. Let suns, rice and vitamins in.',
+      'Move the mouse or press ← → to swing the guard into the germs. Let suns, rice and vitamins in.',
+    ],
   };
   const TILE_HINTS = { hold: 'Hold to fly', tap: 'Tap to scoop', drag: 'Drag to feed', spin: 'Swing to guard' };
   const titleCase = (s) => s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
@@ -2874,6 +3255,12 @@ const zoomArcade = (() => {
     c.globalAlpha = Math.min(0.62, t * 3);
     R(c, 0, 0, W, H, '#10202a');
     c.globalAlpha = 1;
+    if ((r.nb || r.stars === 3) && !reduced)
+      for (let i = 0; i < 28; i++) {
+        const cx = (i * 37 + 11) % W,
+          cy = ((t * (38 + (i % 5) * 13) + i * 29) % (H + 12)) - 6;
+        R(c, cx + Math.round(Math.sin(t * 3 + i) * 3), cy, 2, i % 3 ? 2 : 1, [P.y, P.p, P.s, P.l, '#ffffff'][i % 5]);
+      }
     const x = 12,
       w = 126,
       h = 140,
@@ -2891,7 +3278,7 @@ const zoomArcade = (() => {
       spr(c, on ? S.star : S.starOff, 57 + i * 18, y + 57, { scale: on && t < at + 0.1 ? 3 : 2 });
     }
     if (r.nb) text(c, 'NEW BEST!', 75, y + 70, Math.floor(t * 4) % 2 ? '#c2410c' : '#e5484d', { align: 'center' });
-    else text(c, 'BEST ' + r.best, 75, y + 70, '#4f716c', { align: 'center' });
+    else text(c, G.stars[r.stars] && Math.floor(t / 1.7) % 2 ? 'NEXT STAR ' + G.stars[r.stars] : 'BEST ' + r.best, 75, y + 70, '#4f716c', { align: 'center' });
     G.fact.forEach((ln, i) => text(c, ln, 75, y + 84 + i * 9, '#173f3d', { align: 'center' }));
     if (r.fuel > 0) {
       const label = '+' + r.fuel + ' BIOFUEL',
