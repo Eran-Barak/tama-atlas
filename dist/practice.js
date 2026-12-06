@@ -13,7 +13,13 @@ const flagSprite = () => (run ? runPortrait() : ATLAS.fields[modelsById[state.mo
 // Link to the Play page's solution sheet when the current shell has that game.
 const solutionLink = (game) =>
   Object.values(playMenu(state.model)).flat().includes(game)
-    ? '<a class="text-link" href="#play/' + esc(state.model) + '/games/' + game + '" data-dismiss-sheet>Solution sheet</a>'
+    ? '<a class="text-link" href="#play/' +
+      esc(state.model) +
+      '/games/' +
+      game +
+      '" data-dismiss-sheet>Solution sheet</a> ' +
+      // The same game, played on the shell itself.
+      packed('arc-open', 'game', 'sim-' + state.model, 'Play it on the simulator', 'text-link')
     : '';
 function flagsBody() {
   const g = flagGame,
@@ -21,7 +27,14 @@ function flagsBody() {
     idle = g.phase === 'idle';
   const sets = ['any', 0, 1, 2]
     .map((s) =>
-      packed('arc-flag-set', 'set', s, s === 'any' ? 'Surprise' : 'Set ' + (s + 1), 'choice' + (String(g.choice) === String(s) ? ' active' : ''), selected(String(g.choice) === String(s)) + (idle || over ? '' : ' disabled')),
+      packed(
+        'arc-flag-set',
+        'set',
+        s,
+        s === 'any' ? 'Surprise' : 'Set ' + (s + 1),
+        'choice' + (String(g.choice) === String(s) ? ' active' : ''),
+        selected(String(g.choice) === String(s)) + (idle || over ? '' : ' disabled'),
+      ),
     )
     .join('');
   const result = over

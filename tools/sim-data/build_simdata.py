@@ -214,7 +214,7 @@ for fw in FWS:
         if d and fid in F['fields']: F['fields'][fid].update(d)
     if fw == 'neon':
         F['fields']['newtama']['planet'] = [225, 237, 238, 239, 240, 241, 241, 242, 242]
-        for role, sid in dict(stars=2254, stars2=2255, cleaner=2225).items():
+        for role, sid in dict(stars=2254, stars2=2255, cleaner=2225, flock=2290, flockbg=2289).items():
             if (fw, 'main', sid) in idx and geom(role, fw, sid) is None: F['roles'][role] = sid
     F['g'] = FWG.get(fw, {})
     out['fw'][fw] = F

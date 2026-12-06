@@ -309,7 +309,7 @@ const tamaSim = (() => {
     message(str, () => menu([[o.yes || 'Yes', yes], [o.no || 'No', no || (() => {})]], { back: no }), o); // prettier-ignore
 
   /* ---------- The Tama on screen ---------- */
-  const pet = { x: 256, y: 290, tx: 256, ty: 290, dir: 1, wait: 0, act: '', until: 0, blinkAt: 2 };
+  const pet = { x: 256, y: 290, tx: 256, ty: 290, dir: 1, wait: 0, act: '', until: 0, blinkAt: 2, hx: 32, htx: 32, hdir: 1, hwait: 2 };
   const WALK = { x0: 40, x1: 472, y0: 250, y1: 330 }; // where Tamas walk on the 512 x 512 field picture
   function mood() {
     const t = S.tama;
@@ -469,6 +469,19 @@ const tamaSim = (() => {
   function walk(dt) {
     const t = S.tama;
     const moving = t && !['egg', 'dead'].includes(t.stage) && !t.asleep && !t.ill && !t.squat;
+    // The stroll at Tama level: a few steps, a pause, a few steps back. It stops for anything that needs attention.
+    if (moving && mood() === 'idle') {
+      const gap = pet.htx - pet.hx;
+      if (Math.abs(gap) < 1) {
+        if ((pet.hwait -= dt) <= 0) {
+          pet.htx = rnd(6, 58);
+          pet.hwait = rnd(1.5, 5);
+        }
+      } else {
+        pet.hdir = gap > 0 ? 1 : -1;
+        pet.hx += pet.hdir * Math.min(Math.abs(gap), 9 * dt);
+      }
+    } else if (!moving || mood() === 'call' || mood() === 'sick') pet.htx = pet.hx;
     if (moving) {
       const dx = pet.tx - pet.x,
         dy = pet.ty - pet.y,
@@ -517,7 +530,8 @@ const tamaSim = (() => {
   function viewTama(c, o = {}) {
     const fid = (S.tama && S.tama.field) || S.field;
     A.draw(c, A.field.bg(fw, fid, lightNow() * 2 + (o.wide ? 0 : 1)), 0, 0, 0);
-    if (!o.noPet) drawPet(c, 32, 42);
+    // At Tama level the Tama strolls from side to side, as on the device.
+    if (!o.noPet) drawPet(c, Math.round(pet.hx), 42, { flip: pet.hdir > 0 && Math.abs(pet.htx - pet.hx) > 1 && mood() === 'idle' });
   }
   const drift = [];
   for (let i = 0; i < 9; i++) drift.push({ x: (i * 53) % 128, y: (i * 37) % 128, f: i % 7, vx: ((i % 3) - 1) * 3 + 1, vy: ((i % 4) - 1.5) * 2 });
@@ -547,10 +561,9 @@ const tamaSim = (() => {
     if (!t || ['egg', 'dead'].includes(t.stage)) return label(c, t && t.stage === 'egg' ? 'Not hatched yet' : 'No Tama', W / 2, 56, { align: 'center' });
     const icons = cellIcons();
     icons.forEach((s, i) => {
-      const col = i % 6,
-        row = Math.floor(i / 6);
-      const x = 10 + col * 19 + (row % 2) * 5,
-        y = 22 + row * 20 + Math.round(Math.sin(time * 1.6 + i) * 2);
+      // Cells drift about inside the Tama, each on its own slow loop.
+      const x = 12 + ((i * 47 + 9) % 100) + Math.round(Math.sin(time * 0.5 + i * 1.7) * 7),
+        y = 24 + ((i * 31 + 5) % 62) + Math.round(Math.cos(time * 0.4 + i * 2.3) * 6);
       A.draw(c, s, tick2() % 2, x, y);
     });
     if (t.vitamin) put(c, 'vitamin', 0, 92, 4);
