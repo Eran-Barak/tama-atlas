@@ -13,6 +13,7 @@ Not affiliated with or endorsed by Bandai. Tamagotchi and its characters, names,
 | `wrangler.toml` | Tells Cloudflare to serve `dist/` as a static site. |
 | `CHANGES.md` | What changed from the original guide. |
 | `HANDOFF.md` | Current publishing setup and open items, for whoever works on this next. |
+| `AGENTS.md` | The starting point for any AI assistant (Gemini, Copilot, Claude or another) or person who picks up the work. `GEMINI.md`, `CLAUDE.md` and `.github/copilot-instructions.md` point each tool to it. |
 
 ## Publishing
 
