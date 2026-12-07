@@ -135,6 +135,18 @@ async function mailAuth(host) {
       ),
   ].join(', ');
 }
+// Whether mail to the site's contact address (contact@<domain>) can arrive: Cloudflare Email Routing puts its MX
+// records on the domain itself once the owner turns it on. The address is printed on the site either way.
+async function contactMail(host) {
+  if (!host.includes('.') || /^[\d.:]+$/.test(host)) return '';
+  const apex = host.replace(/^www\./, '');
+  try {
+    const mx = await dns.resolveMx(apex);
+    return mx.some((r) => /\.mx\.cloudflare\.net$/i.test(r.exchange)) ? 'can receive mail' : 'has mail servers other than Cloudflare';
+  } catch (err) {
+    return ['ENOTFOUND', 'ENODATA'].includes(err.code) ? 'cannot receive mail yet (Email Routing not set up)' : 'not looked up';
+  }
+}
 // What a reply looked like, for a problem line. The sign-in cookie is never printed.
 const show = (r) => r.status + ' ' + r.text.replace(/\s+/g, ' ').slice(0, 220);
 
@@ -164,7 +176,8 @@ let made = false,
   gone = false,
   resetOn = null,
   records = 'unknown',
-  auth = '';
+  auth = '',
+  contact = '';
 // Every sign-up sent from here is noted, so that an account a faulty server should have refused is removed too.
 const signUp = async (dev, body, how) => {
   const r = await dev('/signup', body, how);
@@ -277,6 +290,7 @@ try {
   check('…and the page opened from it is told so before anything is typed', r.status === 400 && /does not work any more/.test(r.body?.error || ''), show(r));
   records = await mailRecords(new URL(base).hostname);
   auth = resetOn ? await mailAuth(new URL(base).hostname).catch(() => '') : '';
+  contact = await contactMail(new URL(base).hostname).catch(() => '');
   if (!resetOn) {
     r = await B('/reset/request', { email });
     check('reset by email says it is not switched on', r.status === 503, show(r));
@@ -344,7 +358,8 @@ if (process.env.GITHUB_ACTIONS) {
             '; mail records for sending from this domain: ' +
             (records === 'yes' ? 'in place' : records === 'no' ? 'not there yet' : 'not looked up') +
             (auth ? ' (' + auth + ')' : '') +
-            '.',
+            '.' +
+            (contact ? ' The contact address ' + contact + '.' : ''),
         ),
     );
 }

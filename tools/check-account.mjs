@@ -153,6 +153,7 @@ check('reset for an unknown address: same answer, no mail', r.status === 200 && 
 r = await B('/reset/request', { email: 'mimi@example.com' });
 check('reset mail is sent', r.status === 200 && mail.length === 1 && mail[0].to === 'mimi@example.com' && /reset/i.test(mail[0].subject));
 check('…and the page is told who sends it, so the visitor can look for it', r.body.from === 'account@tamaatlas.com' && mail[0].from.email === r.body.from && mail[0].from.name === 'Tama Atlas');
+check('replies to the email go to the contact address', mail[0].replyTo?.email === 'contact@tamaatlas.com');
 const token = (/#account\/reset\/([A-Za-z0-9_-]+)/.exec(mail[0]?.text || '') || [])[1] || '';
 check('the mail carries a link and no password', token.length > 20 && mail[0].html.includes(token) && !mail[0].text.includes(key('second password')));
 {
@@ -259,6 +260,7 @@ check('saved progress survives a reset', r.body.entries['paradise-sim-v1'].v ===
   r = await K('/signup', { email: 'kiki@tamaatlas.com', key: key('kiki pw'), ageOk: true });
   check('sign-up sends a welcome email that confirms the address', r.status === 201 && r.body.mailed === true && r.body.confirmed === false && mail.length === 1 && mail[0].to === 'kiki@tamaatlas.com' && /Confirm your email/.test(mail[0].subject) && /Welcome/.test(mail[0].text), JSON.stringify(r.body));
   const first = lastLink('confirm');
+  check('…replies to it go to the contact address', mail[0].replyTo?.email === 'contact@tamaatlas.com');
   check('…with a link to confirm it, in both versions, going to the site', first.length > 20 && mail[0].html.includes('#account/confirm/' + first) && mail[0].text.includes('http://localhost/#account/confirm/' + first));
   check('the database holds only a hash of the confirmation token', !JSON.stringify(envC.DB.raw.prepare('SELECT * FROM confirms').all()).includes(first));
   r = await K('/me');
