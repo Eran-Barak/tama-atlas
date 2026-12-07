@@ -111,17 +111,18 @@ function finderResults() {
   const m = modelsById[state.model],
     fields = state.sourceAll ? m.fields : [state.field],
     term = searchKey(state.sourceQuery.trim());
+  // A name that finds nothing as typed is tried again with forgiving spelling (search.js).
+  const finds = (names) => !term || names.some((name) => searchKey(name).includes(term)) || (searchLoose && looseRank(term, names) < 3);
   let matches = 0;
-  const sections = fields
+  const build = () => fields
     .map((fid) => {
-      const entries = familyFoods(fid).filter(({ item, family }) => {
-        const searchable = [...foodSearchNames(item), family.cell, labelField(fid)].filter(Boolean).map(searchKey);
-        return rowMatchesMethod(item, state.sourceMethod) && (!term || searchable.some((value) => value.includes(term)));
-      });
+      const entries = familyFoods(fid).filter(
+        ({ item, family }) =>
+          rowMatchesMethod(item, state.sourceMethod) && finds([...foodSearchNames(item), family.cell, labelField(fid)].filter(Boolean)),
+      );
       const freeName = defaultSource(fid);
       const showFree =
-        (state.sourceMethod === 'all' || state.sourceMethod === 'free') &&
-        (!term || [freeName, 'default meal', 'neutral', labelField(fid)].some((label) => searchKey(label).includes(term)));
+        (state.sourceMethod === 'all' || state.sourceMethod === 'free') && finds([freeName, 'default meal', 'neutral', labelField(fid)]);
       if (!entries.length && !showFree) return '';
       matches += entries.length + Number(showFree);
       const free = showFree
@@ -147,6 +148,8 @@ function finderResults() {
       );
     })
     .join('');
+  let sections = build();
+  if (term && !matches) sections = loosely(build);
   if (!matches)
     return (
       '<div class="finder-empty"><strong>No matching food in this selection.</strong><p>Try another source or search all environments on this model.</p>' +

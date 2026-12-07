@@ -6,7 +6,8 @@
 Opens every page, sheet and game in light and dark mode at phone, small-phone and
 desktop widths, and reports script errors, sideways overflow, buttons or links with
 no name, form fields with no label, repeated ids, pictures with no alt text and
-broken pictures. Ends with "problems: 0" when all is well. Takes about eight minutes.
+broken pictures. Then tries the forgiving search with misspelt names and a question.
+Ends with "problems: 0" when all is well. Takes about eight minutes.
 Needs Python Playwright with Chromium.
 """
 import sys
@@ -88,6 +89,39 @@ with sync_playwright() as p:
                     page.wait_for_timeout(1500 if "sim-" in opener else 350)
                     check(opener)
             context.close()
+
+    # Search that forgives spelling (search.js): a typo, a sound-alike spelling or a question still finds the right
+    # name, in the guide's search, the Characters, Codes and Find food boxes, and Mystery Tama's suggestions.
+    # Nonsense still finds nothing.
+    def expect_text(label, text, want):
+        global problems
+        if want not in text.replace("\u00ad", ""):
+            problems += 1
+            print("search", label, "should show", repr(want), "but shows", repr(text[:120]))
+
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    page = context.new_page()
+    for route, want in (("search/all/kuchipachi", "Kuchipatchi"), ("search/all/how%20to%20get%20mametchi", "Mametchi"),
+                        ("search/all/carots", "Carrot"), ("search/all/xyzzy", "No matches")):
+        page.goto(URL + "#" + route)
+        page.wait_for_timeout(350)
+        expect_text("#" + route, page.inner_text("#lookup-results"), want)
+    for route, box, typed, want in (("characters", '[data-input="query"]', "meowchi", "Meowtchi"),
+                                    ("codes", '[data-input="code-query"]', "lovelychi", "Lovelitchi"),
+                                    ("find-food", '[data-input="source-query"]', "carots", "Carrot")):
+        page.goto(URL + "#" + route)
+        page.wait_for_timeout(350)
+        page.fill(box, typed)
+        page.wait_for_timeout(400)
+        expect_text("#" + route + " " + typed, page.inner_text("main"), want)
+    page.goto(URL + "#growth")
+    page.wait_for_timeout(300)
+    page.evaluate("openGame('mystery')")
+    page.wait_for_timeout(400)
+    page.fill("#arc-guess", "meowchi")
+    page.wait_for_timeout(300)
+    expect_text("Mystery Tama meowchi", page.inner_text("#arc-suggest"), "Meowtchi")
+    context.close()
     browser.close()
 print("problems:", problems)
 sys.exit(1 if problems else 0)

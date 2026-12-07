@@ -17,6 +17,12 @@
 
 ## Features added
 
+- **Easier to find and to tap (Dec 7, afternoon).** From a review of the whole guide on a phone.
+  - *Search forgives spelling.* "Kuchipachi" finds Kuchipatchi, "Meowchi" Meowtchi, "Mametchy" Mametchi and "carots" Carrot, and a question such as "how do I get Mametchi" finds Mametchi. It works in the guide's search, the Characters, Codes and Find food boxes, and Mystery Tama's name suggestions. When it had to guess, it says so: "2 close matches for “kuchipachi”".
+  - *Bigger targets for fingers.* On phones and tablets the footer links, the growth-stage chips and the small links under charts and lists are at least 40 pixels tall (they were 18 to 30). The text is the same size.
+  - *Up-to-date "Updated" date.* The date at the foot of every page now changes by itself whenever the guide changes.
+  - *Safer sign-in pages.* Other sites can no longer show the guide inside a frame.
+  - *Clearer trophies.* The stars of trophies not yet earned are darker and easier to see.
 - **Richer pictures in the simulators and the Zoom Arcade (Dec 7).** Every picture is the site's own drawing; none is copied from the device.
   - *Simulators:* the planet in Space view turns, with seas, forests, clouds and ice to suit the field, and gains a ring, a moon and a satellite as its level rises. Space has a nebula and twinkling stars. The Cell view is a living cell with a wobbly wall that glows gold when the Tama is ready to evolve, and the cells gathered sit in bubbles. The Field and Tama views move: clouds, birds, butterflies, fireflies at night, fish under the sea, falling leaves or snow, and rain when the field is gloomy. Every piece of every minigame that was still a plain block now has a picture, the game cards show the game itself, and the device has a pearly body, a strap loop and glass over the screen.
   - *Zoom Arcade:* a nebula and shaded planets in space, a sky that fades to the horizon with snowy mountains, sunlit hills with small trees and grass with tufts and pebbles, a glowing sun or moon, a room with a window, a picture and a plant at the Tama level, and neighbouring cells inside the Tama. The pictures on the Fun page's arcade tiles match.

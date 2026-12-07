@@ -69,6 +69,41 @@ dialog:has(.ts-wait) {
   .quiz-scope select {
     font-size: 1rem;
   }
+  /* A fingertip needs about 40px. The smallest links and chips were 18 to 30px tall on a phone; they keep their
+     text size and gain the height, and the rows they sit in lose the gaps that height now gives. */
+  .footer-actions,
+  .source-links,
+  .play-sources {
+    row-gap: 0;
+  }
+  .footer .text-link,
+  .small-links > a,
+  .small-links > button,
+  .related > button,
+  .planner-actions button,
+  .source-links a,
+  .play-sources a,
+  .food-link,
+  .step-head .text-link,
+  .compare-actions .text-link,
+  .arc-fact .text-link,
+  .arc-page-foot .text-link {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+  }
+  .stage,
+  .secret-name {
+    min-height: 34px;
+  }
+  .food-references summary {
+    padding-block: 10px;
+  }
+  /* Links inside a line of text: the padding widens what a finger can hit without moving the line. */
+  .field-models a {
+    padding-block: 10px;
+  }
 }
 
 /* ---------- Every screen: the evolution celebration ---------- */

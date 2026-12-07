@@ -681,6 +681,16 @@ function puzzleSuggestions(text) {
   const names = puzzlePool().filter((id) => !st.guesses.includes(id));
   const starts = names.filter((id) => nm(id).toLowerCase().startsWith(q)),
     inside = names.filter((id) => !nm(id).toLowerCase().startsWith(q) && nm(id).toLowerCase().includes(q));
+  // Nothing as typed: names that sound alike or are a slip away (search.js), closest first.
+  if (!starts.length && !inside.length) {
+    const key = searchKey(q);
+    return names
+      .map((id) => [id, looseRank(key, [nm(id)])])
+      .filter(([, rank]) => rank < 3)
+      .sort((a, b) => a[1] - b[1] || nm(a[0]).localeCompare(nm(b[0])))
+      .slice(0, 6)
+      .map(([id]) => id);
+  }
   return [...starts, ...inside].sort((a, b) => (starts.includes(a) === starts.includes(b) ? nm(a).localeCompare(nm(b)) : starts.includes(a) ? -1 : 1)).slice(0, 6);
 }
 function paintSuggestions(input) {
