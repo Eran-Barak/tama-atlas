@@ -162,6 +162,9 @@ const TIERS = [
     tone: 'lilac',
   },
 ];
+// The site's address for questions, corrections and rights holders. It forwards to the owner's own inbox through
+// Cloudflare Email Routing, so their personal address never appears here.
+const CONTACT_EMAIL = 'contact@tamaatlas.com';
 const CARE_MARKS = {
   mistakes: { file: 'mistake', label: 'Care mistakes' },
   hunger: { file: 'hunger', label: 'Full Hunger refills' },

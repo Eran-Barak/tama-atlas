@@ -26,6 +26,8 @@ const CONFIRM_DAYS = 7;
 // standing with mail providers.
 const NO_MAIL = /@(?:.+\.)?(?:example\.(?:com|net|org)|test|example|invalid|localhost)$/;
 const MAIL_FROM = { email: 'account@tamaatlas.com', name: 'Tama Atlas' };
+// Replies go to the site's contact address (forwarded to the owner by Cloudflare Email Routing), not to the sender.
+const REPLY_TO = { email: 'contact@tamaatlas.com', name: 'Tama Atlas' };
 // Links in emails always point at the site's own address, whichever address the request came in on (www, or the
 // workers.dev backup address): mail providers trust a message less when its links go somewhere other than its
 // sender. Only the local test copy keeps its own address.
@@ -329,7 +331,7 @@ async function sendConfirm(request, env, userId, email, now, why) {
       env.DB.prepare('INSERT INTO confirms (id, user_id, email, expires) VALUES (?1, ?2, ?3, ?4)').bind(await sha256(token), userId, email, now + CONFIRM_DAYS * 86400000),
     ]);
     const { subject, text, html } = confirmMail(linkBase(new URL(request.url)) + '/#account/confirm/' + token, why);
-    await env.EMAIL.send({ from: MAIL_FROM, to: email, subject, text, html });
+    await env.EMAIL.send({ from: MAIL_FROM, replyTo: REPLY_TO, to: email, subject, text, html });
     return null;
   } catch (err) {
     await env.DB.prepare('DELETE FROM confirms WHERE user_id = ?1').bind(userId).run().catch(() => {});
@@ -353,7 +355,7 @@ async function resetRequest(request, env, body, now, ip) {
     ]);
     const { subject, text, html } = resetMail(linkBase(new URL(request.url)) + '/#account/reset/' + token);
     try {
-      await env.EMAIL.send({ from: MAIL_FROM, to: email, subject, text, html });
+      await env.EMAIL.send({ from: MAIL_FROM, replyTo: REPLY_TO, to: email, subject, text, html });
     } catch (err) {
       // The mail was not accepted: the sending domain is not set up, the day's allowance is used up, or Cloudflare
       // will not send to that address. The link is withdrawn, since nobody would ever see it, and the visitor is told.

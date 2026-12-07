@@ -488,6 +488,7 @@ const account = (() => {
         '<h3 class="acct-h">Stopping password guessing</h3><p class="sheet-p">Tries at signing in, creating an account or resetting a password are counted for up to an hour, together with the internet address (IP address) they came from and the email address that was tried. That stops anyone guessing a password by trying again and again. Counts that have run out are erased the next time someone signs in.</p>' +
         '<h3 class="acct-h">Where it is kept</h3><p class="sheet-p">In a database at Cloudflare, the company that hosts this site. A signed-in browser also keeps one cookie, used only to keep you signed in.</p>' +
         '<h3 class="acct-h">Deleting it</h3><p class="sheet-p">Open Account and choose Delete account. Your email, password record and saved copy are erased from the server at once. What is saved on your own device stays there until you clear it.</p>' +
+        '<h3 class="acct-h">Who runs it</h3><p class="sheet-p">Tama Atlas is made by a fan, not by Bandai. For anything about your account or your data, or any other question, write to <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a>.</p>' +
         '<h3 class="acct-h">Age</h3><p class="sheet-p">Accounts are for people aged 13 or older. If you are younger, a parent or guardian needs to create the account for you. The guide itself needs no account at any age.</p>' +
         '<div class="tama-row">' + action('acct-view', 'Back', 'bookmark', 'data-view="home"') + '</div>'
       ); // prettier-ignore
