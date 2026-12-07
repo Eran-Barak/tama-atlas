@@ -1103,6 +1103,10 @@ function rememberModel(id) {
     localStorage.setItem('paradise-preferred-model', id);
   } catch {}
 }
+// Pictures from the game (characters, foods, scenes, shells and product photos) are Bandai's, and every sheet that
+// shows one says so at its foot, as the footer does under every page. The site's own drawings (care marks, icons)
+// do not count.
+const BANDAI_PICTURE = /src="art\/(characters|foods|hero|models|field-cells|play|shop)\//;
 function showSheet(title, body) {
   if (!sheet.open) {
     returnFocus = document.activeElement;
@@ -1117,6 +1121,7 @@ function showSheet(title, body) {
     action('close', '×', 'close', 'aria-label="Close dialog"') +
     '</div><div class="sheet-inner">' +
     body +
+    (BANDAI_PICTURE.test(body) ? '<p class="sheet-credit">Tamagotchi pictures © BANDAI</p>' : '') +
     '</div>';
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;

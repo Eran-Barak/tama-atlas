@@ -66,6 +66,7 @@ html[data-theme="dark"] .related button:hover:not(.lit,.lit *),html[data-theme="
 html[data-theme="dark"] a.cite:not(.lit,.lit *){color:#849d90}
 html[data-theme="dark"] .muted:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .footer:not(.lit,.lit *){color:#7a8780}
+html[data-theme="dark"] .sheet-credit:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .intro p:not(.lit,.lit *),html[data-theme="dark"] .panel-copy:not(.lit,.lit *),html[data-theme="dark"] .sheet-p:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .control span:not(.lit,.lit *){color:#84968c}
 html[data-theme="dark"] .control select:not(.lit,.lit *),html[data-theme="dark"] .control input:not(.lit,.lit *){background:#050505;border:1px solid #2e3d35}

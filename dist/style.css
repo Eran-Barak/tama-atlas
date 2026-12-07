@@ -767,6 +767,13 @@ a.cite {
 .footer button {
   font-size: 0.83rem;
 }
+/* "Tamagotchi pictures © BANDAI" at the foot of a sheet that shows any. */
+.sheet-credit {
+  margin: 16px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: right;
+}
 .intro {
   margin: 32px 0 21px;
 }
