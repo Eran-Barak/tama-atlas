@@ -1,6 +1,8 @@
 # Handoff: Tama Atlas (tamaatlas.com)
 
-State as of December 5, 2026, 10 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
+State as of December 6, 2026, 9:30 PM US Eastern. Written for a new Claude chat that has no memory of the earlier ones. Read all of it before acting.
+
+**Where things stand, in one screen.** Everything below is live on tamaatlas.com and passing its checks (`live-check` after every push). Since the Dec 5 state this file started from: optional accounts that carry progress across devices (section 6, "Accounts"), with password reset and address confirmation by email (section 9); the shell simulators; a copyright review (section 10, item 00); and a contact address, contact@tamaatlas.com, that forwards to the owner (item 0b). The owner has a paid Cloudflare Workers plan with a $10 spending limit (section 9). What is waiting on whom is section 10. The rules that must hold are section 12.
 
 Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Cloudflare dashboard-assistant audit the owner relayed on Dec 5 UTC; not independently confirmed. **[Unknown]** nobody could read it.
 
@@ -9,7 +11,7 @@ Labels: **[Verified]** checked by the agent itself. **[Cloudflare]** from a Clou
 Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth charts, food, minigame answers, a raising tracker, a Codes page (Lab codes), and a Fun zone of small games, including four action games (the Zoom Arcade). It is a static site (plain HTML, CSS and JavaScript, no framework, no build step beyond one script) with a tiny Cloudflare Worker for device sync.
 
 - Live: <https://tamaatlas.com> and <https://www.tamaatlas.com>. [Verified Dec 5]
-- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. Latest feature commit: `6d4fc10` (the Codes page).
+- Code: GitHub `Eran-Barak/tama-atlas` (public), branch `main`. `git log` has the history; section 13 says what each round did.
 - Every push to `main` publishes the site automatically in about a minute.
 
 ## 2. Start here
@@ -17,7 +19,7 @@ Tama Atlas is an unofficial fan guide to Bandai's Tamagotchi Paradise: growth ch
 1. Get the repository with push access (in a Claude cloud session: add the repo `Eran-Barak/tama-atlas` with push access, then `git clone`).
 2. Read this file, then skim `CHANGES.md` (the full list of what was built and fixed).
 3. Start the test copy: `node tools/dev-server.mjs` (port 8766).
-4. Make the change in `dist/`. Run `node tools/build-offline.mjs`. Run `python3 tools/check-site.py` and wait for `problems: 0` (about ten minutes).
+4. Make the change in `dist/` (or `worker/` for the server). Run `node tools/build-offline.mjs`. Run the checks in section 5 that cover the change, all of them before a large publish, and wait for each to end `problems: 0` (the whole set takes about 25 minutes). Run the dev server inside the same command as the checks, as section 5 describes; a long-lived background server gets stopped.
 5. Commit, push to `main`, then confirm the deploy (section 4).
 
 ## 3. Working with the owner
@@ -44,7 +46,7 @@ The cloud session's shell has no general internet access (git and `gh` work; pac
 
 ## 5. Testing
 
-Eleven tools are in the repository. The Python `check-` ones need Python Playwright with Chromium, which Claude's cloud sessions have.
+The tools are in `tools/`. The Python `check-` ones need Python Playwright with Chromium, which Claude's cloud sessions have.
 
 - `node tools/dev-server.mjs [port]`: the site on localhost, with the Worker's `/api/*` running. Device sync is kept in memory; accounts run on the same SQL in Node's built-in SQLite (`tools/d1-local.mjs`). No email is sent: the last one can be read at `/__test/mail`, and `/__test/reset` empties the test accounts. Restart it after changing anything in `worker/`.
 - `node tools/check-account.mjs`: the account server's rules, with no browser: sign up, sign in, saved progress from two devices, change password, reset by email (also when the mail service refuses to send), delete, the limits and the refusals. 118 checks. Must end with `problems: 0`.
@@ -253,7 +255,7 @@ Seven Paradise shells and My Lab, each its own simulator with its own saved game
 3. **Design choices they may want reversed** (they were told): the Fun banner sits above the My Tama card on the home page; the Fun tab is the last tab; the new category is called "Codes" and sits just before Fun; "Arcade" took the Mystery egg's place among the five buttons in the home banner (the egg is still on the Fun page). The Zoom Arcade itself is not in doubt: the owner saw a picture of it on the site and a playable preview, and said yes to publishing all four games. They were told that leaving a game out later means reworking the dial (section 7).
 4. **More text trimming, if they ask.** Left alone on purpose: the 34 Quick answers, the Sources and credits sheet, the Care thresholds sheet, model detail sheets. `404.html` is plain and light-only.
 5. **Access app** on the workers.dev hostname: remove it only if the backup link should be public. Needs the owner's yes.
-6. **Optional anti-spoofing DNS** for tamaatlas.com, since it sends no mail: `TXT @ "v=spf1 -all"` and `TXT _dmarc "v=DMARC1; p=reject;"`. Needs the owner's yes.
+6. ~~Optional anti-spoofing DNS~~ **Do not do this any more.** It assumed tamaatlas.com sends and receives no mail; since Dec 6 it does both (Email Sending and Email Routing, section 9), Cloudflare added the mail records itself (DMARC `p=reject` included), and a root `v=spf1 -all` would break the contact address.
 7. **Device sync has no rate limit.** Fine at current traffic; add one if sync codes get abused.
 8. **Pictures for shop items**, if the shop codes go live and the owner wants them: see the Codes page notes in section 7.
 9. `tools/check-links.mjs` has never run with full internet access. Notifications and add-to-home-screen are untested on a real phone.
