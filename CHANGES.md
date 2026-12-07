@@ -8,7 +8,7 @@
 - `extras.js`, `extras.css`: Which Tama are you?, the My Tama card picture, and the hidden parade.
 - `zoom.js`, `zoom.css`: the Zoom Arcade, four action games on one pixel screen, and the pictures on its tiles.
 - `codes.js`, `codes-data.js`, `codes.css`: the Codes page (`#codes`). The lists of codes are in `codes-data.js`.
-- `sim-hub.js`, `sim-data.js`, `sim-art.js`, `sim-core.js`, `sim.js`, `sim-games.js`, `sim-lab.js`, `sim.css`, `art/sim/index.json`: the shell simulators. Only `sim-hub.js` loads with the page; the rest arrives when a simulator is opened.
+- `sim-hub.js`, `sim-data.js`, `sim-art.js`, `sim-core.js`, `sim-touch.js`, `sim.js`, `sim-games.js`, `sim-lab.js`, `sim.css`, `art/sim/index.json`: the shell simulators. Only `sim-hub.js` loads with the page; the rest arrives when a simulator is opened. `sim-touch.js` reads fingers on the simulators' screens.
 - `ui.css`: icons, the top bar and navigation, the Fun zone banner, and the short-text helpers (icon facts, picture steps, detail folds).
 - `fold.css`: layouts for short screens and sideways screens, built for a folding phone's two screens. It is loaded after every other stylesheet.
 - `journey.js`, `journey.css`: the evolution celebration, generations diary, planet-level tracker, mission checklist, rough stage timer, Tama clock, home-page sky and petting.
@@ -17,6 +17,14 @@
 
 ## Features added
 
+- **Touch controls and a bigger zoom dial (Dec 7).** The simulators and the Zoom Arcade can now be played by touching the screen, as well as with the A, B and C buttons and the dial.
+  - *In a simulator:* tap the screen for the menu, then tap what you want. Swipe the screen sideways, or pinch it, to zoom between Space, Field, Tama and Cell. Hold the screen for Lab mode. Drag up and down a list; tap a row to light it up and tap it again to choose it, so a shop never buys on the first tap. Swipe right to go back, or tap beside a menu to close it. In Lab mode and Mini Games, slide sideways or tap the arrows.
+  - *In the games:* each plays the natural way. Tap the UFO or the card you mean, tap the crying baby, tap two dishes to match them. Tap the left or right of the screen for left or right (two fingers for both in Flags), the left, middle or right to punch a meteorite. Put a finger where the Tama should walk or the cup should go. Hold the screen to rise. Rub the screen from side to side to scrub in the bath, to pet a Garden Tama and for the part-time job.
+  - *The dial* is larger, with four marks round it, the level's name in the middle, and − and + buttons on either side that keep turning while held. Turn it round with a finger, as on the device, or slide a finger straight across it. A press is still B and holding it still opens Lab mode. The screen stays as large as before.
+  - The hints on the screen speak of tapping on a touch screen ("Tap or B: Evolve", "Rub! or A B A B"), and the first time a simulator opens on a touch screen a short card over the screen says what touch does.
+  - *Zoom Arcade:* slide a finger sideways over the picture to zoom through the four levels, flick to move one, tap to zoom in, or pinch. The line under the screen says so.
+  - My Lab's arrow keys: left and up go back, right and down go on (right used to go back).
+  - New files: `dist/sim-touch.js`, `tools/check-touch.py`.
 - **Folding phones and phones held sideways (Dec 6, night).** Built for iPhone Duo's two screens in Safari. It also helps any phone turned on its side.
   - *Open, on the big inner screen:* every game and simulator opens as two pages, like a book. The picture fills the left page from top to bottom, the buttons are on the right page, and the fold runs between the two. A shell simulator's screen is 426 pixels across there (it was 231), with the dial and the A, B and C buttons large on the right. The Zoom Arcade's screen is 541 pixels tall (it was 416), with the four games and your best scores listed beside it; tap one to play it. Flags practice, UFO shuffle, Who’s that Tama?, Memory match, Growth trivia, the Mystery egg, Which Tama are you? and the My Tama card follow the same plan. In Mystery Tama the guesses build up on the left and the box for a name stays at the top right, clear of the keyboard.
   - *Closed, on the small outer screen:* sheets use the whole height. A simulator's screen is 304 pixels across (it was 226), and the dial, the three buttons, the zoom buttons and the line that describes the screen are in view with it. The Flags and UFO scenes are drawn a little smaller so that their buttons fit under them. When a Flags game ends, Play again comes straight after the result.
@@ -152,6 +160,7 @@
 - To test: `node tools/dev-server.mjs`, then `python3 tools/check-site.py` (must end with `problems: 0`). See `HANDOFF.md`.
 - After changing `zoom.js` also run `python3 tools/check-zoom.py` (a robot plays every arcade game; must end with `problems: 0`). Zoom Arcade scores are saved inside `paradise-arcade-v1`, under `zoom`.
 - After changing a game's or a sheet's layout, `fold.css`, or the way the arcade or a simulator sizes its screen, run `python3 tools/check-fold.py` (the guide at a folding phone's two screens, a phone on its side and a short laptop window; must end with `problems: 0`). See "Folding phones and sideways screens" in `HANDOFF.md`.
+- After changing how the simulators or the Zoom Arcade answer touch, or the simulators' dial, run `python3 tools/check-touch.py` (plays them with fingers; must end with `problems: 0`).
 - After adding or changing a code in `codes-data.js` run `node tools/check-codes.mjs` (must end with `problems: 0`). It checks the shape of the lists, not whether a code works on a device.
 - After changing files run `node tools/build-offline.mjs`. It rebuilds `dark.css` from the light stylesheets and restamps `sw.js` so returning visitors get the update. See `README.md` and the Dark mode notes in `HANDOFF.md`.
 - Browser storage keys: `paradise-my-tama-v1` (tracker), `paradise-raised-v1` (collection), `paradise-theme`, `paradise-start-dismissed`, `paradise-timer-alert`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound setting, puzzle state), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions), `paradise-codes-v1` (codes ticked as done). `BACKUP_KEYS` in `tracker.js` lists what backups and device sync carry.

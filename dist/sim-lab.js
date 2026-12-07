@@ -20,7 +20,8 @@ const tamaLab = (() => {
   const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
   const irnd = (n) => Math.floor(Math.random() * n);
   const pick = (a) => a[irnd(a.length)];
-  const snd = tamaSim.kit.snd;
+  const K = tamaSim.kit,
+    snd = K.snd;
   const buf = A.mk(W, H),
     g = buf.c;
   const held = { A: false, B: false, C: false };
@@ -92,13 +93,26 @@ const tamaLab = (() => {
   }
   function menu(items, o = {}) {
     let at = 0;
+    // Where the box sits on the screen.
+    const place = () => {
+      const w = Math.min(W - 6, Math.max(...items.map((it) => txtW(it[0]))) + 22),
+        h = items.length * 14 + 9;
+      return { x: W - w - 3, y: H - h - 3, w, h };
+    };
     const scene = {
       kind: 'menu',
+      axis: 'y', // dragging up and down moves through the items
+      stepPx: 14,
+      // Touch: tap an item to choose it. A tap beside the menu closes it, as C does.
+      tap(px, py) {
+        const { x, y, w, h } = place();
+        if (px < x - 3 || px > x + w + 3 || py < y - 3 || py > y + h + 3) return (scene.press('C'), true);
+        at = clamp(Math.floor((py - y - 4) / 14), 0, items.length - 1);
+        scene.press('B');
+        return true;
+      },
       draw(c) {
-        const w = Math.min(W - 6, Math.max(...items.map((it) => txtW(it[0]))) + 22),
-          h = items.length * 14 + 9,
-          x = W - w - 3,
-          y = H - h - 3;
+        const { x, y, w, h } = place();
         box(c, x, y, w, h);
         items.forEach((it, i) => {
           const yy = y + 4 + i * 14;
@@ -147,6 +161,19 @@ const tamaLab = (() => {
     const SHOW = 5;
     const scene = {
       kind: 'full',
+      axis: 'y',
+      stepPx: 16,
+      // Touch: tap a row to light it up, and tap it again (or the line under the list) to choose it.
+      // A tap on the title goes back.
+      tap(x, y) {
+        if (y < 16) return (scene.press('C'), true);
+        const i = first + Math.floor((y - 20) / 16);
+        if (y >= 20 && y < 20 + SHOW * 16 && i < rows.length) {
+          if (i === at) scene.press('B');
+          else scene.turn(i - at);
+        } else if (y >= 104 && rows[at] && o.foot && o.foot(rows[at])) scene.press('B');
+        return true;
+      },
       draw(c) {
         put(c, 'menubg', 0, 0, 0);
         put(c, 'menubg', 0, 128, 0);
@@ -391,6 +418,7 @@ const tamaLab = (() => {
     const scene = {
       kind: 'full',
       busy: true,
+      pad: 'lr', // the left of the screen is A, the right is B; two fingers for both
       update() {
         const limit = Math.max(0.9, 1.6 - i * 0.07);
         if ((firstAt && time - firstAt > 0.22) || time - t0 > limit) judge();
@@ -421,7 +449,8 @@ const tamaLab = (() => {
         snd.key();
         if (a && b) judge();
       },
-      describe: () => 'Egg Hunt. Press what the sign says: A, B, or A and B together.',
+      describe: () =>
+        'Egg Hunt. Press what the sign says: A, B, or A and B together' + (K.touchy ? '; or tap the left of the screen for A, the right for B.' : '.'),
     };
     push(scene);
     tell(scene.describe());
@@ -461,6 +490,7 @@ const tamaLab = (() => {
     const scene = {
       kind: 'full',
       busy: true,
+      pad: 'A', // a finger anywhere on the screen holds A
       update(dt) {
         const el = time - t0;
         vy = clamp(vy + (held.A ? -170 : 120) * dt, -76, 76);
@@ -493,10 +523,10 @@ const tamaLab = (() => {
         if (d.src) c.drawImage(d.src, (Math.floor(time * 6) % 2) * d.w, 0, d.w, d.h, 12, Math.round(y) - 32, 64, 64);
         box(c, 2, 2, 44, 20, 'box24');
         txt(c, got + '/' + TOTAL, 24, 4, NAVY, { align: 'center' });
-        if (el < 2.5) label(c, 'Hold A to rise', W / 2, 108, { align: 'center', color: GOLD });
+        if (el < 2.5) label(c, K.touchy ? 'Hold the screen to rise' : 'Hold A to rise', W / 2, 108, { align: 'center', color: GOLD });
       },
       press() {},
-      describe: () => 'Tama Search. Hold A to rise and let go to sink. Gather the sparkles.',
+      describe: () => 'Tama Search. Hold A' + (K.touchy ? ', or the screen,' : '') + ' to rise and let go to sink. Gather the sparkles.',
     };
     push(scene);
     tell(scene.describe());
@@ -642,12 +672,13 @@ const tamaLab = (() => {
     const scene = {
       kind: 'full',
       busy: true,
+      pad: 'rub', // stroke the screen from side to side
       draw(c) {
         room(c);
         tama(c, t.id, done ? { b: 3, e: 11, m: 1 } : { b: strokes % 2 ? 16 : 0, e: strokes ? 1 : 0, m: 1 }, 48, 30);
         if (!done) {
           put(c, 'e_heart', 0, 60 + (strokes % 2 ? 24 : 0), 22);
-          label(c, 'B  A  B  A…', W / 2, 106, { align: 'center', color: GOLD });
+          label(c, K.touchy ? 'Stroke it! or B A B A' : 'B  A  B  A…', W / 2, 106, { align: 'center', color: GOLD });
           bar(c, 40, 120, 80, 3, WHITE);
           bar(c, 40, 120, Math.round((80 * strokes) / NEED), 3, '#ff7d9a');
         } else {
@@ -672,7 +703,7 @@ const tamaLab = (() => {
           tell(charName(t.id) + ' is happy. Plus ' + prize + ' Gotchi Points.');
         }
       },
-      describe: () => 'Petting ' + charName(t.id) + '. Press B, then A, and keep taking turns.',
+      describe: () => 'Petting ' + charName(t.id) + '. Press B, then A, and keep taking turns' + (K.touchy ? ', or stroke the screen from side to side.' : '.'),
     };
     push(scene);
     tell(scene.describe());
@@ -727,6 +758,17 @@ const tamaLab = (() => {
     let pal = 1;
     const scene = {
       kind: 'full',
+      axis: 'x', // slide the colours sideways
+      stepPx: 30,
+      // Touch: the arrows and the spray can change the colour; the thing itself, or the price, makes it.
+      tap(x, y) {
+        if (y < 24) return true;
+        if (y >= 96) scene.press('B');
+        else if (x >= 56 && x < 80) scene.turn(-1);
+        else if (x >= 136 || x < 56) scene.turn(1);
+        else scene.press('B');
+        return true;
+      },
       draw(c) {
         put(c, 'l_craft', 0, 0, 0);
         c.fillStyle = 'rgba(255,255,255,.72)';
@@ -853,6 +895,10 @@ const tamaLab = (() => {
     const scene = {
       kind: 'full',
       busy: true,
+      // Touch: tap to start, then rub the screen from side to side.
+      get pad() {
+        return t0 && !done ? 'rub' : '';
+      },
       update(dt) {
         if (!t0 || done) return;
         charge = Math.max(0, charge - 9 * dt);
@@ -873,8 +919,8 @@ const tamaLab = (() => {
         box(c, 6, 4, W - 12, 20, 'box24');
         bar(c, 14, 11, W - 28, 6, '#d9e0f2');
         bar(c, 14, 11, Math.round(((W - 28) * charge) / 100), 6, charge > 70 ? '#6ad24a' : '#f08a38');
-        if (!t0) label(c, 'B: Start', W / 2, 106, { align: 'center', color: GOLD });
-        else if (!done) label(c, 'A  B  A  B…', W / 2, 106, { align: 'center', color: GOLD });
+        if (!t0) label(c, K.touchy ? 'Tap or B: Start' : 'B: Start', W / 2, 106, { align: 'center', color: GOLD });
+        else if (!done) label(c, K.touchy ? 'Rub! or A B A B' : 'A  B  A  B…', W / 2, 106, { align: 'center', color: GOLD });
         else {
           box(c, 4, 98, W - 8, 26, 'box40');
           txt(c, 'Pay: +' + pay + 'G', W / 2, 103, NAVY, { align: 'center' });
@@ -892,7 +938,9 @@ const tamaLab = (() => {
         charge = Math.min(100, charge + 5.5);
         snd.step(Math.floor(charge / 9));
       },
-      describe: () => 'Part-time job: Charge UFO. Press B to start, then A and B in turn, as fast as you can, to fill the gauge.',
+      describe: () =>
+        'Part-time job: Charge UFO. Press B to start, then A and B in turn, as fast as you can, to fill the gauge' +
+        (K.touchy ? '; or tap the screen, then rub it from side to side.' : '.'),
     };
     push(scene);
     tell(scene.describe());
@@ -963,7 +1011,7 @@ const tamaLab = (() => {
       busy: true,
       draw(c) {
         put(c, phase ? 'l_logo' : 'l_title', 0, 0, 0);
-        if (tick2() % 2) label(c, 'Press B', W / 2, 108, { align: 'center', color: GOLD });
+        if (tick2() % 2) label(c, K.touchy ? 'Tap or press B' : 'Press B', W / 2, 108, { align: 'center', color: GOLD });
       },
       press() {
         snd.ok();
@@ -983,7 +1031,7 @@ const tamaLab = (() => {
   function describe() {
     const t = top();
     if (t && t.describe) say(t.describe());
-    else if (!t && L) say('Your room. Researcher level ' + L.level + ', ' + L.gp + ' Gotchi Points. Press A for the menu.');
+    else if (!t && L) say('Your room. Researcher level ' + L.level + ', ' + L.gp + ' Gotchi Points.' + (K.touchy ? ' Tap the screen, or press A,' : ' Press A') + ' for the menu.');
   }
   function update(dt) {
     time += dt;
@@ -1020,6 +1068,7 @@ const tamaLab = (() => {
   }
   function press(b) {
     if (!L) return;
+    unCoach();
     const t = top();
     if (t) return t.press && t.press(b);
     if (b === 'A') return (snd.key(), mainMenu());
@@ -1041,10 +1090,34 @@ const tamaLab = (() => {
       held[k.toUpperCase()] = true;
     } else if (k === 'enter' && !e.target.closest('button, a')) press('B');
     else if (k === 'backspace') press('C');
-    else if (k === 'arrowup' || k === 'arrowright') turn(-1);
-    else if (k === 'arrowdown' || k === 'arrowleft') turn(1);
+    else if (k === 'arrowup' || k === 'arrowleft') turn(-1);
+    else if (k === 'arrowdown' || k === 'arrowright') turn(1);
     else used = false;
     if (used) e.preventDefault();
+  }
+
+  /* ---------- Touch on the screen ---------- */
+  // As on the shells (sim.js): tap your room for the menu; in menus and lists tap an item, drag through it,
+  // swipe right to go back; elsewhere a tap is B. The games say how fingers play them.
+  const touch = simTouch.scenes({
+    W,
+    H,
+    top,
+    press,
+    turn,
+    held,
+    buzz: () => K.buzz(),
+    landed: () => unCoach(),
+    world: {
+      tap: () => press('A'),
+    },
+  });
+  function unCoach() {
+    const tip = root && root.querySelector('.ts-coach');
+    if (!tip || tip.hidden) return;
+    tip.hidden = true;
+    T.store.set.tip = false;
+    T.save();
   }
 
   /* ---------- The device inside the site's sheet ---------- */
@@ -1054,7 +1127,14 @@ const tamaLab = (() => {
     return (
       '<div class="arc ts ts-wide" data-game="sim-lab" style="--ts-a:#fdfdfd;--ts-b:#dfe9f4;--ts-key:#ffd45c;--ts-dial:#7fd0f0;--ts-ink:#3a6fb0">' +
       '<div class="ts-device lit"><div class="ts-head"><span class="ts-name">My Lab</span></div>' +
-      '<div class="ts-bezel"><canvas class="ts-screen" width="160" height="128" aria-hidden="true"></canvas></div>' +
+      '<div class="ts-bezel"><canvas class="ts-screen" width="160" height="128" aria-hidden="true"></canvas>' +
+      K.coachCard([
+        ['Tap', 'for the menu, then tap an item'],
+        ['Drag', 'up and down a list'],
+        ['Swipe right', 'to go back'],
+        ['In games', 'tap, hold or rub the screen'],
+      ]) +
+      '</div>' +
       '<div class="ts-keys">' + keyBtn('A', 'menu, or next') + keyBtn('B', 'choose') + keyBtn('C', 'back') + '</div></div>' +
       '<p class="ts-say arc-status" role="status"></p>' +
       '<div class="ts-tools">' + soundButton() + '</div>' +
@@ -1064,6 +1144,7 @@ const tamaLab = (() => {
         facts([
           ['search', '<b>Tama Search</b> follows the guide’s table: the field and the three foods decide who you can meet.'],
           ['gift', 'Toys made in the Craft Room go to the seven shells, <b>one way</b>, as on the devices.'],
+          ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>drag</b> through a list, <b>swipe right</b> to go back. In games, tap, hold or rub the screen.'],
           ['info', 'Unofficial. Researcher levels, prices, the trip score and the small games are stand-ins: nobody has published them.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys move through lists. Saved in this browser.</p>',
       ) +
@@ -1102,25 +1183,24 @@ const tamaLab = (() => {
     stack = [];
     // A button answers the moment it goes down; see sim.js.
     let touched = -1e9;
-    const buzz = () => {
-      try {
-        if (navigator.vibrate) navigator.vibrate(8);
-      } catch {
-        /* no haptics */
-      }
-    };
+    const buzz = K.buzz;
     const letGo = () => {
       if (held.A || held.B || held.C) touched = performance.now();
       held.A = held.B = held.C = false;
+      touch.rehold();
     };
     on(document, 'keydown', onKey);
     on(document, 'keyup', (e) => {
       const k = (e.key || '').toUpperCase();
       if (k in held) held[k] = false;
     });
-    on(window, 'blur', letGo);
+    on(window, 'blur', () => {
+      touch.fingers.clear();
+      letGo();
+    });
     on(window, 'resize', fit);
     on(el, 'pointerdown', (e) => {
+      if (e.pointerType === 'touch') K.touchy = true;
       const b = e.target.closest('.ts-key');
       if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
       held[b.dataset.ts] = true;
@@ -1132,7 +1212,10 @@ const tamaLab = (() => {
     on(el, 'pointerup', letGo);
     on(el, 'pointercancel', letGo);
     on(el, 'pointerleave', letGo);
+    // The screen answers touch (and a mouse), as well as the buttons.
+    offs.push(simTouch.attach(view, touch));
     on(el, 'click', (e) => {
+      if (e.target.closest('.ts-coach')) return unCoach();
       const b = e.target.closest('[data-ts]');
       if (b && 'ABC'.includes(b.dataset.ts)) {
         if (e.detail !== 0 && performance.now() - touched < 600) return; // already answered when it went down
@@ -1140,11 +1223,13 @@ const tamaLab = (() => {
         press(b.dataset.ts);
       }
     });
-    on(view, 'contextmenu', (e) => e.preventDefault());
     offs.push(A.onChange(() => tell(A.has(FW) ? 'Device graphics loaded.' : 'Guide graphics.')));
     fit();
     if (!L.boot) boot();
     else describe();
+    // The first time on a touch screen: the card that says what touch does (shared with the shells).
+    const tip = el.querySelector('.ts-coach');
+    if (tip && K.touchy && T.store.set.tip !== false) tip.hidden = false;
     last = performance.now();
     render();
     raf = requestAnimationFrame(tick);
@@ -1157,6 +1242,7 @@ const tamaLab = (() => {
     T.save();
     root = view = vg = stageEl = sayEl = null;
     stack = [];
+    touch.fingers.clear();
     held.A = held.B = held.C = false;
     if (typeof refreshFunTiles === 'function') refreshFunTiles();
   }

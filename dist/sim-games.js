@@ -6,6 +6,8 @@
 // Screen layouts follow the device screenshots in the guide's Play page. How a game moves between those
 // pictures (speeds, how many pieces, how long a round lasts) is this simulator's own reading of the manuals.
 // The two-device Link games (Shooting, Hockey) need a second shell and are not simulated.
+// Each game also says how touch on the screen plays it (pad, tap or point; see the top of sim.js): the
+// screen's sides or thirds work as the buttons, or a finger points at what to pick or where to go.
 (() => {
   const K = tamaSim.kit,
     { W, H, NAVY, GOLD, T, A, spr, put, txt, box, bar, label, push, pop, snd, tell, clamp, rnd, tick2, held } = K;
@@ -23,6 +25,8 @@
   const fieldNow = () => (S().tama && S().tama.field) || S().field;
   const anim = (s, rate = 4) => Math.floor(now() * rate) % s.n;
   const PINK = '#b0306a';
+  // Which of the places along a line (their middles) is nearest to where the finger is.
+  const nearest = (mids, v) => mids.reduce((best, m, i) => (Math.abs(m - v) < Math.abs(mids[best] - v) ? i : best), 0);
 
   /* ---------- Shared pieces ---------- */
   // The white score box in a corner, as on the device.
@@ -76,6 +80,24 @@
     concert: 'A: left  B: right',
     photo: 'A: move  B: turn',
   };
+  // The same, for fingers on the screen.
+  const HOW_TOUCH = {
+    milk: 'Tap the crying baby',
+    vitamin: 'Tap left or right',
+    meals: 'Tap two that match',
+    poo: 'Slide up and down',
+    dust: 'Slide left and right',
+    meteor: 'Tap where it lands',
+    cloud: 'Hold to rise',
+    fish: 'Tap two that match',
+    fruit: 'Slide up and down',
+    curling: 'Hold left or right',
+    escape: 'Tap fast!',
+    donuts: 'Slide left and right',
+    jump: 'Tap left or right',
+    concert: 'Slide left and right',
+    photo: 'Tap two that match',
+  };
   // Which published star thresholds a game without its own row borrows (same kind of score).
   const CUTS = { fish: 'meals', photo: 'meals', fruit: 'poo', donuts: 'poo', concert: 'poo', cloud: 'poo', jump: 'vitamin', curling: 'dust', escape: 'vitamin' };
   const rankOf = (id, score) => SCORE_GAMES[CUTS[id] || id].cuts.filter((v) => score >= v).length;
@@ -118,6 +140,22 @@
       g = null;
     const scene = {
       busy: true,
+      // Touch goes to the game once the card is gone (a finger can be ready during the countdown);
+      // on the card, a tap starts it.
+      get pad() {
+        return phase !== 'card' && g.pad ? g.pad : '';
+      },
+      get point() {
+        return phase !== 'card' && g.point ? g.point : null;
+      },
+      get game() {
+        return g; // for tools/check-touch.py
+      },
+      tap(x, y) {
+        if (phase === 'card') return false;
+        if (phase === 'play' && g.tap) g.tap(x, y);
+        return true;
+      },
       update(dt) {
         if (phase === 'count' && now() - t0 >= 3) {
           phase = 'play';
@@ -136,7 +174,7 @@
           put(c, 'th_' + id, 0, 0, 2);
           box(c, 1, 76, W - 2, 51, 'box48');
           nameLines.forEach((ln, i) => txt(c, ln, W / 2, 79 + i * 13, NAVY, { align: 'center' }));
-          txt(c, HOW[id], W / 2, 108, PINK, { align: 'center' });
+          txt(c, (K.touchy && HOW_TOUCH[id]) || HOW[id], W / 2, 108, PINK, { align: 'center' });
           return;
         }
         g.draw(c, phase === 'play' ? now() - g.t0 : 0);
@@ -182,6 +220,7 @@
     const has = (name, side) => name === 'Both' || name === side;
     const scene = {
       busy: true,
+      pad: 'lr', // the left of the screen raises the white flag, the right the red one; two fingers, both
       draw(c) {
         K.viewTama(c, { noPet: true });
         scoreBox(c, wins);
@@ -364,6 +403,13 @@
         snd.key();
         tell(['Left', 'Middle', 'Right'][cursor]);
       },
+      // Touch: tap the UFO.
+      tap(x) {
+        if (phase !== 'pick') return true;
+        cursor = nearest(SLOT.map((v) => v + 24), x);
+        scene.press('B');
+        return true;
+      },
       describe: () => '3 UFOs, round ' + Math.min(3, round + 1) + ' of 3. A UFO picks up your Tama and the three swap places. Follow it, then choose with A and B.',
     };
     push(scene);
@@ -382,6 +428,7 @@
     const ROUNDS = 5;
     const scene = {
       busy: true,
+      pad: 'lr', // tap the left or the right of the screen
       draw(c) {
         K.viewTama(c, { noPet: true });
         scoreBox(c, wins);
@@ -448,6 +495,7 @@
     };
     const scene = {
       busy: true,
+      pad: 'B', // the whole screen is B, the moment a finger lands
       draw(c) {
         K.viewTama(c, { noPet: true });
         scoreBox(c, wins);
@@ -564,6 +612,15 @@
         cursor = [0, 1, 2].filter((i) => i !== first).find((i) => i !== cursor);
         snd.key();
         tell(['Left', 'Middle', 'Right'][cursor] + ' card.');
+      },
+      // Touch: tap the card that matches (not the framed one).
+      tap(x) {
+        const i = nearest(XS.map((v) => v + 16), x);
+        if (phase === 'pick' && i !== first) {
+          cursor = i;
+          scene.press('B');
+        }
+        return true;
       },
       describe: () => 'Matching, round ' + Math.min(3, round + 1) + ' of 3. Watch the cards turn over, then pick the one that matches the framed card.',
     };
@@ -689,6 +746,11 @@
         lane = clamp(lane + d, 0, 4);
         snd.key();
       },
+      // Touch: the Tama walks in the lane under the finger.
+      point(px) {
+        const k = nearest(LANES, px);
+        if (k !== lane) ((lane = k), snd.key());
+      },
       describe: () =>
         walking
           ? 'Walking. Turn the dial, or press A and B, to steer around ghosts and trees. Reach the treasure.'
@@ -756,6 +818,11 @@
         at = (at + d + 6) % 6;
         snd.key();
       },
+      // Touch: tap a baby to feed it.
+      tap(x, y) {
+        at = (y < 74 ? 0 : 3) + nearest(XS.map((v) => v + 24), x);
+        g.press('B');
+      },
     };
     return g;
   };
@@ -792,6 +859,7 @@
       score: 0,
       unit: '%',
       over: false,
+      pad: 'lr', // the left of the screen hops left, the right hops right
       update(dt, el) {
         t = el;
         cam += (row - cam) * Math.min(1, dt * 6);
@@ -941,6 +1009,14 @@
         at = (at + d + 15) % 15;
         snd.key();
       },
+      // Touch: tap a place to open it.
+      tap(x, y) {
+        const col = Math.floor((x - cfg.x0) / 25),
+          row = Math.floor((y - cfg.y0) / cfg.dy);
+        if (col < 0 || col > 4 || row < 0 || row > 2) return;
+        at = row * 5 + col;
+        g.press('B');
+      },
     };
     return g;
   };
@@ -1033,6 +1109,11 @@
         row = clamp(row - d, 0, 4);
         snd.key();
       },
+      // Touch: the catcher goes to the row under the finger.
+      point(px, py) {
+        const k = nearest(ROWS, py);
+        if (k !== row) ((row = k), snd.key());
+      },
     };
     return g;
   };
@@ -1117,6 +1198,11 @@
         suck = 0;
         snd.key();
       },
+      // Touch: the vacuum goes under the finger.
+      point(px) {
+        const k = clamp(Math.floor(px / 32), 0, COLS - 1);
+        if (k !== col) ((col = k), (suck = 0), snd.key());
+      },
     };
     return g;
   };
@@ -1137,6 +1223,7 @@
       score: 0,
       unit: 'punches',
       over: false,
+      pad: 'abc', // the left, middle and right of the screen punch those paths
       update(dt, el) {
         if (el > nextAt) {
           const fast = sent > 6 && Math.random() < 0.18;
@@ -1206,6 +1293,7 @@
       score: 0,
       unit: 'coins',
       over: false,
+      pad: 'A', // a finger anywhere on the screen holds A
       update(dt, el) {
         vy = clamp(vy + (held.A ? -170 : 120) * dt, -76, 76);
         y = clamp(y + vy * dt, 22, 100);
@@ -1275,6 +1363,7 @@
       score: 0,
       unit: 'blocks',
       over: false,
+      pad: 'rub', // hold the left or the right of the screen to steer; slide across to change
       update(dt, el) {
         if (!stone && el > wait) {
           if (thrown >= THROWS || !blocks.some((b) => b.on)) return (g.over = true);
@@ -1336,6 +1425,7 @@
       score: 0,
       unit: '%',
       over: false,
+      pad: 'A', // every finger that lands counts
       update(dt, el) {
         power = Math.max(0, power - 10 * sp * dt);
         best = Math.max(best, power);
@@ -1354,7 +1444,7 @@
         A.draw(c, pl, power > 60 ? 3 : 2, 36 + Math.round(pull * 10) + (Math.floor(now() * 12) % 2), 50 - Math.round(power / 6));
         put(c, 'es_gauge', 0, 0, 6);
         put(c, 'es_mark', 0, 22 + Math.round(power * 0.78), 0);
-        if (Math.floor(now() * 4) % 2) label(c, 'Tap A!', W / 2, 110, { align: 'center', color: GOLD });
+        if (Math.floor(now() * 4) % 2) label(c, K.touchy ? 'Tap fast!' : 'Tap A!', W / 2, 110, { align: 'center', color: GOLD });
       },
       press(b) {
         if (b !== 'A') return;
@@ -1430,6 +1520,11 @@
         col = clamp(col + d, 0, 4);
         snd.key();
       },
+      // Touch: the cup goes under the finger.
+      point(px) {
+        const k = nearest([0, 1, 2, 3, 4].map((i) => CX(i) + 13), px);
+        if (k !== col) ((col = k), snd.key());
+      },
     };
     return g;
   };
@@ -1486,6 +1581,11 @@
         lane = clamp(lane + d, 0, 2);
         snd.key();
       },
+      // Touch: the violin goes under the finger.
+      point(px) {
+        const k = nearest(LX, px);
+        if (k !== lane) ((lane = k), snd.key());
+      },
     };
     return g;
   };
@@ -1505,6 +1605,15 @@
     const locked = (id) => s.planet.level < unlockLevel(id);
     const scene = {
       kind: 'panel',
+      axis: 'x', // slide the games sideways
+      stepPx: 36,
+      // Touch: the arrows step, anywhere else plays.
+      tap(x, y) {
+        if (y > 86 && x < 24) scene.turn(-1);
+        else if (y > 86 && x > W - 24) scene.turn(1);
+        else scene.press('B');
+        return true;
+      },
       draw(c) {
         const id = ids[at];
         put(c, 'resultbg0', 0, 0, 0);

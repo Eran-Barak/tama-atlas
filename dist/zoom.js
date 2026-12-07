@@ -2922,6 +2922,7 @@ const zoomArcade = (() => {
     dialDrag = null,
     pinch = null,
     tap = null,
+    scrub = null, // a finger sliding sideways over the picture, scrubbing the zoom
     lastWheel = 0;
   const touches = new Map(),
     offs = [];
@@ -3001,7 +3002,8 @@ const zoomArcade = (() => {
     const lv = level(),
       G = PLAYS[lv],
       b = bestOf(G);
-    caption('', titleCase(LV_NAMES[lv]) + ' level. ' + titleOf(G) + '.' + (b ? ' Best ' + b + '.' : ''));
+    // On a touch screen the line under the screen says how fingers find a game; elsewhere the dial says it all.
+    caption(touchy ? 'Swipe or pinch the picture to zoom. Tap Play to start.' : '', titleCase(LV_NAMES[lv]) + ' level. ' + titleOf(G) + '.' + (b ? ' Best ' + b + '.' : ''));
     paintSide();
   }
   function goLevel(n) {
@@ -3214,7 +3216,10 @@ const zoomArcade = (() => {
     goLevel(curLevel() + (e.deltaY < 0 ? 1 : -1));
   }
 
-  /* ---------- The screen itself: play input, pinch to zoom, tap a scene to zoom in ---------- */
+  /* ---------- The screen itself: play input; in the menu, pinch or slide the picture to zoom, tap it to zoom in ---------- */
+  // Sliding a finger sideways over the picture scrubs the zoom, one level for every 40 screen pixels, as the
+  // shell simulators' screens do: a finger moving left zooms in. Let go and it settles on the nearest level;
+  // a quick flick carries on to the next one.
   const local = (e) => {
     const r = view.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
@@ -3241,8 +3246,11 @@ const zoomArcade = (() => {
       if (touches.size === 2) {
         pinch = { d0: pinchDist(), z0: z };
         zAnim = null;
-        tap = null;
-      } else if (touches.size === 1) tap = { x: p.x, y: p.y, t: clock };
+        tap = scrub = null;
+      } else if (touches.size === 1) {
+        tap = { x: p.x, y: p.y, t: clock };
+        scrub = p.y < 130 ? { id: e.pointerId, x0: e.clientX, y0: e.clientY, z0: z, on: false, step: level(), trail: [[e.clientX, performance.now()]] } : null; // prettier-ignore
+      }
       return;
     }
     if (mode === 'play') {
@@ -3256,7 +3264,29 @@ const zoomArcade = (() => {
     const p = local(e);
     if (mode === 'menu') {
       if (pinch && touches.size >= 2) z = clamp(pinch.z0 + Math.log2(pinchDist() / pinch.d0) * 1.4, 0, 3);
-      else if (tap && dist(p.x, p.y, tap.x, tap.y) > 7) tap = null;
+      else if (scrub && e.pointerId === scrub.id && held) {
+        const dx = e.clientX - scrub.x0,
+          now = performance.now();
+        scrub.trail.push([e.clientX, now]);
+        while (scrub.trail.length > 2 && now - scrub.trail[0][1] > 110) scrub.trail.shift();
+        if (!scrub.on && Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(e.clientY - scrub.y0)) {
+          scrub.on = true;
+          tap = null;
+          zAnim = null;
+          scrub.z0 = z;
+          scrub.x0 = e.clientX;
+        }
+        if (scrub.on) {
+          const r = view.getBoundingClientRect();
+          z = clamp(scrub.z0 - ((e.clientX - scrub.x0) / r.width) * (W / 40), -0.12, 3.12);
+          if (level() !== scrub.step) {
+            scrub.step = level();
+            beeps.tick();
+            buzz(8);
+          }
+        }
+      }
+      if (tap && dist(p.x, p.y, tap.x, tap.y) > 7) tap = null;
       return;
     }
     if (mode === 'play' && started && !trans) game.move(p, held);
@@ -3270,8 +3300,13 @@ const zoomArcade = (() => {
           pinch = null;
           goLevel(level());
         }
+      } else if (scrub && scrub.on) {
+        const [x1, t1] = scrub.trail[0],
+          v = (e.clientX - x1) / Math.max(1, performance.now() - t1);
+        // A flick left goes on to the next level in, a flick right to the next level out.
+        goLevel(Math.abs(v) > 0.3 ? (v < 0 ? Math.floor(z + 0.02) + 1 : Math.ceil(z - 0.02) - 1) : level());
       } else if (tap && e.type === 'pointerup' && clock - tap.t < 0.5 && p.y < 130 && curLevel() < 3) goLevel(curLevel() + 1);
-      tap = null;
+      tap = scrub = null;
       return;
     }
     // With two fingers down, lifting one must not let go of the rocket.
@@ -3540,7 +3575,7 @@ const zoomArcade = (() => {
     bang = 0;
     teach = 0;
     started = false;
-    dialDrag = pinch = tap = null;
+    dialDrag = pinch = tap = scrub = null;
     touches.clear();
     keys.clear();
     fxReset();
