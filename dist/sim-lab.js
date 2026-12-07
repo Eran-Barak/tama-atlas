@@ -1076,9 +1076,8 @@ const tamaLab = (() => {
   }
   function fit() {
     if (!stageEl) return;
-    const wide = root.clientWidth - 44,
-      limit = (parseFloat(getComputedStyle(sheet).maxHeight) || window.innerHeight * 0.9) - 300,
-      s = clamp(Math.min(wide / W, limit / H), 1.4, 3),
+    const [wide, tall] = simHub.room(root, 300), // as in sim.js
+      s = clamp(Math.min(wide / W, tall / H), 1.4, 3),
       pw = Math.floor(W * s),
       ph = Math.floor(H * s),
       dpr = Math.min(window.devicePixelRatio || 1, 3);

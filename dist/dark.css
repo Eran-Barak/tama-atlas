@@ -614,6 +614,12 @@ html[data-theme="dark"] .za-stage:focus-visible:not(.lit,.lit *){outline:3px sol
 html[data-theme="dark"] .za-hit:not(.lit,.lit *){border:0;background:transparent;color:transparent;-webkit-tap-highlight-color:transparent}
 html[data-theme="dark"] .za-hit:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .za-hit:focus-visible:not(.lit,.lit *){outline:3px solid #050505;outline-offset:-3px;box-shadow:inset 0 0 0 6px #c3d1da}
+html[data-theme="dark"] .za-row:not(.lit,.lit *){border:1px solid var(--line);background:#050505;color:var(--ink)}
+html[data-theme="dark"] .za-row small:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .za-row[aria-pressed='true']:not(.lit,.lit *){border-color:#8abab6;background:#0a110a;box-shadow:inset 0 0 0 1px #8abab6}
+@media (hover: hover) and (pointer: fine){
+html[data-theme="dark"] .za-row:hover:not(.lit,.lit *){border-color:#385046}
+}
 html[data-theme="dark"] .zoom-card:not(.lit,.lit *){border:1px solid #372605;background:#050505;color:var(--ink);box-shadow:0 2px 0 #372605}
 html[data-theme="dark"] .zoom-card:hover:not(.lit,.lit *){border-color:#614305}
 /* codes.css */
@@ -713,6 +719,21 @@ html[data-theme="dark"] .choice-card:hover:not(.lit,.lit *){border-color:var(--i
 html[data-theme="dark"] .primary.acct-danger:not(.lit,.lit *){background:#e9928b;border-color:#e9928b;color:#050505}
 html[data-theme="dark"] .acct-line:not(.lit,.lit *){border:1px solid var(--line, #212c29);background:#050505}
 html[data-theme="dark"] .acct-banner:not(.lit,.lit *){border:1px solid var(--line, #212c29);background:#050505;color:var(--ink, #afc7c3);box-shadow:0 10px 30px rgb(187 205 202 / 0.22)}
+/* fold.css */
+@media (hover: none){
+html[data-theme="dark"] .arc-tile:hover:not(.lit,.lit *),html[data-theme="dark"] .fun-mini:hover .arc-art:not(.lit,.lit *){box-shadow:none}
+}
+@media (orientation: landscape) and (max-height: 700px) and (min-width: 560px){
+html[data-theme="dark"] #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) > .sheet-top:not(.lit,.lit *){border-bottom-color:transparent}
+html[data-theme="dark"] .ts-device > .ts-bezel:not(.lit,.lit *){background:linear-gradient(165deg, var(--ts-a), var(--ts-b));box-shadow:inset 0 3px 0 #05050573,
+      inset 0 -6px 0 #e9e9e91a,
+      0 2px 0 #e9e9e924}
+html[data-theme="dark"] .ts-bezel > .ts-screen:not(.lit,.lit *){background:#c3d1da;box-shadow:0 0 0 6px #aec2ce,
+      0 0 0 9px #05050559}
+html[data-theme="dark"] .ts-device > .ts-keys:not(.lit,.lit *){background:linear-gradient(165deg, var(--ts-a), var(--ts-b));box-shadow:inset 0 3px 0 #05050573,
+      inset 0 -6px 0 #e9e9e91a,
+      0 2px 0 #e9e9e924}
+}
 /* light colours inside the parts that do not change */
 html[data-theme="dark"] .lit{--ink:#1b3437;--muted:#516563;--deep:#174c48;--accent:#12695d;--line:#ccd7cf;--paper:#f8f9f4;--white:#fff;--mint:#d8f0cc}
 /* hand-written dark rules, copied from the stylesheets */

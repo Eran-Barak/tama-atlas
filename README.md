@@ -33,9 +33,10 @@ node tools/dev-server.mjs             # the site on http://localhost:8766 for te
 python3 tools/check-site.py           # open every page, sheet and game; must end with "problems: 0"
 python3 tools/check-ufo.py            # the UFO game must not give its answer away
 python3 tools/check-zoom.py           # a robot plays the four Zoom Arcade games; must end with "problems: 0"
+python3 tools/check-fold.py           # a folding phone's two screens and phones held sideways; must end with "problems: 0"
 node tools/check-codes.mjs            # the lists behind the Codes page; must end with "problems: 0"
 node tools/check-links.mjs --quick    # test the outside links
 node tools/set-domain.mjs example.com # only if the address ever changes
 ```
 
-The three Python `check-` scripts need Python Playwright with Chromium and the test copy running.
+The Python `check-` scripts need Python Playwright with Chromium and the test copy running. `HANDOFF.md`, section 5, lists every check, including the ones for the simulators and for accounts.

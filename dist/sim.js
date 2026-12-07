@@ -2232,10 +2232,11 @@ const tamaSim = (() => {
   }
   function fit() {
     if (!stageEl) return;
-    const wide = root.clientWidth - 44;
-    // Leave room under the sheet's title for the dial, the three buttons and the lines below the device.
-    const limit = (parseFloat(getComputedStyle(sheet).maxHeight) || window.innerHeight * 0.9) - 330;
-    const s = clamp(Math.min(wide / W, limit / H), 1.5, 3.5);
+    // The room the screen may take. Usually the sheet's width, and its tallest height less 330px for the
+    // dial, the three buttons and the lines below the device; fold.css lays short and sideways screens
+    // out differently, and simHub.room() follows it.
+    const [wide, tall] = simHub.room(root, 330);
+    const s = clamp(Math.min(wide / W, tall / H), 1.5, 3.5);
     const px = Math.floor(W * s);
     stageEl.style.width = px + 'px';
     stageEl.style.height = px + 'px';
