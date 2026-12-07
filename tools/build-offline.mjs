@@ -22,11 +22,11 @@ for (const path of files) { hash.update(path); hash.update(readFileSync(join(dis
 const version = 'tama-atlas-' + hash.digest('hex').slice(0, 12);
 
 // Pages, scripts and fonts are saved up front. Small art is saved in the background.
-// The large chart sheets and the social card are saved only when someone opens them.
+// The social card is saved only when someone opens it.
 const notSaved = /^(robots\.txt|sitemap\.xml|404\.html|_headers)$/;
 const shell = ['./', ...files.filter(path => !path.startsWith('art/') && !notSaved.test(path))];
 // art/sim/ is the hook for simulator sprite packs carried by the site (see HANDOFF.md). It is fetched only when a simulator opens.
-const art = files.filter(path => path.startsWith('art/') && !path.startsWith('art/charts/') && !path.startsWith('art/play/reference/') && !path.startsWith('art/sim/') && path !== 'art/social-card.png');
+const art = files.filter(path => path.startsWith('art/') && !path.startsWith('art/sim/') && path !== 'art/social-card.png');
 
 let sw = readFileSync(join(dist, 'sw.js'), 'utf8');
 const swap = (name, value) => {

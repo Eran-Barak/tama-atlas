@@ -52,37 +52,15 @@ function activePlayButton(name, id, label, isActive, cls = 'play-chip') {
 function playArt(kind, id, cls = '', alt = '') {
   return '<img class="' + cls + '" src="art/play/' + kind + '/' + id + '.webp" alt="' + esc(alt) + '" loading="lazy" decoding="async">';
 }
-function referenceButton(key, label = 'View illustrated guide') {
-  return packed('play-reference', 'id', key, ic('image') + ' ' + esc(label), 'reference-button');
-}
 function playManual(mid, other) {
   const key = other || bookForModel(mid);
   return sourceLink(PLAY_BOOKS[key], key === 'companion' ? 'Bandai · My Lab manual' : 'Bandai · ' + modelsById[mid].name + ' manual');
 }
-function playReference(key) {
-  const src = SOURCED_SHEETS[key];
-  if (!src) return;
-  const zoom =
-    '<div class="view-switch" aria-label="Illustration size">' +
-    packed('chart-zoom', 'id', 'fit', 'Fit', 'active', selected(true)) +
-    packed('chart-zoom', 'id', 'full', 'Full size', '', selected(false)) +
-    '</div>';
-  showSheet(
-    src[0],
-    '<section class="chart-reference"><div class="reference-controls"><p>' +
-      esc(src[1]) +
-      '</p>' +
-      zoom +
-      '</div>' +
-      '<div id="reference-image" class="reference-image" tabindex="0" role="region" aria-label="' +
-      esc(src[0]) +
-      '">' +
-      playArt('reference', key, '', src[0]) +
-      '</div>' +
-      '<div class="reference-credit"><a href="art/play/reference/' +
-      key +
-      '.webp" target="_blank" rel="noopener">Open full-resolution image</a></div></section>',
-  );
+// A credit line under a game's guide, with a link to where the maker publishes (Neo_Mametchi's forum) when known.
+function playCredit(key) {
+  const text = PLAY_CREDITS[key];
+  if (!text) return '';
+  return '<p class="tool-credit">' + esc(text) + (/Neo_Mametchi/.test(text) ? ' ' + sourceLink(SOURCES.labsearch[2], 'Neo_Mametchi’s charts') : '') + '</p>';
 }
 function playGuide() {
   const mid = state.model;
@@ -323,7 +301,6 @@ function solutionPanel(id) {
       ];
   return (
     '<section class="play-tool"><div class="tool-head"><h3>Round guide</h3>' +
-    referenceButton(id, 'Open solution sheet') +
     '</div>' +
     '<p class="round-short">' +
     esc(short) +
@@ -343,7 +320,9 @@ function solutionPanel(id) {
     '</details>' +
     '<div class="reward-caption"><b>Happiness earned</b>' +
     rewards.map(([a, b]) => '<span>' + a + ' correct <strong>' + b + '</strong></span>').join('') +
-    '</div></section>'
+    '</div>' +
+    playCredit(id) +
+    '</section>'
   );
 }
 function scoreRank(id, value) {
@@ -377,11 +356,11 @@ function scorePanel(id) {
     d = playState.difficulty;
   return (
     '<section class="play-tool"><div class="tool-head"><h3>Score &amp; payout</h3>' +
-    referenceButton('minigame-ranks', 'Open six-game chart') +
     '</div>' +
-    '<p>Enter your result to read the original Lab chart. The chart calls Normal difficulty “Medium”.' +
+    '<p>Enter your result to see its rank and reward. The Lab chart these come from calls Normal difficulty “Medium”.' +
     (bookForModel(state.model) !== 'base' ? ' These are the published original-shell thresholds for this returning game.' : '') +
     '</p>' +
+    playCredit('minigame-ranks') +
     '<div class="score-controls">' +
     playSelect(
       'difficulty',
@@ -448,7 +427,6 @@ function timingPanel() {
   ).join('');
   return (
     '<section class="activity-panel timing-panel"><div class="tool-head"><div><span class="overline">Daily care</span><h2>When your Tama wakes and sleeps</h2></div>' +
-    referenceButton('wake-sleep', 'Open timing chart') +
     '</div>' +
     '<div class="time-tool"><div><label class="control"><span>Time on your Tamagotchi</span><input type="time" data-play-input="time" value="' +
     esc(time) +
@@ -565,8 +543,8 @@ function travelPanel() {
         '</details>';
   return (
     '<section class="activity-panel"><div class="tool-head"><div><span class="overline">Tama Space › Travel</span><h2>Space travel &amp; visiting Tamas</h2></div>' +
-    referenceButton('space-travel', 'Open travel chart') +
     '</div>' +
+    playCredit('space-travel') +
     '<ol class="steps wide"><li>' +
     ic('drop') +
     '<b>Flush poop</b><small>It fills the biofuel tank.</small></li><li>' +
@@ -646,7 +624,7 @@ function neonPanel() {
         families +
         '</div>' +
         guideLink('growth/neon/' + id + '/0/full', 'Open full growth chart', 'primary planet-open') +
-        packed('play-planet-chart', 'id', id, 'View illustrated chart', 'text-link') +
+        chartLink(id, 'Neo_Mametchi’s chart', 'text-link') +
         '</article>'
       );
     })
@@ -674,12 +652,6 @@ function focusPlayControl(key) {
 function playClick(button) {
   const { action: act, id } = button.dataset;
   switch (act) {
-    case 'play-reference':
-      playReference(id);
-      return;
-    case 'play-planet-chart':
-      showChartReference('field', id);
-      return;
     case 'play-section':
       setPlayRoute(state.model, id);
       break;

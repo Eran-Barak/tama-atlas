@@ -272,19 +272,14 @@ const TRAVEL_PAIRS = {
   ice: ['Ice Planet', ['Snow Flake Tiara', 'Snow Flake Wand'], ['Nonopotchi', 'Yukipatchi']],
 };
 const ORIGINAL_TRIPS = ['sweet', 'relax', 'foodie', 'art', 'ninja', 'eco', 'music'];
-const SOURCED_SHEETS = {
-  matching: ['Matching card cycle', 'Card positions and happiness rewards. Solution data credited to Cyanic.'],
-  flags: ['Flags solution sheet', 'Three ten-round sets, four feints and happiness rewards. Solution data credited to Cyanic.'],
-  ufos: ['3 UFOs solution sheet', 'Fifteen runs with three positions each. Solution data credited to Cyanic.'],
-  'minigame-ranks': [
-    'Lab game ranks and rewards',
-    'Six games and all four star ranks. Chart by Neo_Mametchi with the credited Tamagotchi Collectors contributors.',
-  ],
-  'space-travel': [
-    'Tama Space Travel',
-    'Seven destinations, fourteen souvenirs and their visitors. Chart by Neo_Mametchi with the credited Tamagotchi Collectors contributors.',
-  ],
-  'wake-sleep': ['Wake-up and sleep times', 'Four daily windows, from the optional morning wake-up to automatic nighttime sleep.'],
+// Who first worked out the data behind a game's guide. The guide shows it in its own tables and words; the illustrated
+// sheets stay with the people who made them (the guide does not keep copies).
+const PLAY_CREDITS = {
+  matching: 'Card cycle and rewards first shared by Cyanic.',
+  flags: 'Round sets and rewards first shared by Cyanic.',
+  ufos: 'Runs and rewards first shared by Cyanic.',
+  'minigame-ranks': 'Thresholds from Neo_Mametchi’s Lab game chart, made with the Tamagotchi Collectors contributors.',
+  'space-travel': 'Destinations, souvenirs and visitors from Neo_Mametchi’s travel chart, made with the Tamagotchi Collectors contributors.',
 };
 
 TRAVEL_PAIRS.monster = ['Monster Planet', ['Devil Horn Headband', 'Trident'], ['Deviltchi', 'Devilgotchi Bird (Debirudori)']];

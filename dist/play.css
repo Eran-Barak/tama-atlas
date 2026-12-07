@@ -185,6 +185,12 @@
 .tool-head .reference-button {
   flex: none;
 }
+/* Who first worked out the data in a game's guide. */
+.tool-credit {
+  margin: 10px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
 .play-tool {
   border: 1px solid #dce2d5;
   background: #fafbf6;

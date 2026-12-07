@@ -157,9 +157,9 @@
     font-size: 1.35rem;
     gap: 7px;
   }
-  .brand-egg {
-    transform: scale(0.86) rotate(-9deg);
-    margin: -2px;
+  .brand-mark {
+    width: 28px;
+    height: 28px;
   }
   .navigation {
     gap: 0;
