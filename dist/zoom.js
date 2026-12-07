@@ -29,6 +29,17 @@ const zoomArcade = (() => {
       B = hex(b);
     return 'rgb(' + A.map((v, i) => Math.round(lerp(v, B[i], t))).join(',') + ')';
   }
+  // The same mix as a '#rrggbb' colour, and a mix of two [r, g, b] colours.
+  function mixHex(a, b, t) {
+    const B = hex(b);
+    return '#' + hex(a).map((v, i) => Math.round(lerp(v, B[i], t)).toString(16).padStart(2, '0')).join('');
+  }
+  const mixRGB = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  // Ordered dithering, as on old handhelds: a 4 x 4 pattern of thresholds between 0 and 1.
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const dith = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+  // v from 0 to 1 in n even steps, dithered where the steps meet.
+  const steps = (v, n, x, y) => Math.min(n, Math.floor(clamp(v, 0, 1) * n + dith(x, y))) / n;
 
   /* ---------- Palette ---------- */
   const P = {
@@ -727,11 +738,6 @@ const zoomArcade = (() => {
     if (chomp > 0) R(c, x - 1 + lx, y + 1 + ly, 3, 3, '#1f7f88');
     else R(c, x - 1 + lx, y + 2 + ly, 3, 1, '#1f7f88');
   }
-  function cloud(c, x, y, col = '#ffffff') {
-    disc(c, x, y, 7, 3, col);
-    disc(c, x + 5, y - 2, 5, 3, col);
-    disc(c, x - 6, y + 1, 4, 2, col);
-  }
   function tree(c, x, y) {
     R(c, x - 1, y - 9, 3, 9, '#8a5a3c');
     R(c, x - 2, y - 1, 5, 1, '#6d4630');
@@ -822,6 +828,7 @@ const zoomArcade = (() => {
             hw = Math.round(r * Math.sqrt(Math.max(0, 1 - (yy / (r + 0.5)) * (yy / (r + 0.5)))));
           R(c, o - hw, o + yy, hw * 2 + 1, 1, band);
         }
+      shadeBall(c, o, o, r);
       spr(c, S.glyph[k], o, o);
       DEST[k] = m.cv;
     });
@@ -1127,8 +1134,10 @@ const zoomArcade = (() => {
           else if (land > 0.54) col = [246, 226, 152];
           else col = land < 0.38 ? [52, 116, 204] : [74, 150, 226];
           if (sky > 0.7) col = [255, 214, 232];
-          const sh = (dx * 0.6 + dy * 0.8) / r;
-          if (sh > 0.5) col = [col[0] * 0.76, col[1] * 0.76, col[2] * 0.8];
+          // Night falls across the lower right in two dithered steps; the upper left catches the light.
+          const sh = (dx * 0.6 + dy * 0.8) / r + (dith(x, y) - 0.5) * 0.22;
+          if (sh > 0.8) col = [col[0] * 0.6, col[1] * 0.62, col[2] * 0.72];
+          else if (sh > 0.5) col = [col[0] * 0.78, col[1] * 0.78, col[2] * 0.84];
           else if (sh < -0.78) col = [Math.min(255, col[0] + 24), Math.min(255, col[1] + 24), Math.min(255, col[2] + 24)];
         }
         const i = (y * n + x) * 4;
@@ -1141,6 +1150,104 @@ const zoomArcade = (() => {
   }
 
   /* ---------- Scenery shared by the menu and the games ---------- */
+  // Backdrops are painted once, pixel by pixel, into canvases kept by name (see once()), with dithering
+  // between shades; the menu and the games only copy them each frame.
+  function paintPix(w, h, fn) {
+    const m = mk(w, h),
+      img = m.c.createImageData(w, h),
+      d = img.data;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const col = fn(x, y);
+        if (!col) continue;
+        const i = (y * w + x) * 4;
+        d[i] = col[0];
+        d[i + 1] = col[1];
+        d[i + 2] = col[2];
+        d[i + 3] = 255;
+      }
+    m.c.putImageData(img, 0, 0);
+    return m.cv;
+  }
+  const kept = new Map();
+  function once(key, make) {
+    let v = kept.get(key);
+    if (!v) kept.set(key, (v = make()));
+    return v;
+  }
+  // A quick hash of two whole numbers, from 0 to 1.
+  function ihash(x, y) {
+    let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  // Smooth noise from a grid of random values, p across (repeating, so a backdrop can scroll round without
+  // a seam) and rows down.
+  function gridNoise(p, rows, seed) {
+    const g = new Float32Array(p * rows);
+    for (let i = 0; i < g.length; i++) g[i] = ihash(i, seed);
+    return (x, y) => {
+      const xi = Math.floor(x),
+        yi = clamp(Math.floor(y), 0, rows - 2),
+        xf = x - xi,
+        yf = clamp(y - yi, 0, 1),
+        u = xf * xf * (3 - 2 * xf),
+        v = yf * yf * (3 - 2 * yf),
+        a = ((xi % p) + p) % p,
+        b = (a + 1) % p,
+        r0 = yi * p,
+        r1 = r0 + p;
+      return lerp(lerp(g[r0 + a], g[r0 + b], u), lerp(g[r1 + a], g[r1 + b], u), v);
+    };
+  }
+  // How brightly a point on a ball of radius r is lit, from about -1 to 1. The light comes from the upper left.
+  function litAt(x, y, r) {
+    const nx = x / r,
+      ny = y / r,
+      nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+    return nx * -0.52 + ny * -0.55 + nz * 0.65;
+  }
+  // Shade a ball already drawn: dithered shadow on the far side, a shine near the light.
+  function shadeBall(c, cx, cy, r) {
+    for (let y = -r; y <= r; y++)
+      for (let x = -r; x <= r; x++) {
+        if (x * x + y * y > r * r) continue;
+        const px = cx + x,
+          py = cy + y,
+          l = litAt(x, y, r) + (dith(px, py) - 0.5) * 0.3;
+        if (l < -0.2) R(c, px, py, 1, 1, 'rgba(24,16,64,.42)');
+        else if (l < 0.18) R(c, px, py, 1, 1, 'rgba(24,16,64,.22)');
+        else if (l > 0.88) R(c, px, py, 1, 1, 'rgba(255,255,255,.42)');
+      }
+  }
+  // A distant planet, shaded in three tones, with bands and an optional ring that passes in front of it.
+  function ballArt(r, base, lite, dark, ring) {
+    const span = ring ? Math.round(r * 2) : r + 1,
+      o = span + 1,
+      n = o * 2 + 1,
+      B = hex(base),
+      L = hex(lite),
+      D = hex(dark),
+      G = ring && hex(ring);
+    return paintPix(n, n, (px, py) => {
+      const x = px - o,
+        y = py - o,
+        rx = x * 0.95 + y * 0.31,
+        ry = -x * 0.31 + y * 0.95,
+        e = (rx / (r * 1.85)) ** 2 + (ry / (r * 0.42)) ** 2,
+        onRing = G && e <= 1 && e >= 0.6,
+        inBall = x * x + y * y <= r * r + r * 0.6;
+      if (inBall) {
+        if (onRing && ry > 0) return G;
+        const l = litAt(x, y, r) + (dith(px, py) - 0.5) * 0.32,
+          band = Math.sin((y / r) * 6.5 + 0.6) > 0.55;
+        const col = l > 0.72 ? L : l < 0.12 ? D : B;
+        return band ? mixRGB(col, D, 0.35) : col;
+      }
+      return onRing ? mixRGB(G, D, ry < 0 ? 0.3 : 0) : null;
+    });
+  }
+
   const rs = seeded(7);
   const STARS = Array.from({ length: 64 }, () => ({
     x: Math.floor(rs() * W),
@@ -1150,34 +1257,222 @@ const zoomArcade = (() => {
     big: rs() > 0.9,
     col: rs() > 0.8 ? '#ffe9a8' : '#ffffff',
   }));
+  const STAR_TINT = ['#ffffff', '#c4e6ff', '#ffffff', '#ffd9ec', '#ffffff'];
   function drawStars(c, t, ox = 0) {
-    for (const s of STARS) {
-      const on = Math.sin(t * s.sp + s.ph) > -0.4,
-        x = (((s.x - ox * (s.big ? 0.5 : 0.25)) % W) + W) % W;
-      R(c, x, s.y, 1, 1, on ? s.col : '#5a649e');
-      if (s.big && on) {
-        R(c, x - 1, s.y, 3, 1, s.col);
-        R(c, x, s.y - 1, 1, 3, s.col);
+    STARS.forEach((s, i) => {
+      const w = Math.sin(t * s.sp + s.ph),
+        x = (((s.x - ox * (s.big ? 0.5 : 0.25)) % W) + W) % W,
+        col = s.col === '#ffffff' ? STAR_TINT[i % STAR_TINT.length] : s.col;
+      R(c, x, s.y, 1, 1, w > -0.4 ? col : '#5a649e');
+      if (s.big && w > -0.4) {
+        R(c, x - 1, s.y, 3, 1, col);
+        R(c, x, s.y - 1, 1, 3, col);
+        // At the top of its twinkle a big star glints.
+        if (w > 0.93 && !reduced) {
+          const glint = 'rgba(255,255,255,.5)';
+          R(c, x - 3, s.y, 2, 1, glint);
+          R(c, x + 2, s.y, 2, 1, glint);
+          R(c, x, s.y - 3, 1, 2, glint);
+          R(c, x, s.y + 2, 1, 2, glint);
+        }
       }
+    });
+  }
+  // Space: deep blue, a band of nebula winding across it, star dust and two far galaxies. It is twice the
+  // screen's width, so the Space game can scroll it round, slowly, behind the stars.
+  const SPACE_W = W * 2;
+  // The colour of each pixel of space (x repeats every SPACE_W).
+  function spaceField() {
+    const top = hex('#0c1030'),
+      mid = hex('#151a3e'),
+      low = hex('#1e1747'),
+      PURPLE = ['#262a6e', '#3a2c80', '#5b3590', '#8a4f9e'].map(hex),
+      TEAL = ['#1b3a6c', '#1d5480', '#257093', '#4a98a8'].map(hex),
+      n1 = gridNoise(6, 10, 1),
+      n2 = gridNoise(16, 30, 2),
+      n3 = gridNoise(3, 10, 3),
+      mid0 = new Float32Array(SPACE_W),
+      wide = new Float32Array(SPACE_W);
+    // where the band of nebula runs, and how wide it is, column by column
+    for (let x = 0; x < SPACE_W; x++) {
+      const u = (x / SPACE_W) * TAU;
+      mid0[x] = H * (0.47 + 0.2 * Math.sin(u + 0.4) + 0.07 * Math.sin(u * 2 + 1.3));
+      wide[x] = 22 + 9 * Math.sin(u * 3 + 0.5);
+    }
+    return (x, y) => {
+      x = ((x % SPACE_W) + SPACE_W) % SPACE_W;
+      const v = y / (H - 1),
+        d = (y - mid0[x]) / wide[x];
+      let col = v < 0.5 ? mixRGB(top, mid, steps(v * 2, 5, x, y)) : mixRGB(mid, low, steps(v * 2 - 1, 5, x, y)),
+        k = 0;
+      if (d > -3 && d < 3) {
+        k = Math.exp(-d * d) * ((n1((x * 6) / SPACE_W, y / 30) * 0.6 + n2((x * 16) / SPACE_W, y / 12 + 9) * 0.4) * 1.5 - 0.2);
+        const lv = Math.min(4, Math.floor(clamp(k, 0, 1) * 4 + dith(x, y) - 0.25));
+        if (lv > 0) col = mixRGB(col, (n3((x * 3) / SPACE_W, y / 40 + 3) > 0.55 ? TEAL : PURPLE)[lv - 1], 0.62);
+      }
+      // Dust: faint specks everywhere, a few more inside the cloud.
+      if (ihash(x, y + 7) > 0.988 - k * 0.02) col = mixRGB(col, [196, 204, 255], 0.28 + clamp(k, 0, 1) * 0.35);
+      return col;
+    };
+  }
+  function spaceArt() {
+    const cv = paintPix(SPACE_W, H, once('spaceField', spaceField)),
+      c = cv.getContext('2d');
+    for (const [gx, gy, tilt] of [
+      [54, 28, 1],
+      [214, 178, -1],
+    ]) {
+      disc(c, gx, gy, 6, 2, 'rgba(186,168,255,.2)');
+      R(c, gx - 4, gy - tilt, 3, 1, 'rgba(214,196,255,.35)');
+      R(c, gx + 2, gy + tilt, 3, 1, 'rgba(214,196,255,.35)');
+      R(c, gx - 1, gy, 3, 1, 'rgba(255,240,255,.6)');
+      R(c, gx, gy, 1, 1, '#ffffff');
+    }
+    return cv;
+  }
+  function spaceBack(c, ox = 0) {
+    const bg = once('space', spaceArt),
+      x = -(((Math.round(ox * 0.08) % SPACE_W) + SPACE_W) % SPACE_W);
+    c.drawImage(bg, x, 0);
+    if (x + SPACE_W < W) c.drawImage(bg, x + SPACE_W, 0);
+  }
+
+  // Skies fade from top to bottom in dithered steps; each pair of colours is painted once.
+  function sky(c, y0, h, top, low) {
+    const art = once('sky' + top + low + h, () => {
+      const A = hex(top),
+        B = hex(low);
+      return paintPix(W, h, (x, y) => mixRGB(A, B, steps(y / Math.max(1, h - 1), 7, x, y)));
+    });
+    c.drawImage(art, 0, y0);
+  }
+  // A sky on its way from one pair of colours (a) to another (b) as k goes from 0 to 1: twelve painted
+  // steps, each fading into the next.
+  function skyFade(c, y0, h, a, b, k) {
+    const s = clamp(k, 0, 1) * 12,
+      i = Math.floor(s),
+      f = s - i,
+      at = (j) => sky(c, y0, h, mixHex(a[0], b[0], j / 12), mixHex(a[1], b[1], j / 12));
+    at(i);
+    if (f > 0.02 && i < 12) {
+      c.globalAlpha = f;
+      at(i + 1);
+      c.globalAlpha = 1;
     }
   }
-  function spaceBack(c) {
-    R(c, 0, 0, W, H, '#151a3e');
-    disc(c, 22, 64, 34, 20, '#1b2152');
-    disc(c, 126, 158, 38, 22, '#1b2152');
+  // Far mountains: a jagged ridge, one height per column, the same every time.
+  const RIDGE = (() => {
+    const rn = seeded(41),
+      peaks = Array.from({ length: 7 }, (_, i) => ({ x: i * 25 + rn() * 14 - 4, h: 10 + rn() * 15, s: 0.7 + rn() * 0.6 }));
+    return Array.from({ length: W }, (_, x) => {
+      let h = 0;
+      for (const p of peaks) h = Math.max(h, p.h - Math.abs(x - p.x) * p.s);
+      return Math.max(2, h + (hash2(x, 5) - 0.5) * 1.6);
+    });
+  })();
+  // k scales the heights. Slopes that face the light (left) take the lit colour; snow caps the tall peaks.
+  function mountains(c, base, k, lit, shade, snow, snowShade) {
+    for (let x = 0; x < W; x++) {
+      const r = RIDGE[x],
+        h = Math.round(r * k),
+        up = RIDGE[Math.min(W - 1, x + 1)] >= RIDGE[Math.max(0, x - 1)];
+      R(c, x, base - h, 1, h, up ? lit : shade);
+      if (snow && r > 17) R(c, x, base - h, 1, Math.round((r - 17) * k * 0.8) + 1, up ? snow : snowShade);
+    }
+  }
+  // A rounded hill with a sunlit crest, and small trees along it at the given angles (radians from the right).
+  function hill(c, cx, cy, rx, ry, col, crest, trees = [], leaf = '#2f7d4f', shine = '#57b877') {
+    disc(c, cx, cy - 1, rx, ry, crest);
+    disc(c, cx, cy + 1, rx, ry, col);
+    for (const a of trees) {
+      const x = Math.round(cx + Math.cos(a) * rx),
+        y = Math.round(cy - Math.sin(a) * ry);
+      R(c, x, y - 2, 1, 3, '#6d4630');
+      disc(c, x, y - 4, 2, 2, leaf);
+      R(c, x - 1, y - 5, 1, 1, shine);
+    }
+  }
+  // Clouds have a shaded underside.
+  function cloud(c, x, y, col = '#ffffff', shade = col === '#ffffff' ? '#d6eaf6' : col) {
+    disc(c, x, y + 1, 7, 3, shade);
+    disc(c, x + 5, y - 1, 5, 3, shade);
+    disc(c, x - 6, y + 2, 4, 2, shade);
+    disc(c, x, y - 1, 7, 3, col);
+    disc(c, x + 5, y - 3, 5, 3, col);
+    disc(c, x - 6, y, 4, 2, col);
+    disc(c, x - 1, y - 4, 3, 2, col);
+  }
+  // A big, slow cloud for wide skies.
+  function bigCloud(c, x, y, col = '#ffffff', shade = '#d6eaf6') {
+    for (const [dx, dy, rx, ry] of [
+      [0, 0, 13, 4],
+      [-9, 1, 7, 3],
+      [10, 1, 8, 3],
+      [-3, -4, 7, 4],
+      [6, -5, 6, 4],
+    ])
+      disc(c, x + dx, y + dy + 1, rx, ry, shade);
+    for (const [dx, dy, rx, ry] of [
+      [0, -1, 13, 4],
+      [-9, 0, 7, 3],
+      [10, 0, 8, 3],
+      [-3, -5, 7, 4],
+      [6, -6, 6, 4],
+    ])
+      disc(c, x + dx, y + dy, rx, ry, col);
+  }
+  // A few birds flapping across, now and then.
+  function birds(c, t, y0, n = 2, speed = 11, col = P.k) {
+    const bx0 = ((t * speed) % (W + 120)) - 20;
+    for (let i = 0; i < n; i++) {
+      const bx = bx0 - i * 9,
+        by = y0 + i * 4 + Math.round(Math.sin(t * 2 + i)),
+        up = Math.floor(t * 5 + i) % 2;
+      R(c, bx - 2, by - up, 2, 1, col);
+      R(c, bx, by, 1, 1, col);
+      R(c, bx + 1, by - up, 2, 1, col);
+    }
+  }
+  // A soft glow round the sun or the moon.
+  function glow(c, x, y, r, col) {
+    disc(c, x, y, r + 5, r + 5, col);
+    disc(c, x, y, r + 3, r + 3, col);
   }
   const rf = seeded(11);
   const TUFTS = Array.from({ length: 44 }, () => ({ x: Math.floor(rf() * (W - 2)), y: Math.floor(rf() * 150) }));
-  function ground(c, y0) {
-    R(c, 0, y0, W, H - y0, '#8fd46c');
-    R(c, 0, y0, W, 2, '#a8e284');
+  const PEBBLES = Array.from({ length: 12 }, () => ({ x: Math.floor(rf() * (W - 3)), y: Math.floor(rf() * 150) }));
+  // Grass: lighter far away, richer close up, with tufts, clover and a few pebbles.
+  function groundArt(h, w = W) {
+    const A = hex('#9bd975'),
+      B = hex('#7cc35c');
+    const cv = paintPix(w, h, (x, y) => {
+      const col = mixRGB(A, B, steps(y / 110, 4, x, y));
+      return ihash(x + 11, y + 3) > 0.985 ? mixRGB(col, [210, 244, 170], 0.55) : col;
+    });
+    const c = cv.getContext('2d');
+    R(c, 0, 0, w, 2, '#a8e284');
+    R(c, 0, 2, w, 1, '#8fcf6b');
     for (const tf of TUFTS) {
-      const y = y0 + 5 + tf.y;
-      if (y < H) {
-        R(c, tf.x, y, 2, 1, '#74c05a');
-        R(c, tf.x + 1, y - 1, 1, 1, '#74c05a');
-      }
+      const y = 5 + tf.y;
+      if (y >= h) continue;
+      R(c, tf.x, y, 2, 1, '#62ad4d');
+      R(c, tf.x + 1, y - 1, 1, 1, '#62ad4d');
+      R(c, tf.x, y - 1, 1, 1, '#b4e690');
     }
+    for (const p of PEBBLES) {
+      const y = 9 + p.y;
+      if (y >= h - 1) continue;
+      R(c, p.x, y, 2, 1, '#e2ddc4');
+      R(c, p.x, y + 1, 3, 1, '#a3a184');
+    }
+    return cv;
+  }
+  function ground(c, y0) {
+    c.drawImage(
+      once('ground' + y0, () => groundArt(H - y0)),
+      0,
+      y0,
+    );
   }
   const rm = seeded(23);
   const MICRO = Array.from({ length: 15 }, (_, i) => ({ kind: i % 3, x: rm() * W, y: rm() * H, vx: (rm() - 0.5) * 6, vy: (rm() - 0.5) * 5 }));
@@ -1198,10 +1493,124 @@ const zoomArcade = (() => {
       }
     }
   }
+  // Inside a Tama: a lighter middle, neighbouring cells out of focus round the edges, fine fibres and specks.
+  function cellField() {
+    const deep = hex('#08464f'),
+      mid = hex('#0f7076'),
+      lite = hex('#1c9494'),
+      rim = hex('#3fb8ad');
+    const near = [
+      [14, 34, 30],
+      [142, 22, 22],
+      [144, 188, 42],
+      [4, 180, 25],
+      [84, 216, 15],
+      [154, 104, 15],
+    ];
+    // fine fibres: the height of each, column by column
+    const fibres = [
+      [44, 8, 0.05, 0.3],
+      [150, 7, 0.045, 2.1],
+      [196, 6, 0.06, 4],
+    ].map(([y0, a, f, ph]) => Float32Array.from({ length: W }, (_, x) => y0 + a * Math.sin(x * f + ph) + 3 * Math.sin(x * f * 2.7 + ph * 2)));
+    return (x, y) => {
+      let col = mixRGB(mid, deep, steps(Math.hypot((x - W / 2) * 1.15, y - H / 2) / 130, 5, x, y));
+      for (const [cx, cy, r] of near) {
+        const dd = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+        if (dd >= r * r) continue;
+        const e = Math.sqrt(dd) / r;
+        col = mixRGB(col, lite, e > 0.86 ? 0.55 : e > 0.8 ? 0.3 : 0.16);
+        const ne = Math.hypot(x - cx - r * 0.22, y - cy + r * 0.14) / (r * 0.32);
+        if (ne < 1) col = mixRGB(col, deep, ne > 0.72 ? 0.4 : 0.22);
+        break;
+      }
+      const xi = clamp(x, 0, W - 1);
+      for (const f of fibres) if (Math.abs(y - f[xi]) < 0.55) col = mixRGB(col, rim, 0.26);
+      if (ihash(x + 31, y + 5) > 0.991) col = mixRGB(col, [190, 240, 232], 0.42);
+      return col;
+    };
+  }
+  const cellArt = () => paintPix(W, H, once('cellField', cellField));
   function cellBack(c) {
-    R(c, 0, 0, W, H, '#0e6b72');
-    disc(c, 24, 58, 44, 30, '#11777f');
-    disc(c, 132, 172, 50, 34, '#11777f');
+    c.drawImage(once('cell', cellArt), 0, 0);
+  }
+  // The Tama's room: dotted wallpaper, a rail, panels, floorboards, a window, a picture and a plant.
+  const WIN = { x: 9, y: 70, w: 27, h: 24 }; // the window's glass
+  function roomArt() {
+    const m = mk(W, H),
+      c = m.c;
+    c.drawImage(
+      paintPix(W, 128, (x, y) => mixRGB(hex('#ffe8ef'), hex('#ffd3e0'), steps(y / 127, 4, x, y))),
+      0,
+      0,
+    );
+    for (let y = 6, row = 0; y < 96; y += 12, row++) for (let x = (row % 2) * 6 + 3; x < W; x += 12) R(c, x, y, 2, 2, '#ffc4d5');
+    // the lower wall, its rail and panels
+    R(c, 0, 100, W, 28, '#ffcbd9');
+    R(c, 0, 98, W, 2, '#ffffff');
+    R(c, 0, 100, W, 1, '#f0a9bf');
+    for (let x = 6; x < W; x += 24) {
+      R(c, x, 105, 18, 18, '#f7bccd');
+      R(c, x + 1, 106, 16, 16, '#ffd2de');
+      R(c, x + 1, 121, 16, 1, '#ffe3ea');
+    }
+    // floorboards
+    R(c, 0, 128, W, H - 128, '#f6b1c6');
+    R(c, 0, 128, W, 2, '#ffd0dd');
+    R(c, 0, 130, W, 1, '#e99ab3');
+    for (let y = 137, row = 0; y < H; y += 7, row++) {
+      R(c, 0, y, W, 1, '#eea2ba');
+      for (let x = (row % 2) * 19 + 8; x < W; x += 38) R(c, x, y - 6, 1, 6, '#eea2ba');
+    }
+    // sunlight from the window lies across the floor
+    for (let i = 0; i < 16; i++) R(c, 12 + i * 1.6, 131 + i, 30, 1, 'rgba(255,255,255,.22)');
+    // the window: frame, sill and curtains (the sky in the glass is drawn live)
+    R(c, WIN.x - 3, WIN.y - 3, WIN.w + 6, WIN.h + 6, '#e896b0');
+    R(c, WIN.x - 2, WIN.y - 2, WIN.w + 4, WIN.h + 4, '#ffffff');
+    R(c, WIN.x - 4, WIN.y + WIN.h + 2, WIN.w + 8, 3, '#ffffff');
+    R(c, WIN.x - 4, WIN.y + WIN.h + 5, WIN.w + 8, 1, '#e896b0');
+    for (const x of [WIN.x - 6, WIN.x + WIN.w + 1]) {
+      R(c, x, WIN.y - 5, 5, WIN.h + 9, '#c96a95');
+      R(c, x + 1, WIN.y - 5, 3, WIN.h + 8, '#f08fb8');
+      R(c, x + 2, WIN.y - 5, 1, WIN.h + 7, '#ffb5d2');
+    }
+    R(c, WIN.x - 8, WIN.y - 7, WIN.w + 16, 2, '#b8577f');
+    // a picture of hills on the right, and a plant in a pot on the floor
+    R(c, 114, 66, 26, 20, '#c96a95');
+    R(c, 115, 67, 24, 18, '#fff3d9');
+    c.save();
+    c.beginPath();
+    c.rect(117, 69, 20, 14);
+    c.clip();
+    R(c, 117, 69, 20, 14, '#bfe9ff');
+    blob(c, 132, 73, 2, 2, '#ffe066', '#f0b33a');
+    disc(c, 121, 84, 9, 6, '#6fc36a');
+    disc(c, 134, 85, 9, 7, '#57b85a');
+    c.restore();
+    // three leaves fan out of the pot
+    for (const [x, y, w] of [
+      [129, 103, 7],
+      [137, 99, 0],
+      [145, 103, -7],
+    ])
+      for (let i = 0; i < 13; i++) R(c, x + (w * i) / 12 - 1, y + i, 3 - (i > 9 ? 1 : 0), 1, i % 4 === 1 ? '#2f7d4f' : '#57b85a');
+    R(c, 131, 116, 13, 12, '#c96a3c');
+    R(c, 130, 114, 15, 3, '#e5814c');
+    R(c, 132, 118, 2, 8, '#e5814c');
+    return m.cv;
+  }
+  function room(c, t) {
+    c.drawImage(once('room', roomArt), 0, 0);
+    // the sky in the window, with a cloud drifting by
+    c.save();
+    c.beginPath();
+    c.rect(WIN.x, WIN.y, WIN.w, WIN.h);
+    c.clip();
+    sky(c, WIN.y, WIN.h, '#9fd8fb', '#e0f5ff');
+    cloud(c, WIN.x - 12 + ((t * 2.4) % (WIN.w + 26)), WIN.y + 9);
+    c.restore();
+    R(c, WIN.x + 13, WIN.y, 1, WIN.h, '#ffffff');
+    R(c, WIN.x, WIN.y + 11, WIN.w, 1, '#ffffff');
   }
 
   /* ---------- The four zoom levels ---------- */
@@ -1212,11 +1621,24 @@ const zoomArcade = (() => {
       mx = 75 + Math.cos(ma) * 54,
       my = 90 + Math.sin(ma) * 11,
       front = Math.sin(ma) >= 0;
-    if (!front) blob(c, mx, my, 3, 3, '#e9e3c9');
+    if (!front) moon(c, mx, my);
     orbitRocket(c, t, false);
+    // a thin blue haze of air round the world
+    dots(c, 75, 90, WORLD_R + 3, 'rgba(150,200,255,.22)', 150);
+    dots(c, 75, 90, WORLD_R + 2, 'rgba(170,215,255,.45)', 140);
     c.drawImage(worldCv, 75 - WORLD_R - 1, 90 - WORLD_R - 1);
-    if (front) blob(c, mx, my, 3, 3, '#e9e3c9');
+    if (front) moon(c, mx, my);
     orbitRocket(c, t, true);
+  }
+  function moon(c, x, y) {
+    blob(c, x, y, 3, 3, '#e9e3c9');
+    x = Math.round(x);
+    y = Math.round(y);
+    R(c, x - 1, y - 2, 2, 1, '#fffbe8');
+    R(c, x + 1, y, 1, 1, '#cfc6a2');
+    R(c, x - 1, y + 1, 1, 1, '#d8d0ae');
+    R(c, x + 1, y + 2, 2, 1, '#c3b994');
+    R(c, x + 3, y, 1, 2, '#c3b994');
   }
   // The rocket circles the planet, passing behind it on the far side.
   function orbitRocket(c, t, front) {
@@ -1231,13 +1653,16 @@ const zoomArcade = (() => {
     spr(c, S.rocket, rx, ry, { flip: near });
   }
   function sceneField(c, t) {
-    R(c, 0, 0, W, 84, '#bfe9ff');
-    R(c, 0, 58, W, 26, '#d9f3ff');
-    blob(c, 127, 60, 7, 7, '#ffe066', '#f0b33a');
-    cloud(c, ((t * 3) % (W + 50)) - 25, 55);
-    cloud(c, ((t * 2 + 100) % (W + 50)) - 25, 68);
-    disc(c, 26, 92, 46, 20, '#5fb878');
-    disc(c, 122, 94, 52, 22, '#4fa86c');
+    sky(c, 0, 84, '#9fd8fb', '#e2f6ff');
+    glow(c, 127, 58, 7, 'rgba(255,244,190,.35)');
+    blob(c, 127, 58, 7, 7, '#ffe066', '#f0b33a');
+    R(c, 124, 54, 3, 2, '#fff6c2');
+    mountains(c, 84, 0.85, '#b4c9e6', '#98b0d6', '#f4f8ff', '#d2def0');
+    cloud(c, ((t * 3) % (W + 50)) - 25, 52);
+    cloud(c, ((t * 2 + 100) % (W + 50)) - 25, 66);
+    birds(c, t * 0.8, 40);
+    hill(c, 26, 92, 46, 20, '#5fb878', '#86cf8e', [0.5, 2.1]);
+    hill(c, 122, 94, 52, 22, '#4fa86c', '#78c48a', [1.2, 1.9, 2.5]);
     volcano(c, 38, 82, t);
     ground(c, 84);
     blob(c, 119, 104, 16, 5, '#58b6ef', '#3f8fcf');
@@ -1250,11 +1675,15 @@ const zoomArcade = (() => {
     drawTama(c, 75, 118, { r: 7, t, squash: Math.sin(t * 4) * 0.04 });
   }
   function sceneTama(c, t) {
-    R(c, 0, 0, W, H, '#ffdbe6');
-    for (let y = 6, row = 0; y < 126; y += 12, row++) for (let x = (row % 2) * 6 + 3; x < W; x += 12) R(c, x, y, 2, 2, '#ffc4d5');
-    R(c, 0, 128, W, H - 128, '#f6b1c6');
-    R(c, 0, 128, W, 2, '#ffd0dd');
-    disc(c, 75, 129, 31, 4, '#e896b0');
+    room(c, t);
+    // a round rug
+    disc(c, 75, 130, 34, 5, '#c9668f');
+    disc(c, 75, 130, 32, 4, '#f08fb8');
+    disc(c, 75, 130, 26, 3, '#ffc4d8');
+    for (let i = 0; i < 24; i++) {
+      const a = (i * TAU) / 24;
+      R(c, 75 + Math.cos(a) * 29, 130 + Math.sin(a) * 3.6, 1, 1, '#ffffff');
+    }
     const foods = [S.meat, S.carrot, S.bug];
     for (let i = 0; i < 3; i++) {
       const a = t * 0.9 + (i * TAU) / 3;
@@ -1687,16 +2116,15 @@ const zoomArcade = (() => {
     },
     draw(c) {
       const t = this.t;
-      spaceBack(c);
+      spaceBack(c, this.dist * 2.2);
       drawStars(c, t, this.dist * 2.2);
       // Far-off worlds drift by slowly, a shooting star now and then, and streaks once the rocket is fast.
       const far1 = W + 24 - ((this.dist * 0.55) % (W + 110)),
-        far2 = W + 40 - ((this.dist * 0.3 + 150) % (W + 170));
-      disc(c, far1, 176, 8, 8, '#2c2f74');
-      R(c, far1 - 12, 176, 25, 1, '#4a4fa6');
-      disc(c, far1 - 2, 174, 3, 2, '#3a3e8c');
-      disc(c, far2, 54, 5, 5, '#243a70');
-      R(c, far2 - 2, 52, 2, 1, '#3a5a9a');
+        far2 = W + 40 - ((this.dist * 0.3 + 150) % (W + 170)),
+        big = once('farBig', () => ballArt(8, '#3e4396', '#5d63bb', '#262a68', '#7a80cc')),
+        small = once('farSmall', () => ballArt(5, '#2b5290', '#4a7fc0', '#1c3362'));
+      c.drawImage(big, Math.round(far1) - (big.width >> 1), 176 - (big.height >> 1));
+      c.drawImage(small, Math.round(far2) - (small.width >> 1), 54 - (small.height >> 1));
       const shoot = t % 9;
       if (shoot < 0.45 && !reduced) line(c, W - shoot * 240, 34 + shoot * 70, W - shoot * 240 + 9, 31 + shoot * 70, '#ffffff');
       if (this.speed > 60 && !this.dead && !reduced) {
@@ -2032,25 +2460,19 @@ const zoomArcade = (() => {
     draw(c) {
       const t = this.t,
         late = clamp((t - 30) / 90, 0, 1); // the afternoon wears on as the round does
-      R(c, 0, 0, W, 54, mix('#bfe9ff', '#ffc9a0', late));
-      R(c, 0, 34, W, 20, mix('#d9f3ff', '#ffe6c2', late));
+      skyFade(c, 0, 54, ['#9fd8fb', '#e2f6ff'], ['#ffb98c', '#ffe9c6'], late);
       const sunX = 30 + late * 64,
         sunY = 22 + late * 16;
+      glow(c, sunX, sunY, 8, 'rgba(255,238,180,.32)');
       disc(c, sunX, sunY, 8, 8, mix('#fff3b0', '#ffd08a', late));
       disc(c, sunX, sunY, 6, 6, mix('#ffe066', '#ff9a4a', late));
+      R(c, sunX - 3, sunY - 4, 3, 2, mix('#fff8d0', '#ffd9a8', late));
+      mountains(c, 54, 0.8, mixHex('#b4c9e6', '#d9b2b8', late), mixHex('#98b0d6', '#b998ad', late), mixHex('#f4f8ff', '#ffe9dc', late), mixHex('#d2def0', '#e3c6c6', late));
       cloud(c, ((t * 3) % (W + 50)) - 25, 30);
-      cloud(c, ((t * 1.7 + 80) % (W + 60)) - 30, 16, '#f4fbff');
-      const birdX = ((t * 11) % (W + 120)) - 20;
-      for (let i = 0; i < 2; i++) {
-        const bx = birdX - i * 9,
-          by = 12 + i * 4 + Math.round(Math.sin(t * 2 + i)),
-          up = Math.floor(t * 5 + i) % 2;
-        R(c, bx - 2, by - up, 2, 1, P.k);
-        R(c, bx, by, 1, 1, P.k);
-        R(c, bx + 1, by - up, 2, 1, P.k);
-      }
-      disc(c, 24, 60, 44, 16, '#5fb878');
-      disc(c, 104, 62, 50, 18, '#4fa86c');
+      cloud(c, ((t * 1.7 + 80) % (W + 60)) - 30, 16, '#f4fbff', '#dcebf5');
+      birds(c, t, 12);
+      hill(c, 24, 60, 44, 16, '#5fb878', '#86cf8e', [0.6, 2.4]);
+      hill(c, 104, 62, 50, 18, '#4fa86c', '#78c48a', [2.2, 2.7]);
       volcano(c, 112, 52, t);
       ground(c, 54);
       tree(c, 13, 70);
@@ -2364,22 +2786,38 @@ const zoomArcade = (() => {
         r = 11 + this.grow * 5,
         top = PET_Y - r * 2;
       // Each Tama raised moves the day on: morning, golden afternoon, dusk, then a starry night.
-      const sky = [
-        ['#cdeeff', '#e1f5ff', '#ffe066', '#f0b33a'],
-        ['#ffd9b0', '#ffeccf', '#ffb84a', '#e58a2c'],
-        ['#c7b6f0', '#e8d6f7', '#ff9a7a', '#d9603c'],
-        ['#1d2458', '#2b3478', '#f4f1d8', '#c9c6a8'],
-      ][this.raised % 4];
-      const night = this.raised % 4 === 3;
-      R(c, 0, 0, W, H, sky[0]);
-      R(c, 0, 120, W, 90, sky[1]);
+      // Each row: the top of the sky, the sky by the ground, the sun (or moon) and its rim, then the far
+      // mountains lit and in shade, and their snow lit and in shade.
+      const k = this.raised % 4,
+        tone = [
+          ['#a2d9fb', '#e6f7ff', '#ffe066', '#f0b33a', '#b4c9e6', '#98b0d6', '#f4f8ff', '#d2def0'],
+          ['#ffc296', '#fff0d6', '#ffb84a', '#e58a2c', '#dbbab0', '#bf9ca4', '#fff1e2', '#e8d0cf'],
+          ['#9f8ae0', '#ffd3c4', '#ff9a7a', '#d9603c', '#a68cc0', '#8a72ae', '#f3dcef', '#c9b0d6'],
+          ['#11184a', '#2f3a80', '#f4f1d8', '#c9c6a8', '#2c3570', '#232b5e', '#9aa3d6', '#6f78b0'],
+        ][k],
+        night = k === 3,
+        sx = 22 + k * 34,
+        sy = 58 - (k % 2) * 6;
+      sky(c, 0, PET_Y - 3, tone[0], tone[1]);
       if (night) drawStars(c, t);
-      blob(c, 22 + (this.raised % 4) * 34, 58 - (this.raised % 2) * 6, 8, 8, sky[2], sky[3]);
-      cloud(c, ((t * 3) % (W + 50)) - 25, 62, night ? '#4a55a0' : '#ffffff');
-      cloud(c, ((t * 2 + 90) % (W + 50)) - 25, 96, night ? '#3f4a94' : '#ffffff');
-      disc(c, 20, PET_Y + 2, 44, 20, night ? '#3f8a62' : '#5fb878');
-      disc(c, 128, PET_Y + 4, 50, 24, night ? '#347a58' : '#4fa86c');
+      glow(c, sx, sy, 8, night ? 'rgba(220,228,255,.14)' : 'rgba(255,240,190,.3)');
+      blob(c, sx, sy, 8, 8, tone[2], tone[3]);
+      if (night) {
+        R(c, sx + 2, sy - 2, 3, 2, '#dcd8bd');
+        R(c, sx - 4, sy + 2, 2, 2, '#dcd8bd');
+        R(c, sx - 1, sy - 5, 2, 1, '#dcd8bd');
+        R(c, sx + 1, sy + 4, 2, 1, '#dcd8bd');
+      } else R(c, sx - 4, sy - 5, 3, 2, '#fff8d8');
+      mountains(c, PET_Y - 3, 1.1, tone[4], tone[5], tone[6], tone[7]);
+      bigCloud(c, ((t * 1.6) % (W + 70)) - 35, 34, night ? '#4a55a0' : '#ffffff', night ? '#39437f' : '#d6eaf6');
+      cloud(c, ((t * 3) % (W + 50)) - 25, 84, night ? '#4a55a0' : '#ffffff', night ? '#3a4486' : undefined);
+      cloud(c, ((t * 2 + 90) % (W + 50)) - 25, 124, night ? '#3f4a94' : '#ffffff', night ? '#333d7c' : undefined);
+      if (!night) birds(c, t * 0.9, 100, 3);
+      // No trees on these hills: anything small up there could pass for falling food.
+      hill(c, 20, PET_Y + 2, 44, 20, night ? '#3f8a62' : '#5fb878', night ? '#4f9b72' : '#86cf8e');
+      hill(c, 128, PET_Y + 4, 50, 24, night ? '#347a58' : '#4fa86c', night ? '#438a68' : '#78c48a');
       ground(c, PET_Y - 3);
+      if (night) R(c, 0, PET_Y - 3, W, H, 'rgba(20,26,80,.35)');
       // By day a butterfly crosses the sky; at night the fireflies come out.
       if (night) {
         for (let i = 0; i < 6; i++)
@@ -2733,6 +3171,33 @@ const zoomArcade = (() => {
   // Fun zone tiles show a small pixel scene. <zoom-pic data-id="blast"> paints itself to fit its box in
   // whole pixels, so the art stays sharp at any size. Each scene keeps its subject within 20 pixels of
   // the centre, because the box can be a wide tile or a small square.
+  // Tiles paint only the pixels they show. A piece of a backdrop (space or cell), from (sx, sy) of it:
+  function tileArt(c, name, field, sx, sy, x, y, w, h) {
+    sx = Math.round(sx);
+    sy = Math.round(sy);
+    const art = once(name + w + 'x' + h + '@' + sx + ',' + sy, () => {
+      const f = once(name, field);
+      return paintPix(w, h, (px, py) => f(px + sx, py + sy));
+    });
+    c.drawImage(art, x, y);
+  }
+  // a sky (or wallpaper) fading from top to bottom,
+  function tileSky(c, x, y, w, h, top, low) {
+    const art = once('tsky' + w + 'x' + h + top + low, () => {
+      const A = hex(top),
+        B = hex(low);
+      return paintPix(w, h, (px, py) => mixRGB(A, B, steps(py / Math.max(1, h - 1), 5, px, py)));
+    });
+    c.drawImage(art, x, y);
+  }
+  // and grass.
+  function tileGround(c, y, w, h) {
+    c.drawImage(
+      once('tground' + w + 'x' + h, () => groundArt(h, w)),
+      0,
+      y,
+    );
+  }
   const PICS = {
     // The four levels around the dial: space, field, Tama and cell.
     zoom(c, w, h) {
@@ -2740,10 +3205,10 @@ const zoomArcade = (() => {
         cy = h >> 1,
         dx = Math.min(14, cx - 7),
         dy = Math.min(12, cy - 7);
-      R(c, 0, 0, cx, cy, '#151a3e');
-      R(c, cx, 0, w - cx, cy, '#bfe9ff');
-      R(c, 0, cy, cx, h - cy, '#ffdbe6');
-      R(c, cx, cy, w - cx, h - cy, '#0e6b72');
+      tileArt(c, 'spaceField', spaceField, 30, 70, 0, 0, cx, cy);
+      tileSky(c, cx, 0, w - cx, cy, '#9fd8fb', '#e2f6ff');
+      tileSky(c, 0, cy, cx, h - cy, '#ffe8ef', '#ffd3e0');
+      tileArt(c, 'cellField', cellField, 70, 90, cx, cy, w - cx, h - cy);
       for (const [px, py] of [
         [0.12, 0.18],
         [0.3, 0.4],
@@ -2768,8 +3233,7 @@ const zoomArcade = (() => {
     blast(c, w, h) {
       const cx = w >> 1,
         cy = h >> 1;
-      R(c, 0, 0, w, h, '#151a3e');
-      disc(c, cx - 18, cy + 15, 20, 10, '#1b2152');
+      tileArt(c, 'spaceField', spaceField, 70, 92 - cy, 0, 0, w, h);
       for (const [px, py] of [
         [0.08, 0.2],
         [0.3, 0.82],
@@ -2783,6 +3247,7 @@ const zoomArcade = (() => {
         R(c, Math.round(px * w), Math.round(py * h), 1, 1, '#ffffff');
       blob(c, cx + 20, cy + 22, 12, 12, '#f7a8b8');
       R(c, cx + 10, cy + 13, 21, 2, '#fbd0d9');
+      shadeBall(c, cx + 20, cy + 22, 12);
       spr(c, ROCKS[5][1], cx - 13, cy - 13);
       spr(c, S.drop, cx + 16, cy - 10);
       R(c, cx - 16, cy - 1, 6, 3, '#f58a3c');
@@ -2793,9 +3258,8 @@ const zoomArcade = (() => {
       const cx = w >> 1,
         cy = h >> 1,
         gy = cy - 9;
-      R(c, 0, 0, w, gy, '#bfe9ff');
-      R(c, 0, gy, w, h - gy, '#8fd46c');
-      R(c, 0, gy, w, 2, '#a8e284');
+      tileSky(c, 0, 0, w, gy, '#9fd8fb', '#e2f6ff');
+      tileGround(c, gy, w, h - gy);
       cloud(c, cx + 11, gy - 6);
       for (const [px, py] of [
         [0.1, 0.7],
@@ -2820,9 +3284,8 @@ const zoomArcade = (() => {
       const cx = w >> 1,
         gy = h - 5,
         fy = Math.round(h * 0.2);
-      R(c, 0, 0, w, h, '#cdeeff');
-      R(c, 0, gy, w, 5, '#8fd46c');
-      R(c, 0, gy, w, 1, '#a8e284');
+      tileSky(c, 0, 0, w, gy, '#a2d9fb', '#e6f7ff');
+      tileGround(c, gy, w, h - gy);
       drawTama(c, cx, gy + 1, { r: 9, type: 'cat', grow: 1, t: 1, face: 'wow' });
       spr(c, S.meat, cx - 14, fy + 2);
       spr(c, S.carrot, cx + 14, fy + 1);
@@ -2831,9 +3294,7 @@ const zoomArcade = (() => {
     guard(c, w, h) {
       const cx = w >> 1,
         cy = h >> 1;
-      R(c, 0, 0, w, h, '#0e6b72');
-      disc(c, cx - 16, cy - 12, 15, 9, '#11777f');
-      disc(c, cx + 18, cy + 13, 17, 10, '#11777f');
+      tileArt(c, 'cellField', cellField, 75 - cx, 110 - cy, 0, 0, w, h);
       dots(c, cx, cy, 15, 'rgba(255,255,255,.4)', 30);
       drawCore(c, cx, cy, 8, 'calm', 0);
       drawGerm(c, cx - 13, cy - 11, 0.4);
@@ -3518,6 +3979,13 @@ const zoomArcade = (() => {
     const q = (name) => el.querySelector('[data-za="' + name + '"]');
     hit = { play: q('play'), dial: q('dial'), out: q('out'), in: q('in'), lv: [0, 1, 2, 3].map((i) => q('l' + i)), quit: q('quit'), again: q('again'), back: q('back') };
 
+    // Paint the other levels' backdrops a moment after opening, one at a time, so that turning the dial
+    // later never waits for one.
+    const later = [() => once('space', spaceArt), () => sceneField(bufA.c, 0), () => sceneTama(bufA.c, 0), () => once('cell', cellArt)];
+    later.forEach((f, i) => {
+      const id = setTimeout(() => root === el && f(), 400 + i * 150);
+      offs.push(() => clearTimeout(id));
+    });
     on(document, 'keydown', onKeyDown);
     on(document, 'keyup', onKeyUp);
     on(window, 'blur', () => keys.clear());

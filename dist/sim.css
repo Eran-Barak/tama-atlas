@@ -41,16 +41,41 @@ dialog:has(.ts-wait) .sheet-top h2 {
 .ts-device {
   --dial: 72px;
   --step: 40px;
+  position: relative;
   padding: 5px 16px 14px;
   border-radius: 36px 36px 46px 46px;
-  background: linear-gradient(165deg, var(--ts-a), var(--ts-b));
+  /* A pearly shell: a soft shine at the upper left and a sprinkle of tiny dots over the shell's own colours. */
+  background:
+    radial-gradient(ellipse 60% 34% at 24% 10%, #ffffff47, #ffffff00 70%),
+    radial-gradient(circle at 50% 50%, #ffffff2e 0 1px, #ffffff00 1.6px) 0 0 / 14px 14px,
+    radial-gradient(circle at 50% 50%, #ffffff1f 0 1px, #ffffff00 1.6px) 7px 7px / 14px 14px,
+    linear-gradient(165deg, var(--ts-a), var(--ts-b));
   box-shadow:
     inset 0 3px 0 #ffffff73,
     inset 0 -7px 0 #0000001a,
-    0 3px 0 #00000024;
+    0 3px 0 #00000024,
+    0 14px 26px -14px #1c2a4a73;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+/* A loop at the top for a strap, as on a key-chain toy. */
+.ts-device::before {
+  content: '';
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 30px;
+  height: 24px;
+  margin-left: -15px;
+  border-radius: 15px 15px 6px 6px;
+  background: linear-gradient(165deg, var(--ts-a), var(--ts-b));
+  box-shadow:
+    inset 0 2px 0 #ffffff73,
+    0 2px 0 #00000024;
+  -webkit-mask: radial-gradient(ellipse 7px 5px at 50% 36%, #0000 98%, #000 100%);
+  mask: radial-gradient(ellipse 7px 5px at 50% 36%, #0000 98%, #000 100%);
+  z-index: -1;
 }
 .ts-head {
   display: flex;
@@ -197,6 +222,21 @@ dialog:has(.ts-wait) .sheet-top h2 {
     0 0 0 9px #ffffff59;
   overflow: hidden;
 }
+/* Glass over the screen: a soft glare across the top corner and the screen's edge set a little in. Fingers go
+   through it to the screen. */
+.ts-bezel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(128deg, #ffffff2b 0%, #ffffff12 22%, #ffffff00 34%),
+    linear-gradient(128deg, #ffffff00 76%, #ffffff0d 88%, #ffffff00 100%);
+  box-shadow:
+    inset 0 0 0 1px #0000004d,
+    inset 0 3px 8px #00000038;
+  pointer-events: none;
+}
 /* The screen answers fingers itself (sim-touch.js): no scrolling or zooming the page from it. */
 .ts-screen {
   display: block;
@@ -210,7 +250,7 @@ dialog:has(.ts-wait) .sheet-top h2 {
 .ts-coach {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   display: grid;
   place-items: center;
   padding: 12px;

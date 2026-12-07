@@ -665,9 +665,15 @@ html[data-theme="dark"] .code-mini:not(.lit,.lit *){border:1px solid var(--line)
 html[data-theme="dark"] .code-mini b .ic:not(.lit,.lit *){color:#559a82}
 /* sim.css */
 html[data-theme="dark"] .ts:not(.lit,.lit *){--ts-a:#702e45;--ts-b:#9e4061;--ts-key:#512b05;--ts-dial:#054a66;--ts-ink:#050505}
-html[data-theme="dark"] .ts-device:not(.lit,.lit *){background:linear-gradient(165deg, var(--ts-a), var(--ts-b));box-shadow:inset 0 3px 0 #05050573,
+html[data-theme="dark"] .ts-device:not(.lit,.lit *){background:radial-gradient(ellipse 60% 34% at 24% 10%, #05050547, #05050500 70%),
+    radial-gradient(circle at 50% 50%, #0505052e 0 1px, #05050500 1.6px) 0 0 / 14px 14px,
+    radial-gradient(circle at 50% 50%, #0505051f 0 1px, #05050500 1.6px) 7px 7px / 14px 14px,
+    linear-gradient(165deg, var(--ts-a), var(--ts-b));box-shadow:inset 0 3px 0 #05050573,
     inset 0 -7px 0 #e9e9e91a,
-    0 3px 0 #e9e9e924}
+    0 3px 0 #e9e9e924,
+    0 14px 26px -14px #b8c4e173}
+html[data-theme="dark"] .ts-device:not(.lit,.lit *)::before{background:linear-gradient(165deg, var(--ts-a), var(--ts-b));box-shadow:inset 0 2px 0 #05050573,
+    0 2px 0 #e9e9e924}
 html[data-theme="dark"] .ts-name:not(.lit,.lit *){color:var(--ts-ink)}
 html[data-theme="dark"] .ts-step:not(.lit,.lit *){border:0;background:radial-gradient(circle at 34% 28%, #05050599, #05050500 50%), var(--ts-dial);color:#e9e9e9a6;box-shadow:0 0 0 3px #05050559,
     inset 0 -3px 0 #e9e9e926,
@@ -696,6 +702,9 @@ html[data-theme="dark"] .ts-dial:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .ts-dial:focus-visible:not(.lit,.lit *){outline:3px solid #050505;outline-offset:5px}
 html[data-theme="dark"] .ts-bezel:not(.lit,.lit *){background:#c3d1da;box-shadow:0 0 0 6px #aec2ce,
     0 0 0 9px #05050559}
+html[data-theme="dark"] .ts-bezel:not(.lit,.lit *)::after{background:linear-gradient(128deg, #0505052b 0%, #05050512 22%, #05050500 34%),
+    linear-gradient(128deg, #05050500 76%, #0505050d 88%, #05050500 100%);box-shadow:inset 0 0 0 1px #e9e9e94d,
+    inset 0 3px 8px #e9e9e938}
 html[data-theme="dark"] .ts-screen:not(.lit,.lit *){-webkit-tap-highlight-color:transparent}
 html[data-theme="dark"] .ts-coach:not(.lit,.lit *){background:#c3d1dae6;color:#050505}
 html[data-theme="dark"] .ts-coach-card li b:not(.lit,.lit *){color:#3d2405}

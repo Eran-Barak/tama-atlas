@@ -613,6 +613,10 @@ const tamaLab = (() => {
       },
       draw(c) {
         put(c, 'l_garden', 0, 0, 0);
+        // guide graphics: clouds drift and butterflies flit over the Garden (sim-art.js, live.ambient)
+        const own = spr('l_garden').lite,
+          life = (layer) => A.live.ambient(c, 'land', time, { view: 'tama', layer, hz: 47, tod: 0, w: W });
+        if (own) life('back');
         walkers
           .slice()
           .sort((p, q) => p.y - q.y)
@@ -620,6 +624,7 @@ const tamaLab = (() => {
             tama(c, w.t.id, { b: Math.abs(w.tx - w.x) > 2 ? tick2() % 2 : 0, e: 0, m: 1 }, w.x - 16, w.y - 30, { small: true, flip: w.dir > 0 });
             if (w.t.wear) drawWear(c, w.t.wear, w.x - 16, w.y - 44);
           });
+        if (own) life('front');
         const head = 'Garden ' + L.garden.length + '/6';
         box(c, 2, 2, txtW(head) + 12, 20, 'box24');
         txt(c, head, 7, 4, NAVY);
