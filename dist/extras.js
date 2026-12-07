@@ -259,7 +259,7 @@ async function drawCard() {
   g.textAlign = 'right';
   g.fillStyle = '#516563';
   g.font = body(24, 500);
-  g.fillText('Unofficial Tamagotchi Paradise fan guide', CARD_W - 80, 1296);
+  g.fillText('Unofficial fan guide · Tamagotchi © BANDAI', CARD_W - 80, 1296);
   const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
   return { blob, data: d };
 }

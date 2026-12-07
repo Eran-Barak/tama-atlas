@@ -2,7 +2,7 @@
 
 An unofficial fan guide to Tamagotchi Paradise: growth charts, food cells, minigame solutions, Lab codes and a raising tracker for all seven models. Address: <https://tamaatlas.com>
 
-Not affiliated with or endorsed by Bandai. Tamagotchi and its characters, names and artwork belong to Bandai. The growth charts and solution sheets belong to the players credited on them.
+Not affiliated with or endorsed by Bandai. Tamagotchi and its characters, names, game graphics and product photos belong to Bandai; the guide uses them only to identify what it describes. Growth charts and solution sheets made by players belong to them: the guide credits them and links to where they are published, and does not keep copies. The site's own mark, icons and social card are drawn for it from plain shapes (`tools/make-art.mjs`). Fonts: DM Sans and Bricolage Grotesque, SIL Open Font License (`dist/fonts/OFL.txt`).
 
 ## What is here
 

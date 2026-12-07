@@ -124,51 +124,11 @@ button:disabled {
 .brand-second {
   font-weight: 550;
 }
-.brand-egg {
-  display: inline-block;
-  position: relative;
-  background: #e6f1b8;
-  border: 2.5px solid #23534b;
-  border-radius: 53% 53% 48% 48% / 65% 65% 42% 42%;
-  height: 33px;
-  width: 29px;
-  transform: rotate(-9deg);
-  box-shadow: inset -3px -3px #bdd89c;
-}
-.brand-egg::after {
-  content: "";
-  position: absolute;
-  top: 10px;
-  right: -5px;
-  width: 5px;
-  height: 9px;
-  background: #f6a5b5;
-  border: 1.5px solid #23534b;
-  border-radius: 2px;
-}
-.brand-egg i {
+.brand-mark {
   display: block;
-  width: 13px;
-  height: 10px;
-  position: absolute;
-  left: 6px;
-  top: 9px;
-  background: #79c3a9;
-  border: 1.5px solid #23534b;
-  border-radius: 3px;
-}
-.brand-egg i::after {
-  content: "";
-  position: absolute;
-  top: 11px;
-  left: 0;
-  width: 2.7px;
-  height: 2.7px;
-  background: #23534b;
-  border-radius: 50%;
-  box-shadow:
-    4.3px 0 #23534b,
-    8.5px 0 #23534b;
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
 .sources-button:hover {
   background: #eef3eb;
@@ -1389,9 +1349,9 @@ body:has(dialog[open]) {
     font-size: 1.35rem;
     gap: 7px;
   }
-  .brand-egg {
-    transform: scale(0.86) rotate(-9deg);
-    margin: -2px;
+  .brand-mark {
+    width: 28px;
+    height: 28px;
   }
   .sources-button {
     margin-left: auto;
@@ -2486,63 +2446,13 @@ body:has(dialog[open]) {
   font-weight: 650;
   margin-bottom: 4px;
 }
-.planner-readings > div,
-.reference-tabs {
+.planner-readings > div {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
 }
 .planner-readings button {
   padding: 5px 9px;
-}
-.chart-reference h3 {
-  margin-top: 0;
-}
-.reference-controls,
-.reference-credit {
-  display: flex;
-  gap: 7px 12px;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-.reference-controls {
-  margin: 10px 0;
-}
-.reference-controls .view-switch {
-  margin-left: auto;
-}
-.reference-image {
-  overflow: auto;
-  max-height: 58dvh;
-  border: 1px solid #ced9ce;
-  background: white;
-  border-radius: 8px;
-}
-.reference-image img {
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 58dvh;
-  display: block;
-  margin: auto;
-}
-.reference-image.full-size img {
-  max-width: none;
-  max-height: none;
-  min-width: 100%;
-  margin: 0;
-}
-.reference-credit {
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 0.83rem;
-}
-.reference-credit a {
-  color: #285e4d;
-}
-dialog:has(.chart-reference) {
-  width: min(880px, calc(100% - 24px));
 }
 .chart-table-scroll {
   overflow-x: auto;
@@ -3341,6 +3251,17 @@ dialog:has(.chart-reference) {
 }
 .growth-start .reference-button {
   min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+/* Links to Neo_Mametchi's charts, where they are published. */
+.chart-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
 }
 .quick-meal {
   flex-wrap: wrap;

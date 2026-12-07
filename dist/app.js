@@ -124,7 +124,6 @@ const packed = (a, k, v, label, classes = '', extra = '') =>
 // Buttons get an icon by what they do, so every "Quick answers" or "Share" looks the same everywhere.
 const ACTION_ICONS = {
   care: 'info',
-  'source-chart': 'image',
   'show-route': 'growth',
   predict: 'target',
   'my-track': 'target',
@@ -389,64 +388,18 @@ function chartImageUrl(key) {
     key === 'original' ? 'paradise_growthchart' : key === 'jade' ? 'paradise_jade_growthchart' : key + 'paradise_growthchart';
   return 'https://www.fuzzy-n-chic.com/images/' + filename + '.jpeg';
 }
-function showChartReference(page = 'field', fid = state.field) {
+// The illustrated charts are Neo_Mametchi's work, published with credit by Fuzzy N Chic. The guide shows the same facts
+// in its own pages and links to the charts there instead of keeping copies of them.
+const chartLink = (key, label, cls = 'reference-button') =>
+  '<a class="' + cls + '" href="' + esc(chartImageUrl(key)) + '" target="_blank" rel="noopener noreferrer">' + ic('image') + ' ' + esc(label) + '</a>';
+function chartLinks(fid) {
   const overview = OVERVIEW_CHARTS[state.model];
-  if (!overview) page = 'field';
-  const key = page === 'overview' ? overview : fid;
-  const name =
-    page === 'overview'
-      ? key === 'jade'
-        ? 'Jade Forest overview'
-        : 'Pink Land, Blue Water and Purple Sky overview'
-      : labelField(fid) + ' growth chart';
-  const tabs = overview
-    ? '<div class="reference-tabs" role="group" aria-label="Choose illustrated chart">' +
-      packed('chart-page', 'id', 'field', 'Field chart', 'choice' + (page === 'field' ? ' active' : ''), selected(page === 'field')) +
-      packed(
-        'chart-page',
-        'id',
-        'overview',
-        'Model overview',
-        'choice' + (page === 'overview' ? ' active' : ''),
-        selected(page === 'overview'),
-      ) +
-      '</div>'
-    : '';
-  const zoom =
-    '<div class="view-switch" role="group" aria-label="Chart size">' +
-    packed('chart-zoom', 'id', 'fit', 'Fit', 'active', selected(true)) +
-    packed('chart-zoom', 'id', 'full', 'Full size', '', selected(false)) +
-    '</div>';
-  showSheet(
-    'Illustrated growth chart',
-    '<section class="chart-reference"><h3>' +
-      esc(name) +
-      '</h3><div class="reference-controls">' +
-      tabs +
-      zoom +
-      '</div>' +
-      '<div id="reference-image" class="reference-image" tabindex="0" role="region" aria-label="' +
-      esc(name) +
-      ', scroll to explore at full size"><img src="art/charts/' +
-      key +
-      '.webp" alt="' +
-      esc(name) +
-      ' by Neo_Mametchi, with Young branches, adult care rows and the illustrated food key."></div>' +
-      '<div class="reference-credit"><span>Chart by Neo_Mametchi and the credited contributors.</span>' +
-      sourceLink(chartImageUrl(key), 'Open original image') +
-      '</div></section>',
+  return (
+    '<div class="chart-links">' +
+    chartLink(fid, 'Neo_Mametchi’s ' + labelField(fid) + ' chart') +
+    (overview ? chartLink(overview, (overview === 'jade' ? 'Jade Forest' : 'Model') + ' overview') : '') +
+    '</div>'
   );
-}
-function resizeReference(size) {
-  const image = document.getElementById('reference-image');
-  if (!image) return;
-  image.classList.toggle('full-size', size === 'full');
-  if (size === 'fit') image.scrollTo(0, 0);
-  sheetBody.querySelectorAll('[data-action="chart-zoom"]').forEach((button) => {
-    const active = button.dataset.id === size;
-    button.classList.toggle('active', active);
-    button.setAttribute('aria-pressed', String(active));
-  });
 }
 function stageLane(f, b) {
   return (
@@ -725,7 +678,7 @@ function growth() {
     stageLane(f, b) +
     fieldStart(fid) +
     '</details>' +
-    action('source-chart', 'View illustrated chart', 'reference-button') +
+    chartLinks(fid) +
     '</div>';
   return (
     renderHero() +
@@ -1418,7 +1371,7 @@ function showSources(modelOnly = false) {
   }
   showSheet(
     'Sources & credits',
-    '<p class="sheet-p"><b>An unofficial fan guide.</b> It is not affiliated with or endorsed by Bandai. Tamagotchi and its characters, names and artwork belong to Bandai, and the growth charts and solution sheets belong to the players credited below. There are no accounts and no tracking: your tracker, collection and settings stay in your browser.</p><p class="sheet-p">Checked December 3, 2026. Bandai supplies model specifications, character names, artwork, and the My Lab instructions. The care thresholds and gene mappings come from player charts and published tables.</p><h3>What the guide counts</h3><p class="sheet-p">Seven handheld gameplay versions cover six fields and three planets. Each environment has 16 standard adult routes, giving 144 chart slots. Some characters occupy several slots. The index groups the same character across its routes and keeps field-specific Young forms separate.</p><h3>Care and character references</h3>' +
+    '<p class="sheet-p"><b>An unofficial fan guide.</b> It is free, has no ads, and is not affiliated with or endorsed by Bandai. Tamagotchi, Tamagotchi Paradise and their characters, names, game graphics, screenshots and product photos are trademarks and copyrights of BANDAI. The guide shows them only to identify the characters, foods, screens and models it describes. Charts and solution sheets made by players belong to them: they are credited below, and the guide links to them where they are published instead of keeping copies. The words, tables, icons and arcade games are the guide’s own. There is no tracking. An account is optional; without one, your tracker, collection and settings stay in your browser.</p><p class="sheet-p">Checked December 3, 2026. Bandai supplies model specifications, character names, artwork, and the My Lab instructions. The care thresholds and gene mappings come from player charts and published tables.</p><h3>What the guide counts</h3><p class="sheet-p">Seven handheld gameplay versions cover six fields and three planets. Each environment has 16 standard adult routes, giving 144 chart slots. Some characters occupy several slots. The index groups the same character across its routes and keeps field-specific Young forms separate.</p><h3>Care and character references</h3>' +
       listSources(['neo', 'gamer']) +
       '<ul class="source-list"><li>' +
       sourceLink(ATLAS.neonSources['neon-firmware'], 'Neon Planets community firmware chart') +
@@ -1433,9 +1386,9 @@ function showSources(modelOnly = false) {
       '<p class="sheet-p">The codes are a community list, copied on December 5, 2026 and not tried on a device by this guide. What a code does, and that it can be used again, comes from Bandai’s news post and its FAQ below.</p>' +
       '<h3>Food cells and artwork</h3>' +
       listSources(['cosmicChart', 'huntManual', 'itemWiki', 'pointTable', 'cooking', 'foodArt', 'forestReport']) +
-      '<p class="sheet-p">Food sprites are from the English item catalog and the Japanese food list. The field, planet, food and care icons come from Neo_Mametchi’s illustrated growth charts. Use View illustrated chart on any growth route to see its credited diagram. The original-shell and Jade overviews are also available there. Game artwork © Bandai.</p><h3>Minigames, daily timing and space travel</h3><p class="sheet-p">The Play &amp; care guide uses Bandai’s English handheld manuals. The illustrated solutions credit Cyanic. The Lab ranks and travel chart credit Neo_Mametchi and the Tamagotchi Collectors contributors. Each reference opens alongside its interactive guide.</p><h3>Official model and care sources</h3>' +
+      '<p class="sheet-p">Food sprites are Bandai’s game graphics, as shown in the English item catalog and the Japanese food list. The field and planet icons are Bandai’s game graphics too, taken from Neo_Mametchi’s illustrated growth charts. Each growth route links to Neo_Mametchi’s chart for its field (and to the overview chart for the original shells and Jade Forest) on Fuzzy N Chic, which publishes them with credit. The care marks are the guide’s own. Game artwork © BANDAI.</p><h3>Minigames, daily timing and space travel</h3><p class="sheet-p">The Play &amp; care guide uses Bandai’s English handheld manuals. The Matching, Flags and 3 UFOs solutions were first shared by Cyanic. The Lab game ranks and the space travel destinations come from Neo_Mametchi’s charts, made with the Tamagotchi Collectors contributors. The guide shows this data in its own tables. The travel pictures are Bandai’s game graphics, and the minigame pictures are screenshots of the games.</p><h3>Fonts</h3><p class="sheet-p">DM Sans and Bricolage Grotesque, under the SIL Open Font License (<a href="fonts/OFL.txt" target="_blank" rel="noopener">licence text</a>).</p><h3>Official model and care sources</h3>' +
       listSources(['faq', 'faqjp', 'how', 'original', 'jade', 'glacier', 'neon', 'mylab', 'labproduct', 'labjp', 'labsearch', 'labreview', 'shinako', 'peach']) +
-      '<div class="note">Product photos and character artwork © Bandai. Individual character cards link to their Bandai profile and in-game sprite reference. This is an independent guide.</div>',
+      '<div class="note">Product photos, character artwork and game graphics © BANDAI. Each character card links to its Bandai profile and an in-game sprite reference. This is an independent guide.</div>',
   );
 }
 // The device stops counting at six care mistakes, six full Hunger refills and six full Happy refills.
@@ -1830,16 +1783,6 @@ document.addEventListener('click', (e) => {
     }
     case 'model-info':
       showModelInfo();
-      return;
-    case 'source-chart':
-      showChartReference();
-      return;
-    case 'chart-page':
-      showChartReference(d.id);
-      sheetBody.querySelector('[data-action="chart-page"][aria-pressed="true"]').focus({ preventScroll: true });
-      return;
-    case 'chart-zoom':
-      resizeReference(d.id);
       return;
     case 'editions':
       showEditions();
