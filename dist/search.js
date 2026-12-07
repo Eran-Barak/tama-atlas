@@ -10,6 +10,8 @@ function characterSearchNames(id) {
 function foodSearchNames(item) {
   return [item.name, item.chartName, item.menuSpelling, item.overviewName, ...(item.searchAliases || [])];
 }
+// 0: the name itself, 1: the start of a name, 2: inside a name, 3: no match. While loosely() runs, a name
+// that does not match as typed may still match by its forgiving spelling (looseRank).
 function matchRank(query, names) {
   let best = 3;
   for (const name of names) {
@@ -19,7 +21,80 @@ function matchRank(query, names) {
     if (key.startsWith(query)) best = 1;
     else if (best > 2 && key.includes(query)) best = 2;
   }
+  return best === 3 && searchLoose ? looseRank(query, names) : best;
+}
+
+/* ---------- Forgiving search ---------- */
+// A second pass for a search that finds nothing as typed. Players often spell a name the way it sounds, so the
+// forgiving key makes "tch" and "ch" alike, a last "y", "ie" or "ee" an "i", and doubled letters single, and then
+// allows a slip or two: Kuchipachi finds Kuchipatchi, Meowchi finds Meowtchi, Carots finds Carrots.
+let searchLoose = false;
+function loosely(find) {
+  searchLoose = true;
+  try {
+    return find();
+  } finally {
+    searchLoose = false;
+  }
+}
+function soundKey(s) {
+  return searchKey(s)
+    .replace(/tch/g, 'ch')
+    .replace(/(?:ie|ee|y)$/, 'i')
+    .replace(/([a-z])\1+/g, '$1');
+}
+// The fewest one-letter edits (add, drop, change, or swap two neighbours) that turn a into b; max + 1 if more.
+function spellDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let before = [],
+    prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, before[j - 2] + 1);
+      row.push(v);
+      low = Math.min(low, v);
+    }
+    if (low > max) return max + 1;
+    before = prev;
+    prev = row;
+  }
+  return prev[b.length];
+}
+// 0: the same name by its forgiving spelling, 1: the whole name within a slip or two (two for long names),
+// 2: the start of a name, or a start within a slip, 3: no match. Under four letters only exact starts count.
+function looseRank(query, names) {
+  const q = soundKey(query),
+    slips = q.length >= 9 ? 2 : q.length >= 4 ? 1 : 0;
+  let best = 3;
+  for (const name of names) {
+    if (!name) continue;
+    const key = soundKey(name);
+    if (key === q) return 0;
+    if (slips && spellDistance(q, key, slips) <= slips) best = Math.min(best, 1);
+    else if (q.length >= 3 && key.startsWith(q)) best = Math.min(best, 2);
+    else if (slips && key.length > q.length)
+      for (let n = q.length - slips; n <= q.length + slips; n++)
+        if (spellDistance(q, key.slice(0, n), slips) <= slips) {
+          best = Math.min(best, 2);
+          break;
+        }
+  }
   return best;
+}
+// Words a question needs and a name does not, so "how do I get Mametchi" looks for Mametchi.
+const SEARCH_SKIP = new Set(
+  'a an and are at can could do does find for from get how i in is it make my of on or raise should the to what when where which who why will with you'.split(
+    ' ',
+  ),
+);
+function searchWords(raw) {
+  return raw
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w && !SEARCH_SKIP.has(w));
 }
 function searchSections(query, scope) {
   const globalSearch = scope === 'all';
@@ -142,8 +217,33 @@ function renderLookupResults() {
       '</div></div>'
     );
   }
-  const q = searchKey(raw);
-  const groupsFound = q ? Object.entries(searchSections(q, scope)).filter(([, list]) => list.length) : [];
+  // As typed first. If that finds nothing: without the question words, then with forgiving spelling, then the
+  // longest word alone, as typed and forgiving. The first try that finds anything is shown.
+  const q = searchKey(raw),
+    words = searchWords(raw),
+    longest = words.reduce((a, w) => (w.length > a.length ? w : a), ''),
+    tries = [
+      [q, false, raw],
+      [searchKey(words.join(' ')), false, words.join(' ')],
+      [searchKey(words.join(' ')), true, words.join(' ')],
+    ];
+  if (words.length > 1) tries.push([searchKey(longest), false, longest], [searchKey(longest), true, longest]);
+  let groupsFound = [],
+    used = tries[0];
+  const tried = new Set();
+  for (const t of tries) {
+    const [key, forgiving] = t;
+    if (!key || tried.has(key + forgiving)) continue;
+    // On one model, a name that is on another model as typed is not guessed at: "Search all seven models" helps more.
+    if (forgiving && scope !== 'all' && Object.values(searchSections(key, 'all')).some((list) => list.length)) continue;
+    tried.add(key + forgiving);
+    const find = () => Object.entries(searchSections(key, scope)).filter(([, list]) => list.length);
+    groupsFound = forgiving ? loosely(find) : find();
+    if (groupsFound.length) {
+      used = t;
+      break;
+    }
+  }
   const total = groupsFound.reduce((s, [, l]) => s + l.length, 0);
   const allLink = scope !== 'all' ? '<a class="food-link" href="' + esc(searchAddress('all', raw)) + '">Search all seven models</a>' : '';
   if (!total)
@@ -176,11 +276,15 @@ function renderLookupResults() {
       );
     })
     .join('');
+  // A search that was not taken as typed says what it looked for: "3 close matches for “kuchipachi”".
+  const asTyped = used === tries[0];
   return (
     '<p class="lookup-count" role="status">' +
     total +
     ' ' +
+    (used[1] ? 'close ' : '') +
     (total === 1 ? 'match' : 'matches') +
+    (asTyped ? '' : ' for “' + esc(used[2]) + '”') +
     ' on ' +
     esc(scopeName) +
     '</p>' +

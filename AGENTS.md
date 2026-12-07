@@ -2,7 +2,7 @@
 
 This is the starting point for anyone who picks up this project: Gemini, GitHub Copilot, Claude, another AI assistant, or a person. It is complete enough to work from. `HANDOFF.md` has the detail behind each point (section numbers are given), and `CHANGES.md` lists everything built so far. Read this whole file before you act.
 
-State as of December 7, 2026, about noon US Eastern (all times in these files are US Eastern). Everything described here is live on <https://tamaatlas.com> and passing its checks.
+State as of December 7, 2026, afternoon US Eastern (all times in these files are US Eastern). Everything described here is live on <https://tamaatlas.com> and passing its checks.
 
 ## 1. The project
 
@@ -78,7 +78,7 @@ What that means day to day:
 ## 5. Make a change and publish it
 
 1. Edit files in `dist/` (the site) or `worker/` (the server).
-2. Run `node tools/build-offline.mjs`. It regenerates `dist/dark.css` (never edit that by hand) and stamps a new version into `dist/sw.js`, so returning visitors get the update. It prints that version, for example `tama-atlas-c736cf529676`.
+2. Run `node tools/build-offline.mjs`. It regenerates `dist/dark.css` (never edit that by hand) and stamps a new version into `dist/sw.js`, so returning visitors get the update. It prints that version, for example `tama-atlas-c736cf529676`. When anything changed it also writes today's date into the footer ("Updated …") and `sitemap.xml`.
 3. With the test server running, run the checks that cover your change (table below). Each must end `problems: 0`; the UFO checks end `giveaways 0` instead.
    - Run them one at a time, not side by side.
    - Before a large publish, run all of them (about 25 minutes).
@@ -114,6 +114,7 @@ Some checks take random paths (`check-site.py` picks random trivia questions, `c
 - **The shell.** `dist/index.html` holds the icon sprite, the top bar, the footer and the order of the scripts. The scripts are classic scripts loaded with `defer` and share one global scope, so give new helpers distinctive names: a helper called `tone` once broke two pages. `zoom.js` keeps its names inside `zoomArcade`, and each simulator file inside its own module. `app.js` loads last and handles routing.
 - **Addresses.** Pages are reached by hash routing: `#growth` (home), `#foods`, `#play/<model>/<tab>`, `#tama`, `#fun`, `#fun/<game>`, `#compare`, `#characters`, `#codes`, `#search`. One `<dialog id="sheet">` shows every sheet and game (`showSheet()`, `closeSheet()`).
 - **Data.** `meta.js`, `data.js` (`ATLAS`), `food-data.js`, `play-data.js` and `codes-data.js`. The games read the guide's own data, so a correction there flows into the games.
+- **Search.** `search.js`: exact matching first, then forgiving spelling and question words when nothing matches (`HANDOFF.md` section 7, "Search forgives spelling"). Every search box and Mystery Tama use it.
 - **Fun zone.** `fun.js`, `arcade.js`, `practice.js`, `journey.js`, `extras.js`, plus `zoom.js` for the Zoom Arcade, which draws on a 150 × 220 pixel canvas.
 - **Simulators.** `sim-hub.js` is loaded on every page. The rest arrives when a simulator opens:
   - `sim-data.js`: a generated manifest, numbers only;
@@ -132,7 +133,7 @@ Some checks take random paths (`check-site.py` picks random trivia questions, `c
 
 `HANDOFF.md` section 12 is the full list. The ones that would hurt most:
 
-- **Generated files.** `dist/dark.css` and the lists in `dist/sw.js` are generated. Run `node tools/build-offline.mjs` after every change in `dist/`.
+- **Generated files.** `dist/dark.css` and the lists in `dist/sw.js` are generated. Run `node tools/build-offline.mjs` after every change in `dist/`. It also writes the footer's date, so keep the footer's "Updated <Month> <day>, <year>" in that form.
 - **Saved data.** Browser-storage keys starting with `paradise-`, and the IndexedDB database `tama-atlas-sprites`. Renaming one wipes visitors' saved progress.
 - **Sign-in.** The password stretching in `dist/account.js` (rounds, salt text, the NFKC step) and the hashing in `worker/account.js` must not change: changing either locks every existing account out. If `check-account.py` disagrees with the page, fix the page, never the check.
 - **Progress between devices.**
@@ -151,6 +152,7 @@ Waiting on the owner (`HANDOFF.md` section 10):
 
 Recent rounds, newest first:
 
+- Dec 7: search that forgives spelling, bigger tap targets on phones, a self-updating "Updated" date.
 - Dec 7: richer pictures in the simulators and the Zoom Arcade.
 - Dec 7: touch controls for every simulator and the arcade, and a bigger zoom dial.
 - Dec 6: layouts for folding phones and phones held sideways.

@@ -28,7 +28,7 @@ The full handoff is `AGENTS.md` at the top of the repository, and `HANDOFF.md` h
 
 - **Before you start:** Node 22.13 or newer, and Python Playwright with Chromium (`pip install playwright`, `python -m playwright install chromium`).
 - **The test copy:** `node tools/dev-server.mjs` runs it on port 8766.
-- **After any change in `dist/`:** run `node tools/build-offline.mjs`. It regenerates `dist/dark.css` (never edit that by hand) and the version in `dist/sw.js`.
+- **After any change in `dist/`:** run `node tools/build-offline.mjs`. It regenerates `dist/dark.css` (never edit that by hand), the version in `dist/sw.js` and the footer's "Updated" date.
 - **Checks:** run the ones for your change, one at a time, from `AGENTS.md` section 5 (for example `python3 tools/check-site.py`, `python3 tools/check-zoom.py light`, `python3 tools/check-sim.py light`). Each must end `problems: 0`.
 - **Never rename or drop:** browser-storage keys starting with `paradise-`, the password stretching in `dist/account.js` or the hashing in `worker/account.js`.
 - **Pictures:** the simulators' and the arcade's pictures are the site's own simple drawings in code; keep it that way.

@@ -161,9 +161,12 @@ function codeParts() {
     types = CODE_FILTERS[codesState.type][1];
   const fits = (r) => lab || types.includes(r.type) || types.includes(r.also);
   const inFilter = all.filter(fits);
-  const shown = inFilter.filter(
-    (r) => (!q || matchRank(q, lab ? labCodeNames(r) : shopCodeNames(r)) < 3) && !(codesState.hideDone && codesDone.has(r.code)),
-  );
+  const named = (r) => !q || matchRank(q, lab ? labCodeNames(r) : shopCodeNames(r)) < 3,
+    pick = () => inFilter.filter((r) => named(r) && !(codesState.hideDone && codesDone.has(r.code)));
+  // A name that finds nothing as typed is tried again with forgiving spelling (search.js), unless it does match
+  // a code that "Hide done" is hiding.
+  let shown = pick();
+  if (q && !inFilter.some(named)) shown = loosely(pick);
   const done = all.filter((r) => codesDone.has(r.code)).length;
   const progress =
     '<p>' +

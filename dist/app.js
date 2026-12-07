@@ -848,18 +848,27 @@ function searchKey(s) {
 }
 function characterResults() {
   const q = searchKey(state.query.trim());
-  const filtered = allIds
-    .map((id) => [id, groups.get(id).filter((r) => routeMatches(r, state.indexModel, state.indexField, state.indexStage))])
-    .filter(([id, rs]) => {
-      if (!rs.length || (state.savedOnly && !saved.has(id))) return false;
-      if (
-        state.raisedFilter !== 'all' &&
-        (!rs.some((r) => COLLECT_KINDS.includes(r.kind)) || raised.has(id) !== (state.raisedFilter === 'done'))
-      )
-        return false;
-      return !q || matchRank(q, characterSearchNames(id)) < 3;
-    })
-    .sort(([idA], [idB]) => nm(idA).localeCompare(nm(idB), 'en') || idA.localeCompare(idB));
+  const pick = () =>
+    allIds
+      .map((id) => [id, groups.get(id).filter((r) => routeMatches(r, state.indexModel, state.indexField, state.indexStage))])
+      .filter(([id, rs]) => {
+        if (!rs.length || (state.savedOnly && !saved.has(id))) return false;
+        if (
+          state.raisedFilter !== 'all' &&
+          (!rs.some((r) => COLLECT_KINDS.includes(r.kind)) || raised.has(id) !== (state.raisedFilter === 'done'))
+        )
+          return false;
+        return !q || matchRank(q, characterSearchNames(id)) < 3;
+      })
+      .sort(([idA], [idB]) => nm(idA).localeCompare(nm(idB), 'en') || idA.localeCompare(idB));
+  // A name that finds nothing as typed is tried again with forgiving spelling (search.js), unless the name is
+  // right and only the other filters hide it.
+  let filtered = pick(),
+    close = false;
+  if (q && !filtered.length && !allIds.some((id) => matchRank(q, characterSearchNames(id)) < 3)) {
+    filtered = loosely(pick);
+    close = filtered.length > 0;
+  }
   const pages = Math.ceil(filtered.length / PAGE_SIZE);
   state.page = Math.max(0, Math.min(state.page, pages - 1));
   const list = filtered
@@ -896,7 +905,7 @@ function characterResults() {
     '<div class="grid-title"><h2>' +
     filtered.length +
     ' ' +
-    (filtered.length === 1 ? 'entry' : 'entries') +
+    (close ? 'close ' + (filtered.length === 1 ? 'match' : 'matches') : filtered.length === 1 ? 'entry' : 'entries') +
     '</h2>' +
     (state.savedOnly ||
     q ||
