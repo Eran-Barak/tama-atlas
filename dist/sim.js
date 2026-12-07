@@ -6,6 +6,14 @@
 // The screen is the device's own 128 x 128 pixels, drawn in whole pixels and enlarged.
 // Controls follow the device: turn the dial to zoom between Space, Field, Tama and Cell; A opens the
 // menu for that view, B confirms, C goes back; holding the dial opens Lab mode.
+// The screen also answers touch (sim-touch.js reads the gestures; "Touch on the screen" below says what each
+// does). Every gesture ends up as a press of A, B or C or a turn of the dial, so the games never need to know
+// which was used. A scene may say how touch works on it:
+//   tap(x, y)    a tap at that point of the screen; return true if it was used (otherwise a tap is B)
+//   pad          the screen is a set of buttons held down by fingers: 'A' or 'B' (all of it), 'lr' (left A,
+//                right B), 'abc' (thirds), 'rub' (left A, right B, and sliding across presses the other)
+//   point(x, y)  steer by pointing: called as a finger touches and moves
+//   axis, stepPx dragging along 'x' or 'y' turns the dial one step per stepPx screen pixels
 const tamaSim = (() => {
   const T = TSIM,
     A = simArt,
@@ -41,8 +49,11 @@ const tamaSim = (() => {
     simAcc = 0,
     saveIn = 0;
   const held = { A: false, B: false, C: false }; // buttons being held down right now (a few minigames use this)
+  // A touch screen: the hints on the screen speak of tapping. Turns true the first time a finger is used.
+  let touchy = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   let zoom = 2,
     zt = null, // zoom transition { from, to, t }
+    zwant = -1, // a level asked for while the screen was still zooming: the next zoom goes there
     stack = [], // scenes above the world; the top one gets the buttons
     queue = [], // things waiting to be shown (evolution, level up, a message)
     banner = null; // a short label after a zoom or a field change
@@ -141,13 +152,18 @@ const tamaSim = (() => {
   // A pop-up list, like the device's A menu. items: [label, run, { off: 'why not' }]
   function menu(items, o = {}) {
     let at = clamp(o.at || 0, 0, items.length - 1);
+    // Where the box sits on the screen.
+    const place = () => {
+      const w = Math.min(W - 6, Math.max(...items.map((it) => txtW(it[0]))) + 22),
+        h = items.length * 14 + 9;
+      return { x: o.left ? 3 : W - w - 3, y: o.top ? 3 : H - h - 3, w, h };
+    };
     const scene = {
       kind: 'menu',
+      axis: 'y', // dragging up and down moves through the items
+      stepPx: 14,
       draw(c) {
-        const w = Math.min(W - 6, Math.max(...items.map((it) => txtW(it[0]))) + 22),
-          h = items.length * 14 + 9;
-        const x = o.left ? 3 : W - w - 3,
-          y = o.top ? 3 : H - h - 3;
+        const { x, y, w, h } = place();
         box(c, x, y, w, h);
         items.forEach((it, i) => {
           const yy = y + 4 + i * 14;
@@ -184,6 +200,14 @@ const tamaSim = (() => {
         snd.key();
         tell(items[at][0]);
       },
+      // Touch: tap an item to choose it. A tap beside the menu closes it, as C does.
+      tap(px, py) {
+        const { x, y, w, h } = place();
+        if (px < x - 3 || px > x + w + 3 || py < y - 3 || py > y + h + 3) return (scene.press('C'), true);
+        at = clamp(Math.floor((py - y - 4) / 14), 0, items.length - 1);
+        scene.press('B');
+        return true;
+      },
       describe: () => 'Menu: ' + items[at][0] + '. A next, B choose, C back.',
     };
     return push(scene);
@@ -202,9 +226,12 @@ const tamaSim = (() => {
     let at = 0,
       first = 0;
     const SHOW = 5;
+    const footOf = () => rows[at] && (o.foot ? o.foot(rows[at]) : rows[at].note);
     const scene = {
       kind: 'list',
       rows,
+      axis: 'y',
+      stepPx: 16,
       draw(c) {
         put(c, 'menubg', 0, 0, 0);
         c.fillStyle = NAVY;
@@ -241,7 +268,7 @@ const tamaSim = (() => {
         }
         if (first > 0) put(c, 'arrows', 0, W / 2 - 8, 10);
         if (first + SHOW < rows.length) put(c, 'arrows', 1, W / 2 - 8, 15 + SHOW * 16);
-        const foot = rows[at] && (o.foot ? o.foot(rows[at]) : rows[at].note);
+        const foot = footOf();
         if (foot) {
           box(c, 2, 104, W - 4, 22, 'box24');
           txt(c, foot, W / 2, 107, NAVY, { align: 'center' });
@@ -273,6 +300,17 @@ const tamaSim = (() => {
         }
       },
       turn: (d) => scene.move(d),
+      // Touch: tap a row to light it up, and tap it again (or the line under the list) to choose it.
+      // A tap on the title goes back.
+      tap(x, y) {
+        if (y < 16) return (scene.press('C'), true);
+        const i = first + Math.floor((y - 20) / 16);
+        if (y >= 20 && y < 20 + SHOW * 16 && i < rows.length) {
+          if (i === at) scene.press('B');
+          else scene.move(i - at);
+        } else if (y >= 104 && footOf()) scene.press('B');
+        return true;
+      },
       set(newRows) {
         rows = scene.rows = newRows;
         at = clamp(at, 0, Math.max(0, rows.length - 1));
@@ -618,8 +656,8 @@ const tamaSim = (() => {
     if (t.ill) put(c, 'germ', tick2() % 2, 48 + (tick2() % 2), 50);
     if (t.ready) {
       put(c, 'e_sparkle', Math.floor(time * 6) % 4, 56, 4);
-      label(c, 'B: Evolve', W / 2, 108, { align: 'center', color: GOLD });
-    } else if (t.ill) label(c, 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
+      label(c, touchy ? 'Tap or B: Evolve' : 'B: Evolve', W / 2, 108, { align: 'center', color: GOLD });
+    } else if (t.ill) label(c, touchy ? 'Tap, tap, tap!' : 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
     label(c, charName(t.id), W / 2, 2, { align: 'center' });
   }
   const drawLevel = (c, lv, o) => [viewSpace, viewField, viewTama, viewCell][lv](c, o);
@@ -637,14 +675,19 @@ const tamaSim = (() => {
     tell(LEVELS[to] + ' view. ' + levelHint(to));
   }
   function levelHint(lv) {
-    const t = S.tama;
-    if (lv === 0) return 'Your planet, level ' + S.planet.level + '.' + (T.starNightAt(S.clock) ? ' Shooting stars tonight.' : '') + ' Press A for the menu.';
+    const t = S.tama,
+      a = touchy ? ' Tap the screen, or press A,' : ' Press A';
+    if (lv === 0) return 'Your planet, level ' + S.planet.level + '.' + (T.starNightAt(S.clock) ? ' Shooting stars tonight.' : '') + a + ' for the menu.';
     if (lv === 1) {
       const n = S.poops.filter((p) => p.field === S.field).length;
-      return HABITATS[S.field].name + (n ? '. ' + n + ' poop to clean.' : '.') + ' Press A for the menu.';
+      return HABITATS[S.field].name + (n ? '. ' + n + ' poop to clean.' : '.') + a + ' for the menu.';
     }
-    if (lv === 2) return t ? status() + ' Press A to feed, clean or play.' : 'No Tama here.';
-    return t && t.ready ? 'Ready to evolve. Press B.' : t && t.ill ? 'A germ! Press any button again and again.' : 'The cells your Tama has gathered. Press B for status.';
+    if (lv === 2) return t ? status() + a + ' to feed, clean or play.' : 'No Tama here.';
+    return t && t.ready
+      ? 'Ready to evolve. Press B' + (touchy ? ' or tap the screen.' : '.')
+      : t && t.ill
+        ? 'A germ! Press any button' + (touchy ? ', or tap the screen,' : '') + ' again and again.'
+        : 'The cells your Tama has gathered. Press B for status.';
   }
   function status() {
     const t = S.tama;
@@ -1003,13 +1046,14 @@ const tamaSim = (() => {
     const NEED = 8;
     const scene = {
       busy: true,
+      pad: 'rub', // rub the screen from side to side: each side is a button
       draw(c) {
         viewTama(c, { noPet: true });
         drawPet(c, 32, 42, { pose: { b: rinse ? 3 : 17, e: rinse ? 2 : -1, m: rinse ? 1 : -1 }, noMark: true });
         if (!rinse) {
           put(c, 'sponge', 0, 36 + (scrubs % 2) * 26, 50 + (scrubs % 3) * 6);
           for (let i = 0; i < Math.min(scrubs, NEED); i++) put(c, 'e_drops', 0, 30 + ((i * 23) % 60), 44 + ((i * 17) % 40));
-          label(c, 'A B A B…', W / 2, 108, { align: 'center', color: GOLD });
+          label(c, touchy ? 'Rub! or A B A B' : 'A B A B…', W / 2, 108, { align: 'center', color: GOLD });
           bar(c, 24, 122, 80, 3, '#ffffff');
           bar(c, 24, 122, Math.round((80 * scrubs) / NEED), 3, '#39c6c0');
         } else {
@@ -1039,7 +1083,7 @@ const tamaSim = (() => {
           }
         }
       },
-      describe: () => 'Bath time. Press A and B in turn to scrub.',
+      describe: () => 'Bath time. Press A and B in turn to scrub' + (touchy ? ', or rub the screen from side to side.' : '.'),
     };
     push(scene);
     tell(scene.describe());
@@ -1158,6 +1202,7 @@ const tamaSim = (() => {
       skill = 0;
     const scene = {
       busy: true,
+      pad: 'B', // the whole screen is B, and it answers the moment a finger lands, for the timing
       draw(c) {
         const el = time - t0;
         if (phase === 0) {
@@ -1169,7 +1214,7 @@ const tamaSim = (() => {
           bar(c, 14, 12, 100, 6, '#d9e0f2');
           bar(c, 54, 12, 20, 6, '#6ad24a');
           bar(c, 13 + Math.round(m * 98), 10, 4, 10, '#e8456b');
-          label(c, 'B: Go!', W / 2, 110, { align: 'center', color: GOLD });
+          label(c, touchy ? 'Tap or B: Go!' : 'B: Go!', W / 2, 110, { align: 'center', color: GOLD });
         } else if (phase === 1) {
           put(c, 'flockbg', 0, 0, 0);
           A.draw(c, spr('flock'), Math.floor(time * 5) % 3, Math.round(128 - el * 110), 14);
@@ -1207,7 +1252,7 @@ const tamaSim = (() => {
         } else if (phase === 0 && b === 'C') pop(scene);
         else if (phase === 2 && time - t0 > 1) pop(scene);
       },
-      describe: () => 'Egg Hunt at the ' + site + '. Press B when the marker is in the green.',
+      describe: () => 'Egg Hunt at the ' + site + '. Press B' + (touchy ? ', or tap the screen,' : '') + ' when the marker is in the green.',
     };
     push(scene);
     tell(scene.describe());
@@ -1296,6 +1341,7 @@ const tamaSim = (() => {
       hits = 0;
     const scene = {
       busy: true,
+      pad: 'B', // every finger that lands on the screen counts
       draw(c) {
         const el = time - t0;
         viewTama(c);
@@ -1303,7 +1349,7 @@ const tamaSim = (() => {
         c.fillRect(0, 0, W, H);
         const x = 96 - Math.min(40, el * 8) + hits * 3;
         A.draw(c, spr('grim'), tick2() % 2, x, 30 + Math.round(Math.sin(time * 4) * 2));
-        label(c, 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
+        label(c, touchy ? 'Tap, tap, tap!' : 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
         if (el > 6) {
           pop(scene);
           T.die(S);
@@ -1321,7 +1367,7 @@ const tamaSim = (() => {
           message('The Grim Gotchi fled. Take good care of your Tama now.');
         }
       },
-      describe: () => 'The Grim Gotchi is here! Press any button again and again.',
+      describe: () => 'The Grim Gotchi is here! Press any button' + (touchy ? ', or tap the screen,' : '') + ' again and again.',
     };
     push(scene);
     snd.bad();
@@ -1493,6 +1539,15 @@ const tamaSim = (() => {
     let at = 0;
     const scene = {
       kind: 'lab',
+      axis: 'x', // slide the row of rooms sideways
+      stepPx: 34,
+      // Touch: the arrows step, the picture opens.
+      tap(x) {
+        if (x < 36) scene.turn(-1);
+        else if (x > W - 36) scene.turn(1);
+        else scene.press('B');
+        return true;
+      },
       draw(c) {
         put(c, 'menubg2', 0, 0, 0);
         txt(c, 'Tamagotchi Lab', W / 2, 3, WHITE, { align: 'center' });
@@ -1635,7 +1690,9 @@ const tamaSim = (() => {
           'How to play',
           () =>
             message(
-              'Turn the dial to zoom: Space, Field, Tama, Cell. A opens the menu, B chooses, C goes back. Feed and play at Tama view. Clean poop and hunt eggs at Field view. Check cells and treat illness at Cell view.',
+              'Turn the dial to zoom: Space, Field, Tama, Cell. A opens the menu, B chooses, C goes back. ' +
+                'The screen works by touch too: tap it for the menu and tap to choose, swipe or pinch it to zoom, hold it for Lab mode. ' +
+                'Feed and play at Tama view. Clean poop and hunt eggs at Field view. Check cells and treat illness at Cell view.',
             ),
         ],
       ],
@@ -1829,12 +1886,26 @@ const tamaSim = (() => {
       at = 0;
     const scene = {
       busy: true,
+      // Touch, while naming the planet: slide the row of letters, tap one to write it.
+      get axis() {
+        return phase === 1 ? 'x' : '';
+      },
+      stepPx: 17,
+      tap(x, y) {
+        if (phase !== 1) return false;
+        if (y >= 72 && y < 98) {
+          const n = LETTERS.length + 1;
+          at = (at + clamp(Math.round((x - 64) / 17), -3, 3) + n) % n;
+          scene.press('B');
+        }
+        return true;
+      },
       draw(c) {
         const el = time - t0;
         if (phase === 0) {
           put(c, 'title', 0, 0, 0);
           if (spr('title').lite) label(c, modelsById[shell].name, W / 2, 6, { align: 'center' });
-          if (tick2() % 2) label(c, 'Press B', W / 2, 108, { align: 'center', color: GOLD });
+          if (tick2() % 2) label(c, touchy ? 'Tap or press B' : 'Press B', W / 2, 108, { align: 'center', color: GOLD });
         } else if (phase === 1) {
           put(c, 'menubg2', 0, 0, 0);
           txt(c, 'NAME YOUR', W / 2, 3, WHITE, { align: 'center' });
@@ -1847,12 +1918,12 @@ const tamaSim = (() => {
             const k = (at + i + n * 2) % n;
             txt(c, k === LETTERS.length ? 'OK' : LETTERS[k], 64 + i * 17, 79, i === 0 ? NAVY : '#5a62a8', { align: 'center' });
           }
-          txt(c, 'A:next  B:pick', W / 2, 100, '#3a3f8a', { align: 'center' });
+          txt(c, touchy ? 'Slide, tap a letter' : 'A:next  B:pick', W / 2, 100, '#3a3f8a', { align: 'center' });
           txt(c, 'C:undo', W / 2, 113, '#3a3f8a', { align: 'center' });
         } else if (phase === 2) {
           put(c, 'stars', 0, 0, 0);
           A.draw(c, spr('eggbang'), 0, 32, 28 + (tick2() % 2));
-          if (tick2() % 2) label(c, 'PUSH ZOOM', W / 2, 104, { align: 'center', color: GOLD });
+          if (tick2() % 2) label(c, touchy ? 'TAP or PUSH ZOOM' : 'PUSH ZOOM', W / 2, 104, { align: 'center', color: GOLD });
         } else if (phase === 3) {
           put(c, 'spacebg', 0, 0, 0);
           const f = Math.min(6, Math.floor(el * 4));
@@ -1876,7 +1947,11 @@ const tamaSim = (() => {
         if (phase === 0 && b !== 'C') {
           phase = 1;
           snd.ok();
-          tell('Name your planet. A moves through the letters, B picks one, C removes one. Choose OK when done.');
+          tell(
+            'Name your planet. A moves through the letters, B picks one, C removes one' +
+              (touchy ? '; or slide the letters on the screen and tap one' : '') +
+              '. Choose OK when done.',
+          );
         } else if (phase === 1) {
           const n = LETTERS.length + 1;
           if (b === 'A') scene.turn(1);
@@ -1931,6 +2006,7 @@ const tamaSim = (() => {
     queue = [];
     S = T.start(shell);
     zoom = 2;
+    zwant = -1;
     paintDial(2);
     boot();
   }
@@ -1947,7 +2023,13 @@ const tamaSim = (() => {
         if (T.store.set.hint) {
           T.store.set.hint = false;
           queue.push(() =>
-            message('This is Tama view. Press A to feed, clean or play. Turn the dial to zoom out to the Field and Space, or in to the Cells.', null, { optional: true }),
+            message(
+              touchy
+                ? 'This is Tama view. Tap the screen, or press A, to feed, clean or play. Swipe the screen or turn the dial to zoom out to the Field and Space, or in to the Cells.'
+                : 'This is Tama view. Press A to feed, clean or play. Turn the dial to zoom out to the Field and Space, or in to the Cells.',
+              null,
+              { optional: true },
+            ),
           );
         }
       } else if (n.kind === 'evolve') queue.push(() => evolveScene(n.from, n.to));
@@ -2003,6 +2085,12 @@ const tamaSim = (() => {
       if (zt.t >= 1) {
         zoom = zt.to;
         zt = null;
+        // The dial was turned on while the screen zoomed: carry on to where it points now.
+        if (zwant >= 0) {
+          const to = zwant;
+          zwant = -1;
+          goZoom(to);
+        }
       }
     }
     if (banner && (banner.t -= dt) <= 0) banner = null;
@@ -2076,14 +2164,23 @@ const tamaSim = (() => {
   /* ---------- Buttons, dial and keys ---------- */
   function press(b) {
     if (!S || zt) return;
+    unCoach();
     const t = top();
     if (t) {
       if (t.press) t.press(b);
     } else worldPress(b);
   }
   function turn(d) {
-    if (!S || zt) return;
+    if (!S) return;
     const t = top();
+    if (zt) {
+      // Turned again while the screen is still zooming: the next zoom carries on from where this one is going.
+      if (!t && S.boot >= 2) {
+        zwant = clamp((zwant >= 0 ? zwant : zt.to) + d, 0, maxZoom());
+        paintDial(zwant);
+      }
+      return;
+    }
     if (t) {
       if (t.turn) t.turn(d);
       return;
@@ -2096,54 +2193,167 @@ const tamaSim = (() => {
     if (t && t.describe) say(t.describe());
     else if (!t && S && S.boot >= 2) say(LEVELS[zoom] + ' view. ' + levelHint(zoom));
   }
+  // A little buzz under the finger, where the phone can (not on iPhone).
+  function buzz() {
+    try {
+      if (navigator.vibrate) navigator.vibrate(8);
+    } catch {
+      /* no haptics */
+    }
+  }
+
+  /* ---------- The zoom dial ---------- */
+  // Turn it round with a finger, as on the device, or slide a finger straight across it (to the right or up
+  // turns it on). − and + beside it turn it one step, and keep turning while held. A short press of the dial is
+  // B, as on the device; holding it opens Lab mode. Its pointer stands at one of four marks, from Space round
+  // to Cell, and the level's name is written in the middle.
+  const SPIN = Math.PI / 4; // the gap between two marks
   function paintDial(lv) {
     if (!root) return;
     const dial = root.querySelector('.ts-dial');
     if (!dial) return;
-    dial.style.setProperty('--turn', lv * 60 - 90 + 'deg');
+    dial.style.setProperty('--turn', -67.5 + 45 * lv + 'deg');
     dial.setAttribute('aria-valuenow', String(lv + 1));
     dial.setAttribute('aria-valuetext', LEVELS[lv]);
+    const where = dial.querySelector('.ts-where');
+    if (where) where.textContent = LEVELS[lv];
     root.querySelectorAll('[data-ts-level]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.tsLevel) === lv)));
   }
   let dialDrag = null,
-    holdTimer = 0;
-  const dialAngle = (e, el) => {
-    const r = el.getBoundingClientRect();
-    return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
-  };
+    holdTimer = 0,
+    stepTimer = 0;
   function dialDown(e) {
-    const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
-    dialDrag = { a: dialAngle(e, el), sum: 0, moved: false, held: false };
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType === 'touch') touchy = true;
+    const el = e.currentTarget,
+      r = el.getBoundingClientRect(),
+      cx = r.left + r.width / 2,
+      cy = r.top + r.height / 2;
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      /* capture is a nicety */
+    }
+    dialDrag = { el, id: e.pointerId, cx, cy, r: r.width / 2, x0: e.clientX, y0: e.clientY, a: Math.atan2(e.clientY - cy, e.clientX - cx), sum: 0, lin: 0, mode: '', axis: '', held: false }; // prettier-ignore
     clearTimeout(holdTimer);
     holdTimer = setTimeout(() => {
-      if (dialDrag && !dialDrag.moved) {
+      if (dialDrag && !dialDrag.mode) {
         dialDrag.held = true;
+        buzz();
         labMode();
       }
-    }, 650);
+    }, 600);
     e.preventDefault();
   }
   function dialMove(e) {
-    if (!dialDrag) return;
-    const a = dialAngle(e, e.currentTarget);
-    let d = a - dialDrag.a;
-    if (d > Math.PI) d -= Math.PI * 2;
-    if (d < -Math.PI) d += Math.PI * 2;
-    dialDrag.a = a;
-    dialDrag.sum += d;
-    if (Math.abs(dialDrag.sum) > 0.75) {
-      dialDrag.moved = true;
+    const d = dialDrag;
+    if (!d || e.pointerId !== d.id || d.held) return;
+    const dx = e.clientX - d.x0,
+      dy = e.clientY - d.y0;
+    if (!d.mode) {
+      if (Math.hypot(dx, dy) < 8) return;
       clearTimeout(holdTimer);
-      turn(dialDrag.sum > 0 ? 1 : -1);
-      dialDrag.sum = 0;
+      // Round the dial, or straight across it? A finger that starts away from the middle and sets off
+      // along the rim is turning it; any other drag slides.
+      const rx = d.x0 - d.cx,
+        ry = d.y0 - d.cy,
+        rr = Math.hypot(rx, ry),
+        out = rr > 1 ? Math.abs(dx * rx + dy * ry) / (rr * Math.hypot(dx, dy)) : 1;
+      d.mode = rr > d.r * 0.3 && out < 0.7 ? 'spin' : 'slide';
+      d.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      d.el.classList.add('is-turning');
+    }
+    if (d.mode === 'spin') {
+      const a = Math.atan2(e.clientY - d.cy, e.clientX - d.cx);
+      let da = a - d.a;
+      if (da > Math.PI) da -= Math.PI * 2;
+      if (da < -Math.PI) da += Math.PI * 2;
+      d.a = a;
+      d.sum += da;
+      while (d.sum >= SPIN) ((d.sum -= SPIN), turn(1));
+      while (d.sum <= -SPIN) ((d.sum += SPIN), turn(-1));
+      // The knob leans after the finger between two marks.
+      d.el.style.setProperty('--spin', clamp((d.sum * 180) / Math.PI, -20, 20).toFixed(1) + 'deg');
+    } else {
+      const along = d.axis === 'x' ? dx : -dy,
+        want = Math.trunc(along / 26);
+      while (d.lin < want) (d.lin++, turn(1));
+      while (d.lin > want) (d.lin--, turn(-1));
     }
   }
-  function dialUp() {
+  function dialUp(e) {
+    const d = dialDrag;
+    if (!d || e.pointerId !== d.id) return;
     clearTimeout(holdTimer);
-    // A short press of the dial is the same as B, as on the device.
-    if (dialDrag && !dialDrag.moved && !dialDrag.held) press('B');
     dialDrag = null;
+    d.el.classList.remove('is-turning');
+    d.el.style.removeProperty('--spin');
+    // A short press of the dial is the same as B, as on the device.
+    if (e.type === 'pointerup' && !d.mode && !d.held) press('B');
+  }
+  // − and + : one step, then more while the button is held.
+  function stepStart(d) {
+    clearTimeout(stepTimer);
+    turn(d);
+    const again = (wait) =>
+      (stepTimer = setTimeout(() => {
+        turn(d);
+        again(200);
+      }, wait));
+    again(480);
+  }
+  const stepStop = () => clearTimeout(stepTimer);
+
+  /* ---------- Touch on the screen ---------- */
+  // What a finger on the screen does (sim-touch.js reads the gestures and asks the scene on top):
+  //   in a view          tap: A, that view's menu (at Cell view, with a Tama ready to evolve: B) · hold: Lab mode
+  //                      swipe sideways or pinch: zoom (a finger moving left, or two fingers spreading, zooms in)
+  //   in a menu or list  tap an item · drag up and down to move through it · tap beside a menu, or swipe right: C
+  //   anywhere else      tap: B · swipe right: C, or swipe down where sideways drags move through pictures
+  const touch = simTouch.scenes({
+    W,
+    H,
+    top,
+    press,
+    turn,
+    held,
+    buzz,
+    landed: () => unCoach(),
+    world: {
+      // A germ at Cell view: every finger counts, from the moment it lands.
+      pad() {
+        const tm = S && S.tama;
+        return !zt && S && S.boot >= 2 && zoom === 3 && tm && tm.ill ? 'B' : '';
+      },
+      tap() {
+        const tm = S && S.tama;
+        if (S) press(zoom === 3 && tm && tm.ready ? 'B' : 'A');
+      },
+      hold() {
+        if (!S || zt || S.boot < 2) return false;
+        buzz();
+        labMode();
+        return true;
+      },
+      swipe(axis, n) {
+        if (axis === 'x' && S && S.boot >= 2) turn(-n);
+      },
+      zoomable: () => !!S && S.boot >= 2,
+      pinch: (n) => turn(n),
+    },
+  });
+  const fingers = touch.fingers;
+  // The first time a simulator opens on a touch screen, a card over the screen says what touch does. Once per browser.
+  function coach() {
+    const el = root && root.querySelector('.ts-coach');
+    if (el && touchy && T.store.set.tip !== false) el.hidden = false;
+  }
+  function unCoach() {
+    const el = root && root.querySelector('.ts-coach');
+    if (!el || el.hidden) return;
+    el.hidden = true;
+    T.store.set.tip = false;
+    T.save();
   }
   function onKey(e) {
     if (!root || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -2176,6 +2386,11 @@ const tamaSim = (() => {
   };
   const keyBtn = (b, name) =>
     '<button type="button" class="ts-key" data-ts="' + b + '" aria-label="' + b + ' button: ' + name + '"><span aria-hidden="true">' + b + '</span></button>';
+  // The card over the screen that says what touch does (see coach()). rows: [[gesture, what it does], …]
+  const coachCard = (rows) =>
+    '<div class="ts-coach" hidden><div class="ts-coach-card"><b>The screen works by touch, too</b><ul>' +
+    rows.map(([k, v]) => '<li><b>' + k + '</b> ' + v + '</li>').join('') +
+    '</ul><button type="button" class="ts-coach-ok">Got it</button></div></div>';
   function body(id) {
     const m = modelsById[id],
       look = LOOKS[id];
@@ -2196,8 +2411,20 @@ const tamaSim = (() => {
       '<div class="ts-head"><span class="ts-name">' +
       esc(m.name) +
       '</span>' +
-      '<div class="ts-dial" role="slider" tabindex="0" aria-label="Zoom dial. Turn to zoom, press for B, hold for Lab mode." aria-valuemin="1" aria-valuemax="4" aria-valuenow="3" aria-valuetext="Tama"><i></i></div></div>' +
-      '<div class="ts-bezel"><canvas class="ts-screen" width="128" height="128" aria-hidden="true"></canvas></div>' +
+      '<div class="ts-wheel">' +
+      '<button type="button" class="ts-step" data-ts-step="-1" aria-label="Dial back: zoom out, or up a list"><span aria-hidden="true">−</span></button>' +
+      '<div class="ts-dial" role="slider" tabindex="0" aria-label="Zoom dial. Turn it or slide across it to zoom, press it for B, hold it for Lab mode." aria-valuemin="1" aria-valuemax="4" aria-valuenow="3" aria-valuetext="Tama">' +
+      '<i></i><span class="ts-where" aria-hidden="true">Tama</span></div>' +
+      '<button type="button" class="ts-step" data-ts-step="1" aria-label="Dial forward: zoom in, or down a list"><span aria-hidden="true">+</span></button>' +
+      '</div></div>' +
+      '<div class="ts-bezel"><canvas class="ts-screen" width="128" height="128" aria-hidden="true"></canvas>' +
+      coachCard([
+        ['Tap', 'for the menu, then tap an item'],
+        ['Swipe or pinch', 'to zoom in and out'],
+        ['Hold', 'for Lab mode'],
+        ['In games', 'tap, hold or slide where you play'],
+      ]) +
+      '</div>' +
       '<div class="ts-keys">' +
       keyBtn('A', 'menu, or next') +
       keyBtn('B', 'choose') +
@@ -2220,6 +2447,7 @@ const tamaSim = (() => {
           ['growth', 'Growth follows the guide’s charts: <b>field → food → care</b>.'],
           ['clock', '<b>15 minutes</b> per Baby cell, about <b>26 hours</b> as a Kid and <b>24</b> as a Young, at real-time speed.'],
           ['moon', 'Sleeps at <b>10 PM</b>, wakes at <b>10 AM</b>. While this page is closed, a Tama Sitter looks after it (Lab › Settings).'],
+          ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>swipe or pinch</b> it to zoom, <b>hold</b> it for Lab mode. In games, tap, hold or slide where you play.'],
           ['info', 'Unofficial. Drain speeds, poop timing, snack and toy prices are stand-ins: nobody has published them.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +
@@ -2258,6 +2486,8 @@ const tamaSim = (() => {
     time = 0;
     simAcc = 0;
     zt = null;
+    zwant = -1;
+    fingers.clear();
     queue = [];
     clearScenes();
     banner = null;
@@ -2276,24 +2506,26 @@ const tamaSim = (() => {
     // A button answers the moment it goes down, as on the device. The click that follows the finger lifting is
     // not counted again; a click with no touch before it (Enter or Space on a focused button) still works.
     let touched = -1e9;
-    const buzz = () => {
-      try {
-        if (navigator.vibrate) navigator.vibrate(8);
-      } catch {
-        /* no haptics */
-      }
-    };
+    // A finger lifted: let go of the buttons, except those that fingers on the screen still hold.
     const letGo = () => {
       if (held.A || held.B || held.C) touched = performance.now();
       held.A = held.B = held.C = false;
+      touch.rehold();
+      stepStop();
     };
-    on(window, 'blur', letGo);
+    on(window, 'blur', () => {
+      fingers.clear();
+      letGo();
+    });
     on(el, 'pointerdown', (e) => {
-      const b = e.target.closest('.ts-key');
-      if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      held[b.dataset.ts] = true;
+      if (e.pointerType === 'touch') touchy = true;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const b = e.target.closest('.ts-key, [data-ts-step]');
+      if (!b) return;
       touched = performance.now();
       buzz();
+      if (b.dataset.tsStep) return stepStart(Number(b.dataset.tsStep));
+      held[b.dataset.ts] = true;
       press(b.dataset.ts);
     });
     on(el, 'pointerup', letGo);
@@ -2314,17 +2546,22 @@ const tamaSim = (() => {
     on(dial, 'pointerdown', dialDown);
     on(dial, 'pointermove', dialMove);
     on(dial, 'pointerup', dialUp);
-    on(dial, 'pointercancel', () => {
-      clearTimeout(holdTimer);
-      dialDrag = null;
-    });
+    on(dial, 'pointercancel', dialUp);
+    on(dial, 'contextmenu', (e) => e.preventDefault());
     on(dial, 'wheel', (e) => {
       e.preventDefault();
       turn(e.deltaY > 0 ? -1 : 1);
     }, { passive: false }); // prettier-ignore
+    // The screen answers touch (and a mouse), as well as the buttons.
+    offs.push(simTouch.attach(view, touch));
     on(el, 'click', (e) => {
-      const b = e.target.closest('[data-ts], [data-ts-level], [data-ts-speed]');
+      if (e.target.closest('.ts-coach')) return unCoach();
+      const b = e.target.closest('[data-ts], [data-ts-level], [data-ts-speed], [data-ts-step]');
       if (!b) return;
+      if (b.dataset.tsStep) {
+        if (e.detail !== 0 && performance.now() - touched < 600) return; // already turned when it went down
+        return turn(Number(b.dataset.tsStep));
+      }
       if (b.dataset.tsLevel !== undefined) {
         if (top() || S.boot < 2) return snd.no();
         return goZoom(Number(b.dataset.tsLevel));
@@ -2337,7 +2574,6 @@ const tamaSim = (() => {
         press(b.dataset.ts);
       }
     });
-    on(view, 'contextmenu', (e) => e.preventDefault());
     if (window.ResizeObserver) {
       sizeWatch = new ResizeObserver(fit);
       sizeWatch.observe(sheetBody.querySelector('.sheet-top'));
@@ -2351,6 +2587,7 @@ const tamaSim = (() => {
       if (gifts.length) queue.push(() => message('A parcel from My Lab: ' + gifts.map((x) => x.name).join(', ') + '. Find it under Outside Toys at Field view.'));
       describe();
     }
+    coach();
     last = performance.now();
     render();
     raf = requestAnimationFrame(tick);
@@ -2366,8 +2603,11 @@ const tamaSim = (() => {
     cancelAnimationFrame(raf);
     raf = 0;
     clearTimeout(holdTimer);
+    stepStop();
     offs.forEach((off) => off());
     offs = [];
+    fingers.clear();
+    dialDrag = null;
     if (sizeWatch) sizeWatch.disconnect();
     sizeWatch = null;
     if (S) {
@@ -2395,13 +2635,14 @@ const tamaSim = (() => {
     kit: {
       get S() { return S; }, get fw() { return fw; }, get time() { return time; }, get shell() { return shell; },
       W, H, NAVY, WHITE, GOLD, T, A, spr, put, txt, txtW, box, bar, label, push, pop, message, menu, list, snd, tell, say, clamp, rnd, pick, tick2,
-      drawPet, pose, viewTama, charName, act, clearScenes, labMode, held, lightNow, panelScene, ask,
+      drawPet, pose, viewTama, charName, act, clearScenes, labMode, held, lightNow, panelScene, ask, coachCard, buzz,
+      get touchy() { return touchy; }, set touchy(v) { touchy = !!v; },
     }, // prettier-ignore
     labGamesHook: null,
     // For tools/check-sim.py.
     debug: {
       get open() { return !!root; }, get S() { return S; }, get zoom() { return zoom; }, get top() { return top(); }, get stack() { return stack; }, get queue() { return queue; },
-      get time() { return time; }, press, turn, labMode, goZoom,
+      get time() { return time; }, get held() { return held; }, get touchy() { return touchy; }, press, turn, labMode, goZoom,
       step(dt) { update(dt); if (root) render(); },
     }, // prettier-ignore
   };

@@ -1,10 +1,10 @@
 'use strict';
 // Shell simulators: the small part that every page loads. It knows which simulators exist, draws their
 // cards and the shell picker, and fetches the simulators themselves (sim-data.js, sim-art.js, sim-core.js,
-// sim.js, sim-games.js, sim-lab.js) the first time one is opened, so other pages do not pay for them.
+// sim-touch.js, sim.js, sim-games.js, sim-lab.js) the first time one is opened, so other pages do not pay for them.
 const simHub = (() => {
   const SIM_KEY = 'paradise-sim-v1';
-  const FILES = ['sim-data.js', 'sim-art.js', 'sim-core.js', 'sim.js', 'sim-games.js', 'sim-lab.js'];
+  const FILES = ['sim-data.js', 'sim-art.js', 'sim-core.js', 'sim-touch.js', 'sim.js', 'sim-games.js', 'sim-lab.js'];
   const LAB = { id: 'lab', name: 'My Lab', image: 'my-lab-tamagotchi' };
   const shells = () => [...MODELS, LAB];
   const shellOf = (id) => shells().find((m) => 'sim-' + m.id === id);

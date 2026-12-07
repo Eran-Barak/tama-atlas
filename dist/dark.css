@@ -669,15 +669,37 @@ html[data-theme="dark"] .ts-device:not(.lit,.lit *){background:linear-gradient(1
     inset 0 -7px 0 #e9e9e91a,
     0 3px 0 #e9e9e924}
 html[data-theme="dark"] .ts-name:not(.lit,.lit *){color:var(--ts-ink)}
+html[data-theme="dark"] .ts-step:not(.lit,.lit *){border:0;background:radial-gradient(circle at 34% 28%, #05050599, #05050500 50%), var(--ts-dial);color:#e9e9e9a6;box-shadow:0 0 0 3px #05050559,
+    inset 0 -3px 0 #e9e9e926,
+    0 2px 0 #e9e9e926;-webkit-tap-highlight-color:transparent}
+html[data-theme="dark"] .ts-step:active:not(.lit,.lit *){box-shadow:0 0 0 3px #05050559,
+    inset 0 -1px 0 #e9e9e926}
+html[data-theme="dark"] .ts-step:focus-visible:not(.lit,.lit *){outline:3px solid #050505;outline-offset:3px}
 html[data-theme="dark"] .ts-dial:not(.lit,.lit *){background:radial-gradient(circle at 34% 28%, #050505b3, #05050500 46%), var(--ts-dial);box-shadow:0 0 0 4px #05050566,
     inset 0 -4px 0 #e9e9e926,
-    0 3px 0 #e9e9e926}
-html[data-theme="dark"] .ts-dial i:not(.lit,.lit *){border:2px dashed #e9e9e938}
-html[data-theme="dark"] .ts-dial i:not(.lit,.lit *)::after{background:#050505;box-shadow:0 0 0 2px #e9e9e940}
+    0 3px 0 #e9e9e926;-webkit-tap-highlight-color:transparent}
+html[data-theme="dark"] .ts-dial:not(.lit,.lit *)::before{background:conic-gradient(
+    from -70deg,
+    #e9e9e959 0 5deg,
+    #e9e9e900 0 45deg,
+    #e9e9e959 0 50deg,
+    #e9e9e900 0 90deg,
+    #e9e9e959 0 95deg,
+    #e9e9e900 0 135deg,
+    #e9e9e959 0 140deg,
+    #e9e9e900 0
+  )}
+html[data-theme="dark"] .ts-dial i:not(.lit,.lit *){border:2px dashed #e9e9e933}
+html[data-theme="dark"] .ts-dial i:not(.lit,.lit *)::after{background:#050505;box-shadow:0 0 0 2px #e9e9e945}
+html[data-theme="dark"] .ts-where:not(.lit,.lit *){color:#e9e9e9a6}
 html[data-theme="dark"] .ts-dial:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .ts-dial:focus-visible:not(.lit,.lit *){outline:3px solid #050505;outline-offset:5px}
 html[data-theme="dark"] .ts-bezel:not(.lit,.lit *){background:#c3d1da;box-shadow:0 0 0 6px #aec2ce,
     0 0 0 9px #05050559}
+html[data-theme="dark"] .ts-screen:not(.lit,.lit *){-webkit-tap-highlight-color:transparent}
+html[data-theme="dark"] .ts-coach:not(.lit,.lit *){background:#c3d1dae6;color:#050505}
+html[data-theme="dark"] .ts-coach-card li b:not(.lit,.lit *){color:#3d2405}
+html[data-theme="dark"] .ts-coach-ok:not(.lit,.lit *){border:0;background:#050505;color:#c3d1da}
 html[data-theme="dark"] .ts-key:not(.lit,.lit *){border:0;background:var(--ts-key);color:#e9e9e98c;box-shadow:inset 0 3px 0 #05050566,
     inset 0 -5px 0 #e9e9e926,
     0 3px 0 #e9e9e926;-webkit-tap-highlight-color:transparent}
@@ -730,8 +752,8 @@ html[data-theme="dark"] .ts-device > .ts-bezel:not(.lit,.lit *){background:linea
       0 2px 0 #e9e9e924}
 html[data-theme="dark"] .ts-bezel > .ts-screen:not(.lit,.lit *){background:#c3d1da;box-shadow:0 0 0 6px #aec2ce,
       0 0 0 9px #05050559}
-html[data-theme="dark"] .ts-device > .ts-keys:not(.lit,.lit *){background:linear-gradient(165deg, var(--ts-a), var(--ts-b));box-shadow:inset 0 3px 0 #05050573,
-      inset 0 -6px 0 #e9e9e91a,
+html[data-theme="dark"] .ts-device > .ts-head:not(.lit,.lit *){background:var(--ts-a);box-shadow:inset 0 3px 0 #05050573}
+html[data-theme="dark"] .ts-device > .ts-keys:not(.lit,.lit *){background:linear-gradient(180deg, var(--ts-a), var(--ts-b));box-shadow:inset 0 -6px 0 #e9e9e91a,
       0 2px 0 #e9e9e924}
 }
 /* light colours inside the parts that do not change */

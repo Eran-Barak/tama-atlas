@@ -78,12 +78,12 @@ const TSIM = (() => {
   const HUNT_SITES = ['volcano', 'spring'];
 
   /* ---------- Saved games (one per shell, in this browser) ---------- */
-  let store = { v: 1, shells: {}, set: { speed: 1, sitter: true, hint: true }, lab: null, gifts: {} };
+  let store = { v: 1, shells: {}, set: { speed: 1, sitter: true, hint: true, tip: true }, lab: null, gifts: {} };
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (raw && raw.v === 1 && raw.shells && typeof raw.shells === 'object') {
       store = raw;
-      store.set = Object.assign({ speed: 1, sitter: true, hint: true }, raw.set || {});
+      store.set = Object.assign({ speed: 1, sitter: true, hint: true, tip: true }, raw.set || {});
       store.gifts = raw.gifts || {};
     }
   } catch {

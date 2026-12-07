@@ -74,8 +74,8 @@ GAMES = {
     "openGame('mycard')": ("My Tama card", ".card-preview", []),
     "openGame('zoom')": ("Zoom Arcade", ".za-stage", []),
     "openGame('blast')": ("Biofuel Blast-off", ".za-stage", []),
-    "openGame('sim-pink')": ("Pink Land simulator", ".ts-bezel", [".ts-key", ".ts-dial", "[data-ts-level]"]),
-    "openGame('sim-neon')": ("Neon Planets simulator", ".ts-bezel", [".ts-key", ".ts-dial", "[data-ts-level]"]),
+    "openGame('sim-pink')": ("Pink Land simulator", ".ts-bezel", [".ts-key", ".ts-dial", "[data-ts-step]", "[data-ts-level]"]),
+    "openGame('sim-neon')": ("Neon Planets simulator", ".ts-bezel", [".ts-key", ".ts-dial", "[data-ts-step]", "[data-ts-level]"]),
     "openGame('sim-lab')": ("My Lab simulator", ".ts-bezel", [".ts-key"]),
 }
 # The smallest side a simulator's screen (128 pixels square) and the arcade's screen (150 x 220) may have, by screen size.
