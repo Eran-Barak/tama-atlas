@@ -132,6 +132,31 @@
     rank ? snd.good() : snd.bad();
     tell(scene.describe());
   }
+  // A Lab game's picture, on its card and in the Mini Games list. Device graphics have one of the device's own;
+  // guide graphics show the game itself: a still set out by the game's pose(), drawn small and kept moving by its
+  // own animations. Only its draw() is called, which makes no sound and says nothing. TOP: which 72 of its 128
+  // rows show.
+  const stills = new Map();
+  const TOP = { milk: 22, vitamin: 40, jump: 40, meals: 4, fish: 4, photo: 4, poo: 26, fruit: 26, dust: 28, meteor: 40, cloud: 26, curling: 22, escape: 20, donuts: 28, concert: 30 };
+  function picture(c, id, y) {
+    if (!spr('th_' + id).lite || !LAB_GAMES[id]) return put(c, 'th_' + id, 0, 0, y);
+    let p = stills.get(id);
+    if (!p || p.fw !== K.fw) {
+      const g = LAB_GAMES[id]();
+      if (g.pose) g.pose();
+      p = { g, fw: K.fw, m: A.mk(128, 128) };
+      stills.set(id, p);
+    }
+    p.m.c.clearRect(0, 0, 128, 128);
+    p.g.draw(p.m.c, 2);
+    c.drawImage(p.m.cv, 0, TOP[id] || 28, 128, 72, 0, y, 128, 72);
+    // a rim, as round a picture
+    c.fillStyle = 'rgba(255,255,255,.9)';
+    c.fillRect(0, y, 128, 1);
+    c.fillRect(0, y + 71, 128, 1);
+    c.fillStyle = 'rgba(18,18,122,.35)';
+    c.fillRect(0, y + 1, 128, 1);
+  }
   function labGame(id, make) {
     const name = PLAY_GAMES[id][0],
       nameLines = A.wrapText(K.fw, name, W - 18).slice(0, 2);
@@ -171,7 +196,7 @@
       draw(c) {
         if (phase === 'card') {
           put(c, 'resultbg0', 0, 0, 0);
-          put(c, 'th_' + id, 0, 0, 2);
+          picture(c, id, 2);
           box(c, 1, 76, W - 2, 51, 'box48');
           nameLines.forEach((ln, i) => txt(c, ln, W / 2, 79 + i * 13, NAVY, { align: 'center' }));
           txt(c, (K.touchy && HOW_TOUCH[id]) || HOW[id], W / 2, 108, PINK, { align: 'center' });
@@ -1009,6 +1034,10 @@
         at = (at + d + 15) % 15;
         snd.key();
       },
+      pose() {
+        if (!PEEK) [1, 7, 12].forEach((i) => found.add(i));
+        if (!PEEK) open = [4];
+      },
       // Touch: tap a place to open it.
       tap(x, y) {
         const col = Math.floor((x - cfg.x0) / 25),
@@ -1114,6 +1143,10 @@
         const k = nearest(ROWS, py);
         if (k !== row) ((row = k), snd.key());
       },
+      // A still for the game's picture (see picture()).
+      pose() {
+        [[0, 22], [2, 48], [3, 70], [1, 6]].forEach(([r, x], i) => things.push({ row: r, x, v: 0, kind: i % cfg.kinds }));
+      },
     };
     return g;
   };
@@ -1189,6 +1222,10 @@
         bar(c, 4, H - 6, 40, 4, 'rgba(255,255,255,.85)');
         bar(c, 4, H - 6, Math.round(40 * left), 4, '#39c6c0');
       },
+      // A still for the game's card: someone peeks out of every other cloud.
+      pose() {
+        grid.forEach((stack, k) => stack.forEach((cl, i) => (cl.who = (k + i) % 2)));
+      },
       press(b) {
         if (b === 'A') g.turn(-1);
         else if (b === 'B') g.turn(1);
@@ -1263,6 +1300,9 @@
         hearts(c, lives);
         scoreBox(c, g.score);
       },
+      pose() {
+        rocks.push({ lane: 0, p: 0.55, v: 0, fast: false }, { lane: 2, p: 0.3, v: 0, fast: true }, { lane: 1, p: 0.1, v: 0, fast: false });
+      },
       press(b) {
         const lane = 'ABC'.indexOf(b);
         if (lane < 0) return;
@@ -1319,6 +1359,9 @@
         }
         things = things.filter((o) => !o.gone && o.x < 150);
         if (sent >= TOTAL && !things.some((o) => !o.kite)) g.over = true;
+      },
+      pose() {
+        things.push({ x: 22, y: 44, v: 0, kite: false }, { x: 40, y: 74, v: 0, kite: false }, { x: 14, y: 90, v: 0, kite: true }, { x: 112, y: 36, v: 0, kite: false });
       },
       draw(c, el) {
         const bg = spr('cl_bg'),
@@ -1401,6 +1444,10 @@
         flying = flying.filter((f) => !f.gone);
         sparks = sparks.filter((p) => now() - p.t < 0.4);
       },
+      pose() {
+        setUp();
+        stone.y = 98;
+      },
       draw(c) {
         put(c, 'cu_bg', 0, 0, 0);
         for (const b of blocks) if (b.on) put(c, 'cu_ice', 0, b.x, b.y);
@@ -1445,6 +1492,9 @@
         put(c, 'es_gauge', 0, 0, 6);
         put(c, 'es_mark', 0, 22 + Math.round(power * 0.78), 0);
         if (Math.floor(now() * 4) % 2) label(c, K.touchy ? 'Tap fast!' : 'Tap A!', W / 2, 110, { align: 'center', color: GOLD });
+      },
+      pose() {
+        power = 45;
       },
       press(b) {
         if (b !== 'A') return;
@@ -1502,6 +1552,10 @@
         }
         falling = falling.filter((d) => !d.gone && d.y < 140);
         if (sent >= TOTAL && !falling.length) g.over = true;
+      },
+      pose() {
+        falling.push({ col: 1, y: 66, v: 0 });
+        rack[6].f = 2;
       },
       draw(c) {
         put(c, 'do_bg', 0, 0, 0);
@@ -1561,6 +1615,9 @@
         notes = notes.filter((n) => !n.gone && n.y < 136);
         if (sent >= TOTAL && !notes.length) g.over = true;
       },
+      pose() {
+        notes.push({ lane: 0, y: 46, v: 0 }, { lane: 1, y: 74, v: 0 }, { lane: 2, y: 30, v: 0 });
+      },
       draw(c) {
         put(c, 'co_bg', 0, 0, 0);
         for (let i = 0; i < 3; i++) {
@@ -1617,7 +1674,7 @@
       draw(c) {
         const id = ids[at];
         put(c, 'resultbg0', 0, 0, 0);
-        put(c, 'th_' + id, 0, 0, 14);
+        picture(c, id, 14);
         c.fillStyle = NAVY;
         c.fillRect(0, 0, W, 15);
         txt(c, 'Mini Games', 4, 0, '#ffffff');

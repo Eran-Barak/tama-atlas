@@ -445,14 +445,21 @@ const tamaSim = (() => {
 
   /* ---------- The four views ---------- */
   const lightNow = () => T.light(S.clock);
+  const planetStage = () => [0, 0, 1, 1, 2, 3, 4, 5, 6, 7, 8][clamp(S.planet.level, 0, 10)];
   const gloomy = () => S.poops.filter((p) => p.dark && p.field === S.field).length >= 4 || (S.tama && (S.tama.ill || S.tama.dying));
-  function viewSpace(c) {
+  // Guide graphics draw space live: drifting, twinkling stars and the planet turning (sim-art.js, live).
+  const ownSpace = () => spr('stars').lite;
+  function sky(c) {
+    if (ownSpace()) return A.live.space(c, S.field, time);
     const s = spr('stars'),
       dx = Math.floor(time * 3) % 128;
     A.draw(c, s, 0, -dx, 0);
     A.draw(c, s, 0, 128 - dx, 0);
     const tw = spr('stars2');
     if (tick2() % 3) A.draw(c, tw, 0, 0, 0);
+  }
+  function viewSpace(c) {
+    sky(c);
     if (T.starNightAt(S.clock)) {
       // One streak every eleven seconds or so, across the top of the sky from right to left.
       const ph = (time % 11) / 1.3;
@@ -493,7 +500,8 @@ const tamaSim = (() => {
     const sad = S.tama && S.tama.stage === 'dead';
     const k = tick2();
     const face = sad ? 4 : k % 9 === 0 ? 1 : zt || banner ? 3 : 0;
-    A.draw(c, sad && !spr('psad').lite ? spr('psad') : p, sad ? 0 : face, 32, 26 + (k % 2));
+    if (p.lite) A.live.planet(c, S.field, planetStage(), 64, 56 + Math.round(Math.sin(time * 1.4)), time, { sad });
+    else A.draw(c, sad && !spr('psad').lite ? spr('psad') : p, sad ? 0 : face, 32, 26 + (k % 2));
     // Tama Stars, upper left: Tamas remembered.
     S.stars.slice(-6).forEach((st, i) => put(c, 'e_star', 0, 3 + i * 11, 3 + ((k + i) % 4 === 0 ? 1 : 0)));
     if (S.fuel >= 100) A.draw(c, spr('rocketsm'), k % 4, 92, 54);
@@ -513,6 +521,10 @@ const tamaSim = (() => {
     if (l === 1) return 4;
     return grim ? 3 : gloomy() ? 1 : S.planet.level >= 6 ? 2 : 0;
   }
+  // Guide graphics: small moving things over the painted scenes (sim-art.js, live.ambient).
+  function life(c, fid, view, layer, hz) {
+    A.live.ambient(c, fid, time, { view, layer, hz, tod: lightNow(), gloom: gloomy() });
+  }
   function viewField(c, zoomOut = 0) {
     const map = A.field.map(fw, S.field, fieldMapVariant()),
       cam = camera();
@@ -520,6 +532,7 @@ const tamaSim = (() => {
     if (zoomOut) c.drawImage(map.src, 0, 0, 512, 512, 0, 0, 128, 128);
     else c.drawImage(map.src, cam.x, cam.y, 128, 128, 0, 0, 128, 128);
     if (zoomOut) return;
+    if (map.lite) life(c, S.field, 'field', 'back');
     const things = [];
     (S.placed[S.field] || []).forEach((key, i) => {
       const spot = TOY_SPOTS[i % 4];
@@ -541,6 +554,7 @@ const tamaSim = (() => {
     );
     if (S.tama && S.tama.stage !== 'dead') things.push({ y: pet.y, draw: () => drawPet(c, pet.x - 16 - cam.x, pet.y - 30 - cam.y, { small: true, flip: pet.dir > 0 }) });
     things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
+    if (map.lite) life(c, S.field, 'field', 'front');
   }
   function drawToy(c, key, x, y) {
     if (key.startsWith('lab:')) {
@@ -614,10 +628,15 @@ const tamaSim = (() => {
     });
   }
   function viewTama(c, o = {}) {
-    const fid = (S.tama && S.tama.field) || S.field;
-    A.draw(c, A.field.bg(fw, fid, lightNow() * 2 + (o.wide ? 0 : 1)), 0, 0, 0);
+    const fid = (S.tama && S.tama.field) || S.field,
+      bg = A.field.bg(fw, fid, lightNow() * 2 + (o.wide ? 0 : 1)),
+      hz = Math.floor(128 * (o.wide ? 0.37 : 0.47)); // where the painted scene's horizon is (paintScene in sim-art.js)
+    A.draw(c, bg, 0, 0, 0);
+    if (bg.lite) life(c, fid, 'tama', 'back', hz);
     // At Tama level the Tama strolls from side to side, as on the device.
     if (!o.noPet) drawPet(c, Math.round(pet.hx), 42, { flip: pet.hdir > 0 && Math.abs(pet.htx - pet.hx) > 1 && mood() === 'idle' });
+    // In front of the Tama only in its own view: a minigame keeps its playing field clear.
+    if (bg.lite && !o.noPet) life(c, fid, 'tama', 'front', hz);
   }
   const drift = [];
   for (let i = 0; i < 9; i++) drift.push({ x: (i * 53) % 128, y: (i * 37) % 128, f: i % 7, vx: ((i % 3) - 1) * 3 + 1, vy: ((i % 4) - 1.5) * 2 });
@@ -638,15 +657,25 @@ const tamaSim = (() => {
   }
   function viewCell(c) {
     const bg = spr('cellbg'),
-      ox = Math.floor(time * 4) % 256,
-      oy = Math.floor(time * 2) % 256;
-    for (const [dx, dy] of [[0, 0], [256, 0], [0, 256], [256, 256]]) A.draw(c, bg, tick2() % 4 === 0 ? 1 : 0, dx - ox, dy - oy); // prettier-ignore
-    const org = spr('organelles');
-    drift.forEach((d) => A.draw(c, org, d.f, ((d.x + d.vx * time) % 160) - 16, ((d.y + d.vy * time + 320) % 160) - 16));
-    const t = S.tama;
+      t = S.tama,
+      own = bg.lite; // guide graphics: one big living cell, drawn live (sim-art.js)
+    if (own) A.live.cell(c, time, { ill: t && t.ill, ready: t && t.ready });
+    else {
+      const ox = Math.floor(time * 4) % 256,
+        oy = Math.floor(time * 2) % 256;
+      for (const [dx, dy] of [[0, 0], [256, 0], [0, 256], [256, 256]]) A.draw(c, bg, tick2() % 4 === 0 ? 1 : 0, dx - ox, dy - oy); // prettier-ignore
+      const org = spr('organelles');
+      drift.forEach((d) => A.draw(c, org, d.f, ((d.x + d.vx * time) % 160) - 16, ((d.y + d.vy * time + 320) % 160) - 16));
+    }
     if (!t || ['egg', 'dead'].includes(t.stage)) return label(c, t && t.stage === 'egg' ? 'Not hatched yet' : 'No Tama', W / 2, 56, { align: 'center' });
     const icons = cellIcons();
     icons.forEach((s, i) => {
+      if (own) {
+        // Inside the big cell: a slow sunflower spiral, each in a soft bubble.
+        const [x, y] = A.live.cellSpot(i, icons.length, time);
+        A.live.cellBubble(c, x, y);
+        return A.draw(c, s, tick2() % 2, x - 8, y - 8);
+      }
       // Cells drift about inside the Tama, each on its own slow loop.
       const x = 12 + ((i * 47 + 9) % 100) + Math.round(Math.sin(time * 0.5 + i * 1.7) * 7),
         y = 24 + ((i * 31 + 5) % 62) + Math.round(Math.cos(time * 0.4 + i * 2.3) * 6);
@@ -1903,8 +1932,12 @@ const tamaSim = (() => {
       draw(c) {
         const el = time - t0;
         if (phase === 0) {
-          put(c, 'title', 0, 0, 0);
-          if (spr('title').lite) label(c, modelsById[shell].name, W / 2, 6, { align: 'center' });
+          if (spr('title').lite) {
+            // Guide graphics: the shell's own planet turning in its sky, and the shell's name.
+            A.live.space(c, S.field, time);
+            A.live.planet(c, S.field, 3, 64, 54 + Math.round(Math.sin(time * 1.4)), time);
+            label(c, modelsById[shell].name, W / 2, 6, { align: 'center' });
+          } else put(c, 'title', 0, 0, 0);
           if (tick2() % 2) label(c, touchy ? 'Tap or press B' : 'Press B', W / 2, 108, { align: 'center', color: GOLD });
         } else if (phase === 1) {
           put(c, 'menubg2', 0, 0, 0);
@@ -1921,11 +1954,12 @@ const tamaSim = (() => {
           txt(c, touchy ? 'Slide, tap a letter' : 'A:next  B:pick', W / 2, 100, '#3a3f8a', { align: 'center' });
           txt(c, 'C:undo', W / 2, 113, '#3a3f8a', { align: 'center' });
         } else if (phase === 2) {
-          put(c, 'stars', 0, 0, 0);
+          sky(c);
           A.draw(c, spr('eggbang'), 0, 32, 28 + (tick2() % 2));
           if (tick2() % 2) label(c, touchy ? 'TAP or PUSH ZOOM' : 'PUSH ZOOM', W / 2, 104, { align: 'center', color: GOLD });
         } else if (phase === 3) {
-          put(c, 'spacebg', 0, 0, 0);
+          if (ownSpace()) sky(c);
+          else put(c, 'spacebg', 0, 0, 0);
           const f = Math.min(6, Math.floor(el * 4));
           if (f < 6) A.draw(c, spr('eggbang'), f, 32 + (f % 2 ? 1 : -1), 28);
           else {

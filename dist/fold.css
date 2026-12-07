@@ -382,9 +382,14 @@ dialog:has(.ts-wait) {
       0 0 0 6px #1d3340,
       0 0 0 9px #ffffff59;
   }
-  .ts-bezel > .ts-coach {
+  .ts-bezel > .ts-coach,
+  .ts-device > .ts-bezel::after {
     inset: var(--ts-pad);
     border-radius: 12px;
+  }
+  /* The strap loop belongs to the whole device, which is not drawn as one piece on two pages. */
+  .ts > .ts-device::before {
+    display: none;
   }
   /* The plate on the right page is two rows: the shell's name and the dial, then the three buttons.
      They are two boxes that meet without a seam. */
