@@ -327,6 +327,10 @@ function evolutionReveal(id, fromId, badges = []) {
     'It is in your sticker book and your generations diary.</p>' +
     (badges.length ? '<p class="evo-badge"><span class="badge-icon" aria-hidden="true">★︎</span>Badge earned: <b>' + esc(badges.join(' · ')) + '</b></p>' : '') +
     '<button type="button" class="primary" data-action="jr-evo-close">Yay!</button></div>';
+  // A tap beside the card closes it too: on a short screen the button can be a scroll away.
+  box.addEventListener('click', (e) => {
+    if (e.target === box) closeEvolution();
+  });
   document.body.appendChild(box);
   box.querySelector('button').focus({ preventScroll: true });
   sfx('win');

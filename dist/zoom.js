@@ -865,9 +865,14 @@ const zoomArcade = (() => {
       foot = root.querySelector('.arc-foot'),
       pad = getComputedStyle(root.parentElement);
     const limit = parseFloat(getComputedStyle(sheet).maxHeight) || window.innerHeight * 0.86;
+    const look = getComputedStyle(root),
+      pages = look.getPropertyValue('--za-pages').trim() === '2';
     // 12 is the frame around the screen, 10 the gap above the footer, 2 the sheet's border.
-    const wide = root.clientWidth - 12;
-    const tall = limit - 2 - (top ? top.offsetHeight : 0) - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom) - 12 - (foot ? foot.offsetHeight + 10 : 0);
+    // On a sideways, short screen fold.css opens the sheet as two pages (--za-pages: 2): the screen has
+    // the left page to itself, from the top of the sheet to the bottom, and the footer moves to the right page.
+    const wide = pages ? (root.clientWidth - (parseFloat(look.columnGap) || 0)) / 2 - 12 : root.clientWidth - 12;
+    const tall =
+      limit - 2 - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom) - 12 - (pages ? 0 : (top ? top.offsetHeight : 0) + (foot ? foot.offsetHeight + 10 : 0));
     const s = Math.max(1, Math.min(wide / W, tall / H, 3.6));
     const cw = Math.floor(W * s),
       ch = Math.floor(H * s);
@@ -2947,6 +2952,30 @@ const zoomArcade = (() => {
     hit.in.disabled = lv === 3;
     hit.lv.forEach((b, i) => b.setAttribute('aria-pressed', i === lv ? 'true' : 'false'));
   }
+  // The right-hand page on sideways screens (fold.css shows it; it is hidden everywhere else): the four
+  // games with their best scores. Tapping one opens its ready screen.
+  function paintSide() {
+    if (!root) return;
+    root.querySelectorAll('[data-za-game]').forEach((b, i) => {
+      const G = PLAYS[i],
+        best = bestOf(G),
+        n = starsOf(G, best);
+      b.querySelector('small').textContent = best ? '★'.repeat(n) + '☆'.repeat(3 - n) + ' Best ' + best : TILE_HINTS[G.hint];
+      b.setAttribute('aria-pressed', (game ? game === G : mode === 'menu' && curLevel() === i) ? 'true' : 'false');
+    });
+  }
+  function pickGame(i) {
+    if (trans || !PLAYS[i]) return;
+    // On the very first visit the planet has not hatched yet. Picking a game skips that opening scene.
+    if (mode === 'intro') {
+      if (bang) return;
+      endIntro();
+    }
+    // A round in progress is not thrown away by a stray tap on the other page.
+    if (mode === 'play' && started) return caption('Finish this round first, or leave it with the × on the screen.');
+    if (mode === 'result' && resultBusy()) return;
+    startGame(i);
+  }
   // Only the controls for the current mode can be reached.
   function syncHits() {
     const m = mode === 'menu',
@@ -2965,6 +2994,7 @@ const zoomArcade = (() => {
     hit.back.hidden = !r;
     hit.dial.setAttribute('aria-label', i ? 'Press to hatch the planet' : 'Zoom dial');
     if (m) describeLevel();
+    paintSide();
   }
   function settled() {
     describeLevel();
@@ -2972,6 +3002,7 @@ const zoomArcade = (() => {
       G = PLAYS[lv],
       b = bestOf(G);
     caption('', titleCase(LV_NAMES[lv]) + ' level. ' + titleOf(G) + '.' + (b ? ' Best ' + b + '.' : ''));
+    paintSide();
   }
   function goLevel(n) {
     if (mode !== 'menu' || trans) return;
@@ -3423,6 +3454,18 @@ const zoomArcade = (() => {
     hitBox('again', 'Play again', 17, 151, 56, 20) +
     hitBox('back', 'Back to the zoom dial', 77, 151, 56, 20) +
     '</div>' +
+    '<div class="za-side" role="group" aria-label="The four games">' +
+    PLAYS.map(
+      (G, i) =>
+        '<button type="button" class="za-row" data-za-game="' +
+        i +
+        '" aria-pressed="false"><span class="arc-art" aria-hidden="true"><zoom-pic data-id="' +
+        G.id +
+        '"></zoom-pic></span><span class="za-row-text"><b>' +
+        titleOf(G) +
+        '</b><small></small></span></button>',
+    ).join('') +
+    '</div>' +
     gameFoot() +
     '</div>';
   // Every listener is remembered so that closing the sheet removes it again.
@@ -3463,6 +3506,10 @@ const zoomArcade = (() => {
     on(hit.in, 'click', () => goLevel(curLevel() + 1));
     hit.lv.forEach((b, i) => on(b, 'click', () => goLevel(i)));
     on(hit.quit, 'click', toMenu);
+    on(root, 'click', (e) => {
+      const row = e.target.closest('[data-za-game]');
+      if (row) pickGame(Number(row.dataset.zaGame));
+    });
     on(hit.again, 'click', again);
     on(hit.back, 'click', toMenu);
     on(view, 'pointerdown', viewDown);

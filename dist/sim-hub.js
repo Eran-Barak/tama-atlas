@@ -228,5 +228,24 @@ const simHub = (() => {
       });
   }
 
-  return { open, stat, art, card, adults, packPanel, paintPacks, click, load, shells };
+  /* ---------- Room for the screen ---------- */
+  // How large a simulator's screen may be inside the sheet, as [width, height] in CSS pixels.
+  // fold.css decides the layout and says so in custom properties on the simulator's root:
+  //   --ts-pages: 2   a sideways, short screen: the sheet opens as two pages and the screen has the left
+  //                   page to itself, from the top of the sheet to the bottom (--ts-pad is its plate's rim);
+  //   --ts-reserve    a short upright screen: the height the sheet needs besides the screen.
+  // With neither, the usual layout applies and `reserve` is the height kept for the dial, the buttons and
+  // the lines under the device.
+  function room(root, reserve) {
+    const look = getComputedStyle(root),
+      limit = parseFloat(getComputedStyle(sheet).maxHeight) || window.innerHeight * 0.9;
+    if (look.getPropertyValue('--ts-pages').trim() === '2') {
+      const rim = 2 * (parseFloat(look.getPropertyValue('--ts-pad')) || 13),
+        box = getComputedStyle(root.parentElement);
+      return [(root.clientWidth - (parseFloat(look.columnGap) || 0)) / 2 - rim, limit - 2 - parseFloat(box.paddingTop) - parseFloat(box.paddingBottom) - rim];
+    }
+    return [root.clientWidth - 44, limit - (parseFloat(look.getPropertyValue('--ts-reserve')) || reserve)];
+  }
+
+  return { open, stat, art, card, adults, packPanel, paintPacks, click, load, shells, room };
 })();

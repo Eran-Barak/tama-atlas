@@ -96,6 +96,58 @@ dialog:has(.za) .sheet-top h2 {
   line-height: 1.3;
 }
 
+/* ---------- The four games, listed beside the screen ---------- */
+/* Hidden here. fold.css shows the list on sideways, short screens, where the sheet opens as two pages
+   and the right page has room for it. zoom.js fills in the scores. */
+.za-side {
+  display: none;
+}
+.za-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.za-row .arc-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+.za-row-text {
+  min-width: 0;
+}
+.za-row b {
+  display: block;
+  font: 750 1rem/1.15 var(--title);
+  letter-spacing: -0.02em;
+}
+.za-row small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.za-row[aria-pressed='true'] {
+  border-color: #174c48;
+  background: #eef6ee;
+  box-shadow: inset 0 0 0 1px #174c48;
+}
+@media (hover: hover) and (pointer: fine) {
+  .za-row:hover {
+    border-color: #9db8ad;
+  }
+}
+
 /* ---------- Tile pictures: the zoom-pic element paints its own canvas ---------- */
 /* On a narrow phone this title takes two lines. Keep "Blast-off" together on the second. */
 .arc-tile[data-game='blast'] strong {
