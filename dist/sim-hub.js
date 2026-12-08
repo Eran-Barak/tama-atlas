@@ -9,6 +9,7 @@ const simHub = (() => {
   const shells = () => [...MODELS, LAB];
   const shellOf = (id) => shells().find((m) => 'sim-' + m.id === id);
   let loading = null;
+  let loadedFiles = 0;
 
   // Rows for the Fun zone's list of games, so search and links such as #fun/sim-pink work.
   GAMES.push(['sim', 'Shell simulators', 'Raise a Tama on a simulated shell, with the dial and three buttons.', ['simulator', 'virtual pet', 'device', 'raise', 'shell']]);
@@ -22,15 +23,21 @@ const simHub = (() => {
 
   function load() {
     if (!loading)
-      loading = FILES.reduce(
+      loading = FILES.slice(loadedFiles).reduce(
         (chain, file) =>
           chain.then(
             () =>
               new Promise((resolve, reject) => {
                 const s = document.createElement('script');
                 s.src = file;
-                s.onload = resolve;
-                s.onerror = () => reject(new Error(file));
+                s.onload = () => {
+                  loadedFiles++;
+                  resolve();
+                };
+                s.onerror = () => {
+                  s.remove();
+                  reject(new Error(file));
+                };
                 document.head.appendChild(s);
               }),
           ),
@@ -215,16 +222,18 @@ const simHub = (() => {
     if (!m) return;
     // The sheet opens at once; the simulator moves in when its files have arrived.
     showSheet(m.name + ' simulator', '<div class="arc ts-wait" data-game="' + id + '"><p class="arc-status" role="status">Starting the simulator…</p></div>');
+    const pending = sheetBody.querySelector('.ts-wait');
     load()
       .then(() => {
-        if (!sheet.open || !sheetBody.querySelector('.ts-wait[data-game="' + id + '"]')) return;
+        if (!sheet.open || !pending.isConnected) return;
         if (m.id === 'lab') tamaLab.open();
         else tamaSim.open(m.id);
         paintPacks();
       })
       .catch(() => {
-        const wait = sheetBody.querySelector('.ts-wait .arc-status');
-        if (wait) wait.textContent = 'The simulator could not be loaded. Check your connection and try again.';
+        if (!sheet.open || !pending.isConnected) return;
+        pending.querySelector('.arc-status').textContent = 'The simulator couldn’t finish loading. Check your connection.';
+        pending.insertAdjacentHTML('beforeend', packed('arc-open', 'game', id, 'Try again', 'primary'));
       });
   }
 
