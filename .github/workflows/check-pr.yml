@@ -70,6 +70,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check recovery branches and the saved guide
+        if: matrix.run == 'quick accounts games' && startsWith(github.head_ref, 'restore-guide/')
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: python3 tools/restore-guide.py verify "$HEAD_BRANCH"
+
       - name: Playwright and Chromium for the browser checks
         run: |
           python -m pip install --upgrade pip

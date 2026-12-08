@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Project handoff and recovery · December 8, 2026
+
+GitHub keeps recovery tags for the revisions before and after a push to `main`, plus separate tags for working branches and pull requests in this repository. Selecting a saved version restores its visitor files in `dist/` on a review branch. Publishing the result requires a green pull request and a merge. [Back up and restore a guide version](RECOVERY.md)
+
+The [current handoff](HANDOFF.md) records the live visitor release and open work. The [working rules](AGENTS.md) cover testing and publication, and the [gameplay record](HANDOFF-gameplay.md) gives visitor routes to repeat.
+
+The latest change to the visitor experience in this record shipped in [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9). It added illustrated routes across Growth, Foods, Compare, My Tama and Search. The live check recorded 41 passes for `tama-atlas-6ff187559619`. [Deployment record](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018)
+
 ## New files in `dist/`
 
 - `fun.js`, `fun.css`: Tama of the day, the Who’s that Tama? quiz, the sticker book with badges, and the growth strip.
@@ -154,7 +162,7 @@
   - Search by character, by field or planet, or by the code itself. A search has its own link, for example `#codes/lab/all/Mametchi`.
   - Tick a code off once it is typed in. Ticks are saved in the browser, count towards "12 of 39 done", can be hidden, and travel with backups and device sync.
   - A character's own sheet now shows its Lab code. Guide search has a Codes group (by character, by code, or the word "codes"). Quick answers gained "Where do I type a code?".
-  - The Shop tab is built and tested but switched off: shop codes with prices, filtered by Food, Snacks, Deco and Toys. `SHOP_CODES` in `codes-data.js` stays empty by the owner’s decision (see `HANDOFF.md`, section 10).
+  - The Shop tab is built and tested but switched off: shop codes with prices, filtered by Food, Snacks, Deco and Toys. `SHOP_CODES` in `codes-data.js` stays empty by the owner’s decision ([owner decision and release record](HANDOFF-first-task.md)).
   - Nine new icons (key, microscope, bag, cone, hat, glasses, bow, slide, ball), 52 in all.
 - **Top bar for eight tabs.** One row with the logo and Search from 1,161 px wide. From 821 to 1,160 px the tabs sit under the logo. Up to 820 px (was 640) the tabs are icons above small labels. Measured at 44 widths from 320 to 1,920 px: nothing overlaps and nothing scrolls sideways.
 
@@ -183,17 +191,17 @@
 - `CHATGPT.md` (Dec 7, night) is the handoff for ChatGPT: how it gets the repository, how its work reaches the site, the bar for facts, a first task and larger ones. `AGENTS.md` gained the "no source, no fact" rule and a "Code Review Rules" section for assistants that review pull requests.
 - To test: `node tools/dev-server.mjs`, then `python3 tools/check-site.py` (must end with `problems: 0`). See `HANDOFF.md`.
 - After changing `zoom.js` also run `python3 tools/check-zoom.py` (a robot plays every arcade game; must end with `problems: 0`). Zoom Arcade scores are saved inside `paradise-arcade-v1`, under `zoom`.
-- After changing a game's or a sheet's layout, `fold.css`, or the way the arcade or a simulator sizes its screen, run `python3 tools/check-fold.py` (the guide at a folding phone's two screens, a phone on its side and a short laptop window; must end with `problems: 0`). See "Folding phones and sideways screens" in `HANDOFF.md`.
+- After changing a game's or a sheet's layout, `fold.css`, or the way the arcade or a simulator sizes its screen, run `python3 tools/check-fold.py` (the guide at a folding phone's two screens, a phone on its side and a short laptop window; must end with `problems: 0`). See the [gameplay and fold record](HANDOFF-gameplay.md).
 - After changing how the simulators or the Zoom Arcade answer touch, or the simulators' dial, run `python3 tools/check-touch.py` (plays them with fingers; must end with `problems: 0`).
 - After adding or changing a code in `codes-data.js` run `node tools/check-codes.mjs` (must end with `problems: 0`). It checks the shape of the lists, not whether a code works on a device.
-- After changing files run `node tools/build-offline.mjs`. It rebuilds `dark.css` from the light stylesheets and restamps `sw.js` so returning visitors get the update. See `README.md` and the Dark mode notes in `HANDOFF.md`.
+- After changing files in `dist/`, run `node tools/build-offline.mjs`. It rebuilds `dark.css` from the light stylesheets and restamps `sw.js` so returning visitors get the update. See the [working rules](AGENTS.md).
 - Browser storage keys: `paradise-my-tama-v1` (tracker), `paradise-raised-v1` (collection), `paradise-theme`, `paradise-start-dismissed`, `paradise-timer-alert`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound setting, puzzle state), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions), `paradise-codes-v1` (codes ticked as done). `BACKUP_KEYS` in `tracker.js` lists what backups and device sync carry.
 
 ## Data checks
 
 December 7, 2026 (first ChatGPT task): My Lab’s edition card adds the North American release month announced by Tamagotchi US. Bbmarutchi’s sheet and the simulators use TamaVault’s community-reported intervals of 5 minutes for Hunger and 10 for Happy. Jade Forest’s guide and simulator shop offer Random Boba from planet level 6. The Codes check rejects a populated shop-code list. The 39 Lab codes remain available.
 
-December 7, 2026 (night): a list of "fact updates" that another assistant drafted for the owner (GitHub issue 2) was checked line by line, and nothing from it was added. Three of its facts are true and missing from the guide, and wait for the next round: My Lab Tamagotchi's North American release in December 2026, Bbmarutchi's drain rates (Hunger every 5 minutes, Happy every 10), and Random Boba in Jade Forest's shop from planet level 6. Several are unfounded or wrong, among them "Spacey Land" as a Neon travel destination (it is a place in Tamagotchi m!x), a black-hole event on Neon Planets, a Golden Peach that adds Happy, a Tama Star that rescues a Tama, and drain rates for Tropical, Ice and Neon characters. `HANDOFF.md`, section 11, has every line with its source. The same night a review confirmed that no other assistant had changed the site: the live version was still the one published that afternoon.
+December 7, 2026 (review before the first task). Another assistant’s proposed fact list was reviewed item by item. The three supported additions shipped subsequently in [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4). Unsupported or misplaced claims included “Spacey Land” as a Neon destination, a scheduled black-hole event, a Happy bonus from a Golden Peach and a Tama Star rescue. Drain rates for Tropical, Ice and Neon characters remained unverified. The [first-task record](HANDOFF-first-task.md) gives the sources for the three additions. The [current handoff](HANDOFF.md) records the evidence gaps.
 
 December 5, 2026 (Codes): the 39 Lab codes were read three times from Tamagotchi Center's Lab sticker list and the readings compared character by character. They agree. Eleven of them (the original Land, Water and Sky characters) are also on a second published list, allthings.how's, dated November 22, 2025, with the same codes. None was tried on a device, and the page says so. The fields and planets on the cards come from the guide's own growth charts; they match the sticker list for every character except that the list leaves the Forest off Kuchipatchi. One name needed care: the list writes "Potsunentchi" beside its Tropics picture and the place Tropics. That is the guide's Tropical Potsunentchi, not the Land adult, so the card carries that name. What a Lab code shows, where the stickers come from and that a code can be reused are from Bandai's Tama Lab Sticker news post and its English FAQ. The menu steps are Tamagotchi Center's. The 125 shop codes on Tamagotchi Center's shop list were read and compared the same way (107 are also on the second list) but are not in the repository; see `HANDOFF.md`.
 
