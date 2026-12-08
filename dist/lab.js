@@ -100,7 +100,7 @@ function showTamaSearch(fid = 'land') {
           .map((id) =>
             imgButton(
               id,
-              null,
+              LAB_EXCLUSIVES.has(id) ? genesById[id].field : fid,
               null,
               null,
               nimg(id) + '<span>' + esc(nm(id)) + (LAB_EXCLUSIVES.has(id) ? '<small class="tier">My Lab exclusive</small>' : '') + '</span>',

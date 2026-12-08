@@ -42,6 +42,8 @@ const tamaLab = (() => {
   const LEVEL_AT = [0, 5, 12, 24, 40]; // Tamas found for researcher level 1 to 5
   const ROOMS = ['Lab', 'Sweet', 'Science', 'Greenhouse', 'Diner', 'Space', 'Cyber', 'Palace', 'Pop'];
   const SPRAYS = ['Silver', 'Red', 'Pink', 'Purple', 'Blue', 'Aqua', 'Green', 'Yellow', 'Orange', 'White'];
+  const PAINT = ['#a6b9c8', '#ed5466', '#ef85b1', '#b98ce1', '#5d9ddb', '#55cec4', '#83be68', '#f2cf60', '#f29952', '#eef3f7'];
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const fresh = () => ({ v: 1, boot: 0, gp: 500, log: [], garden: [], basket: {}, items: [], room: 0, rooms: [0], level: 1, jobs: 0, searches: 0 });
   const levelOf = (n) => LEVEL_AT.filter((v) => n >= v).length;
   const charName = (id) => (ATLAS.names[id] ? ATLAS.names[id].name : id);
@@ -53,15 +55,16 @@ const tamaLab = (() => {
   const txtW = (str) => A.textW(FW, str);
   const box = (c, x, y, w, h, kind = 'box72') => A.panel(c, spr(kind), x, y, w, h, 7);
   function bar(c, x, y, w, h, col = GOLD) {
+    if (w <= 0) return;
     c.fillStyle = col;
-    c.fillRect(x + 1, y, w - 2, h);
+    if (w > 2) c.fillRect(x + 1, y, w - 2, h);
     c.fillRect(x, y + 1, w, h - 2);
   }
   const label = (c, str, x, y, o = {}) => {
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) txt(c, str, x + dx, y + dy, o.edge || NAVY, o); // prettier-ignore
     txt(c, str, x, y, o.color || WHITE, o);
   };
-  const tick2 = () => Math.floor(time * 2);
+  const tick2 = () => motion.matches ? 0 : Math.floor(time * 2);
   const say = (line) => {
     if (sayEl && sayEl.textContent !== line) sayEl.textContent = line;
   };
@@ -69,14 +72,76 @@ const tamaLab = (() => {
     say(line);
     broadcast(line);
   };
-  const room = (c) =>
-    A.draw(
-      c,
-      A.byId(FW, SIM_DATA.fw.mylab.rooms[L.room], W, H, 1, () => A.lite('l_room', W, H, 1, L.room)),
-      0,
-      0,
-      0,
-    );
+  // The desk screen is part of our room drawing. Give each theme its own little station.
+  const stationIcons = ['bolt', 'cake', 'bubble', 'leaf', 'cup', 'rocket', 'bot', 'star', 'note'];
+  const windows = [];
+  function windowView(theme) {
+    if (windows[theme]) return windows[theme];
+    const m = A.mk(38, 23), c = m.c;
+    const night = theme === 5 || theme === 6;
+    const sky = ['#bce6f7', '#f9c7db', '#b4d8ec', '#c1e5cd', '#ffe1af', '#454778', '#39376c', '#c9d9ef', '#ffcab5'];
+    const far = ['#8bb8ca', '#e69fae', '#7fa6bd', '#85b99a', '#deab83', '#645b9e', '#6456a0', '#8ca3bc', '#c796ac'];
+    c.fillStyle = sky[theme];
+    c.fillRect(0, 0, 38, 23);
+    c.fillStyle = night ? '#e8e3bf' : '#fff0c1';
+    c.fillRect(27, 3, 4, 6);
+    c.fillRect(26, 4, 6, 4);
+    if (night) {
+      for (let i = 0; i < 12; i++) c.fillRect((5 + i * 17) % 38, (2 + i * 7) % 16, 1, 1);
+    }
+    c.fillStyle = far[theme];
+    for (let x = 0; x < 38; x++) {
+      const top = Math.round(16 + 3 * Math.sin((x + theme * 4) / 9));
+      c.fillRect(x, top, 1, 23 - top);
+    }
+    if (theme === 2 || theme === 6 || theme === 7) {
+      // A research campus, a night skyline or pointed palace towers.
+      c.fillStyle = night ? '#41335e' : '#667e97';
+      for (let i = 0; i < 4; i++) {
+        const x = 2 + 9 * i, y = 12 - i % 3 * 2;
+        c.fillRect(x, y, 6, 20 - y);
+        if (theme === 7) c.fillRect(x + 2, y - 3, 2, 3);
+        c.fillStyle = night ? '#8cd3c8' : '#dae4db';
+        c.fillRect(x + 1, y + 2, 2, 2);
+        c.fillStyle = night ? '#41335e' : '#667e97';
+      }
+    } else if (theme === 3) {
+      c.fillStyle = '#548766';
+      for (let i = 0; i < 5; i++) {
+        const x = i * 8, y = 5 + i % 2 * 4;
+        c.fillRect(x, y, 2, 23 - y);
+        c.fillRect(x + 2, y + 2, 3, 2);
+        c.fillRect(x - 3, y + 6, 3, 2);
+      }
+    } else if (theme === 1 || theme === 4) {
+      // A striped awning shades the Sweet room and the Diner.
+      for (let x = 0; x < 38; x += 5) {
+        c.fillStyle = x % 10 === 0 ? '#fff4db' : theme === 1 ? '#db7998' : '#cb7357';
+        c.fillRect(x, 0, 5, 4);
+        c.fillRect(x + 1, 4, 3, 2);
+      }
+    }
+    windows[theme] = m.cv;
+    return m.cv;
+  }
+  function room(c) {
+    const bg = A.byId(FW, SIM_DATA.fw.mylab.rooms[L.room], W, H, 1, () => A.lite('l_room', W, H, 1, L.room));
+    A.draw(c, bg, 0, 0, 0);
+    if (!bg.lite) return;
+    c.drawImage(windowView(L.room), 13, 30);
+    c.fillStyle = '#fffdfa';
+    c.fillRect(31, 30, 2, 23);
+    c.fillRect(13, 41, 38, 2);
+    c.fillStyle = '#294258';
+    c.fillRect(63, 44, 22, 13);
+    const icon = A.liteIcon(stationIcons[L.room] || 'bolt', 12, 12, 1);
+    A.draw(c, icon, 0, 63, 44);
+    for (let i = 0; i < 3; i++) {
+      const height = 2 + (Math.floor((motion.matches ? 0 : time) * 1.4) + 2 * i) % 5;
+      c.fillStyle = ['#92ebe1', '#84bdd7', '#f4d496'][i];
+      c.fillRect(76 + 3 * i, 55 - height, 2, height);
+    }
+  }
   const fieldPic = (fid) => A.byId(FW, SIM_DATA.fw.mylab.labfields[fid], 160, 192, 1, () => A.scene(fid, 'far', 0, 160, 192));
   const tama = (c, id, pose, x, y, o) => A.drawChar(c, FW, id, pose, x, y, o);
 
@@ -257,7 +322,7 @@ const tamaLab = (() => {
       draw(c) {
         box(c, 1, 74, W - 2, 53, 'box48');
         lines.slice(page * 3, page * 3 + 3).forEach((ln, i) => txt(c, ln, 10, 79 + i * 14));
-        if (page < pages - 1 && tick2() % 2) put(c, 'tri', 0, W - 20, 112);
+        if (page < pages - 1 && (motion.matches || tick2() % 2)) put(c, 'tri', 0, W - 20, 112);
       },
       press() {
         snd.key();
@@ -296,7 +361,7 @@ const tamaLab = (() => {
   function drawRoom(c) {
     room(c);
     const s = spr('l_coat'),
-      moving = Math.abs(doc.tx - doc.x) > 1;
+      moving = !motion.matches && Math.abs(doc.tx - doc.x) > 1;
     A.draw(c, s, moving ? 1 + (Math.floor(time * 6) % 2) : tick2() % 6 === 0 ? 3 : 0, Math.round(doc.x) - 16, 86, doc.dir > 0);
     // A Garden Tama invited in keeps the researcher company.
     const guest = L.garden[0];
@@ -308,6 +373,7 @@ const tamaLab = (() => {
     txt(c, L.gp + 'G', W - 9, 4, PINK, { align: 'right' });
   }
   function roomUpdate(dt) {
+    if (motion.matches) return;
     if (Math.abs(doc.tx - doc.x) < 1) {
       if ((doc.wait -= dt) <= 0) {
         doc.tx = rnd(24, 104);
@@ -337,6 +403,20 @@ const tamaLab = (() => {
     panel(
       (c) => {
         put(c, 'l_path', 0, 0, 0);
+        if (spr('l_path').lite) {
+          // The fieldwork trail: hunt for eggs, pack food, then look for a Tama.
+          const icons = ['egg', 'bag', 'star'];
+          for (let k = 0; k < 3; k++) {
+            const x = 17 + k * 51;
+            box(c, x, 70, 24, 25, 'box24');
+            A.draw(c, A.liteIcon(icons[k], 16, 16, 1), 0, x + 4, 74);
+            if (k < 2) {
+              c.fillStyle = '#2c5361';
+              c.fillRect(x + 28, 81, 18, 2);
+              c.fillRect(x + 40, 79, 3, 6);
+            }
+          }
+        }
         box(c, 2, 2, W - 4, 20, 'box24');
         txt(c, 'Fieldwork', W / 2, 4, NAVY, { align: 'center' });
       },
@@ -425,9 +505,16 @@ const tamaLab = (() => {
       },
       draw(c) {
         A.draw(c, pic, 0, 0, -40);
-        const hop = Math.floor(time * 4) % 2;
+        if (pic.lite) A.live.ambient(c, fid, motion.matches ? 0 : time, { view: 'tama', layer: 'back', hz: 44, tod: 0, w: W });
+        const beat = motion.matches ? 0 : Math.floor(time * 4),
+          hop = beat % 2;
         for (let k = 0; k < 3; k++)
-          A.draw(c, spr('hunter'), (Math.floor(time * 4) + k) % 3, 14 + k * 46, 58 - (flash === 'ok' && time - flashAt < 0.3 ? 4 : hop && k === i % 3 ? 2 : 0));
+          A.draw(c, spr('hunter'), (beat + k) % 3, 14 + k * 46, 58 - (!motion.matches && flash === 'ok' && time - flashAt < 0.3 ? 4 : hop && k === i % 3 ? 2 : 0));
+        if (pic.lite && flash && time - flashAt < 0.42) {
+          // Beside the sign, so the result of the last tap never covers the new call.
+          const feedback = A.liteIcon(flash === 'ok' ? 'egg' : 'cross', 14, 14, 1);
+          A.draw(c, feedback, 0, 121, 13 - (motion.matches ? 0 : Math.floor((time - flashAt) * 8)));
+        }
         box(c, 46, 4, 68, 30, 'box40');
         txt(c, need === 'AB' ? 'A + B' : need, W / 2, 11, flash === 'no' && time - flashAt < 0.3 ? '#e8456b' : NAVY, { align: 'center' });
         const limit = Math.max(0.9, 1.6 - i * 0.07);
@@ -486,7 +573,9 @@ const tamaLab = (() => {
       things = [],
       sent = 0,
       nextAt = 0.6,
-      got = 0;
+      got = 0,
+      caughtAt = -1,
+      caughtY = 0;
     const scene = {
       kind: 'full',
       busy: true,
@@ -505,6 +594,8 @@ const tamaLab = (() => {
           if (!o.gone && Math.abs(o.x - 44) < 16 && Math.abs(o.y - y) < 17) {
             o.gone = true;
             got++;
+            caughtAt = time;
+            caughtY = o.y;
             snd.coin();
           }
         }
@@ -516,11 +607,14 @@ const tamaLab = (() => {
       },
       draw(c) {
         const el = time - t0;
-        A.draw(c, pic, 0, 0, -Math.round(32 + Math.sin(el / 3) * 24));
-        for (let k = 0; k < 3; k++) put(c, 'cloud', 0, ((k * 90 - el * 30) % 260) + 180 - 64 * (k % 2), 8 + k * 34);
-        for (const o of things) put(c, 'e_sparkle', Math.floor(time * 8) % 4, o.x - 8, o.y - 8);
+        A.draw(c, pic, 0, 0, -Math.round(32 + (motion.matches ? 0 : Math.sin(el / 3) * 24)));
+        if (!motion.matches) for (let k = 0; k < 3; k++) put(c, 'cloud', 0, ((k * 90 - el * 30) % 260) + 180 - 64 * (k % 2), 8 + k * 34);
+        for (const o of things) put(c, 'e_sparkle', motion.matches ? 0 : Math.floor(time * 8) % 4, o.x - 8, o.y - 8);
         const d = spr('l_dodo');
-        if (d.src) c.drawImage(d.src, (Math.floor(time * 6) % 2) * d.w, 0, d.w, d.h, 12, Math.round(y) - 32, 64, 64);
+        if (d.src) c.drawImage(d.src, (motion.matches ? 0 : Math.floor(time * 6) % 2) * d.w, 0, d.w, d.h, 12, Math.round(y) - 32, 64, 64);
+        const age = time - caughtAt;
+        if (pic.lite && age < 0.38)
+          label(c, '+1', 77, Math.round(caughtY - 10 - (motion.matches ? 0 : age * 16)), { color: GOLD });
         box(c, 2, 2, 44, 20, 'box24');
         txt(c, got + '/' + TOTAL, 24, 4, NAVY, { align: 'center' });
         if (el < 2.5) label(c, K.touchy ? 'Hold the screen to rise' : 'Hold A to rise', W / 2, 108, { align: 'center', color: GOLD });
@@ -562,14 +656,14 @@ const tamaLab = (() => {
       draw(c) {
         const el = time - t0;
         A.draw(c, fieldPic(fid), 0, 0, -56);
-        if (el < 2.2) A.draw(c, spr('l_eggcrack'), Math.min(2, Math.floor(el / 0.75)), 48, 36 + (Math.floor(el * 10) % 2));
+        if (el < 2.2) A.draw(c, spr('l_eggcrack'), Math.min(2, Math.floor(el / 0.75)), 48, 36 + (motion.matches ? 0 : Math.floor(el * 10) % 2));
         else {
           if (!rang) ((rang = true), snd.evolve());
           tama(c, id, { b: tick2() % 2 ? 3 : 10, e: 2, m: 1 }, 48, 26);
           box(c, 4, 94, W - 8, 30, 'box40');
-          txt(c, charName(id), W / 2, 96, NAVY, { align: 'center' });
+          txt(c, fitLabel(charName(id), W - 16), W / 2, 96, NAVY, { align: 'center' });
           txt(c, isNew ? 'New in the Lab Log!' : 'Welcome back', W / 2, 109, PINK, { align: 'center' });
-          if (isNew) put(c, 'new', 0, 100, 22);
+          if (isNew && !spr('new').lite) put(c, 'new', 0, 100, 22);
         }
       },
       press() {
@@ -598,6 +692,7 @@ const tamaLab = (() => {
     const scene = {
       kind: 'full',
       update(dt) {
+        if (motion.matches) return;
         for (const w of walkers) {
           const dx = w.tx - w.x,
             dy = w.ty - w.y,
@@ -615,12 +710,17 @@ const tamaLab = (() => {
         put(c, 'l_garden', 0, 0, 0);
         // guide graphics: clouds drift and butterflies flit over the Garden (sim-art.js, live.ambient)
         const own = spr('l_garden').lite,
-          life = (layer) => A.live.ambient(c, 'land', time, { view: 'tama', layer, hz: 47, tod: 0, w: W });
+          life = (layer) => A.live.ambient(c, 'land', motion.matches ? 0 : time, { view: 'tama', layer, hz: 47, tod: 0, w: W });
         if (own) life('back');
         walkers
           .slice()
           .sort((p, q) => p.y - q.y)
           .forEach((w) => {
+            if (own) {
+              c.fillStyle = 'rgba(28,52,59,.24)';
+              c.fillRect(Math.round(w.x) - 7, Math.round(w.y), 14, 2);
+              c.fillRect(Math.round(w.x) - 4, Math.round(w.y) + 2, 8, 1);
+            }
             tama(c, w.t.id, { b: Math.abs(w.tx - w.x) > 2 ? tick2() % 2 : 0, e: 0, m: 1 }, w.x - 16, w.y - 30, { small: true, flip: w.dir > 0 });
             if (w.t.wear) drawWear(c, w.t.wear, w.x - 16, w.y - 44);
           });
@@ -628,7 +728,10 @@ const tamaLab = (() => {
         const head = 'Garden ' + L.garden.length + '/6';
         box(c, 2, 2, txtW(head) + 12, 20, 'box24');
         txt(c, head, 7, 4, NAVY);
-        if (!L.garden.length) label(c, 'A Tama Search brings a Tama here', W / 2, 60, { align: 'center' });
+        if (!L.garden.length) {
+          label(c, 'Go on a Tama Search', W / 2, 60, { align: 'center' });
+          label(c, 'to fill the Garden', W / 2, 75, { align: 'center' });
+        }
       },
       press(b) {
         if (b === 'C') return (snd.back(), pop(scene));
@@ -657,11 +760,56 @@ const tamaLab = (() => {
     push(scene);
     tell(scene.describe());
   }
-  // Every crafted thing is a 64 x 64 picture in the colour it was sprayed.
-  const craftSprite = (key) => {
-    const [, pack, id, pal, , kind] = key.split(':');
-    return A.byId(FW, Number(id), 64, 64, 1, () => A.liteIcon(kind === 'w' ? 'star' : 'gift', 64, 64, 1), Number(pal), pack);
+  // Workshop silhouettes drawn for the guide. k is the edge, p the spray colour, w a glint and n the hardware.
+  // The same item appears on the workbench, in the Garden and after it is sent to a shell.
+  const craftPatterns = {
+    Fountain: ['...w.w...', '..w.p.w..', '.w.wp.ww.', '....p....', '.kpppppk.', '..kpppk..', '....n....', '..kpppk..'],
+    'Swing pole': ['.kkkkkkk.', '.n..n..n.', '.n..n..n.', '.n.ppp.n.', '.n.kpk.n.', '.n.....n.', 'knk...knk'],
+    'Balloon ride': ['..kpppk..', '.kpwpppk.', '.kpppppk.', '..kpppk..', '...knk...', '...n.n...', '...ppp...', '...kpk...'],
+    Slide: ['..kpp....', '..nnpk...', '..n.npk..', '..nn.npk.', '..n...npk', '..nn...pk', '.knk...kk'],
+    'Teacup ride': ['..ww...w.', 'kppppp.kk', 'kpppppknk', '.kppppkk.', '..kppk...', '...nn....', '.kpppppk.'],
+    'Ferris wheel': ['...ppp...', '.pn.n.np.', '.n.n.n.n.', 'pnnnknnnp', '.n.n.n.n.', '.pn.n.np.', '...npn...', '..kn.nk..', '.kkkkkkk.'],
+    'Astronaut doll': ['..kpppk..', '.kpwwwpk.', '.kwnnnwk.', '..kwwwk..', 'kpppwpppk', 'k..ppp..k', '..kpkpk..', '..kk.kk..'],
+    Panda: ['.kk...kk.', 'kwwpppwwk', 'kwkpwpkwk', 'kwwwkwwwk', '.kwwwwwk.', '..kpppk..', '.kkwpwkk.', '..kk.kk..'],
+    Waterfall: ['.knnnnnk.', '.npwppwn.', '.npwppwn.', '.npwppwn.', '.npwppwn.', '.nppwpwn.', 'kppwwwppk', '.kpppppk.'],
+    'Swing set': ['.kkkkkkk.', '.n.p.p.n.', '.n.p.p.n.', '.n.p.p.n.', '.n.kpk.n.', 'nn.....nn', 'kk.....kk'],
+    Bonnet: ['..kpppk..', '.kpwpppk.', 'kpwpppppk', 'kpppppppk', '.kwpppwk.', '..n...n..', '...n.n...'],
+    'Knit hat': ['...kkk...', '...ppp...', '..kpppk..', '.kpwpwpk.', '.kpppppk.', 'kwwpwpwwk', 'kpppppppk'],
+    'Hair bow': ['kk.....kk', 'kpkk.kkpk', 'kpppkpppk', '.kpppppk.', 'kpppkpppk', 'kpkk.kkpk', 'kk.....kk'],
+    Wig: ['..kpppk..', '.kpwpppk.', 'kpwpppwpk', 'kpppkpppk', 'kpkk.kkpk', 'kpk...kpk', '.k.....k.'],
+    Glasses: ['.........', 'kppp.pppk', 'kpwpkpwpk', 'kp.p.p.pk', '.ppp.ppp.', '.........'],
+    Beard: ['.kp...pk.', 'kppk.kppk', 'kpppppppk', '.kpwpppk.', '..kpppk..', '...kpk...', '....k....'],
+    'Flower pin': ['...kpk...', '.pkpppkp.', 'kpppppppk', '.kpwwwpk.', 'kppwpwppk', '.pkpppkp.', '...kpk...', '....nn...'],
+    Ribbon: ['.kk...kk.', 'kppk.kppk', 'kpppkpppk', '.kpppppk.', '..kp.pk..', '..pk.kp..', '.pk...kp.'],
+    Charm: ['...nnn...', '..n...n..', '...nnn...', '....k....', '..kpppk..', '.kpwpppk.', '..kpppk..', '...kpk...', '....k....'],
+    'Swirl hat': ['....kk...', '...kppk..', '..kppwk..', '..kwwwpk.', '.kpppppk.', '.kpwwwppk', 'kpppppppk'],
   };
+  const craftArt = new Map();
+  function craftPicture(pack, id, pal) {
+    return A.byId(FW, id, 64, 64, 1, () => {
+      const key = pack + ':' + id + ':' + pal;
+      if (craftArt.has(key)) return craftArt.get(key);
+      const catalog = SIM_DATA.fw.mylab.craft.find((item) => item[1] === pack && item[2] === id);
+      const rows = catalog && craftPatterns[catalog[0]];
+      if (!rows) return A.liteIcon('gift', 64, 64, 1);
+      const m = A.mk(64, 64), inks = { k: '#33445b', p: PAINT[pal] || PAINT[0], w: '#fff4ce', n: '#94a3ab' };
+      const dx = (64 - rows[0].length * 6) / 2, dy = (64 - rows.length * 6) / 2;
+      rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          if (!inks[row[x]]) continue;
+          m.c.fillStyle = inks[row[x]];
+          m.c.fillRect(dx + x * 6, dy + y * 6, 6, 6);
+        }
+      });
+      const art = { src: m.cv, w: 64, h: 64, n: 1, cols: 1, lite: true };
+      craftArt.set(key, art);
+      return art;
+    }, pal, pack);
+  }
+  function craftSprite(key) {
+    const [, pack, id, pal] = key.split(':');
+    return craftPicture(pack, Number(id), Number(pal));
+  }
   const drawWear = (c, key, x, y) => {
     const s = craftSprite(key);
     if (s.src) c.drawImage(s.src, 0, 0, 64, 64, x, y, 32, 32);
@@ -755,7 +903,7 @@ const tamaLab = (() => {
         pack,
         id,
         off: L.gp < price ? 'Not enough Gotchi Points. A part-time job pays well.' : '',
-        icon: () => A.byId(FW, id, 64, 64, 1, () => A.liteIcon('gift', 64, 64, 1), 0, pack),
+        icon: () => craftPicture(pack, id, 0),
       }));
     list(rows, { title: kind === 'toy' ? 'Toys' : 'Accessories', right: () => L.gp + 'G', foot: () => 'B: choose a colour', onPick: (r) => sprayPick(r, kind, price) });
   }
@@ -768,7 +916,10 @@ const tamaLab = (() => {
       // Touch: the arrows and the spray can change the colour; the thing itself, or the price, makes it.
       tap(x, y) {
         if (y < 24) return true;
-        if (y >= 96) scene.press('B');
+        if (y >= 86 && y < 98) {
+          const choice = Math.floor((x - 25) / 11);
+          if (choice >= 0 && choice < PAINT.length) scene.turn(choice - pal);
+        } else if (y >= 98) scene.press('B');
         else if (x >= 56 && x < 80) scene.turn(-1);
         else if (x >= 136 || x < 56) scene.turn(1);
         else scene.press('B');
@@ -781,20 +932,31 @@ const tamaLab = (() => {
         const cans = SIM_DATA.fw.mylab.spray;
         A.draw(
           c,
-          A.byId(FW, cans[pal], 64, 64, 1, () => A.liteIcon('bottle', 64, 64, 1)),
+          A.byId(FW, cans[pal], 64, 64, 1, () => A.liteIcon('bottle', 64, 64, 1, { p: PAINT[pal], c: PAINT[pal] })),
           0,
           6,
           26 + (tick2() % 2),
         );
         A.draw(
           c,
-          A.byId(FW, r.id, 64, 64, 1, () => A.liteIcon('gift', 64, 64, 1), pal, r.pack),
+          craftPicture(r.pack, r.id, pal),
           0,
           80,
           22,
         );
         put(c, 'arrows', 2, 66, 50);
         put(c, 'arrows', 3, 144, 50);
+        for (let i = 0; i < PAINT.length; i++) {
+          const x = 26 + i * 11;
+          c.fillStyle = i === pal ? NAVY : '#788896';
+          c.fillRect(x, 88, 9, 7);
+          c.fillStyle = PAINT[i];
+          c.fillRect(x + 1, 89, 7, 5);
+          if (i === pal) {
+            c.fillStyle = NAVY;
+            c.fillRect(x + 2, 96, 5, 1);
+          }
+        }
         box(c, 2, 2, W - 4, 20, 'box24');
         txt(c, r.label, W / 2, 4, NAVY, { align: 'center' });
         box(c, 2, 98, W - 4, 28, 'box40');
@@ -846,19 +1008,29 @@ const tamaLab = (() => {
     ]);
   }
   function card() {
-    const next = LEVEL_AT[L.level];
+    const next = LEVEL_AT[L.level],
+      found = L.log.length + (L.log.length === 1 ? ' Tama found' : ' Tamas found');
     panel(
       (c) => {
         put(c, 'l_bg0', 0, 0, 0);
-        A.draw(c, spr('l_card'), L.level - 1, 0, 0);
-        txt(c, L.log.length + ' Tamas found', 84, 42, NAVY, { align: 'center' });
+        const cardArt = spr('l_card');
+        A.draw(c, cardArt, L.level - 1, 0, 0);
+        txt(c, found, 84, 42, NAVY, { align: 'center' });
+        if (cardArt.lite) {
+          txt(c, 'Researcher Lv.' + L.level, W / 2, 17, NAVY, { align: 'center' });
+          const previous = LEVEL_AT[L.level - 1];
+          const progress = next ? (L.log.length - previous) / (next - previous) : 1;
+          bar(c, 29, 69, 102, 8, '#59647c');
+          bar(c, 31, 71, 98, 4, '#e0e6eb');
+          bar(c, 31, 71, Math.round(98 * progress), 4, '#37b39f');
+          txt(c, next ? (next - L.log.length) + ' to Lv.' + (L.level + 1) : 'Top level', W / 2, 79, NAVY, { align: 'center' });
+        }
       },
       () =>
         'Researcher level ' +
         L.level +
         '. ' +
-        L.log.length +
-        ' Tamas found' +
+        found +
         (next ? ', ' + (next - L.log.length) + ' more for the next level' : '') +
         '. ' +
         L.gp +
@@ -906,7 +1078,6 @@ const tamaLab = (() => {
       },
       update(dt) {
         if (!t0 || done) return;
-        charge = Math.max(0, charge - 9 * dt);
         if (charge >= 100 || time - t0 > LIMIT) {
           done = time;
           pay = Math.round(40 + charge * 2.6);
@@ -914,13 +1085,24 @@ const tamaLab = (() => {
           earn(pay);
           snd.good();
           tell('Shift over. You earned ' + pay + ' Gotchi Points.');
-        }
+        } else charge = Math.max(0, charge - 9 * dt);
       },
       draw(c) {
         put(c, 'l_bg1', 0, 0, 0);
-        const run = spr('l_shiro');
-        A.draw(c, run, t0 && !done ? 1 + (Math.floor(time * 12) % 2) : 0, 24 + (t0 && !done ? Math.floor(time * 12) % 2 : 0), 78);
-        put(c, 'ufo', 0, 84, 30 - Math.round(charge / 8) + (tick2() % 2));
+        const run = spr('l_shiro'),
+          step = motion.matches ? 0 : Math.floor(time * 8) % 2,
+          shipY = 30 - Math.round(charge / 8) + (tick2() % 2);
+        A.draw(c, run, t0 && !done ? 1 + step : 0, 24 + (t0 && !done ? step : 0), 78);
+        if (spr('l_bg1').lite && charge > 0) {
+          // The power cable climbs toward the ship as the player charges it.
+          const dots = Math.ceil(charge / 10);
+          for (let i = 0; i < dots; i++) {
+            const t = (i + 1) / 11;
+            c.fillStyle = i === dots - 1 ? '#fff2ac' : '#54c8d9';
+            c.fillRect(59 + Math.round(44 * t), 96 - Math.round((64 - shipY / 2) * t), 3, 2);
+          }
+        }
+        put(c, 'ufo', 0, 84, shipY);
         box(c, 6, 4, W - 12, 20, 'box24');
         bar(c, 14, 11, W - 28, 6, '#d9e0f2');
         bar(c, 14, 11, Math.round(((W - 28) * charge) / 100), 6, charge > 70 ? '#6ad24a' : '#f08a38');
@@ -989,17 +1171,15 @@ const tamaLab = (() => {
         foot: () => 'Gifts go one way',
         onPick(r, i, sc) {
           list(
-            toys.filter((it) => L.items.includes(it)).map((it) => ({ it, label: it.name, icon: () => craftSprite(it.key) })),
+            toys.map((it) => ({ it, label: it.name, icon: () => craftSprite(it.key) })),
             {
               title: r.m.name,
               onPick(row, k, sc2) {
-                (T.store.gifts[r.m.id] = T.store.gifts[r.m.id] || []).push({ key: row.it.key, name: row.it.name });
-                L.items = L.items.filter((x) => x !== row.it);
-                T.save();
+                T.sendGift(r.m.id, row.it);
                 snd.good();
                 pop(sc2);
                 pop(sc);
-                message('Sent the ' + row.it.name + ' to ' + r.m.name + '. Open that shell’s simulator and look under Outside Toys at Field view.');
+                message('Sent the ' + row.it.name + ' to ' + r.m.name + '. Find new toys in its Lab shop. Toys you already own show the new design.');
               },
             },
           );
@@ -1016,7 +1196,7 @@ const tamaLab = (() => {
       busy: true,
       draw(c) {
         put(c, phase ? 'l_logo' : 'l_title', 0, 0, 0);
-        if (tick2() % 2) label(c, K.touchy ? 'Tap or press B' : 'Press B', W / 2, 108, { align: 'center', color: GOLD });
+        if (motion.matches || tick2() % 2) label(c, K.touchy ? 'Tap or press B' : 'Press B', W / 2, 108, { align: 'center', color: GOLD });
       },
       press() {
         snd.ok();
@@ -1148,7 +1328,7 @@ const tamaLab = (() => {
         'About this simulator',
         facts([
           ['search', '<b>Tama Search</b> follows the guide’s table: the field and the three foods decide who you can meet.'],
-          ['gift', 'Toys made in the Craft Room go to the seven shells, <b>one way</b>, as on the devices.'],
+          ['gift', 'Sent toys stay in My Lab. Buy a new design in the receiving shell’s <b>Lab shop</b>. Sending another colour of an owned toy updates it.'],
           ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>drag</b> through a list, <b>swipe right</b> to go back. In games, tap, hold or rub the screen.'],
           ['info', 'Unofficial. Researcher levels, prices, the trip score and the small games are stand-ins: nobody has published them.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys move through lists. Saved in this browser.</p>',
@@ -1261,6 +1441,7 @@ const tamaLab = (() => {
 
   return {
     open,
+    craftSprite,
     // For tools/check-sim.py.
     debug: {
       get open() { return !!root; }, get L() { return L; }, get top() { return top(); }, get stack() { return stack; }, press, turn, held,

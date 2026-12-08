@@ -17,6 +17,11 @@
 
 ## Features added
 
+- **Zoom Arcade.** The rocket tips into turns, scooped fuel travels to the tank, falling food casts a landing shadow and armored germs visibly lose a plate. The replay card gives the next star target.
+- **Shell simulators.** Nine habitat views have original landmarks and lighting. Field and food cells have distinct icons. Care actions and minigames give clearer feedback. Neon adds the outer Galaxy view and touch planet selection.
+- **My Lab.** Room displays, the garden and craft previews show what a visitor can do or has made. The charging minigame can reach full charge. Crafted downloads stay in My Lab and can be bought in the receiving shell’s shop.
+- **Guide.** Growth routes and food points are easier to read. Following a food link from a character or tracker retains its shell and target. Keyboard focus and reduced-motion feedback extend through the guide, Flags, Memory and UFO Shuffle.
+
 - **Easier to find and to tap (Dec 7, afternoon).** From a review of the whole guide on a phone.
   - *Search forgives spelling.* "Kuchipachi" finds Kuchipatchi, "Meowchi" Meowtchi, "Mametchy" Mametchi and "carots" Carrot, and a question such as "how do I get Mametchi" finds Mametchi. It works in the guide's search, the Characters, Codes and Find food boxes, and Mystery Tama's name suggestions. When it had to guess, it says so: "2 close matches for “kuchipachi”".
   - *Bigger targets for fingers.* On phones and tablets the footer links, the growth-stage chips and the small links under charts and lists are at least 40 pixels tall (they were 18 to 30). The text is the same size.

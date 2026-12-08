@@ -486,6 +486,16 @@ function travelPanel() {
     id = playState.item,
     book = bookForModel(mid),
     choices = tripChoices(mid);
+  if (mid === 'neon') {
+    return (
+      '<section class="activity-panel"><div class="tool-head"><div><span class="overline">Tama Space › Travel</span><h2>Sweet Planet</h2></div></div>' +
+      '<ol class="steps"><li>' + ic('drop') + '<b>Fill the tank</b><small>Clean up your Tama’s poop for biofuel.</small></li><li>' +
+      ic('planet') + '<b>Open Travel</b><small>Bandai’s Neon manual shows Sugar Land on Sweet Planet.</small></li><li>' +
+      ic('gift') + '<b>Collect a souvenir</b><small>Equip it in Tama Space › Deco Planet for a chance to see an alien Tama.</small></li></ol>' +
+      '<p class="muted">Neon’s unlock level, other destinations and exact souvenir and visitor names are unconfirmed.</p>' +
+      '<div class="play-sources">' + playManual(mid) + guideLink('play/pink/travel/sweet', 'See the original shells’ travel chart') + '</div></section>'
+    );
+  }
   const [name, items, visitors] = TRAVEL_PAIRS[id];
   const illustrated = ORIGINAL_TRIPS.includes(id),
     level = (TRAVEL_LEVELS[book] || {})[id];
@@ -526,10 +536,7 @@ function travelPanel() {
     )
     .join('');
   const progress = tripProgress(id);
-  const note =
-    mid === 'neon'
-      ? 'Bandai’s Neon manual shows Sweet as a travel destination. The illustrated seven-planet directory below comes from the original models.'
-      : 'Unlock levels follow your selected shell. Equip both souvenirs from one destination under Tama Space › Deco Planet for a chance to see one of its residents in your field.';
+  const note = 'Unlock levels follow your selected shell. Equip both souvenirs from one destination under Tama Space › Deco Planet for a chance to see one of its residents in your field.';
   const originalDirectory =
     book === 'base'
       ? ''
@@ -557,7 +564,7 @@ function travelPanel() {
     more('How visitors work', '<p>' + esc(note) + '</p>') +
     '<div class="destination-bar">' +
     pick +
-    (level ? '<strong>Unlocks at Planet Level ' + level + '</strong>' : '<strong>Shown in the Neon manual</strong>') +
+    '<strong>Unlocks at Planet Level ' + level + '</strong>' +
     '</div>' +
     '<div class="travel-card">' +
     (illustrated ? '<div class="planet-scene-wrap">' + pictures + '</div>' : '') +

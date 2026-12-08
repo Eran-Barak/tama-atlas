@@ -55,6 +55,37 @@ const fail = (line) => {
   problems++;
   console.log('PROBLEM', line);
 };
+// Three sends before the recipient opens its shell: the last colour wins, even when it was also the first.
+{
+  const red = { key: 'lab:main:101:1:Red Fountain:t', name: 'Red Fountain' };
+  const pink = { key: 'lab:main:101:2:Pink Fountain:t', name: 'Pink Fountain' };
+  const slide = { key: 'lab:main:102:1:Red Slide:t', name: 'Red Slide' };
+  const s = T.start('pink');
+  for (const gift of [red, slide, pink, red]) T.sendGift(s.shell, gift);
+  const deliveries = T.collectGifts(s);
+  if (deliveries.length !== 2 || s.labShop['lab:main:101'] !== red.key || s.labShop['lab:main:102'] !== slide.key)
+    fail('queued My Lab downloads should keep the last colour of each pattern');
+}
+// A pending Kid offer keeps the habitat whose four cells earned it, even across a move and a reload.
+for (const shell of ['neon', 'pink']) {
+  const s = T.start(shell);
+  s.clock = ten.getTime();
+  const [earned, visited] = M.find((m) => m.id === shell).fields;
+  s.fields.push(visited);
+  T.newEgg(s).stage = 'baby';
+  T.advance(s, 4 * T.TUNE.cell, true);
+  const offered = T.heading(s);
+  if (offered !== AT.fields[earned].kid || !T.switchField(s, visited)) fail(shell + ': could not move after earning a Kid offer');
+  const saved = JSON.stringify(s);
+  for (const auto of [false, true]) {
+    const restored = JSON.parse(saved), t = restored.tama;
+    if (auto) { t.up = T.TUNE.babyAuto; T.advance(restored, 1, true); }
+    else T.hatchKid(restored);
+    if (t.stage !== 'kid' || t.id !== offered || t.field !== earned || restored.field !== earned || t.cells[earned] !== 4 || t.cells[visited])
+      fail(shell + ': ' + (auto ? 'automatic' : 'accepted') + ' Kid differed from the earned habitat after a switch');
+    if (!T.switchField(restored, visited) || t.id !== AT.fields[visited].kid) fail(shell + ': evolved Kid could not make its own later move');
+  }
+}
 // Follow the alternate evolution and measure each gauge while Bbmarutchi is awake.
 {
   const s = T.start('pink');
@@ -91,6 +122,36 @@ for (const shell of ['pink', 'blue', 'purple', 'jade']) {
       if (!fed.ok || fed.row[1] !== name || shop.snack.s_randomjelly !== left) fail('Jade: Random Boba feeding failed');
     }
   }
+}
+// Return to the same planet twice, including with travel history saved before this change.
+for (const shell of ['pink', 'neon']) {
+  const s = T.start(shell);
+  s.planet.level = 10;
+  s.trips = shell === 'neon' ? ['monster'] : [];
+  s.souvenirs = ['Fruit Balloon'];
+  const choices = T.tripList(s).filter((row) => row.open).map((row) => row.id);
+  if (shell === 'neon' && (choices.length !== 1 || choices[0] !== 'sweet')) fail('Neon offered an undocumented travel destination');
+  s.fuel = 100;
+  const gift = T.travel(s, 'sweet');
+  s.fuel = 100;
+  T.travel(s, 'sweet');
+  if (s.trips.filter((id) => id === 'sweet').length !== 1 || !s.souvenirs.includes('Fruit Balloon')) fail(shell + ': repeat trip lost saved history');
+  if (shell === 'pink' && gift !== 'Crepe Hat') fail('Pink: repeat Sweet Planet trip did not complete the souvenir pair');
+  if (shell === 'neon' && (!s.trips.includes('monster') || gift !== 'Travel souvenir')) fail('Neon: visit lost a past trip or gave an unverified named reward');
+}
+
+// A perfect hunt with a guaranteed winning draw awards a peach only on the two supported shells.
+const normalRandom = Math.random;
+try {
+  Math.random = () => 0;
+  for (const m of M) {
+    const s = T.start(m.id);
+    s.planet.level = 10;
+    const result = T.hunt(s, 'volcano', 1);
+    if (result?.n !== 9 || result.peach !== ['orange', 'white'].includes(m.id)) fail(m.id + ': unexpected perfect hunt reward');
+  }
+} finally {
+  Math.random = normalRandom;
 }
 for (const m of M) {
   for (let cell = 0; cell < 4; cell++) {

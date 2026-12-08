@@ -333,6 +333,40 @@ with sync_playwright() as p:
     page.wait_for_timeout(200)
     print("shell ok")
 
+    # Reopen an existing Neon save with two unlocked planets. Navigate the extra stop using fingers.
+    ev("""() => {
+      const S = TSIM.start('neon');
+      S.boot = 2; S.planet.name = 'Orbit'; S.planet.level = 4; S.fields = ['cosmic', 'newtama'];
+      const t = TSIM.newEgg(S); t.stage = 'kid'; t.id = ATLAS.fields.cosmic.kid;
+      t.pts = [2, 0, 0]; S.gp = 937; TSIM.save();
+    }""")
+    page.goto(URL + "#fun/sim-neon")
+    page.reload()
+    page.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open && tamaSim.kit.shell === 'neon'")
+    F.on("dialog[open] .ts-screen", 128, 128)
+    ev("(__t.clear(), __t.noon(), tamaSim.debug.goZoom(0), __t.run(1))")
+    F.drag(30, 64, 100, 64, ms=120, steps=5)
+    ev("__t.run(1)")
+    dial = page.locator("dialog[open] .ts-dial")
+    if ev("tamaSim.debug.zoom") != -1 or dial.get_attribute("aria-valuetext") != "Galaxy": bad("Neon: swipe past Space did not reach Galaxy")
+    if ev("tamaSim.debug.S.planet.name") != "Orbit" or ev("tamaSim.debug.S.gp") != 937: bad("Neon: reopening lost saved progress")
+    F.tap(35, 35)       # Galaxy menu
+    F.tap(106, 99)      # Switch Planets
+    F.tap(107, 100)     # New Tamagotchi, the second planet
+    if ev("tamaSim.debug.S.field") != "newtama" or ev("tamaSim.debug.S.tama.id") != ev("ATLAS.fields.newtama.kid"): bad("Neon: touch switch did not change the Kid's planet")
+    if ev("tamaSim.debug.S.tama.pts") != [0, 0, 0]: bad("Neon: old Kid food cells survived the switch")
+    if ev("TSIM.switchField(tamaSim.debug.S, 'tama')"): bad("Neon: moved to a locked planet")
+    for stage in ("young", "adult", "bb", "dead", "egg"):
+        if ev("stage => { tamaSim.debug.S.tama.stage = stage; return TSIM.switchField(tamaSim.debug.S, 'cosmic'); }", stage):
+            bad("Neon: prohibited stage switched planets", stage)
+    if not ev("(() => { tamaSim.debug.S.tama.stage = 'baby'; return TSIM.switchField(tamaSim.debug.S, 'cosmic'); })()"): bad("Neon: Baby could not switch to an unlocked planet")
+    F.pinch(64, 64, 40, 62)
+    ev("__t.run(1)")
+    if ev("tamaSim.debug.zoom") != 0: bad("Neon: pinching inward from Galaxy did not reach Space")
+    if errors: bad("Neon:", errors[:4]); errors.clear()
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+
     # ---------- My Lab ----------
     page.goto(URL + "#growth")
     page.wait_for_timeout(200)

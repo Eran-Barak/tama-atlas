@@ -19,6 +19,9 @@ const simArt = (() => {
     ready = null;
   const cache = new Map(); // key -> { img, ok }
   const liteCache = new Map();
+  const motionPreference = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  // Decorative layers may hold a still pose. The simulator keeps its own game clock and input timing.
+  const sceneryTime = (t) => motionPreference && motionPreference.matches ? 0 : t;
   const listeners = new Set();
 
   /* ---------- Small helpers ---------- */
@@ -325,6 +328,26 @@ const simArt = (() => {
     bowl: ['.w.w.w.', '..w.w..', 'rrrrrrr', 'rRRRRRr', '.rRRRr.', '..rrr..'],
     bun: ['.ooooo.', 'oOOOOOo', 'ggggggg', 'nnnnnnn', 'oOOOOOo', '.ooooo.'],
     sandwich: ['wwwwwww', 'WWWWWWW', 'ggggggg', 'rrrrrrr', 'yyyyyyy', 'WWWWWWW', 'wwwwwww'],
+    cutlet: ['..nnn..', '.nrRRn.', 'nrRRRRn', 'nRRwRRn', '.nRrrn.', '..nnn..'],
+    carrot: ['....ggG', '...gGg.', '..oOg..', '.oOOo..', '.oOo...', 'oo.....', 'o......'],
+    worm: ['.....nn', '..nn.nN', '.nNNnN.', 'nN..n..', 'n......'],
+    shell: ['..oOo..', '.oYOYo.', 'oYOYOYo', '.oYoyo.', '..oyo..', '..ooo..'],
+    kelp: ['.g..Gg.', '.G..g..', '..g..G.', '.g..Gg.', '.G.gG..', '..gG...', '.gg....'],
+    shrimp: ['...nn.n', '..oOoo.', '.oOO.o.', '.oOO...', '..oO...', '...oOO.', '....oo.'],
+    drumstick: ['..noon.', '.noOoon', '.noOOon', '..noon.', '..Ww...', '.Ww....', '.wW....'],
+    corn: ['...yy..', '..yYyy.', '..YyYy.', '.gYyYg.', '.GgYgG.', '..ggg..', '...g...'],
+    berries: ['...gG..', '..g..g.', '.rr..rr', 'rRRrrRr', '.rrRRr.', '..rrr..'],
+    critter: ['..k..k.', '..ggg..', '.gGGGg.', 'kggGggk', '.gGGGg.', 'k.ggg.k'],
+    fish: ['...bbb.', 'b.bBBwb', 'bbBBBBb', 'b.bBBb.', '...bb..'],
+    snow: ['b..b..b', '.b.b.b.', '..bbb..', 'bbbBbbb', '..bbb..', '.b.b.b.', 'b..b..b'],
+    pine: ['...G...', '..gGg..', '.ggGgg.', '..gGg..', '.ggGgg.', 'gggGggg', '...n...'],
+    palm: ['.gg.Gg.', 'g.GGg.G', '..GNgg.', '.g.N.Gg', '...N...', '..N....', '..N....'],
+    spire: ['...B...', '..BbB..', '..BbBb.', '.BBbBb.', '.BbBBb.', '..bbb..'],
+    town: ['...n...', '..oOo..', '.oOOOo.', '..WWW..', '..WbW..', '..WnW..'],
+    sparkle: ['...Y...', '...y...', '..yYy..', 'YyyYyyY', '..yYy..', '...y...', '...Y...'],
+    squiggle: ['..pppp.', '.pP..pP', '.p....p', '..pp...', '...Pp..', '.ppP...', 'pP.....'],
+    fluff: ['..PPP..', '.PwwPP.', 'PwwwwwP', 'pwwwwww', '.PwwwwP', '..ppPP.'],
+    world: ['..bbb..', '.bGGbb.', 'bGGbBBb', 'bBBbGgb', '.bBBGb.', '..bbb..'],
   };
   const INK = {
     k: '#1c2a4a',
@@ -493,6 +516,124 @@ const simArt = (() => {
       disc(c, x, y + 1, r, Math.round(r * 0.4), '#4a40a8');
     },
   };
+  // A distant landmark anchors each habitat. The wide map repeats it at long intervals so the
+  // camera can find it again. Its close-up sits beside the Tama, clear of menus and game pieces.
+  const landmarkX = (fid, w) => ['water', 'forest', 'ice', 'newtama'].includes(fid) ? w - 23 : 23;
+  function millWheel(c, x, y, angle, dusk, night) {
+    const rim = night ? '#566279' : dusk ? '#a68462' : '#937d63',
+      face = night ? '#788398' : dusk ? '#d0ae82' : '#dccdaf',
+      spokes = night ? '#a4acb7' : '#f6e8c9';
+    disc(c, x, y, 6, 6, rim);
+    disc(c, x, y, 5, 5, face);
+    c.fillStyle = spokes;
+    for (let blade = 0; blade < 4; blade++) {
+      const a = angle + blade * Math.PI / 2;
+      for (let r = 1; r < 6; r++) c.fillRect(x + Math.round(Math.cos(a) * r), y + Math.round(Math.sin(a) * r), 1, 1);
+    }
+    c.fillStyle = rim;
+    c.fillRect(x - 1, y - 1, 2, 2);
+  }
+  function landmark(c, fid, x, y, night) {
+    const rect = (dx, dy, w, h, col) => {
+      c.fillStyle = col;
+      c.fillRect(x + dx, y + dy, w, h);
+    };
+    const lamp = night ? '#fff1ad' : '#badbe3';
+    switch (fid) {
+      case 'land': // timber mill above the meadow
+        rect(-7, -11, 14, 11, '#e4d7b8');
+        rect(3, -11, 4, 11, '#c3ac88');
+        tri(c, x, y - 11, 9, 7, '#a76e68');
+        rect(-5, -2, 10, 2, '#ad9270');
+        rect(4, -7, 2, 3, lamp);
+        millWheel(c, x - 2, y - 8, 0, false, false);
+        break;
+      case 'water': // branching reef around an open arch
+        for (let dx = -14; dx <= 14; dx++) {
+          const top = Math.round(-Math.sqrt(196 - dx * dx)),
+            bottom = Math.abs(dx) < 8 ? -Math.round(Math.sqrt(64 - dx * dx)) : 0;
+          rect(dx, top, 1, bottom - top + 1, dx < 3 ? '#d0839b' : '#ad7492');
+          if (dx % 3 !== 0) rect(dx, top, 1, 2, '#f7b6af');
+        }
+        for (const dx of [-11, -6, 8, 12]) {
+          const base = Math.round(-Math.sqrt(196 - dx * dx));
+          rect(dx, base - 6, 2, 7, '#eea598');
+          rect(dx - 2, base - 4, 2, 2, '#e59496');
+          rect(dx - 2, base - 6, 1, 3, '#f7c4ae');
+        }
+        break;
+      case 'sky': // a hanging island with a thin ribbon of falling mist
+        tri(c, x, y - 16, 12, 4, '#c5b3dd');
+        for (let dy = 0; dy < 9; dy++) rect(-10 + dy, -16 + dy, 21 - dy * 2, 1, dy < 4 ? '#baa8cd' : '#a397c0');
+        puff(c, x - 3, y - 19, 9, '#f6eefa');
+        rect(3, -17, 3, 14, '#dfedfb');
+        rect(3, -16, 1, 13, '#f9f9ff');
+        break;
+      case 'forest': // mossy spring with stepped stones and a pool
+        disc(c, x, y - 1, 14, 3, '#6bb5a6');
+        disc(c, x + 1, y - 2, 11, 2, '#a1ddd0');
+        rect(-10, -12, 10, 10, '#668f82');
+        rect(-12, -13, 13, 3, '#7da789');
+        rect(-10, -15, 9, 2, '#9fbd89');
+        rect(-3, -11, 4, 10, '#a7ddd0');
+        rect(-2, -11, 1, 9, '#def0d8');
+        rect(3, -5, 7, 3, '#79a58f');
+        rect(4, -6, 4, 1, '#a4bc90');
+        break;
+      case 'tropical': // a crescent of shallow water and a sail beyond the beach
+        disc(c, x, y - 2, 17, 4, '#b5dcd2');
+        disc(c, x, y - 3, 14, 2, '#7ccad1');
+        rect(0, -17, 1, 14, '#7e968d');
+        for (let i = 1; i <= 9; i++) rect(-i, -15 + i, i, 1, '#fff1c0');
+        for (let i = 1; i <= 5; i++) rect(1, -11 + i, i, 1, '#eda78d');
+        rect(-6, -5, 13, 2, '#9d8f7f');
+        rect(-4, -3, 9, 1, '#c5a082');
+        break;
+      case 'ice': // a blue opening beneath a wind-cut shelf of ice
+        for (let dx = -16; dx <= 16; dx++) {
+          const top = -16 + Math.floor(Math.abs(dx + 3) / 5),
+            bottom = Math.abs(dx) < 9 ? -11 + Math.floor(Math.abs(dx) / 2) : 0;
+          rect(dx, top, 1, bottom - top + 1, dx > 0 ? '#7eb6d4' : '#92c9de');
+          rect(dx, top, 1, dx < 3 ? 4 : 2, '#e2f4fa');
+        }
+        for (const dx of [-7, -3, 4, 7]) rect(dx, -8, 1, dx % 2 ? 4 : 2, '#b8dfed');
+        rect(10, -8, 2, 3, '#acd7e7');
+        break;
+      case 'cosmic': // a listening dish on the violet ridge
+        rect(-2, -8, 4, 8, '#9183c0');
+        rect(-6, -2, 12, 2, '#a7a2cf');
+        for (let dx = -10; dx <= 10; dx++) {
+          const rim = -13 + Math.round(dx * 0.32);
+          const thick = Math.round((1 - dx * dx / 100) * 5);
+          rect(dx, rim, 1, 1 + thick, '#aaa3d8');
+          rect(dx, rim, 1, 1, '#b6f2e5');
+        }
+        for (let i = 0; i < 5; i++) rect(1 + Math.floor(i / 2), -14 - i, 1, 1, '#c4b1de');
+        rect(2, -19, 3, 2, '#f7c7dc');
+        break;
+      case 'newtama': // stone footbridge over a canal
+        disc(c, x, y - 1, 17, 3, '#8acacb');
+        for (let dx = -16; dx <= 16; dx++) {
+          const rise = Math.round(6 * Math.cos(dx * Math.PI / 32));
+          rect(dx, -rise - 3, 1, 4, '#b59b89');
+          rect(dx, -rise - 4, 1, 2, '#e0cba8');
+        }
+        for (let dx = -14; dx <= 14; dx += 7) {
+          const rise = Math.round(6 * Math.cos(dx * Math.PI / 32));
+          rect(dx, -rise - 7, 1, 4, '#af947d');
+        }
+        break;
+      case 'tama': // a tile-roofed bell tower above the old town
+        rect(-6, -17, 12, 17, '#edc397');
+        rect(3, -17, 3, 17, '#c49b77');
+        tri(c, x, y - 17, 8, 6, '#bc7e78');
+        rect(-6, -16, 12, 1, '#d9a07b');
+        rect(-3, -13, 6, 6, '#977c76');
+        disc(c, x, y - 10, 2, 2, '#e2bc7d');
+        rect(-1, -5, 3, 5, lamp);
+        break;
+    }
+  }
   function paintScene(c, w, h, fid, variant, kind) {
     const P = SCENES[fid] || SCENES.land,
       map = kind === 'map',
@@ -507,7 +648,9 @@ const simArt = (() => {
       for (let x = x0 + rnd() * gap * 0.5; x < w; x += gap * (0.75 + rnd() * 0.5)) fn(Math.round(x));
     };
     /* sky */
-    bands(c, w, 0, hz + 2, P.sky);
+    const skyColours = tod === 2 && !under && !space ? ['#4f578c', '#7776a7', '#b09db9']
+      : tod === 1 && !under && !space ? [mix(P.sky[0], '#b19bc6', 0.6), '#f5c1b0', '#ffdfae'] : P.sky;
+    bands(c, w, 0, hz + 2, skyColours);
     if (space) {
       for (let i = 0; i < (w * hz) / 190; i++) {
         c.fillStyle = ['#ffffff', '#ffe07a', '#9dd2ff', '#ff9ad0'][Math.floor(rnd() * 4)];
@@ -530,7 +673,7 @@ const simArt = (() => {
       for (let i = 0; i < (w * hz) / 520; i++) stamp(c, 'bubble', Math.floor(rnd() * (w - 6)), Math.floor(rnd() * (hz - 8)), 1);
     } else {
       if (tod === 1) disc(c, Math.round(w * (map ? 0.2 : 0.72)), hz - 2, 13, 13, '#ffe07a');
-      else if (P.deco === 'palms' || P.deco === 'town') {
+      else if (tod === 0 && (P.deco === 'palms' || P.deco === 'town')) {
         every(300, (x) => {
           disc(c, x + 96, Math.round(hz * 0.24), 9, 9, '#fff3a8');
           disc(c, x + 96, Math.round(hz * 0.24), 7, 7, '#ffe14a');
@@ -539,7 +682,7 @@ const simArt = (() => {
       every(P.deco === 'clouds' ? 34 : 58, (x) =>
         puff(c, x, Math.round(hz * (0.14 + rnd() * 0.34)), 7 + Math.floor(rnd() * 5), P.deco === 'clouds' ? '#fff6fb' : 'rgba(255,255,255,.9)'),
       );
-      if (P.deco === 'clouds')
+      if (tod === 0 && P.deco === 'clouds')
         every(330, (x) => {
           // a rainbow rising out of the clouds
           ['#ff8fa6', '#ffc56b', '#ffe97a', '#8fe08a', '#8fc8ff', '#c3a4f6'].forEach((col, i) => {
@@ -551,6 +694,18 @@ const simArt = (() => {
           });
         });
       if (P.deco === 'peaks') for (let i = 0; i < (w * hz) / 420; i++) c.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * hz), 1, 1, (c.fillStyle = '#ffffff'));
+    }
+    // A low-contrast silhouette behind the treeline keeps the sky, far hills and
+    // walkable foreground distinct even when the camera only shows a slice of the map.
+    if (!space && P.deco !== 'clouds') {
+      for (let layer = 0; layer < 2; layer++) {
+        c.fillStyle = mix(skyColours[2], P.far, 0.22 + layer * 0.13);
+        for (let x = 0; x < w; x++) {
+          const rise = Math.sin(x / 26 + fid.length + layer) * 6 + Math.cos(x / 17 - layer) * 3;
+          const top = hz - 21 + layer * 8 + Math.round(rise);
+          c.fillRect(x, top, 1, hz - top + 1);
+        }
+      }
     }
     /* what stands on the horizon */
     if (P.deco === 'trees' || P.deco === 'town') {
@@ -778,6 +933,9 @@ const simArt = (() => {
       thing(w - 14 - Math.floor(rnd() * 8), h - 12 - Math.floor(rnd() * 12), 1);
       if (kind === 'far') thing(Math.floor(w * 0.3 + rnd() * w * 0.4), hz + 16 + Math.floor(rnd() * 8), 2);
     }
+    if (map) {
+      for (let x = 54; x < w; x += 148) landmark(c, fid, x, hz + 6, tod === 2);
+    } else landmark(c, fid, landmarkX(fid, w), hz + 6, tod === 2);
     /* light */
     const tint = dull
       ? variant === 6
@@ -802,8 +960,11 @@ const simArt = (() => {
       }
       if (!space && !dull)
         every(320, (x) => {
-          disc(c, x + 24, Math.round(top * 0.4) + 6, 7, 7, '#fff6c4');
-          disc(c, x + 27, Math.round(top * 0.4) + 4, 6, 6, 'rgba(22,32,104,1)');
+          const y = Math.round(top * 0.4) + 6;
+          c.fillStyle = '#fff6c4';
+          for (let py = -7; py <= 7; py++) for (let px = -7; px <= 7; px++) {
+            if (px * px + py * py <= 49 && (px - 3) ** 2 + (py + 2) ** 2 > 42) c.fillRect(x + 24 + px, y + py, 1, 1);
+          }
         });
     }
   }
@@ -2864,19 +3025,22 @@ const simArt = (() => {
         ring = ['#38d6c8', '#ff9ad0'];
         clouds = 0;
         break;
-      case 'town': // green land, rivers and little roofs
-        row(0, TH, '#58b8e8');
-        land(['#9fd65a', '#7fc04a', '#e9dca0'], 9, 0.9);
+      case 'town': { // green or amber land, rivers and little roofs
+        const water = fid === 'tama' ? '#db985a' : '#58b8e8', waterRGB = hexRGB(water);
+        row(0, TH, water);
+        land(fid === 'tama' ? ['#e2c684', '#af9f68', '#f5e6af'] : ['#9fd65a', '#7fc04a', '#e9dca0'], 9, 0.9);
         for (let i = 0; i < 26; i++) {
           const x = Math.floor(rnd() * TW),
             y = Math.floor(8 + rnd() * (TH - 16));
-          if (s.getImageData(x, y, 1, 1).data[2] > 200) continue; // not in the water
+          const sample = s.getImageData(x, y, 1, 1).data;
+          if (waterRGB.every((channel, j) => channel === sample[j])) continue; // roofs only on land
           s.fillStyle = ['#e8705f', '#f2a03a', '#ffffff'][i % 3];
           s.fillRect(x, y, 2, 1);
         }
         halo = '#ffe7b0';
         ring = ['#fff0c8', '#f2c46a'];
         break;
+      }
       default: // 'trees': seas and green continents
         row(0, TH, '#3393e2');
         for (let i = 0; i < 10; i++) blob(s, rnd() * TW, rnd() * TH, 6 + rnd() * 9, 3 + rnd() * 4, '#2a84d6');
@@ -2949,23 +3113,37 @@ const simArt = (() => {
     c.fillRect(Math.round(x), Math.round(y - 1), 1, 1);
   }
   // Half a ring round the planet: the back half before the planet is drawn, the front half after.
+  const ringLayers = new Map();
   function ringHalf(c, cx, cy, r, cols, front) {
-    const rx = r * 1.75,
-      ry = r * 0.38;
-    for (let a = 0; a < Math.PI * 2; a += 0.012) {
-      const sy = Math.sin(a);
-      if (front !== sy > 0) continue;
-      const x = Math.round(cx + Math.cos(a) * rx),
-        y = Math.round(cy + sy * ry - Math.cos(a) * 2);
-      c.fillStyle = cols[0];
-      c.fillRect(x, y, 1, 1);
-      c.fillStyle = cols[1];
-      c.fillRect(x, y + 1, 1, 1);
+    const key = [r, cols[0], cols[1], front].join('/'),
+      rx = Math.ceil(r * 1.7), ry = Math.ceil(r * 0.4) + 3;
+    let ring = ringLayers.get(key);
+    if (!ring) {
+      ring = mk(rx * 2 + 1, ry * 2 + 1);
+      // Light from the upper left picks out two fine bands. The texture is stationary,
+      // so both halves cost only two blits per frame even when the moon is moving.
+      const tracks = [
+        [1, front ? cols[0] : mix(cols[0], '#46315b', 0.34)],
+        [0.97, front ? cols[1] : mix(cols[1], '#46315b', 0.4)],
+        [0.88, front ? mix(cols[0], '#fff9e6', 0.28) : cols[1]],
+      ];
+      for (const [scale, col] of tracks) {
+        const radius = Math.floor(rx * scale);
+        ring.c.fillStyle = col;
+        for (let x = -radius; x <= radius; x++) {
+          const arc = r * 0.38 * scale * Math.sqrt(1 - (x / radius) ** 2);
+          const y = ry + Math.round((front ? arc : -arc) - (x / rx) * 2);
+          ring.c.fillRect(rx + x, y, 1, 1);
+        }
+      }
+      ringLayers.set(key, ring);
     }
+    c.drawImage(ring.cv, cx - rx, cy - ry);
   }
   // stage 0-8 grows the planet and adds its ring (3), moon (5) and satellite (7). o: { sad, plain (no ring, moon
   // or satellite) }
   function planetLive(c, fid, stage, cx, cy, t, o = {}) {
+    t = sceneryTime(t);
     const sk = planetSkin(fid),
       r = 18 + Math.min(8, stage),
       spin = (((t * 2.2) % TW) + TW) % TW,
@@ -3062,6 +3240,7 @@ const simArt = (() => {
     return sk;
   }
   function spaceLive(c, fid, t) {
+    t = sceneryTime(t);
     const sk = skyOf(fid),
       dx = (t * 1.5) % 256;
     c.drawImage(sk.neb, -Math.floor(dx), 0);
@@ -3089,6 +3268,57 @@ const simArt = (() => {
     }
   }
 
+  // Neon Galaxy looks out over the three worlds from a fixed place. Their positions stay put
+  // as the visitor switches. The parent draws the current world's name below the constellation.
+  const galaxyWorlds = [
+    { id: 'cosmic', x: 29, y: 38 },
+    { id: 'newtama', x: 97, y: 38 },
+    { id: 'tama', x: 63, y: 79 },
+  ];
+  function galaxyLive(c, current, fields, t) {
+    t = sceneryTime(t);
+    spaceLive(c, 'cosmic', t * 0.38);
+    // Two diffuse, dotted spiral arms behind the worlds; no line suggests a required route.
+    for (let arm = 0; arm < 2; arm++) {
+      c.fillStyle = arm ? '#897ab5' : '#688dbe';
+      for (let i = 0; i < 64; i++) {
+        const a = arm * Math.PI + i * 0.065 + t * 0.035, r = 4 + i * 0.77;
+        c.globalAlpha = 0.42 - i * 0.004;
+        c.fillRect(Math.round(63 + Math.cos(a) * r), Math.round(49 + Math.sin(a) * r * 0.56), 1, 1);
+      }
+    }
+    c.globalAlpha = 1;
+    for (const world of galaxyWorlds) {
+      const { id, x, y } = world, active = id === current, locked = !fields.includes(id) && !active;
+      // Keep the edge of the selected planet distinct from its indicator. Each globe is
+      // painted in its own habitat palette, and advances its surface only a few pixels per second.
+      const size = active ? 1 : 0.75;
+      c.save();
+      c.translate(x, y);
+      c.scale(size, size);
+      planetLive(c, id, 0, 0, 0, t * 0.6, { plain: true });
+      c.restore();
+      if (locked) {
+        disc(c, x, y, 13, 13, 'rgba(20,26,61,.68)');
+        box(c, x + 7, y + 6, 10, 10, '#2a3059', '#a1b4d7', 2);
+        c.fillStyle = '#dce5f1';
+        c.fillRect(x + 10, y + 8, 4, 1);
+        c.fillRect(x + 10, y + 9, 1, 2);
+        c.fillRect(x + 13, y + 9, 1, 2);
+        c.fillRect(x + 9, y + 11, 6, 3);
+      } else if (active) {
+        // Four steady, open corners remain legible against every world colour.
+        c.fillStyle = '#fceab5';
+        for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+          c.fillRect(x + dx * 17 - (dx > 0 ? 4 : 0), y + dy * 17, 5, 1);
+          c.fillRect(x + dx * 17, y + dy * 17 - (dy > 0 ? 4 : 0), 1, 5);
+        }
+      }
+    }
+    c.fillStyle = 'rgba(12,16,46,.7)';
+    c.fillRect(0, 104, 128, 24);
+  }
+
   /* ---------- Guide graphics drawn live: the Cell view ---------- */
   // One big living cell fills the screen: a soft membrane that wobbles, cytoplasm in bands, a nucleus and small
   // organelles that drift. sim.js floats the Tama's collected cells inside it. Sick, it turns grey-violet; ready
@@ -3102,7 +3332,17 @@ const simArt = (() => {
     ready: { out: ['#2a2a4a', '#3a3a5e'], skin: ['#ffc83a', '#fff0a8'], goo: ['#86d4ec', '#9fdff2', '#b6e9f7', '#c9f0fa', '#d9f6fc'] },
   };
   const ORGANELLES = Array.from({ length: 8 }, (_, i) => ({ kind: i % 4, a: i * 0.79, d: 20 + ((i * 13) % 22), v: 0.05 + (i % 3) * 0.03 }));
+  // The outline only moves a few pixels per second. Reuse a membrane between twelfths of
+  // a second, while the nucleus, collected cells and prompts can still draw on every frame.
+  const cellPalettes = Object.fromEntries(Object.entries(CELL_TONES).map(([state, tone]) => [
+    state, {
+      out: Array.from({ length: 8 }, (_, i) => hexRGB(mix(tone.out[0], tone.out[1], i / 7))),
+      skin: tone.skin.map(hexRGB),
+      goo: tone.goo.map(hexRGB),
+    },
+  ]));
   function cellLive(c, t, o = {}) {
+    t = sceneryTime(t);
     if (!cellPix) {
       const m = mk(128, 128),
         d = new Float32Array(128 * 128),
@@ -3114,34 +3354,36 @@ const simArt = (() => {
           d[y * 128 + x] = Math.hypot(dx, dy);
           a[y * 128 + x] = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 64) % 64;
         }
-      cellPix = { m, d, a, img: m.c.createImageData(128, 128) };
+      cellPix = { m, d, a, img: m.c.createImageData(128, 128), wob: new Float32Array(64), frame: -1, state: null };
     }
-    const tone = CELL_TONES[o.ill ? 'ill' : o.ready ? 'ready' : 'well'],
-      out = Array.from({ length: 8 }, (_, i) => hexRGB(mix(tone.out[0], tone.out[1], i / 7))),
-      skin = tone.skin.map(hexRGB),
-      goo = tone.goo.map(hexRGB),
-      glow = o.ready ? 0.5 + 0.5 * Math.sin(t * 5) : 0,
-      wob = new Float32Array(64);
-    for (let i = 0; i < 64; i++) {
-      const th = (i / 64) * Math.PI * 2;
-      wob[i] = CELL.r + 1.6 * Math.sin(3 * th + t * 0.9) + 1.1 * Math.sin(5 * th - t * 1.3) + 0.8 * Math.sin(2 * th + t * 0.5);
-    }
-    const px = cellPix.img.data;
-    for (let p = 0, y = 0; y < 128; y++)
-      for (let x = 0; x < 128; x++, p++) {
-        const dist = cellPix.d[p],
-          r = wob[cellPix.a[p]];
-        let col;
-        if (dist > r + 2) col = out[y >> 4];
-        else if (dist > r) col = skin[0];
-        else if (dist > r - 1.6) col = skin[1];
-        else col = goo[Math.min(4, Math.floor((r - dist) / 8))];
-        px[p * 4] = col[0];
-        px[p * 4 + 1] = col[1];
-        px[p * 4 + 2] = col[2];
-        px[p * 4 + 3] = 255;
+    const state = o.ill ? 'ill' : o.ready ? 'ready' : 'well',
+      frame = Math.floor(t * 12),
+      glow = o.ready ? 0.55 + 0.35 * Math.sin(t * 3) : 0,
+      { wob } = cellPix;
+    if (cellPix.frame !== frame || cellPix.state !== state) {
+      const { out, skin, goo } = cellPalettes[state],
+        mt = frame / 12, px = cellPix.img.data;
+      for (let i = 0; i < 64; i++) {
+        const th = (i / 64) * Math.PI * 2;
+        wob[i] = CELL.r + 1.6 * Math.sin(3 * th + mt * 0.9) + 1.1 * Math.sin(5 * th - mt * 1.3) + 0.8 * Math.sin(2 * th + mt * 0.5);
       }
-    cellPix.m.c.putImageData(cellPix.img, 0, 0);
+      for (let p = 0, y = 0; y < 128; y++)
+        for (let x = 0; x < 128; x++, p++) {
+          const dist = cellPix.d[p], r = wob[cellPix.a[p]];
+          let col;
+          if (dist > r + 2) col = out[y >> 4];
+          else if (dist > r) col = skin[0];
+          else if (dist > r - 1.6) col = skin[1];
+          else col = goo[Math.min(4, Math.floor((r - dist) / 8))];
+          px[p * 4] = col[0];
+          px[p * 4 + 1] = col[1];
+          px[p * 4 + 2] = col[2];
+          px[p * 4 + 3] = 255;
+        }
+      cellPix.m.c.putImageData(cellPix.img, 0, 0);
+      cellPix.frame = frame;
+      cellPix.state = state;
+    }
     c.drawImage(cellPix.m.cv, 0, 0);
     if (glow) {
       c.globalAlpha = glow * 0.5;
@@ -3192,14 +3434,16 @@ const simArt = (() => {
   }
   // Where the n-th of `count` collected cells floats inside the big cell: a sunflower spiral that turns slowly.
   function cellSpot(i, count, t) {
+    t = sceneryTime(t);
     const rr = 10 + 30 * Math.sqrt((i + 0.5) / Math.max(1, count)),
       a = i * 2.39996 + t * 0.06;
     return [Math.round(CELL.x + Math.cos(a) * rr + Math.sin(t * 0.8 + i) * 1.5), Math.round(CELL.y - 2 + Math.sin(a) * rr * 0.9 + Math.cos(t * 0.7 + i * 1.3) * 1.5)];
   }
   // A soft bubble behind a collected cell, so it reads against the cytoplasm.
   function cellBubble(c, x, y) {
-    disc(c, x, y, 10, 10, 'rgba(255,255,255,.28)');
-    disc(c, x - 3, y - 4, 3, 2, 'rgba(255,255,255,.55)');
+    disc(c, x, y + 1, 10, 10, 'rgba(54,116,147,.22)');
+    disc(c, x, y, 10, 10, 'rgba(247,255,255,.48)');
+    disc(c, x - 4, y - 6, 3, 1, 'rgba(255,255,255,.78)');
   }
 
   /* ---------- Guide graphics drawn live: life in the Field and Tama views ---------- */
@@ -3214,6 +3458,7 @@ const simArt = (() => {
   const wrapX = (x, span) => ((x % span) + span) % span;
   // o: { view: 'tama' | 'field', layer: 'back' | 'front', tod: 0 day, 1 evening, 2 night, hz: the horizon (Tama view), gloom }
   function ambient(c, fid, t, o) {
+    t = sceneryTime(t);
     const W = o.w || 128, // the screen's width: 128 on the shells, 160 in My Lab
       d = (SCENES[fid] || SCENES.land).deco,
       tama = o.view === 'tama',
@@ -3227,6 +3472,19 @@ const simArt = (() => {
       c.fillRect(Math.round(x), Math.round(y), w, h);
     };
     if (back) {
+      if (tama && W === 128) {
+        const x = landmarkX(fid, W), y = hz + 6;
+        if (fid === 'land') millWheel(c, x - 2, y - 8, t * 0.58, dusk, night);
+        if (fid === 'forest' || fid === 'sky') {
+          const base = fid === 'forest' ? -11 : -16, length = fid === 'forest' ? 8 : 12;
+          px(x + (fid === 'forest' ? -1 : 4), y + base + Math.floor(t * 6) % length,
+            night ? '#869bb4' : dusk ? '#e3dbbd' : '#f5ffff', 1, 2);
+        }
+        if (fid === 'tropical' || fid === 'newtama') {
+          const phase = t * 1.2, light = night ? '#8496ad' : dusk ? '#eadbb5' : '#d8efeb';
+          for (let i = 0; i < 3; i++) px(x - 9 + i * 7 + Math.sin(phase + i) * 2, y + (i % 2) - 1, light, 3, 1);
+        }
+      }
       if (tama && d !== 'sea' && d !== 'craters') {
         // clouds drifting across the sky, the near ones faster
         for (let i = 0; i < 3; i++) {
@@ -3246,8 +3504,13 @@ const simArt = (() => {
           // the northern lights
           for (let x = 0; x < W; x++) {
             const y = 10 + Math.sin(x / 13 + t * 0.6) * 5 + Math.sin(x / 5 - t) * 1.5;
-            c.fillStyle = x % 2 ? 'rgba(120,255,190,.22)' : 'rgba(255,150,220,.16)';
-            c.fillRect(x, Math.round(y), 1, 9);
+            const height = 4 + Math.round(3 * Math.sin(x / 19 + t * 0.4));
+            c.fillStyle = 'rgba(179,168,243,.10)';
+            c.fillRect(x, Math.round(y) - 3, 1, height + 3);
+            c.fillStyle = 'rgba(150,232,206,.20)';
+            c.fillRect(x, Math.round(y), 1, height);
+            c.fillStyle = 'rgba(170,246,218,.23)';
+            c.fillRect(x, Math.round(y) + height - 1, 1, 1);
           }
       }
       if (tama && !night && (green || d === 'clouds')) {
@@ -3446,6 +3709,17 @@ const simArt = (() => {
   const fieldOf = (fw, fid) => (SIM_DATA.fw[fw].fields || {})[fid] || {};
   // Which of the nine planet pictures a planet level shows.
   const planetStage = (level) => [0, 0, 1, 1, 2, 3, 4, 5, 6, 7, 8][Math.max(0, Math.min(10, level))];
+  // Guide symbols are named for the category a player is reading in the food guide.
+  // The same slot means different foods on different worlds, e.g. Carrot on Land and Corn in Sky.
+  const fieldMarks = { land: 'leaf', water: 'drop', sky: 'cloud', forest: 'pine', tropical: 'palm', ice: 'snow', cosmic: 'spire', newtama: 'world', tama: 'town' };
+  const foodMarks = {
+    Meat: 'cutlet', Carrot: 'carrot', Worm: 'worm', Seafood: 'shell', Seaweed: 'kelp', 'Shrimp / Plankton': 'shrimp',
+    Chicken: 'drumstick', Corn: 'corn', 'Syrup / Honey': 'drop', 'Peking Meat': 'cutlet', 'Bamboo Grass': 'leaf', Pomegranate: 'berries',
+    'Tropical Meat': 'cutlet', 'Tropical Fruit': 'berries', 'Tropical Critter': 'critter',
+    'Frozen Meat': 'cutlet', 'Frozen Berry': 'berries', 'Frozen Seafood': 'fish',
+    Sparkle: 'sparkle', Squiggle: 'squiggle', Whirly: 'spiral', 'Land Food': 'leaf', 'Water Food': 'drop', 'Sky Food': 'cloud',
+    Curl: 'spiral', Sparkl: 'sparkle', Fluffy: 'fluff',
+  };
   const field = {
     // Tama view: variant 0-5 = day wide, day close, evening wide, evening close, night wide, night close.
     bg: (fw, fid, variant) => byId(fw, (fieldOf(fw, fid).bg || [])[variant], 128, 128, 1, () => liteScene(fid, variant % 2 ? 'near' : 'far', variant, 128, 128)),
@@ -3455,12 +3729,15 @@ const simArt = (() => {
     egg: (fw, fid) => byId(fw, fieldOf(fw, fid).egg, 32, 32, 2, () => liteIcon('egg', 32, 32, 2, { c: (FIELD_TONES[fid] || FIELD_TONES.land)[1] })),
     cell: (fw, fid) =>
       byId(fw, fieldOf(fw, fid).cell, 16, 16, 2, () =>
-        liteIcon({ land: 'leaf', water: 'bubble', sky: 'cloud' }[fid] || 'leaf', 16, 16, 2, {
+        liteIcon(fieldMarks[fid] || 'dot', 16, 16, 2, {
           g: (FIELD_TONES[fid] || FIELD_TONES.land)[3],
           G: (FIELD_TONES[fid] || FIELD_TONES.land)[1],
         }),
       ),
-    foodCell: (fw, fid, i) => byId(fw, (fieldOf(fw, fid).fc || [])[i], 16, 16, 2, () => liteIcon(['rock', 'leaf', 'drop'][i] || 'dot', 16, 16, 2)),
+    foodCell: (fw, fid, i) => byId(fw, (fieldOf(fw, fid).fc || [])[i], 16, 16, 2, () => {
+      const category = FOOD_CELLS[fid]?.[i]?.cell;
+      return liteIcon(foodMarks[category] || 'dot', 16, 16, 2, category === 'Syrup / Honey' ? { b: '#bd7a29', B: '#f4c45d' } : null);
+    }),
     // Walking and Shirotamas: part 0 the floor, 1 an obstacle, 2 a ghost, 3 the treasure.
     walk: (fw, fid, part) => {
       const [w, h] = [
@@ -3787,7 +4064,7 @@ const simArt = (() => {
     lite,
     mk,
     // Guide graphics drawn every frame (sim.js uses them when no device graphics are loaded).
-    live: { planet: planetLive, space: spaceLive, cell: cellLive, cellSpot, cellBubble, ambient },
+    live: { planet: planetLive, space: spaceLive, galaxy: galaxyLive, cell: cellLive, cellSpot, cellBubble, ambient },
     FWS,
     FIELD_TONES,
     get stored() {

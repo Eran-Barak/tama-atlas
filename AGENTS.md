@@ -154,6 +154,8 @@ A new check script has to be added to the `CHECKS` list in `tools/check-all.mjs`
 
 ## 8. Where things stand
 
+[Gameplay and guide update](HANDOFF-gameplay.md) covers the current Arcade art, the Neon Galaxy screen, My Lab downloads, guide navigation and their checks.
+
 As of the night of December 7 (`HANDOFF.md` section 10, item 000):
 
 - **No other assistant has changed anything.** The owner tried this handoff with Gemini and Copilot that afternoon. A review that night found the site, the code and the server exactly as the last Claude round left them. What is left of that try is two GitHub issues, neither acted on.
