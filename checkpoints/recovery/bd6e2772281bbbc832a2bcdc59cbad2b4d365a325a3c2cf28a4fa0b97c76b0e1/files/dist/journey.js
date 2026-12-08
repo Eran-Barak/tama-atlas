@@ -1,0 +1,519 @@
+'use strict';
+// My Tama extras: generations diary, planet levels and missions, the evolution celebration,
+// a rough stage timer, the Tama clock and seasonal sky touches on the home page.
+// Planet levels and missions follow the Tamagotchi Wiki "Unlocks and Missions" page (community-documented).
+
+/* ---------- Generations diary ---------- */
+const LOG_KEY = 'paradise-history-v1';
+let tamaLog = [];
+try {
+  const stored = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+  const count = (v) => (Number.isInteger(v) && v >= 0 && v <= 99 ? v : 0);
+  if (Array.isArray(stored))
+    tamaLog = stored
+      .filter((e) => e && Object.hasOwn(ATLAS.names, e.id) && MODELS.some((m) => m.id === e.model) && Object.hasOwn(ATLAS.fields, e.field))
+      .slice(0, 150)
+      .map((e) => ({
+        id: e.id,
+        model: e.model,
+        field: e.field,
+        branch: [0, 1, 2, 3].includes(e.branch) ? e.branch : null,
+        mistakes: count(e.mistakes),
+        hunger: count(e.hunger),
+        happy: count(e.happy),
+        born: Number.isFinite(e.born) ? e.born : 0,
+        done: Number.isFinite(e.done) ? e.done : 0,
+      }));
+} catch {}
+function saveLog() {
+  try {
+    localStorage.setItem(LOG_KEY, JSON.stringify(tamaLog));
+  } catch {}
+}
+// Called when an adult is recorded in My Tama.
+function logGeneration() {
+  if (!run || !run.result) return;
+  tamaLog.unshift({
+    id: run.result,
+    model: run.model,
+    field: run.field,
+    branch: run.branch,
+    mistakes: run.mistakes,
+    hunger: run.hunger,
+    happy: run.happy,
+    born: run.born || 0,
+    done: Date.now(),
+  });
+  tamaLog = tamaLog.slice(0, 150);
+  saveLog();
+}
+function spanText(ms) {
+  const hours = Math.round(ms / 36e5);
+  if (hours < 1) return 'under an hour';
+  if (hours < 48) return hours + ' h';
+  return Math.floor(hours / 24) + ' d ' + (hours % 24) + ' h';
+}
+function diaryPanel() {
+  if (!tamaLog.length) return '';
+  const line = tamaLog
+    .slice(0, 8)
+    .reverse()
+    .map((e) => '<li>' + nimg(e.id) + '</li>')
+    .join('');
+  const rows = tamaLog
+    .map((e, i) => {
+      const young = e.branch == null ? '' : nm(ATLAS.fields[e.field].branches[e.branch].id),
+        tier = e.branch == null ? null : ATLAS.fields[e.field].branches[e.branch].adults.indexOf(e.id);
+      const when = e.done ? new Date(e.done).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+      const took = e.born && e.done > e.born ? ' · raised in ' + spanText(e.done - e.born) : '';
+      return (
+        '<li>' +
+        imgButton(
+          e.id,
+          e.field,
+          e.branch,
+          tier != null && tier >= 0 ? tier : null,
+          '<span class="portrait" style="' + toneVars('tile', HABITATS[e.field].tone) + '">' + nimg(e.id) + '</span>',
+          'diary-art',
+        ) +
+        '<div><small>Generation ' +
+        (tamaLog.length - i) +
+        (when ? ' · ' + esc(when) : '') +
+        '</small><strong>' +
+        esc(nm(e.id)) +
+        '</strong><span>' +
+        esc(modelsById[e.model].name + ' · ' + titleField(e.field) + (young ? ' · ' + young : '')) +
+        '</span><span>' +
+        e.mistakes +
+        ' care mistake' +
+        (e.mistakes === 1 ? '' : 's') +
+        ' · ' +
+        e.hunger +
+        ' Hunger and ' +
+        e.happy +
+        ' Happy refills' +
+        took +
+        '</span></div>' +
+        packed('jr-log-remove', 'i', i, 'Remove', 'text-link', 'aria-label="Remove generation ' + (tamaLog.length - i) + ', ' + esc(nm(e.id)) + '"') +
+        '</li>'
+      );
+    })
+    .join('');
+  return (
+    '<details class="fold tama-diary"><summary>My generations (' +
+    tamaLog.length +
+    ')</summary><p>Every adult you record here is added to this diary.</p><ol class="family-line" aria-label="Your latest generations, oldest first">' +
+    line +
+    '</ol><ul class="diary">' +
+    rows +
+    '</ul></details>'
+  );
+}
+
+/* ---------- Planet levels and missions ---------- */
+const PLANET_KEY = 'paradise-planet-v1';
+const planet = { level: 0, missions: {} };
+try {
+  const stored = JSON.parse(localStorage.getItem(PLANET_KEY) || 'null');
+  if (stored && typeof stored === 'object') {
+    if (Number.isInteger(stored.level) && stored.level >= 0 && stored.level <= 10) planet.level = stored.level;
+    if (stored.missions && typeof stored.missions === 'object')
+      for (const k of Object.keys(stored.missions)) if (/^[a-z0-9-]{1,30}$/.test(k) && stored.missions[k] === true) planet.missions[k] = true;
+  }
+} catch {}
+function savePlanet() {
+  try {
+    localStorage.setItem(PLANET_KEY, JSON.stringify(planet));
+  } catch {}
+}
+// [what raises the planet to this level, extra unlocks recorded for the first four shells]
+const PLANET_STEPS = [
+  null,
+  ['Raise your first Kid', ['Food and snacks in the Lab shop', 'Egg Hunt with two Shirotamas', 'Easy difficulty in Lab minigames']],
+  ['Raise your first Young', ['Outdoor toys in the Lab shop']],
+  ['Raise your first adult', ['Breed and New Egg in the Help menu']],
+  ['Start a new generation with Breed or New Egg', []],
+  ['Switch fields for the first time', []],
+  ['Raise your second adult', ['A third Egg Hunt Shirotama', 'Normal difficulty in Lab minigames', 'Selling items', 'Cooked meals in the Food menu', 'The first special snacks']],
+  ['Raise your third adult', ['More special snacks']],
+  ['Raise your fourth adult', ['More special snacks']],
+  ['Raise your fifth adult', ['Hard difficulty in Lab minigames', 'More special snacks']],
+  ['Raise your sixth adult', ['A fourth Egg Hunt Shirotama', 'The Lab Staff credits', 'A fully populated planet']],
+];
+function planetLadder(mid) {
+  const m = modelsById[mid],
+    book = bookForModel(mid),
+    documented = book === 'base' || book === 'jade',
+    travel = TRAVEL_LEVELS[book] || {},
+    games = GAME_UNLOCKS[book] || {};
+  return PLANET_STEPS.map((step, level) => {
+    if (!step) return null;
+    const unlocks = [];
+    if (mid !== 'neon' && level === 4) unlocks.push('Your second field: ' + titleField(m.fields[1]));
+    if (mid !== 'neon' && level === 6) unlocks.push('Your third field: ' + titleField(m.fields[2]));
+    const trips = Object.entries(travel)
+      .filter(([, l]) => l === level)
+      .map(([id]) => TRAVEL_PAIRS[id][0]);
+    if (trips.length) unlocks.push('Space travel to ' + trips.join(' and '));
+    const lab = (games[level] || []).map((id) => (PLAY_GAMES[id] ? PLAY_GAMES[id][0] : id));
+    if (lab.length) unlocks.push('Lab minigames: ' + lab.join(', '));
+    if (documented) {
+      unlocks.push(...step[1]);
+      if (level === (book === 'jade' ? 3 : 6)) unlocks.push('Deco items and planet accessories');
+      if (book === 'jade' && level === 6) unlocks.push('Random Boba replaces Random Jelly in the Lab shop');
+    }
+    return { req: step[0], unlocks };
+  });
+}
+const planetModel = () => (run ? run.model : state.model);
+function planetNext(mid) {
+  if (planet.level >= 10) return '<b>Level 10.</b> Your planet is fully grown.';
+  const next = planetLadder(mid)[planet.level + 1];
+  return '<b>To reach Level ' + (planet.level + 1) + ':</b> ' + esc(next.req) + '.' + (next.unlocks.length ? ' Opens ' + esc(next.unlocks[0].replace(/^Your /, 'your ').replace(/^[A-Z]/, (c) => c.toLowerCase())) + (next.unlocks.length > 1 ? ' and more.' : '.') : '');
+}
+const missionsDone = () => MISSIONS.filter((m) => planet.missions[m[0]]).length;
+function planetPanel() {
+  const mid = planetModel();
+  return (
+    '<section class="tama-panel planet-panel"><h3>My planet</h3><div class="tama-counter"><span class="tama-counter-label"><span class="planet-globe lit" aria-hidden="true"></span><span>Planet level<small class="tama-max">Shown on your device under Planet Lv.</small></span></span><div class="tama-stepper">' +
+    packed('jr-level', 'step', -1, '−', '', 'aria-label="Planet level down"' + (planet.level ? '' : ' disabled')) +
+    '<output aria-label="Planet level">' +
+    planet.level +
+    '</output>' +
+    packed('jr-level', 'step', 1, '+', '', 'aria-label="Planet level up"' + (planet.level < 10 ? '' : ' disabled')) +
+    '</div></div><p class="planet-next">' +
+    planetNext(mid) +
+    '</p><div class="tama-row">' +
+    action('jr-levels', 'All levels', 'bookmark') +
+    action('jr-missions', 'Missions ' + missionsDone() + ' / ' + MISSIONS.length, 'bookmark') +
+    '</div></section>'
+  );
+}
+function levelsBody(mid) {
+  const ladder = planetLadder(mid),
+    book = bookForModel(mid);
+  const rows = ladder
+    .map((step, level) =>
+      step
+        ? '<li class="' +
+          (level <= planet.level ? 'done' : level === planet.level + 1 ? 'next' : '') +
+          '"><span class="level-num" aria-hidden="true">' +
+          level +
+          '</span><div><strong><span class="sr-only">Level ' +
+          level +
+          ': </span>' +
+          esc(step.req) +
+          (level <= planet.level ? ' <span class="level-check">✓ reached</span>' : level === planet.level + 1 ? ' <span class="level-check">next</span>' : '') +
+          '</strong>' +
+          (step.unlocks.length ? '<ul>' + step.unlocks.map((u) => '<li>' + esc(u) + '</li>').join('') + '</ul>' : '<p class="muted">No new unlock recorded.</p>') +
+          '</div></li>'
+        : '',
+    )
+    .join('');
+  const note =
+    book === 'base'
+      ? ''
+      : book === 'jade'
+        ? '<p class="note">Jade Forest follows the same steps as the first three shells, with Deco items and space travel arriving earlier.</p>'
+        : '<p class="note">The steps below are documented for the first four shells. On ' +
+          esc(modelsById[mid].name) +
+          ', only the unlocks listed here have been confirmed' +
+          (mid === 'neon' ? '. New Tamagotchi Planet opens first, then Tamagotchi Planet.' : '.') +
+          '</p>';
+  return (
+    '<div class="levels" data-model="' +
+    esc(mid) +
+    '"><p class="sheet-p">Your planet grows as you raise Tamas. Each level opens something new.</p><label class="control quiz-scope"><span>Shell</span><select data-jr-level-model>' +
+    MODELS.map((m) => choice(m.id, m.name, m.id === mid)).join('') +
+    '</select></label>' +
+    note +
+    '<ol class="level-ladder">' +
+    rows +
+    '</ol>' +
+    (book === 'jade' ? refs('levels', 'faq', 'menuLevels') : refs('levels', 'faq')) +
+    '</div>'
+  );
+}
+const MISSIONS = [
+  ['fed-food', 'Times you fed food', '500', 'Every food or meal counts.'],
+  ['fed-snacks', 'Times you fed snacks', '500', 'Every snack counts.'],
+  ['cleaned', 'Times you cleaned Tamas', '100', 'Each bath counts.'],
+  ['play', 'Times you succeeded in Play', '100', 'Only perfect Tama Play games count.'],
+  ['clean-poop', 'Times of clean poop', '100', 'Use Clean Poop while there is poop on the field.'],
+  ['poop-collected', 'Number of poops collected', '1,000', 'Poop added to your travel biofuel. Dark poop does not count.'],
+  ['poop-efficient', 'Times you efficiently collected poop', '10', 'Catch your Tama just before it poops, so a Shirotama cleans up at once.'],
+  ['planets', 'Traveled planets', '7', 'Only planets you had not visited before.'],
+  ['sleep', 'Times you put your Tama to sleep', '50', 'Between 7:00 PM and 9:59 PM.'],
+  ['wake', 'Times you woke up your Tama', '50', 'Between 6:00 AM and 9:59 AM.'],
+  ['connection', 'Times you used Connection', '100', 'Playdates with another device.'],
+  ['gifts', 'Times you sent gifts', '50', 'Gifts sent to another device.'],
+  ['minigame', 'Times you succeeded in Mini Game', '100', 'Only perfect Lab minigames count.'],
+  ['points', 'Gotchi Points', '99,999', 'All the Gotchi Points you have earned.'],
+  ['breed', 'Times you used Breed', '50', 'Only successful breeds count.'],
+  ['egg-hunt', 'Times you succeeded in Egg Hunt', '50', 'A success needs all nine eggs.'],
+  ['hunt-food', 'Field food obtained in Egg Hunt', '18', 'Each new food type counts once.'],
+  ['chef', 'Number of meals Chef Shirotama made', '12', 'Each new recipe counts once.'],
+  ['field-1', 'Kinds of Tamas in {field}', '16', 'New adults raised there.', 0],
+  ['field-2', 'Kinds of Tamas in {field}', '16', 'New adults raised there.', 1],
+  ['field-3', 'Kinds of Tamas in {field}', '16', 'New adults raised there.', 2],
+  ['colors', 'Colors of Tamas you have raised', '16', 'Each new color counts once. Baby, Kid and Young count too.'],
+];
+function missionsBody(mid) {
+  const m = modelsById[mid],
+    done = missionsDone();
+  const rows = MISSIONS.map(([id, name, target, note, fieldIndex]) => {
+    const fid = fieldIndex == null ? null : m.fields[fieldIndex];
+    let hint = '';
+    if (fid) {
+      const adults = [...new Set(ATLAS.fields[fid].branches.flatMap((b) => b.adults))];
+      hint = ' Your sticker book has ' + adults.filter((a) => raised.has(a)).length + ' of ' + adults.length + ' from here.';
+    }
+    const title = name.replace('{field}', fid ? HABITATS[fid].name : '');
+    return (
+      '<li><label><input type="checkbox" data-jr-mission="' +
+      id +
+      '"' +
+      (planet.missions[id] ? ' checked' : '') +
+      '><span><strong>' +
+      esc(title) +
+      ' <b>' +
+      target +
+      '</b></strong><small>' +
+      esc(note + hint) +
+      '</small></span></label></li>'
+    );
+  }).join('');
+  return (
+    '<div class="missions" data-model="' +
+    esc(mid) +
+    '"><p class="sheet-p">Each finished mission gives a trophy and 1,000 Gotchi Points. Find them on your device, then tick them off here.</p><p class="mission-count"><b id="mission-done">' +
+    done +
+    '</b> of ' +
+    MISSIONS.length +
+    ' done</p><div class="sticker-track" aria-hidden="true"><i id="mission-bar" style="width:' +
+    Math.round((done / MISSIONS.length) * 100) +
+    '%"></i></div><ul class="mission-list">' +
+    rows +
+    '</ul><p class="note">This list is documented for Pink Land, Blue Water and Purple Sky. Later shells swap in their own fields and may differ.</p>' +
+    refs('levels') +
+    '</div>'
+  );
+}
+
+/* ---------- Evolution celebration ---------- */
+function closeEvolution() {
+  const box = document.querySelector('.evo');
+  if (!box) return;
+  box.remove();
+  guide.querySelector('[data-action="my-new"]')?.focus({ preventScroll: true });
+}
+function evolutionReveal(id, fromId, badges = []) {
+  document.querySelector('.evo')?.remove();
+  if (!ATLAS.names[id]) return;
+  if (!ATLAS.names[fromId]) fromId = null;
+  const r = funRoute(id, run ? run.model : state.model);
+  const box = document.createElement('div');
+  box.className = 'evo';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-labelledby', 'evo-title');
+  box.innerHTML =
+    '<div class="evo-card" style="' + toneVars('tile', funTone(r)) + '"><div class="evo-stage"><span class="quiz-rays" aria-hidden="true"></span>' +
+    (fromId ? nimg(fromId, 'evo-from') : '') +
+    nimg(id, 'evo-to') +
+    '</div><p class="overline">Congratulations!</p><h2 id="evo-title">' +
+    esc(nm(id)) +
+    '</h2><p>' +
+    (fromId ? esc(nm(fromId)) + ' grew into ' + esc(nm(id)) + '. ' : '') +
+    'It is in your sticker book and your generations diary.</p>' +
+    (badges.length ? '<p class="evo-badge"><span class="badge-icon" aria-hidden="true">★︎</span>Badge earned: <b>' + esc(badges.join(' · ')) + '</b></p>' : '') +
+    '<button type="button" class="primary" data-action="jr-evo-close">Yay!</button></div>';
+  // A tap beside the card closes it too: on a short screen the button can be a scroll away.
+  box.addEventListener('click', (e) => {
+    if (e.target === box) closeEvolution();
+  });
+  document.body.appendChild(box);
+  box.querySelector('button').focus({ preventScroll: true });
+  sfx('win');
+  celebrate();
+}
+
+/* ---------- Rough stage timer ---------- */
+const STAGE_HOURS = { baby: 1, kid: 26, young: 24 };
+function stageProgress() {
+  const total = run && STAGE_HOURS[run.stage];
+  if (!total) return '';
+  const hours = Math.max(0, (Date.now() - run.stageStart) / 36e5),
+    pct = Math.min(100, Math.round((hours / total) * 100)),
+    left = total - hours;
+  const text =
+    left <= 0
+      ? 'It could evolve any time now.'
+      : run.stage === 'baby'
+        ? 'About ' + Math.max(5, Math.round((left * 60) / 5) * 5) + ' awake minutes to go.'
+        : left < 1.5
+          ? 'About an hour to go.'
+          : 'About ' + Math.round(left) + ' hours to go.';
+  return (
+    '<div class="stage-time"><div class="stage-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+    pct +
+    '" aria-label="Rough progress through the ' +
+    STAGE_NAMES[run.stage] +
+    ' stage"><i style="width:' +
+    pct +
+    '%"></i></div><small>' +
+    text +
+    ' A rough guide.</small></div>'
+  );
+}
+
+/* ---------- Tama clock and special days ---------- */
+function tamaClock(now = new Date()) {
+  const mins = now.getHours() * 60 + now.getMinutes();
+  if (mins >= 360 && mins < 600) return ['morning', 'You can wake it now. It wakes by itself at 10 AM.'];
+  if (mins >= 600 && mins < 1140) return ['day', 'Awake. Bedtime from 7 PM.'];
+  if (mins >= 1140 && mins < 1320) return ['evening', 'Bedtime is open. Asleep by itself at 10 PM.'];
+  return ['night', 'Asleep. Wake-up from 6 AM.'];
+}
+function clockRow() {
+  const [phase, text] = tamaClock();
+  return (
+    '<a class="tama-time-row phase-' +
+    phase +
+    '" href="#play/' +
+    esc(state.model) +
+    '/timing" title="Assumes your Tamagotchi’s clock matches this device"><span class="sky-dot lit" aria-hidden="true"></span><span><b>Tama time</b> ' +
+    text +
+    '</span></a>'
+  );
+}
+function specialDayNote(now = new Date()) {
+  const m = now.getMonth(),
+    d = now.getDate();
+  if (m === 11 && (d === 24 || d === 25)) return ' Look for a Christmas event.';
+  if (m === 0 && d === 1) return ' Look for a New Year event.';
+  return '';
+}
+const starNight = (now = new Date()) => now.getDate() % 7 === 0 && (now.getHours() >= 19 || now.getHours() < 6);
+// Seasonal and time-of-day touches on the home hero. Purely decorative.
+function decorateHero(now = new Date()) {
+  const hero = guide.querySelector('.hero');
+  if (!hero || hero.querySelector('.hero-sky')) return;
+  const night = tamaClock(now)[0] === 'night',
+    snow = now.getMonth() === 11;
+  let html = '';
+  if (snow)
+    for (let i = 0; i < 16; i++)
+      html +=
+        '<i class="flake" style="--x:' +
+        Math.round((i * 61 + 7) % 100) +
+        '%;--d:' +
+        (7 + ((i * 37) % 7)) +
+        's;--w:' +
+        (3 + (i % 3) * 2) +
+        'px;--o:-' +
+        ((i * 13) % 9) +
+        's"></i>';
+  if (starNight(now)) html += '<i class="shoot"></i><i class="shoot late"></i>';
+  if (night) html += '<i class="moon"></i><span class="zzz">z<b>z</b><b>z</b></span>';
+  if (html) hero.insertAdjacentHTML('beforeend', '<div class="hero-sky" aria-hidden="true">' + html + '</div>');
+}
+
+/* ---------- Petting ---------- */
+let petRun = 0;
+function petTama(el) {
+  if (!el) return;
+  el.classList.remove('petted');
+  void el.offsetWidth;
+  el.classList.add('petted');
+  const heart = document.createElement('i');
+  heart.className = 'pet-heart';
+  heart.textContent = '♥';
+  heart.setAttribute('aria-hidden', 'true');
+  el.appendChild(heart);
+  setTimeout(() => heart.remove(), 900);
+  arcade.pets++;
+  petRun++;
+  saveArcade();
+  sfx('pop');
+  if (petRun === 10) broadcast('Your Tama looks very happy.');
+}
+document.addEventListener('click', (e) => {
+  const spot = e.target.closest && e.target.closest('.pet-spot');
+  if (spot) petTama(spot);
+  else if (e.target.classList && e.target.classList.contains('evo')) closeEvolution();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.querySelector('.evo')) closeEvolution();
+  else if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('pet-spot')) {
+    e.preventDefault();
+    petTama(e.target);
+  }
+});
+
+/* ---------- Events ---------- */
+function journeyClick(a) {
+  const d = a.dataset;
+  switch (d.action) {
+    case 'jr-level':
+      planet.level = Math.min(10, Math.max(0, planet.level + Number(d.step)));
+      savePlanet();
+      if (state.view === 'tama') {
+        renderPage();
+        guide.querySelector('[data-action="jr-level"][data-step="' + d.step + '"]:not(:disabled), [data-action="jr-level"]:not(:disabled)')?.focus({ preventScroll: true });
+      }
+      broadcast('Planet level ' + planet.level);
+      if (d.step === '1') sfx('good');
+      return;
+    case 'jr-levels':
+      showSheet('Planet levels', levelsBody(planetModel()));
+      return;
+    case 'jr-missions':
+      showSheet('Missions', missionsBody(planetModel()));
+      return;
+    case 'jr-log-remove': {
+      const i = Number(d.i);
+      if (!tamaLog[i]) return;
+      const name = nm(tamaLog[i].id);
+      tamaLog.splice(i, 1);
+      saveLog();
+      if (state.view === 'tama') {
+        renderPage();
+        const box = guide.querySelector('.tama-diary');
+        if (box) {
+          box.open = true;
+          (box.querySelector('[data-action="jr-log-remove"]') || box.querySelector('summary')).focus({ preventScroll: true });
+        }
+      }
+      broadcast(name + ' removed from your diary');
+      return;
+    }
+    case 'jr-evo-close':
+      closeEvolution();
+      return;
+  }
+}
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (!t.matches) return;
+  if (t.matches('[data-jr-mission]')) {
+    if (t.checked) planet.missions[t.dataset.jrMission] = true;
+    else delete planet.missions[t.dataset.jrMission];
+    savePlanet();
+    const done = missionsDone(),
+      count = document.getElementById('mission-done'),
+      bar = document.getElementById('mission-bar');
+    if (count) count.textContent = done;
+    if (bar) bar.style.width = Math.round((done / MISSIONS.length) * 100) + '%';
+    if (t.checked) sfx('good');
+    if (state.view === 'tama') {
+      const button = guide.querySelector('[data-action="jr-missions"]');
+      if (button) button.textContent = 'Missions ' + done + ' / ' + MISSIONS.length;
+    }
+    broadcast(done + ' of ' + MISSIONS.length + ' missions done');
+  } else if (t.matches('[data-jr-level-model]')) {
+    const box = sheetBody.querySelector('.levels');
+    if (box) box.outerHTML = levelsBody(t.value);
+    sheetBody.querySelector('[data-jr-level-model]')?.focus({ preventScroll: true });
+  }
+});

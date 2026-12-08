@@ -1,0 +1,2028 @@
+'use strict';
+
+const guide = document.getElementById('guide');
+const sheet = document.getElementById('sheet');
+const sheetBody = document.getElementById('sheet-content');
+const notice = document.getElementById('notice');
+const modelsById = Object.fromEntries(MODELS.map((model) => [model.id, model]));
+const habitatIds = Object.keys(HABITATS);
+const allIds = Object.keys(ATLAS.names);
+const genesById = Object.fromEntries(ATLAS.genes.map((g) => [g.id, g]));
+const secretsById = Object.fromEntries(ATLAS.specials.map((s) => [s.id, s]));
+const groups = new Map(allIds.map((id) => [id, []]));
+const PAGE_SIZE = 12;
+const state = {
+  view: 'growth',
+  model: 'pink',
+  field: 'land',
+  branch: 0,
+  foodTarget: '',
+  layout: 'guided',
+  left: 'pink',
+  right: 'neon',
+  differences: true,
+  compareLayout: 'pair',
+  sourceQuery: '',
+  sourceMethod: 'all',
+  sourceAll: false,
+  query: '',
+  indexModel: 'all',
+  indexStage: 'all',
+  indexField: 'all',
+  savedOnly: false,
+  raisedFilter: 'all',
+  page: 0,
+  detail: null,
+  detailRoute: 0,
+  searchScope: 'pink',
+  searchQuery: '',
+};
+let returnFocus = null;
+let sheetHistory = [];
+const careCounts = { mistakes: 0, hunger: 0, happy: 0 };
+let saved = new Set();
+try {
+  const preferred = localStorage.getItem('paradise-preferred-model');
+  if (Object.hasOwn(modelsById, preferred)) {
+    state.model = preferred;
+    state.field = modelsById[preferred].start;
+  }
+  const stored = JSON.parse(localStorage.getItem('paradise-field-guide-favorites-v1') || '[]');
+  if (Array.isArray(stored)) saved = new Set(stored.filter((id) => ATLAS.names[id]));
+} catch {}
+const esc = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const needsNote = (id) => {
+  const [h, p] = NEEDS[id];
+  const lab = (v) => (v <= 40 ? 'fast' : v >= 80 ? 'slow' : 'medium');
+  return (
+    '<h3>Attention needs</h3><div class="needs"><div><b>' +
+    h +
+    ' min</b><span>per Hunger heart · ' +
+    lab(h) +
+    '</span></div><div><b>' +
+    p +
+    ' min</b><span>per Happy heart · ' +
+    lab(p) +
+    '</span></div></div><p class="muted">Community-reported, not from Bandai. Lower means more check-ins.</p>'
+  );
+};
+const nm = (id) => ATLAS.names[id].name;
+// Long names break before the "tchi" ending (Babymaru-tchi) instead of at an arbitrary letter.
+const softName = (id) =>
+  esc(nm(id))
+    .split(' ')
+    .map((w) => (w.length >= 10 ? w.replace(/(t?chi)$/, '&shy;$1') : w))
+    .join(' ');
+const chartAlias = (id) => (CHARACTER_ALIASES[id] ? '<small class="chart-alias">Chart · ' + esc(CHARACTER_ALIASES[id]) + '</small>' : '');
+const nameWithAlias = (id) => nm(id) + (CHARACTER_ALIASES[id] ? ' / ' + CHARACTER_ALIASES[id] : '');
+// A colour set from script also needs its dark-mode twin (same maths as tools/build-dark.mjs).
+const darkTone = (hex) => {
+  const lim = (v) => Math.min(1, Math.max(0, v)),
+    [x, y, z] = [1, 3, 5].map((i) => 1 - parseInt(hex.slice(i, i + 2), 16) / 255);
+  return (
+    '#' +
+    [-0.574 * x + 1.43 * y + 0.144 * z, 0.426 * x + 0.43 * y + 0.144 * z, 0.426 * x + 1.43 * y - 0.856 * z]
+      .map((v) =>
+        Math.round(lim((lim(lim(v) * 0.93) - 0.5) * 0.96 + 0.5) * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
+};
+const toneVars = (name, hex) => '--' + name + ':' + hex + ';--' + name + '-dark:' + darkTone(hex);
+// An icon from the sprite in index.html, for example ic('clock').
+const ic = (name, cls = '') =>
+  '<svg class="ic' + (cls ? ' ' + cls : '') + '" aria-hidden="true" focusable="false"><use href="#i-' + name + '" xlink:href="#i-' + name + '"></use></svg>';
+// Short icon-led facts in place of a paragraph: facts([['swap', 'Playdate with <b>2 other colors</b>'], …])
+const facts = (items, cls = '') =>
+  '<ul class="facts' + (cls ? ' ' + cls : '') + '">' + items.map(([icon, html]) => '<li>' + ic(icon) + '<span>' + html + '</span></li>').join('') + '</ul>';
+// The longer explanation, one tap away.
+const more = (label, html, cls = '') =>
+  '<details class="more' + (cls ? ' ' + cls : '') + '"><summary>' + ic('info') + '<span>' + label + '</span></summary><div class="more-body">' + html + '</div></details>';
+const nimg = (id, cls = '') => '<img class="' + cls + '" src="' + esc(ATLAS.names[id].img) + '" alt="" loading="lazy" decoding="async">';
+const modelImage = (m) => '<img src="art/models/' + m.image + '.webp" alt="" loading="lazy" decoding="async">';
+const titleField = (fid) => HABITATS[fid].name + (isPlanet(fid) ? '' : ' field');
+const isPlanet = (fid) => ['cosmic', 'newtama', 'tama'].includes(fid);
+const labelField = (fid) => HABITATS[fid].name;
+const available = (fid) => MODELS.filter((m) => m.fields.includes(fid));
+const packed = (a, k, v, label, classes = '', extra = '') =>
+  '<button type="button" class="' +
+  classes +
+  '" data-action="' +
+  a +
+  '" data-' +
+  k +
+  '="' +
+  esc(v) +
+  '" ' +
+  extra +
+  '>' +
+  label +
+  '</button>';
+// Buttons get an icon by what they do, so every "Quick answers" or "Share" looks the same everywhere.
+const ACTION_ICONS = {
+  care: 'info',
+  'show-route': 'growth',
+  predict: 'target',
+  'my-track': 'target',
+  'my-pick-goal': 'target',
+  'my-surprise': 'dice',
+  'my-start': 'egg',
+  'my-new': 'egg',
+  'my-call-start': 'clock',
+  'my-answers': 'help',
+  'model-sources': 'book',
+  'model-info': 'info',
+  'coverage-note': 'info',
+  'jr-missions': 'list',
+  'jr-levels': 'chart',
+  'gene-list': 'sparkle',
+  'fun-stickers': 'cards',
+  editions: 'gift',
+  'compare-this': 'compare',
+  'arc-you-share': 'share',
+  'arc-share': 'share',
+  'arc-card-share': 'share',
+  'arc-fact': 'bulb',
+  'play-now': 'clock',
+};
+const action = (a, label, classes = '', extra = '') =>
+  '<button type="button" class="' +
+  classes +
+  '" data-action="' +
+  a +
+  '" ' +
+  extra +
+  '>' +
+  (ACTION_ICONS[a] && label[0] !== '<' ? ic(ACTION_ICONS[a]) + ' ' : '') +
+  label +
+  '</button>';
+const selected = (on) => ' aria-pressed="' + Boolean(on) + '"';
+const slugView = {
+  fun: 'Fun zone',
+  tama: 'My Tama',
+  play: 'Play & care',
+  growth: 'Growth charts',
+  foods: 'Food cells',
+  'find-food': 'Find food',
+  compare: 'Compare models',
+  characters: 'Characters',
+  codes: 'Codes',
+  search: 'Search the guide',
+};
+const sourceLink = (url, label) => '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>';
+const refs = (...keys) =>
+  '<div class="source-links">' + keys.map((key) => sourceLink(SOURCES[key][2], SOURCES[key][0])).join('') + '</div>';
+const choice = (value, label, active) =>
+  '<option value="' + esc(value) + '"' + (active ? ' selected' : '') + '>' + esc(label) + '</option>';
+function broadcast(message) {
+  notice.textContent = '';
+  requestAnimationFrame(() => {
+    notice.textContent = message;
+  });
+}
+function attrModelOptions(id) {
+  return MODELS.map((m) => choice(m.id, m.name, m.id === id)).join('');
+}
+function addRoute(id, kind, field = null, branch = null, tier = null, lockedModel = null) {
+  groups.get(id).push({ kind, field, branch, tier, lockedModel });
+}
+addRoute(ATLAS.baby, 'Baby');
+addRoute(ATLAS.bb, 'Alternate');
+Object.entries(ATLAS.fields).forEach(([fid, f]) => {
+  addRoute(f.kid, 'Kid', fid);
+  f.branches.forEach((b, i) => {
+    addRoute(b.id, 'Young', fid, i);
+    b.adults.forEach((id, t) => addRoute(id, 'Adult', fid, i, t));
+  });
+});
+ATLAS.specials.forEach((s) => addRoute(s.id, 'Secret', s.field, null, null, MODELS.find((m) => m.name === s.model).id));
+ATLAS.genes.forEach((g) =>
+  addRoute(
+    g.id,
+    'Gene',
+    g.field,
+    ATLAS.fields[g.field].branches.findIndex((b) => b.id === g.branch),
+    null,
+    'neon',
+  ),
+);
+function compatible(r, mid) {
+  return !mid || mid === 'all' || (r.lockedModel ? r.lockedModel === mid : !r.field || modelsById[mid].fields.includes(r.field));
+}
+function routeMatches(r, mid, fid, kind) {
+  return compatible(r, mid) && (fid === 'all' || r.field === fid || !r.field) && (kind === 'all' || r.kind === kind);
+}
+function routeScope() {
+  if (state.view === 'characters') return state.indexModel;
+  if (state.view === 'search') return state.searchScope;
+  if (state.view === 'compare') return 'all';
+  if (state.view === 'tama' && run) return run.model;
+  return state.model;
+}
+function routeButtons(routes, scope, showOthers) {
+  const buttons = [];
+  for (const [i, r] of routes.entries()) {
+    const onModel = compatible(r, scope);
+    if (showOthers === onModel) continue;
+    const allowed = r.lockedModel ? [modelsById[r.lockedModel]] : r.field ? available(r.field) : MODELS;
+    let label = r.field ? titleField(r.field) : r.kind;
+    if (r.kind === 'Gene' || r.kind === 'Secret') label += ' · ' + r.kind;
+    if (allowed.length === 1) label += ' · ' + allowed[0].name;
+    buttons.push(
+      packed(
+        'detail-route',
+        'index',
+        i,
+        esc(label),
+        'choice' + (i === state.detailRoute ? ' active' : ''),
+        selected(i === state.detailRoute),
+      ),
+    );
+  }
+  if (!buttons.length) return '';
+  const tabs = '<div class="route-tabs">' + buttons.join('') + '</div>';
+  if (showOthers)
+    return (
+      '<details class="fold route-reference"' +
+      (compatible(routes[state.detailRoute], scope) ? '' : ' open') +
+      '><summary>Routes on other models (' +
+      buttons.length +
+      ')</summary>' +
+      tabs +
+      '</details>'
+    );
+  if (buttons.length === 1 && compatible(routes[state.detailRoute], scope)) return '';
+  return (
+    '<div class="field-label">' +
+    (scope === 'all' ? 'Choose a raising route' : 'Routes on ' + esc(modelsById[scope].name)) +
+    '</div>' +
+    tabs
+  );
+}
+function cardAttr(id, field, branch, tier) {
+  return (
+    'data-action="detail" data-id="' +
+    esc(id) +
+    '"' +
+    (field ? ' data-field="' + field + '"' : '') +
+    (branch == null ? '' : ' data-br="' + branch + '"') +
+    (tier == null ? '' : ' data-tier="' + tier + '"')
+  );
+}
+function imgButton(id, field, branch, tier, html, cls = '') {
+  return '<button type="button" class="' + cls + '" ' + cardAttr(id, field, branch, tier) + '>' + html + '</button>';
+}
+const FEATURED = {
+  pink: ['meowtchi', 'mametchi', 'kuchipatchi'],
+  blue: ['axolopatchi', 'irukatchi', 'kuraratchi'],
+  purple: ['horhotchi', 'peacotchi', 'kuchipatchi'],
+  jade: ['kanokotchi', 'lessapantchi', 'kuchipatchi'],
+  orange: ['tropical-meowtchi', 'tropical-mametchi', 'lessapantchi'],
+  white: ['lemmingtchi', 'okojotchi', 'icy-irukatchi'],
+  neon: ['memetchi', 'cosmitchi', 'irukatchi'],
+};
+function renderHero() {
+  const positions = ['hero-left', 'hero-center', 'hero-right'];
+  const featured = FEATURED[state.model]
+    .map((id, i) => {
+      const r = groups.get(id).find((x) => compatible(x, state.model));
+      return (
+        '<button type="button" class="featured ' +
+        positions[i] +
+        '" ' +
+        cardAttr(id, r.field, r.branch, r.tier) +
+        ' aria-label="Open ' +
+        esc(nm(id)) +
+        ' raising route" title="' +
+        esc(nm(id)) +
+        '"><img alt="" src="art/hero/' +
+        id +
+        '.webp"></button>'
+      );
+    })
+    .join('');
+  const search =
+    '<form class="hero-search" data-guide-search role="search"><label class="sr-only" for="hero-query">Character, food or game on ' +
+    esc(modelsById[state.model].name) +
+    '</label><span class="nav-symbol search-symbol" aria-hidden="true"></span><input type="search" id="hero-query" placeholder="Name, food or game" autocomplete="off"><button type="submit">Search</button></form>';
+  return (
+    '<section class="hero lit" aria-label="Tamagotchi Paradise field guide"><div class="hero-text"><div class="eyebrow">Tamagotchi Paradise</div><h1>Paradise field guide</h1><p>Feed it right. Raise the Tama you want.</p>' +
+    search +
+    '</div><div class="hero-art" aria-label="Featured characters for ' +
+    modelsById[state.model].name +
+    '"><i class="orbit"></i><i class="orbit o2"></i><i class="orbit o3"></i><i class="sun"></i><span aria-hidden="true" class="star st1">✦</span><span aria-hidden="true" class="star st2">✦</span><span aria-hidden="true" class="star st3">✧</span><span aria-hidden="true" class="star st4">✦</span>' +
+    featured +
+    '</div></section>'
+  );
+}
+function modelCards() {
+  const current = modelsById[state.model];
+  const mobile = action(
+    'models',
+    modelImage(current) + '<span><small>Your model</small><strong>' + esc(current.name) + '</strong></span><b>' + ic('swap') + ' Change</b>',
+    'compact-model',
+    'aria-label="Change model, currently ' + esc(current.name) + '"',
+  );
+  return (
+    '<div class="section model-section"><div class="heading-row"><h2>Your model</h2></div><div class="models" aria-label="Models">' +
+    MODELS.map((m) =>
+      packed(
+        'model',
+        'id',
+        m.id,
+        modelImage(m) + '<span>' + m.name + '</span>',
+        'model-card' + (m.id === state.model ? ' selected' : ''),
+        selected(m.id === state.model),
+      ),
+    ).join('') +
+    '</div>' +
+    mobile +
+    '</div>'
+  );
+}
+function fieldTabs(m) {
+  return (
+    '<div class="habitat-line"><span class="field-label">' +
+    (m.id === 'neon' ? 'Planet' : 'Field') +
+    '</span><div class="field-tabs" aria-label="Available environments">' +
+    m.fields
+      .map((fid) =>
+        packed(
+          'field',
+          'id',
+          fid,
+          '<em aria-hidden="true">' + HABITATS[fid].symbol + '</em>' + HABITATS[fid].short,
+          'field-tab' + (fid === state.field ? ' active' : ''),
+          selected(fid === state.field),
+        ),
+      )
+      .join('') +
+    '</div></div>'
+  );
+}
+function fieldCellName(fid) {
+  return (PLANET_CELL_NAMES[fid] || labelField(fid)) + ' Cell';
+}
+function fieldCellImage(fid) {
+  return '<img class="field-cell" src="art/field-cells/' + fid + '.png" alt="" width="40" height="40">';
+}
+function fieldStart(fid) {
+  const kid = ATLAS.fields[fid].kid;
+  const shells = available(fid).map((m) =>
+    m.id === state.model
+      ? '<b>' + esc(m.name) + '</b>'
+      : '<a href="#growth/' + m.id + '/' + fid + '/' + state.branch + '/' + state.layout + '">' + esc(m.name) + '</a>',
+  );
+  return (
+    '<section class="field-start" aria-label="Baby to Kid">' +
+    fieldCellImage(fid) +
+    '<div><h3>Babymarutchi to ' +
+    esc(nm(kid)) +
+    '</h3>' +
+    '<p>Earn one <b>' +
+    esc(fieldCellName(fid)) +
+    '</b> every 15 minutes awake here. Four matching cells bring up the Kid evolution.</p>' +
+    '<p class="field-models">Available on ' +
+    shells.join(' · ') +
+    '</p></div></section>'
+  );
+}
+function chartImageUrl(key) {
+  const filename =
+    key === 'original' ? 'paradise_growthchart' : key === 'jade' ? 'paradise_jade_growthchart' : key + 'paradise_growthchart';
+  return 'https://www.fuzzy-n-chic.com/images/' + filename + '.jpeg';
+}
+// The illustrated charts are Neo_Mametchi's work, published with credit by Fuzzy N Chic. The guide shows the same facts
+// in its own pages and links to the charts there instead of keeping copies of them.
+const chartLink = (key, label, cls = 'reference-button') =>
+  '<a class="' + cls + '" href="' + esc(chartImageUrl(key)) + '" target="_blank" rel="noopener noreferrer">' + ic('image') + ' ' + esc(label) + '</a>';
+function chartLinks(fid) {
+  const overview = OVERVIEW_CHARTS[state.model];
+  return (
+    '<div class="chart-links">' +
+    chartLink(fid, 'Neo_Mametchi’s ' + labelField(fid) + ' chart') +
+    (overview ? chartLink(overview, (overview === 'jade' ? 'Jade Forest' : 'Model') + ' overview') : '') +
+    '</div>'
+  );
+}
+function stageLane(f, b) {
+  return (
+    '<div class="cycle" aria-label="Growth stages"><span class="cycle-label">Growth stages</span>' +
+    action('egg', '<i class="egg lit" aria-hidden="true"></i>Egg', 'stage') +
+    '<span class="separator"></span>' +
+    imgButton(ATLAS.baby, null, null, null, nimg(ATLAS.baby) + 'Baby', 'stage') +
+    '<span class="separator"></span>' +
+    imgButton(f.kid, state.field, null, null, nimg(f.kid) + 'Kid', 'stage') +
+    '<span class="separator"></span>' +
+    imgButton(b.id, state.field, state.branch, null, nimg(b.id) + 'Young', 'stage') +
+    '<span class="separator"></span>' +
+    action('care', nimg(b.adults[0]) + 'Adult', 'stage') +
+    '</div>'
+  );
+}
+function switchView() {
+  return (
+    '<div class="view-switch" aria-label="Growth chart view">' +
+    packed('layout', 'id', 'guided', 'One branch', state.layout === 'guided' ? 'active' : '', selected(state.layout === 'guided')) +
+    packed('layout', 'id', 'full', 'Full chart', state.layout === 'full' ? 'active' : '', selected(state.layout === 'full')) +
+    '</div>'
+  );
+}
+function disputed(b, t) {
+  return (b.disputed || []).includes(t);
+}
+function disputeNote(b) {
+  return b.note
+    ? '<div class="note"><strong>Sources disagree on two outcomes.</strong> ' +
+        esc(b.note) +
+        '<div class="source-links">' +
+        sourceLink(chartImageUrl('tama'), 'Illustrated Tamagotchi Planet chart') +
+        sourceLink(ATLAS.neonSources['neon-firmware'], 'Firmware-derived chart') +
+        sourceLink(ATLAS.neonSources['neon-gamerch'], 'Gamerch chart (Japanese)') +
+        sourceLink(ATLAS.neonSources[b.id === 'fluffy-young' ? 'neon-tamapara' : 'neon-tamayuu'], 'Japanese care table') +
+        '</div></div>'
+    : '';
+}
+function careImage(key) {
+  return (
+    '<img class="care-mark" src="art/care/' + CARE_MARKS[key].file + '.png" alt="" width="24" height="24" loading="lazy" decoding="async">'
+  );
+}
+function careBadges(tier) {
+  const spec = TIERS[tier];
+  const values = spec.fullRefills
+    ? { mistakes: spec.mistakes, hunger: spec.fullRefills, happy: spec.fullRefills }
+    : { mistakes: spec.mistakes };
+  const marks = Object.entries(values).map(([key, value]) => {
+    const label = CARE_MARKS[key].label;
+    return (
+      '<span class="care-count" title="' +
+      label +
+      ' · ' +
+      value +
+      '">' +
+      careImage(key) +
+      '<span class="sr-only">' +
+      label +
+      ' </span><b>' +
+      value +
+      '</b></span>'
+    );
+  });
+  return '<span class="care-counts">' + marks.join('') + '</span>';
+}
+function careLegend() {
+  const items = Object.entries(CARE_MARKS).map(([key, mark]) => '<li>' + careImage(key) + '<span>' + mark.label + '</span></li>');
+  return '<ul class="care-legend" aria-label="Care symbol key">' + items.join('') + '</ul>';
+}
+function adultCard(id, t, b) {
+  const tier = TIERS[t];
+  const hint = disputed(b, t) ? '<span class="card-hint">Sources differ</span>' : '';
+  return imgButton(
+    id,
+    state.field,
+    state.branch,
+    t,
+    '<span class="portrait">' +
+      nimg(id) +
+      '</span><span><strong>' +
+      softName(id) +
+      '</strong>' +
+      chartAlias(id) +
+      '<span class="tier">' +
+      tier.title +
+      '</span>' +
+      careBadges(t) +
+      hint +
+      '</span>',
+    'adult-card ' + tier.tone,
+  );
+}
+function renderBranch(f, b) {
+  const fid = state.field,
+    ix = state.branch;
+  const buttons = chartBranches(fid).map((i) => {
+    const young = f.branches[i];
+    return packed(
+      'branch',
+      'index',
+      i,
+      nimg(young.id) + '<span><strong>' + esc(nm(young.id)) + '</strong><small>' + esc(familyTitle(familyAt(fid, i))) + '</small></span>',
+      'branch' + (i === ix ? ' active' : ''),
+      selected(i === ix),
+    );
+  });
+  const growthRule =
+    ix < 3
+      ? 'Lead with the <b>' + esc(familyTitle(familyAt(fid, ix))) + '</b> when Kid ends to get <b>' + esc(nm(b.id)) + '</b>.'
+      : 'With zero food cells or a tie for the lead, Kid grows into <b>' + esc(nm(b.id)) + '</b>.';
+  return (
+    '<div class="branch-selector" aria-label="Young branches">' +
+    buttons.join('') +
+    '</div><div class="branch-route-lead"><p class="route-instruction">' +
+    growthRule +
+    '</p>' +
+    sourceLinkToFinder(fid, 'Find food by source') +
+    '</div>' +
+    quickMeal(fid, ix) +
+    otherFoods(fid, ix) +
+    '<div class="step-head"><h3>Adults from ' +
+    esc(nm(b.id)) +
+    '</h3><div class="small-links">' +
+    action('predict', 'Predict my adult', 'text-link') +
+    action('care', 'Care thresholds', 'text-link') +
+    '</div></div>' +
+    careLegend() +
+    '<div class="adults">' +
+    b.adults.map((id, i) => adultCard(id, i, b)).join('') +
+    '</div>' +
+    disputeNote(b)
+  );
+}
+function fullChart(f) {
+  const fid = state.field;
+  const order = chartBranches(fid);
+  const columns = order.map((i) => {
+    const b = f.branches[i];
+    const family = familyAt(fid, i);
+    const cell = family ? foodImage(family.icon) : '';
+    const content =
+      nimg(b.id, 'chart-young') +
+      '<strong>' +
+      esc(nm(b.id)) +
+      '</strong><small>' +
+      cell +
+      esc(family ? familyTitle(family) : 'Indeterminate') +
+      '</small>';
+    return (
+      '<th scope="col" class="family-' +
+      i +
+      '">' +
+      packed('jump-branch', 'index', i, content, 'chart-branch-button', 'aria-label="Open ' + esc(nm(b.id)) + ' feeding route"') +
+      '</th>'
+    );
+  });
+  const rows = TIERS.map((tier, t) => {
+    const rowLabel = t === 0 ? '<span class="row-care-name">' + tier.title + '</span>' : '';
+    const outcomes = order.map((i) => {
+      const b = f.branches[i];
+      const id = b.adults[t];
+      const label = '<span>' + esc(nm(id)) + chartAlias(id) + (disputed(b, t) ? '<small>Sources differ</small>' : '') + '</span>';
+      return '<td class="family-' + i + '">' + imgButton(id, fid, i, t, nimg(id) + label, 'gm-item') + '</td>';
+    });
+    return '<tr><th scope="row" class="chart-care-row">' + rowLabel + careBadges(t) + '</th>' + outcomes.join('') + '</tr>';
+  });
+  const table =
+    '<div class="chart-table-scroll" role="region" aria-label="Adult outcomes by Young branch and care" tabindex="0"><table class="care-matrix" role="table"><caption class="sr-only">' +
+    esc(titleField(fid)) +
+    ' growth chart</caption><thead><tr><th scope="col" class="chart-axis">Care during growth</th>' +
+    columns.join('') +
+    '</tr></thead><tbody>' +
+    rows.join('') +
+    '</tbody></table></div>';
+  return (
+    '<p class="chart-reading">Find your Young across the top, then follow its column to the row matching your care.</p>' +
+    careLegend() +
+    '<p class="swipe-matrix">Swipe across the chart to see every Young branch.</p>' +
+    table +
+    '<p class="chart-count-note">Mistakes count from Kid. Full refills count as a Young. Zero mistakes but under 5 full refills of either meter is the 0–1 row.</p>' +
+    f.branches
+      .filter((b) => b.note)
+      .map(disputeNote)
+      .join('') +
+    fieldFoodKey(fid)
+  );
+}
+function specialForModel(m) {
+  return ATLAS.specials.find((s) => s.model === m.name);
+}
+function shellSecretPanel(m, fid) {
+  const secret = specialForModel(m);
+  if (secret.field !== fid) {
+    const exclusive = ATLAS.specials.find((s) => s.field === fid);
+    const other = exclusive
+      ? ' The ' + esc(nm(exclusive.id)) + ' route pictured for this field requires ' + esc(exclusive.model) + '.'
+      : '';
+    return (
+      '<aside class="shared-secret"><p>' +
+      esc(m.name) +
+      ' has a Playdate route for <a href="#growth/' +
+      m.id +
+      '/' +
+      secret.field +
+      '/0/full">' +
+      esc(nm(secret.id)) +
+      ' in ' +
+      esc(titleField(secret.field)) +
+      '</a>.' +
+      other +
+      '</p></aside>'
+    );
+  }
+  const branches = ATLAS.fields[fid].branches;
+  const eligible = chartBranches(fid)
+    .filter((i) => secret.branches.includes(branches[i].id))
+    .map((i) => nm(branches[i].id));
+  const other = branches.find((b) => !secret.branches.includes(b.id));
+  return (
+    '<aside class="shell-secret">' +
+    nimg(secret.id) +
+    '<div><span class="field-label">Shell-exclusive adult</span>' +
+    '<h3>' +
+    imgButton(secret.id, fid, null, null, esc(nm(secret.id)), 'secret-name') +
+    '</h3>' +
+    facts([
+      ['egg', 'Raise <b>' + esc(eligible.join(', ').replace(/, ([^,]*)$/, ' or $1')) + '</b> on ' + esc(m.name)],
+      ['swap', '<b>Playdate</b> with 2 other shell colors while it is a Young'],
+      ['alert', 'Not from ' + esc(nm(other.id))],
+    ]) +
+    '</div></aside>'
+  );
+}
+function growth() {
+  const m = modelsById[state.model],
+    fid = state.field,
+    f = ATLAS.fields[fid],
+    b = f.branches[state.branch];
+  const head =
+    '<div class="chart-head"><div><div class="overline">' +
+    esc(m.name) +
+    ' · ' +
+    (fid === m.start ? 'Starting ' : 'Unlocked ') +
+    (isPlanet(fid) ? 'planet' : 'field') +
+    '</div><h2>' +
+    esc(labelField(fid)) +
+    ' growth chart</h2></div>' +
+    fieldTabs(m) +
+    '</div>';
+  const selector =
+    '<div class="step-head"><h3>' +
+    (state.layout === 'guided' ? 'Choose a Young branch' : 'Young branches and adult outcomes') +
+    '</h3>' +
+    switchView() +
+    '</div>';
+  const help =
+    fid === 'sky'
+      ? '<div class="note">The original English screens swap Flap and Chirp. Follow the food cell and sprite. Chicken leads to the owl route, and corn leads to the peacock route.</div>'
+      : '';
+  const links =
+    '<div class="related"><div class="small-links">' +
+    imgButton(ATLAS.bb, null, null, null, 'Bbmarutchi route') +
+    (m.id === 'neon' ? action('gene-list', 'Gene routes') + '<a href="#play/neon/planets">Three Neon planets</a>' : '') +
+    '<a href="#play/' +
+    m.id +
+    '/games">Minigames &amp; care</a>' +
+    '</div>' +
+    action('model-info', 'Model details', 'text-link') +
+    '</div>';
+  const basics =
+    '<div class="growth-start"><details class="fold"><summary>From egg to ' +
+    esc(nm(f.kid)) +
+    '</summary>' +
+    stageLane(f, b) +
+    fieldStart(fid) +
+    '</details>' +
+    chartLinks(fid) +
+    '</div>';
+  return (
+    renderHero() +
+    modelCards() +
+    '<section class="chart-panel" id="chart">' +
+    head +
+    basics +
+    '<div class="chart-body">' +
+    selector +
+    (state.layout === 'guided' ? renderBranch(f, b) : fullChart(f)) +
+    help +
+    shellSecretPanel(m, fid) +
+    links +
+    '</div></section>'
+  );
+}
+// Page heading: small label, title with an icon, and one short line.
+function intro(label, title, copy, icon) {
+  return (
+    '<div class="intro' +
+    (icon ? ' has-icon' : '') +
+    '">' +
+    (icon ? '<span class="intro-icon" aria-hidden="true">' + ic(icon) + '</span>' : '') +
+    '<div><div class="overline">' +
+    label +
+    '</div><h1>' +
+    title +
+    '</h1></div>' +
+    (copy ? '<p>' + copy + '</p>' : '') +
+    '</div>'
+  );
+}
+function compareRows(m) {
+  const s = specialForModel(m),
+    late = ['orange', 'white', 'neon'].includes(m.id);
+  return [
+    ['Starting environment', labelField(m.start)],
+    ['Next unlock', labelField(m.fields[1])],
+    ['Final unlock', labelField(m.fields[2])],
+    ['Shell-exclusive adult', imgButton(s.id, s.field, null, null, nimg(s.id, 'symbol-img') + esc(nm(s.id)), 'inline-character')],
+    ['What sets it apart', esc(m.feature)],
+    ['Zoom levels', m.id === 'neon' ? '5 · Tama Cell through Tama Galaxy' : '4 · Tama Cell through Tama Space'],
+    ['Released Tamas', late ? '4 per environment, expandable to 8' : '4 per field'],
+    [
+      'Two-player minigames',
+      late ? 'Cooperative and competitive play with compatible later models' : 'Standard connection playdates and item exchange',
+    ],
+    [
+      'My Lab connection',
+      m.id === 'neon' ? 'Items, playdates, Special Food, and adult release into the Lab garden' : 'Items and playdates',
+    ],
+    ['Japan release', m.date],
+    ['Batteries', '2 × AAA'],
+    ['Languages', '9, including English and Japanese'],
+  ];
+}
+function comparePair() {
+  const a = modelsById[state.left],
+    b = modelsById[state.right];
+  const pairHead = (m) => '<th scope="col" class="model-top"><div>' + modelImage(m) + m.name + '</div></th>';
+  const rows = compareRows(a),
+    rowsB = compareRows(b);
+  const shared = a.fields.filter((f) => b.fields.includes(f)).map(labelField);
+  const facts = rows
+    .map(([k, v], i) =>
+      state.differences && v === rowsB[i][1] ? '' : '<tr><th scope="row">' + k + '</th><td>' + v + '</td><td>' + rowsB[i][1] + '</td></tr>',
+    )
+    .join('');
+  return (
+    '<div class="compare-controls"><label class="control"><span>First model</span><select data-change="left">' +
+    attrModelOptions(a.id) +
+    '</select></label><label class="control"><span>Second model</span><select data-change="right">' +
+    attrModelOptions(b.id) +
+    '</select></label>' +
+    action('diff', 'Differences only', 'toggle', selected(state.differences)) +
+    '</div><div class="panel"><table class="pair"><thead><tr><th class="pair-label" scope="col">Feature</th>' +
+    pairHead(a) +
+    pairHead(b) +
+    '</tr></thead><tbody>' +
+    facts +
+    '</tbody></table><div class="compare-summary">' +
+    (shared.length
+      ? '<b>Shared environments</b> · ' + shared.join(' · ')
+      : '<b>Distinct environments.</b> These models have different growing environments.' +
+        (a.id === 'neon' || b.id === 'neon' ? ' Some character names recur on Neon’s curated planets.' : '')) +
+    '</div></div>'
+  );
+}
+function allModels() {
+  const cols = habitatIds.map((id) => '<th scope="col">' + HABITATS[id].short + '</th>').join('');
+  const rows = MODELS.map(
+    (m) =>
+      '<tr><th scope="row">' +
+      packed('open-model', 'id', m.id, modelImage(m) + m.name, 'field-head') +
+      '</th>' +
+      habitatIds
+        .map(
+          (fid) =>
+            '<td>' +
+            (m.start === fid
+              ? '<span class="matrix-icon matrix-start" aria-label="Starting environment">S</span>'
+              : m.fields.includes(fid)
+                ? '<span class="matrix-icon" aria-label="Unlocks later">✓</span>'
+                : '<span aria-label="Unavailable">·</span>') +
+            '</td>',
+        )
+        .join('') +
+      '</tr>',
+  ).join('');
+  const mobile = MODELS.map(
+    (m) =>
+      '<div class="coverage-row">' +
+      packed('open-model', 'id', m.id, m.name) +
+      '<span><b>' +
+      HABITATS[m.start].name +
+      '</b><small>Then ' +
+      HABITATS[m.fields[1]].name +
+      ' and ' +
+      HABITATS[m.fields[2]].name +
+      '</small></span></div>',
+  ).join('');
+  return (
+    '<div class="panel panel-pad"><div class="step-head"><h3>Environment coverage</h3><div class="legend"><span><i class="matrix-icon matrix-start">S</i> Start</span><span><i class="matrix-icon">✓</i> Later unlock</span></div></div><div class="desktop-coverage"><table class="matrix"><thead><tr><th>Model</th>' +
+    cols +
+    '</tr></thead><tbody>' +
+    rows +
+    '</tbody></table></div><div class="mobile-coverage">' +
+    mobile +
+    '</div></div>'
+  );
+}
+function compare() {
+  return (
+    intro('Model comparison', 'Compare the models', 'What each shell adds.', 'compare') +
+    '<div class="compare-actions"><div class="view-switch">' +
+    packed(
+      'compare-layout',
+      'id',
+      'pair',
+      'Compare two',
+      state.compareLayout === 'pair' ? 'active' : '',
+      selected(state.compareLayout === 'pair'),
+    ) +
+    packed(
+      'compare-layout',
+      'id',
+      'all',
+      'All at a glance',
+      state.compareLayout === 'all' ? 'active' : '',
+      selected(state.compareLayout === 'all'),
+    ) +
+    '</div>' +
+    action('editions', 'Special editions &amp; My Lab', 'text-link') +
+    action('coverage-note', 'Unlocks &amp; linking', 'text-link') +
+    '</div>' +
+    (state.compareLayout === 'pair' ? comparePair() : allModels()) +
+    '<div class="compare-actions"><div class="small-links">' +
+    action('model-sources', 'Model sources', 'text-link') +
+    '</div></div>'
+  );
+}
+function searchKey(s) {
+  return s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\-’']/g, '');
+}
+function characterResults() {
+  const q = searchKey(state.query.trim());
+  const pick = () =>
+    allIds
+      .map((id) => [id, groups.get(id).filter((r) => routeMatches(r, state.indexModel, state.indexField, state.indexStage))])
+      .filter(([id, rs]) => {
+        if (!rs.length || (state.savedOnly && !saved.has(id))) return false;
+        if (
+          state.raisedFilter !== 'all' &&
+          (!rs.some((r) => COLLECT_KINDS.includes(r.kind)) || raised.has(id) !== (state.raisedFilter === 'done'))
+        )
+          return false;
+        return !q || matchRank(q, characterSearchNames(id)) < 3;
+      })
+      .sort(([idA], [idB]) => nm(idA).localeCompare(nm(idB), 'en') || idA.localeCompare(idB));
+  // A name that finds nothing as typed is tried again with forgiving spelling (search.js), unless the name is
+  // right and only the other filters hide it.
+  let filtered = pick(),
+    close = false;
+  if (q && !filtered.length && !allIds.some((id) => matchRank(q, characterSearchNames(id)) < 3)) {
+    filtered = loosely(pick);
+    close = filtered.length > 0;
+  }
+  const pages = Math.ceil(filtered.length / PAGE_SIZE);
+  state.page = Math.max(0, Math.min(state.page, pages - 1));
+  const list = filtered
+    .slice(state.page * PAGE_SIZE, (state.page + 1) * PAGE_SIZE)
+    .map(([id, rs]) => {
+      const r = rs[0],
+        tone = r.field ? HABITATS[r.field].tone : '#ededd7',
+        extra = rs.length > 1 ? ' · +' + (rs.length - 1) + ' more' : '';
+      const detail = r.field
+        ? HABITATS[r.field].short + ' · ' + r.kind + extra
+        : r.kind === 'Alternate'
+          ? 'Alternate growth'
+          : 'Baby · All models';
+      return imgButton(
+        id,
+        r.field,
+        r.branch,
+        r.tier,
+        '<span class="portrait" style="' + toneVars('tile', tone) + '">' +
+          nimg(id) +
+          '</span><strong>' +
+          softName(id) +
+          '</strong>' +
+          chartAlias(id) +
+          '<small>' +
+          esc(detail) +
+          '</small>' +
+          (raised.has(id) ? '<span class="raised-badge" title="Raised"><span class="sr-only">Raised</span>✓</span>' : ''),
+        'character-card' + (raised.has(id) ? ' is-raised' : ''),
+      );
+    })
+    .join('');
+  return (
+    '<div class="grid-title"><h2>' +
+    filtered.length +
+    ' ' +
+    (close ? 'close ' + (filtered.length === 1 ? 'match' : 'matches') : filtered.length === 1 ? 'entry' : 'entries') +
+    '</h2>' +
+    (state.savedOnly ||
+    q ||
+    state.raisedFilter !== 'all' ||
+    state.indexModel !== 'all' ||
+    state.indexStage !== 'all' ||
+    state.indexField !== 'all'
+      ? action('clear-index', 'Clear filters', 'text-link')
+      : '') +
+    '</div>' +
+    (list
+      ? '<div class="character-grid">' + list + '</div>'
+      : '<div class="empty">' +
+        (state.raisedFilter === 'done'
+          ? 'Mark an adult as raised on its route card to see it here.'
+          : state.savedOnly
+            ? 'Save a character from its route card to find it here.'
+            : 'No matching characters. Try a shorter name or clear a filter.') +
+        '</div>') +
+    (pages > 1
+      ? '<div class="page-bar">' +
+        packed('page', 'n', state.page - 1, 'Previous', 'page-btn', state.page === 0 ? 'disabled' : '') +
+        '<span>Page ' +
+        (state.page + 1) +
+        ' of ' +
+        pages +
+        '</span>' +
+        packed('page', 'n', state.page + 1, 'Next', 'page-btn', state.page === pages - 1 ? 'disabled' : '') +
+        '</div>'
+      : '')
+  );
+}
+function characters() {
+  const fs = state.indexModel === 'all' ? habitatIds : modelsById[state.indexModel].fields;
+  if (!fs.includes(state.indexField)) state.indexField = 'all';
+  const fieldControl =
+    '<label class="control"><span>Environment</span><select data-change="indexField">' +
+    choice('all', 'All environments', state.indexField === 'all') +
+    fs.map((f) => choice(f, labelField(f), state.indexField === f)).join('') +
+    '</select></label>';
+  const stages = ['Baby', 'Kid', 'Young', 'Adult', 'Secret', 'Gene', 'Alternate'];
+  const stageNames = { Adult: 'Standard adult', Secret: 'Shell secret', Gene: 'Gene adult', Alternate: 'Alternate growth' };
+  const stageControl =
+    '<label class="control"><span>Stage or route</span><select data-change="indexStage">' +
+    choice('all', 'All stages', state.indexStage === 'all') +
+    stages.map((k) => choice(k, stageNames[k] || k, state.indexStage === k)).join('') +
+    '</select></label>';
+  const count = [state.indexStage, state.indexField].filter((x) => x !== 'all').length;
+  const filters =
+    '<details class="fold index-filters"' +
+    (count ? ' open' : '') +
+    '><summary>More filters' +
+    (count ? ' (' + count + ')' : '') +
+    '</summary><div>' +
+    fieldControl +
+    stageControl +
+    '</div></details>';
+  return (
+    intro('Field guide', 'Characters', 'Tap a face for its food and care.', 'faces') +
+    '<div class="index-controls"><label class="control search"><span>Character name</span><input data-input="query" type="search" placeholder="Try Mametchi or まめっち" value="' +
+    esc(state.query) +
+    '"></label><label class="control"><span>Model</span><select data-change="indexModel">' +
+    choice('all', 'All models', state.indexModel === 'all') +
+    attrModelOptions(state.indexModel) +
+    '</select></label>' +
+    action('only-saved', 'Saved (' + saved.size + ')', 'bookmark', selected(state.savedOnly)) +
+    '</div>' +
+    filters +
+    collectionBar(state.indexModel) +
+    '<div id="results" aria-live="polite">' +
+    characterResults() +
+    '</div>'
+  );
+}
+const startDismissed = () => {
+  try {
+    return localStorage.getItem('paradise-start-dismissed') === '1';
+  } catch {
+    return false;
+  }
+};
+const startCard = () =>
+  startDismissed()
+    ? ''
+    : '<section class="start-card" aria-labelledby="start-title"><div class="start-head"><h2 id="start-title">New here? 3 steps</h2><button type="button" class="text-link" data-action="dismiss-start">Hide</button></div><ol class="steps"><li>' +
+      ic('egg') +
+      '<b>Pick your shell</b><small>It sets your first field.</small></li><li>' +
+      ic('food') +
+      '<b>Feed one food type</b><small>As a Kid. It picks the Young.</small></li><li>' +
+      ic('heart') +
+      '<b>Follow the adult’s care tier</b><small>Mistakes count from Kid through Young.</small></li></ol>' +
+      more(
+        'The details',
+        '<ul class="sheet-list"><li>Your shell’s color sets the first field or planet. Two more unlock as your planet levels up.</li><li>Count completed food cells at the end of Kid. The type with the most picks the Young. A tie for the lead or zero completed cells gives the default branch.</li><li>Perfect care also needs five full Hunger and five full Happy refills as a Young.</li></ul>',
+      ) +
+      '<div class="start-links"><a class="text-link" href="#tama">' +
+      ic('pencil') +
+      ' Track my Tama</a><button type="button" class="text-link" data-action="my-answers">' +
+      ic('help') +
+      ' Quick answers</button></div></section>';
+function renderPage() {
+  const pages = {
+    fun: funPage,
+    tama: myTamaPage,
+    play: playGuide,
+    growth,
+    foods,
+    'find-food': foodFinder,
+    compare,
+    characters,
+    codes: codesPage,
+    search: guideSearchPage,
+  };
+  guide.innerHTML = pages[state.view]();
+  if (state.view === 'growth') {
+    const h = guide.querySelector('.hero');
+    if (h) h.insertAdjacentHTML('afterend', funStrip() + homeTamaCard() + startCard());
+    decorateHero();
+  } else if (state.view === 'fun') markFunSeen();
+  else if (state.view !== 'search') guide.insertAdjacentHTML('beforeend', funPromo());
+  paintFunDot();
+  document.querySelectorAll('[data-nav]').forEach((a) => {
+    if (a.dataset.nav === (state.view === 'find-food' ? 'foods' : state.view)) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  document.title = slugView[state.view] + ' · Tamagotchi Paradise Field Guide';
+}
+function applyHash() {
+  const tokens = location.hash.replace(/^#/, '').split('/');
+  const [view, model, field, branch, layout] = tokens;
+  if (Object.hasOwn(slugView, view)) state.view = view;
+  else if (!view) state.view = 'growth';
+  else return;
+  if ((view === 'growth' || view === 'foods') && Object.hasOwn(modelsById, model)) {
+    state.model = model;
+    state.field = modelsById[model].fields.includes(field) ? field : modelsById[model].start;
+    state.branch = /^[0-3]$/.test(branch || '') ? Number(branch) : 0;
+    if (view === 'growth') state.layout = layout === 'full' ? 'full' : 'guided';
+    state.foodTarget = view === 'foods' && ATLAS.fields[state.field].branches[state.branch].adults.includes(layout) ? layout : '';
+  } else if (view === 'find-food' && Object.hasOwn(modelsById, model)) {
+    state.model = model;
+    state.sourceAll = field === 'all';
+    state.field = modelsById[model].fields.includes(field) ? field : modelsById[model].start;
+    state.sourceMethod = Object.hasOwn(FIND_METHODS, branch) ? branch : 'all';
+    state.branch = 0;
+    state.foodTarget = '';
+    state.sourceQuery = '';
+  } else if (view === 'search') {
+    state.searchScope = model === 'all' ? 'all' : Object.hasOwn(modelsById, model) ? model : state.model;
+    if (Object.hasOwn(modelsById, model) && model !== state.model) selectModel(model);
+    try {
+      state.searchQuery = decodeURIComponent(field || '');
+    } catch {
+      state.searchQuery = field || '';
+    }
+  } else if (view === 'characters' && Object.hasOwn(modelsById, model)) {
+    Object.assign(state, {
+      indexModel: model,
+      indexField: 'all',
+      indexStage: 'all',
+      query: '',
+      savedOnly: false,
+      raisedFilter: 'all',
+      page: 0,
+    });
+  } else if (view === 'play') {
+    if (Object.hasOwn(modelsById, model) && state.model !== model) selectModel(model);
+    setPlayRoute(state.model, field, branch);
+  } else if (view === 'codes') {
+    setCodesRoute(model, field, branch);
+  } else if (view === 'compare' && Object.hasOwn(modelsById, model) && Object.hasOwn(modelsById, field) && model !== field) {
+    state.left = model;
+    state.right = field;
+  }
+  renderPage();
+  // #fun/<game> opens that game straight away.
+  if (view === 'fun' && GAMES.some((g) => g[0] === model)) openGame(model);
+}
+function rememberHash() {
+  let h = state.view;
+  if (h === 'growth') h += '/' + [state.model, state.field, state.branch, state.layout].join('/');
+  if (h === 'foods') h += '/' + [state.model, state.field, state.branch, ...(state.foodTarget ? [state.foodTarget] : [])].join('/');
+  if (h === 'find-food') h += '/' + [state.model, state.sourceAll ? 'all' : state.field, state.sourceMethod].join('/');
+  if (h === 'play') h += '/' + playPath();
+  if (h === 'codes') h += '/' + codesPath();
+  if (h === 'search') h = searchAddress(state.searchScope, state.searchQuery).slice(1);
+  if (h === 'compare') h += '/' + [state.left, state.right].join('/');
+  history.replaceState(null, '', '#' + h);
+}
+function rerender() {
+  rememberHash();
+  renderPage();
+}
+function selectModel(id) {
+  state.model = id;
+  state.field = modelsById[id].start;
+  state.branch = 0;
+  state.foodTarget = '';
+  state.sourceQuery = '';
+  if (state.view === 'play') setPlayRoute(id, playState.section, playState.item);
+}
+function rememberModel(id) {
+  try {
+    localStorage.setItem('paradise-preferred-model', id);
+  } catch {}
+}
+// Pictures from the game (characters, foods, scenes, shells and product photos) are Bandai's, and every sheet that
+// shows one says so at its foot, as the footer does under every page. The site's own drawings (care marks, icons)
+// do not count.
+const BANDAI_PICTURE = /^art\/(characters|foods|hero|models|field-cells|play|shop)\//;
+function syncSheetCredit() {
+  const inner = sheetBody.querySelector('.sheet-inner');
+  if (!inner) return;
+  const needsCredit = Array.from(inner.querySelectorAll('img[src]')).some((img) => BANDAI_PICTURE.test(img.getAttribute('src')));
+  const existing = inner.querySelector('.sheet-credit');
+  if (!needsCredit) existing?.remove();
+  else if (!existing) {
+    const credit = document.createElement('p');
+    credit.className = 'sheet-credit';
+    credit.textContent = 'Tamagotchi pictures © BANDAI';
+    inner.append(credit);
+  }
+}
+function showSheet(title, body) {
+  if (!sheet.open) {
+    returnFocus = document.activeElement;
+    sheetHistory = [];
+  }
+  sheetBody.innerHTML =
+    '<div class="sheet-top">' +
+    (sheetHistory.length ? action('sheet-back', 'Back', 'sheet-back') : '') +
+    '<h2 id="sheet-title">' +
+    esc(title) +
+    '</h2>' +
+    action('close', '×', 'close', 'aria-label="Close dialog"') +
+    '</div><div class="sheet-inner">' +
+    body +
+    '</div>';
+  syncSheetCredit();
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+  sheetBody.querySelector('.close').focus({ preventScroll: true });
+}
+function closeSheet() {
+  if (sheet.open) sheet.close();
+}
+function steps(lines) {
+  return '<ol class="route-steps">' + lines.map((l) => '<li><div>' + l + '</div></li>').join('') + '</ol>';
+}
+function habitatStep(fid) {
+  const place = titleField(fid),
+    kid = ATLAS.fields[fid].kid;
+  return (
+    fieldCellImage(fid) +
+    'Stay ' +
+    (isPlanet(fid) ? 'on ' : 'in the ') +
+    '<b>' +
+    esc(place) +
+    '</b>. 1 <b>' +
+    esc(fieldCellName(fid)) +
+    '</b> per 15 awake minutes. 4 cells offer <b>' +
+    esc(nm(kid)) +
+    '</b>.'
+  );
+}
+function growthSources(fid) {
+  return isPlanet(fid)
+    ? '<div class="source-links">' +
+        sourceLink(ATLAS.neonSources['neon-firmware'], 'Community firmware chart') +
+        sourceLink(SOURCES.gamer[2], 'Gamerch care table') +
+        sourceLink(ATLAS.neonSources['official-neon'], 'Neon manual') +
+        sourceLink(chartImageUrl(fid), 'Illustrated ' + labelField(fid) + ' chart') +
+        '</div>'
+    : refs('neo', 'gamer');
+}
+function myLabSteps(g) {
+  return [
+    'On My Lab, save a Docking Simulator result matching your target. On Neon, reach Galaxy Level 4, unlock <b>' +
+      esc(labelField(g.field)) +
+      '</b>, and raise an adult.',
+    'Choose <b>Connection › Send Food</b> on My Lab. On Neon, open <b>Connection › Special Food › Get Food</b>. Accepting starts a new egg. Choose whether the current adult goes to its field or to the My Lab garden.',
+    'Check <b>Special Food › Raising</b> on Neon. Raise the new baby on the displayed planet. Feed the indicated food from <b>Meal › Food</b> once during Kid and again during Young. Once the Tama becomes an adult, the Special Food no longer appears under Raising.',
+  ];
+}
+function routeDetail(id, routeIndex) {
+  state.detail = id;
+  const routes = groups.get(id);
+  state.detailRoute = Math.min(Math.max(0, routeIndex || 0), routes.length - 1);
+  const r = routes[state.detailRoute],
+    ch = ATLAS.names[id],
+    field = r.field ? ATLAS.fields[r.field] : null,
+    b = r.branch != null ? field.branches[r.branch] : null;
+  const metaLabel =
+    { Adult: 'Standard adult', Secret: 'Shell-exclusive adult', Gene: 'Gene adult', Alternate: 'Alternate growth' }[r.kind] || r.kind;
+  const scope = routeScope();
+  const allowed = r.lockedModel ? [modelsById[r.lockedModel]] : r.field ? available(r.field) : MODELS;
+  const routePlace =
+    (r.field ? titleField(r.field) : 'All seven models') + (compatible(r, scope) ? '' : ' · ' + allowed.map((m) => m.name).join(', '));
+  let body =
+    '<div class="character-route"><div class="route-overview"><div class="route-cover"><div class="portrait pet-spot" role="button" tabindex="0" aria-label="Pet ' +
+    esc(ch.name) +
+    '" style="' + toneVars('tile', (r.field ? HABITATS[r.field].tone : '#e3eed7')) + '">' +
+    nimg(id) +
+    '</div><div><div class="overline">' +
+    esc(metaLabel) +
+    '</div><h3>' +
+    esc(ch.name) +
+    '</h3>' +
+    chartAlias(id) +
+    '<p class="muted">' +
+    (ch.jp ? esc(ch.jp) + ' · ' : '') +
+    esc(routePlace) +
+    '</p></div></div>';
+  if (routes.length > 1) body += routeButtons(routes, scope, false);
+  let list = [],
+    tail = '';
+  if (r.kind === 'Adult' || r.kind === 'Young') {
+    list = [
+      '<h4>Baby · Reach ' + esc(nm(field.kid)) + '</h4>' + habitatStep(r.field),
+      '<h4>Kid · Feed for ' + esc(nm(b.id)) + '</h4>' + kidFoodInstruction(r.field, r.branch) + quickMeal(r.field, r.branch),
+    ];
+    if (r.kind === 'Adult') {
+      list.push('<h4>Young · Care for ' + esc(nm(id)) + '</h4>' + careBadges(r.tier) + '<p>' + esc(TIERS[r.tier].detail) + '</p>');
+      if (disputed(b, r.tier)) tail = disputeNote(b);
+    } else {
+      tail =
+        '<h3>Adults in this branch</h3><div class="special-list">' +
+        b.adults
+          .map((a, t) =>
+            imgButton(
+              a,
+              r.field,
+              r.branch,
+              t,
+              nimg(a) + '<span>' + esc(nm(a)) + '<small class="tier">' + TIERS[t].short + '</small></span>',
+              'special-button',
+            ),
+          )
+          .join('') +
+        '</div>' +
+        disputeNote(b);
+    }
+    tail = otherFoods(r.field, r.branch, r.kind === 'Adult' ? id : '') + tail;
+  } else if (r.kind === 'Kid') {
+    list = [
+      habitatStep(r.field),
+      'Each completed food cell takes 5 points in one category. The type with the most cells when Kid ends determines your Young. A tie or zero cells selects the fourth branch.',
+    ];
+    tail =
+      '<div class="route-food-links">' +
+      chartBranches(r.field)
+        .filter((i) => familyAt(r.field, i))
+        .map((i) => foodLink(r.field, i, familyTitle(familyAt(r.field, i))))
+        .join('') +
+      '</div>';
+  } else if (r.kind === 'Secret') {
+    const s = secretsById[id];
+    const young = chartBranches(s.field).map((i) => field.branches[i].id);
+    const eligible = young.filter((id) => s.branches.includes(id));
+    const excluded = young.find((id) => !s.branches.includes(id));
+    list = [
+      'Use <b>' +
+        esc(s.model) +
+        '</b>. Raise one of these Young forms in ' +
+        esc(titleField(s.field)) +
+        '<b> · ' +
+        eligible.map((x) => esc(nm(x))).join(', ') +
+        '</b>. ' +
+        esc(nm(excluded)) +
+        ' is ineligible for this Playdate evolution.',
+      'During that same Young stage, use <b>Playdate</b> with two different partner versions. Choose a different color from your own for each connection. Gift exchanges do not count.',
+      'Continue to the normal adult evolution. The connection secret takes priority over the ordinary care outcome.',
+    ];
+    tail =
+      '<h3>Kid diets for the eligible Young</h3><div class="route-food-links">' +
+      eligible
+        .map((id) => {
+          const i = field.branches.findIndex((x) => x.id === id);
+          return foodLink(r.field, i, nm(id) + ' · ' + familyTitle(familyAt(r.field, i)), '', r.lockedModel);
+        })
+        .join('') +
+      '</div>';
+  } else if (r.kind === 'Gene') {
+    const g = genesById[id];
+    list = myLabSteps(g);
+    tail =
+      '<div class="note"><b>Reported gene branch</b> · ' +
+      esc(nm(g.branch)) +
+      '. According to the firmware chart, inherited genes can direct the egg to this Young branch regardless of diet. Two matching gene marks yield the gene adult. Bandai describes the Special Food result as a possible outcome.</div>' +
+      refs('mylab');
+  } else if (r.kind === 'Baby') {
+    list = [
+      'Hatch an egg to meet Babymarutchi. Your first habitat depends on the shell.',
+      'Babymarutchi earns one environment cell every 15 minutes awake. Four matching cells offer the Kid for that field or planet.',
+    ];
+    const model = modelsById[scope] || modelsById[state.model];
+    tail =
+      '<h3>Kids on ' +
+      esc(model.name) +
+      '</h3><div class="special-list">' +
+      model.fields
+        .map((fid) =>
+          imgButton(
+            ATLAS.fields[fid].kid,
+            fid,
+            null,
+            null,
+            fieldCellImage(fid) +
+              '<span>' +
+              esc(nm(ATLAS.fields[fid].kid)) +
+              '<small class="tier">' +
+              esc(fieldCellName(fid)) +
+              '</small></span>',
+            'special-button',
+          ),
+        )
+        .join('') +
+      '</div><div class="route-food-links">' +
+      imgButton(ATLAS.bb, null, null, null, 'Alternate four-hour route to Bbmarutchi', 'text-link') +
+      '</div>';
+  } else {
+    list = [
+      'Unlock a second environment and hatch a fresh egg.',
+      'The illustrated charts describe switching fields just before each 15-minute cell award. Keep every field type below four cells for four hours after hatching.',
+      'At the four-hour evolution, Babymarutchi can become <b>Bbmarutchi</b>. This adult cannot breed. Release it to begin a new generation.',
+    ];
+    tail =
+      '<div class="note"><strong>One-switch method on field-based models</strong><p>In Fuzzy N Chic’s test, the baby woke from its first nap about 35 minutes after hatching. Switch fields then, let both growth prompts expire and leave the baby until the four-hour mark.</p></div>' +
+      refs('bbGuide', 'neo', 'bbNeeds');
+  }
+  if (r.field === 'sky' && b && ['flap-young', 'chirp-young'].includes(b.id))
+    tail +=
+      '<div class="note">On the original English screens the Flap and Chirp names are swapped. Follow the food cell and sprite shown here.</div>';
+  if (NEEDS[id]) tail = needsNote(id) + tail;
+  tail += labSearchNote(id) + labCodeNote(id);
+  const actions =
+    '<div class="route-actions">' +
+    action('save', saved.has(id) ? '★ Saved character' : '☆ Save character', 'bookmark', selected(saved.has(id))) +
+    (r.field ? action('show-route', 'Open growth chart', 'primary') : '') +
+    (COLLECT_KINDS.includes(r.kind) ? raisedButton(id) : '') +
+    (r.kind === 'Adult' ? action('my-track', 'Track this goal', 'bookmark') : '') +
+    '</div>';
+  body +=
+    actions +
+    growthStrip(id, r) +
+    '</div><div class="route-directions">' +
+    steps(list) +
+    tail +
+    (routes.length > 1 ? routeButtons(routes, scope, true) : '') +
+    '<details class="fold route-reference"><summary>Model availability and sources</summary><p class="sheet-p">' +
+    allowed.map((m) => esc(m.name)).join(' · ') +
+    '</p><div class="source-links">' +
+    sourceLink(ch.profile, 'Bandai character profile') +
+    sourceLink(ch.spriteSource, 'Sprite reference') +
+    '</div>' +
+    (r.field ? growthSources(r.field) : '') +
+    '</details></div></div>';
+  showSheet('Character route', body);
+}
+function openDetail(data) {
+  const routes = groups.get(data.id);
+  if (!routes) return;
+  const fid = data.field,
+    br = data.br == null ? null : Number(data.br),
+    t = data.tier == null ? null : Number(data.tier);
+  const index = routes.findIndex((r) => (!fid || r.field === fid) && (br == null || r.branch === br) && (t == null || r.tier === t));
+  routeDetail(data.id, Math.max(index, 0));
+}
+function listSources(keys) {
+  return (
+    '<ul class="source-list">' +
+    keys
+      .map((k) => {
+        const e = SOURCES[k];
+        return '<li>' + sourceLink(e[2], e[0]) + '<small>' + esc(e[1]) + '</small></li>';
+      })
+      .join('') +
+    '</ul>'
+  );
+}
+function showSources(modelOnly = false) {
+  if (modelOnly) {
+    showSheet('Model sources', listSources(['faq', 'faqjp', 'original', 'jade', 'glacier', 'neon', 'shinako', 'labproduct', 'labjp', 'labna', 'mylab', 'labsearch']));
+    return;
+  }
+  showSheet(
+    'Sources & credits',
+    '<p class="sheet-p"><b>An unofficial fan guide.</b> It is free, has no ads, and is not affiliated with or endorsed by Bandai. Tamagotchi, Tamagotchi Paradise and their characters, names, game graphics, screenshots and product photos are trademarks and copyrights of BANDAI. The guide shows them only to identify the characters, foods, screens and models it describes. Charts and solution sheets made by players belong to them: they are credited below, and the guide links to them where they are published instead of keeping copies. The words, tables, icons and arcade games are the guide’s own. There is no tracking. An account is optional; without one, your tracker, collection and settings stay in your browser.</p><h3>Contact</h3><p class="sheet-p">Spotted a mistake, or hold the rights to something here and want it credited differently or taken down? Write to <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a>.</p><p class="sheet-p">Checked December 3, 2026. Bandai supplies model specifications, character names, artwork, and the My Lab instructions. The care thresholds and gene mappings come from player charts and published tables.</p><h3>What the guide counts</h3><p class="sheet-p">Seven handheld gameplay versions cover six fields and three planets. Each environment has 16 standard adult routes, giving 144 chart slots. Some characters occupy several slots. The index groups the same character across its routes and keeps field-specific Young forms separate.</p><h3>Care and character references</h3>' +
+      listSources(['neo', 'gamer', 'bbNeeds']) +
+      '<ul class="source-list"><li>' +
+      sourceLink(ATLAS.neonSources['neon-firmware'], 'Neon Planets community firmware chart') +
+      '<small>Three planet charts, gene branches, and the connection secret.</small></li><li>' +
+      sourceLink(ATLAS.neonSources['neon-tamapara'], 'Japanese Complete Guide · Fluffy Young') +
+      '<small>Alternative Neliatchi and Milktchi care order.</small></li><li>' +
+      sourceLink(ATLAS.neonSources['neon-tamayuu'], 'Yuu · Tamagotchi Planet') +
+      '<small>Alternative Pochitchi and Kuchipatchi care order.</small></li></ul>' +
+      listSources(['collection', 'sprites', 'wiki', 'levels']) +
+      '<h3>Codes</h3>' +
+      listSources(SHOP_CODES.length ? ['labCodes', 'shopCodes', 'labSticker'] : ['labCodes', 'labSticker']) +
+      '<p class="sheet-p">The codes are a community list, copied on December 5, 2026 and not tried on a device by this guide. What a code does, and that it can be used again, comes from Bandai’s news post and its FAQ below.</p>' +
+      '<h3>Food cells and artwork</h3>' +
+      listSources(['cosmicChart', 'huntManual', 'itemWiki', 'pointTable', 'cooking', 'foodArt', 'forestReport']) +
+      '<p class="sheet-p">Food sprites are Bandai’s game graphics, as shown in the English item catalog and the Japanese food list. The field and planet icons are Bandai’s game graphics too, taken from Neo_Mametchi’s illustrated growth charts. Each growth route links to Neo_Mametchi’s chart for its field (and to the overview chart for the original shells and Jade Forest) on Fuzzy N Chic, which publishes them with credit. The care marks are the guide’s own. Game artwork © BANDAI.</p><h3>Minigames, daily timing and space travel</h3><p class="sheet-p">The Play &amp; care guide uses Bandai’s English handheld manuals. The Matching, Flags and 3 UFOs solutions were first shared by Cyanic. The Lab game ranks and the space travel destinations come from Neo_Mametchi’s charts, made with the Tamagotchi Collectors contributors. The guide shows this data in its own tables. The travel pictures are Bandai’s game graphics, and the minigame pictures are screenshots of the games.</p><h3>Fonts</h3><p class="sheet-p">DM Sans and Bricolage Grotesque, under the SIL Open Font License (<a href="fonts/OFL.txt" target="_blank" rel="noopener">licence text</a>).</p><h3>Model and care sources</h3>' +
+      listSources(['faq', 'faqjp', 'how', 'original', 'jade', 'glacier', 'neon', 'mylab', 'labproduct', 'labjp', 'labna', 'labsearch', 'labreview', 'shinako', 'peach']) +
+      '<div class="note">Product photos, character artwork and game graphics © BANDAI. Each character card links to its Bandai profile and an in-game sprite reference. This is an independent guide.</div>',
+  );
+}
+// The device stops counting at six care mistakes, six full Hunger refills and six full Happy refills.
+const CARE_MAX = { mistakes: 6, hunger: 6, happy: 6 };
+function predictedTier(mistakes, hunger, happy) {
+  if (mistakes === 0 && hunger >= 5 && happy >= 5) return 0;
+  if (mistakes <= 1) return 1;
+  if (mistakes <= 5) return 2;
+  return 3;
+}
+function predictionResult() {
+  const b = ATLAS.fields[state.field].branches[state.branch],
+    t = predictedTier(careCounts.mistakes, careCounts.hunger, careCounts.happy),
+    id = b.adults[t];
+  return (
+    imgButton(
+      id,
+      state.field,
+      state.branch,
+      t,
+      '<span class="portrait">' +
+        nimg(id) +
+        '</span><span><small>Expected standard adult</small><strong>' +
+        esc(nm(id)) +
+        '</strong><span class="tier">' +
+        TIERS[t].title +
+        '</span>' +
+        careBadges(t) +
+        '</span>',
+      'predicted-result ' + TIERS[t].tone,
+    ) + (disputed(b, t) ? disputeNote(b) : '')
+  );
+}
+function showPredictor() {
+  const b = ATLAS.fields[state.field].branches[state.branch];
+  const inputs = Object.entries(CARE_MARKS)
+    .map(
+      ([key, mark]) =>
+        '<label class="control"><span class="care-input-label">' +
+        careImage(key) +
+        mark.label +
+        '</span><input type="number" min="0"' +
+        (CARE_MAX[key] ? ' max="' + CARE_MAX[key] + '"' : '') +
+        ' step="1" inputmode="numeric" value="' +
+        careCounts[key] +
+        '" data-count="' +
+        key +
+        '"></label>',
+    )
+    .join('');
+  showSheet(
+    'Predict my adult',
+    '<div class="overline">' +
+      esc(modelsById[state.model].name) +
+      ' · ' +
+      esc(labelField(state.field)) +
+      '</div><h3>' +
+      esc(nm(b.id)) +
+      '</h3><p class="sheet-p">Count care mistakes from Kid onward. Count full Hunger and Happy refills during Young. The prediction updates as you enter your totals.</p><div class="calc-controls">' +
+      inputs +
+      '</div><div id="predicted" aria-live="polite">' +
+      predictionResult() +
+      '</div><p class="note">A shell secret or a Neon gene route can override the ordinary care result.</p><p class="sheet-p"><a class="food-link" href="#tama" data-dismiss-sheet>Count as you play in My Tama</a></p>',
+  );
+}
+function showCare() {
+  let body =
+    '<p class="sheet-p">During Kid, the leading food cell sets the Young branch. During Young, care decides the ordinary adult. Mistakes accumulate from Kid through Young.</p>' +
+    careLegend() +
+    steps(TIERS.map((t, i) => '<b>' + t.title + '</b> ' + careBadges(i) + '<p>' + esc(t.detail) + '</p>')) +
+    '<h3>Reading Tama Cell</h3><p class="sheet-p">A squiggle records a care mistake. A call from an empty Hunger or Happy meter left unanswered for about 15 minutes produces one. The count stops at six. During Young, a rice ball marks a full Hunger refill and a sun marks a full Happy refill, up to six of each. Topping up a meter after it drops counts.</p><h3>Timing</h3><p class="sheet-p">On the field-based models, a baby in one field gains a cell about every 15 minutes. Check Tama Cell after four. Kid typically lasts 24–28 hours and Young about 24 hours. The evolution prompt and cell counts are better guides than a timer alone. <a data-dismiss-sheet href="#play/' +
+    state.model +
+    '/timing">Check wake and sleep times</a>.</p><h3>The golden fruit</h3><p class="sheet-p">On Orange Tropics and White Glacier, a successful Egg Hunt (all nine eggs) can occasionally award a Golden Peach. Open <b>Meal › Snacks</b> and feed it to remove one care mistake. These two versions can also exchange the fruit.</p><h3>Health and sleep</h3><ul class="sheet-list"><li>A care mistake can make your Tama sick, with roughly a 30–40% chance depending on the species. Zoom into Cell View to find and treat the spiky, angry-faced cells straight away.</li><li>Uncleaned poop can also cause illness, so tidy the field when you pass by.</li><li>Once your Tama is asleep it stays asleep until morning. Lab Mode minigames can still be played, but Tama Play games need your Tama awake.</li><li>Paradise pets do not die of old age. Repeated sickness or long neglect can end a life.</li><li>A Tama that dies becomes a Tama Star, and you keep your Gotchi Points, items and field residents. A star from a pet that lived 30+ days can rescue one future Tama.</li></ul><p class="muted">Community-reported details, not taken from Bandai’s manual.</p>' +
+    refs('neo', 'wiki', 'peach');
+  showSheet('Care thresholds', body);
+}
+function showModelInfo() {
+  const m = modelsById[state.model],
+    s = specialForModel(m);
+  showSheet(
+    'Model details',
+    '<div class="route-cover"><div class="edition-cover">' +
+      modelImage(m) +
+      '</div><div><div class="overline">Handheld model</div><h3>' +
+      m.name +
+      '</h3><p class="muted">Japan release · ' +
+      m.date +
+      '</p></div></div><p>' +
+      m.focus +
+      '</p><h3>Unlock order</h3>' +
+      steps(
+        m.fields.map(
+          (fid, i) =>
+            esc(labelField(fid)) +
+            ' · ' +
+            (i === 0 ? 'starting environment' : m.id === 'neon' ? 'later galaxy unlock' : 'planet level ' + (i === 1 ? '4' : '6')),
+        ),
+      ) +
+      '<h3>Shell-exclusive adult</h3>' +
+      imgButton(s.id, s.field, null, null, nimg(s.id) + nm(s.id), 'special-button') +
+      '<div class="compare-actions">' +
+      packed('arc-open', 'game', 'sim-' + m.id, ic('egg') + ' Play this shell', 'primary') +
+      action('compare-this', 'Compare this model', 'bookmark') +
+      action('editions', 'Editions &amp; My Lab', 'text-link') +
+      '</div><div class="source-links">' +
+      sourceLink(ATLAS.modelPages[m.image], 'Bandai product photos and details') +
+      sourceLink(SOURCES.faqjp[2], 'Bandai unlock sequence') +
+      '</div>',
+  );
+}
+function showEditions() {
+  showSheet(
+    'Special editions & My Lab',
+    '<div class="edition"><img src="art/models/purple-sky-takepara-shinako.webp" alt="Glitter Purple Sky collaboration shell"><div><h3>TAKEPARA &amp; SHINAKO</h3><p>Purple Sky in a glitter shell with a matching lanyard and a special raising guide. Every field, adult route, and the Yayacorntchi secret follow Purple Sky.</p>' +
+      packed('open-model', 'id', 'purple', 'Open Purple Sky chart', 'text-link') +
+      '</div></div><div class="edition"><img src="art/models/neon-planets.webp" alt="Neon Planets handheld"><div><h3>Premium Sets</h3><p>Orange Tropics, White Glacier, and Neon Planets have Japanese Premium Sets that bundle the corresponding handheld with a soft case. Select the matching model for its full chart.</p></div></div><div class="edition"><img src="art/models/my-lab-tamagotchi.webp" alt="My Lab Tamagotchi"><div><h3>My Lab Tamagotchi</h3><p>Released in Japan on November 7, 2026 for ¥9,900. Bandai US announced a December 2026 release for North America. A larger home unit with a horizontal screen and three AAA batteries. It has a research log and garden in place of a handheld’s egg-to-adult chart: you meet Tamas there, you do not raise them.</p></div></div><h3>How My Lab plays</h3><ul class="sheet-list"><li><b>Egg Hunt and Tama Search.</b> Collect food in the Egg Hunt, then take it to a field on a Tama Search. The field and the food decide which of the 150+ Tamas you meet.</li><li><b>Docking Simulator.</b> Pick three Tamas registered in the research log and preview what their offspring could look like. A saved result is what Neon Planets receives as Special Food.</li><li><b>Minigames and crafting.</b> 20+ minigames earn Gotchi Points, which buy materials for toys and planet decorations. Sending an item makes it available to buy in the handheld’s Shop. You keep it in My Lab.</li><li><b>Garden.</b> Holds six Tamas. A Neon Planets adult released there cannot return.</li></ul><h3>What each handheld can do with My Lab</h3><p class="sheet-p">All seven handhelds can receive crafted items and play with Tamas in the garden; a match there can produce an egg on the handheld. Only Neon Planets can also receive Special Food and release adults into the garden. My Lab never sends a Tama to a handheld.</p><p class="sheet-p">Special Food arrives only while your Neon Tama is an adult. Accepting it starts a new egg, and the current adult goes to its field or to the garden. Raising the new baby as instructed can produce the simulated Tama, but it is not guaranteed.</p><div class="compare-actions">' +
+      packed('lab-search', 'field', 'land', 'Tama Search table', 'primary') +
+      action('gene-list', 'Neon gene routes', 'text-link') +
+      '</div>' +
+      refs('shinako', 'glacier', 'neon', 'labproduct', 'labjp', 'labna', 'mylab', 'labsearch', 'labreview'),
+  );
+}
+function showGenes(fid = null) {
+  const list = ATLAS.genes.filter((g) => !fid || g.field === fid);
+  showSheet(
+    'Neon gene routes',
+    '<p class="sheet-p">The community chart identifies 22 additional adult routes tied to genes. Choose a planet, then open a portrait to see its Young branch and the My Lab Special Food instructions. My Lab also shows where each one turns up in its <button type="button" class="text-link" data-action="lab-search" data-field="land">Tama Search</button>.</p><div class="route-tabs">' +
+      packed('gene-list', 'field', 'all', 'All 22', 'choice' + (!fid ? ' active' : ''), selected(!fid)) +
+      ['cosmic', 'newtama', 'tama']
+        .map((f) => packed('gene-list', 'field', f, HABITATS[f].short, 'choice' + (fid === f ? ' active' : ''), selected(fid === f)))
+        .join('') +
+      '</div><div class="special-list">' +
+      list
+        .map((g) =>
+          imgButton(
+            g.id,
+            g.field,
+            ATLAS.fields[g.field].branches.findIndex((b) => b.id === g.branch),
+            null,
+            nimg(g.id) + '<span>' + esc(nm(g.id)) + '<small class="tier">' + HABITATS[g.field].short + '</small></span>',
+            'special-button',
+          ),
+        )
+        .join('') +
+      '</div>' +
+      refs('mylab') +
+      '<div class="source-links">' +
+      sourceLink(ATLAS.neonSources['neon-firmware'], '22 reported gene outcomes') +
+      '</div>',
+  );
+}
+function showModelPicker() {
+  showSheet(
+    'Choose your model',
+    '<div class="mode-grid">' +
+      MODELS.map((m) =>
+        packed(
+          'model',
+          'id',
+          m.id,
+          modelImage(m) + '<span><strong>' + m.name + '</strong><small>Starts on ' + labelField(m.start) + '</small></span>',
+          '',
+          selected(m.id === state.model),
+        ),
+      ).join('') +
+      '</div><div class="compare-actions">' +
+      action('editions', 'Special editions &amp; My Lab', 'text-link') +
+      '</div>',
+  );
+}
+function renderResults() {
+  const div = document.getElementById('results');
+  if (div) div.innerHTML = characterResults();
+}
+function updateView(view, scroll = true) {
+  state.view = view;
+  rememberHash();
+  renderPage();
+  if (scroll) window.scrollTo(0, 0);
+}
+function focusAfterRender(el) {
+  if (!el || el.tagName === 'INPUT') return;
+  const name = el.dataset.action || el.dataset.change;
+  if (!name) return;
+  const k = el.dataset.action ? 'data-action' : 'data-change';
+  const candidates = [...guide.querySelectorAll('[' + k + '="' + name + '"]')];
+  const replacement =
+    candidates.find((c) => ['id', 'index', 'n'].every((a) => !el.dataset[a] || c.dataset[a] === el.dataset[a])) || candidates[0];
+  if (replacement) replacement.focus({ preventScroll: true });
+}
+document.addEventListener('click', (e) => {
+  if (sheet.open && e.target.closest('a[data-dismiss-sheet]')) closeSheet();
+  const a = e.target.closest('[data-action]');
+  if (!a) return;
+  const d = a.dataset;
+  if (d.action.startsWith('play-')) {
+    playClick(a);
+    return;
+  }
+  if (d.action.startsWith('my-')) {
+    trackerClick(a);
+    return;
+  }
+  if (d.action.startsWith('fun-')) {
+    funClick(a);
+    return;
+  }
+  if (d.action.startsWith('arc-')) {
+    arcadeClick(a);
+    return;
+  }
+  if (d.action.startsWith('code-')) {
+    codesClick(a);
+    return;
+  }
+  if (d.action.startsWith('sim-')) {
+    simHub.click(a);
+    return;
+  }
+  if (d.action.startsWith('acct-')) {
+    account.click(a);
+    return;
+  }
+  if (d.action.startsWith('jr-') && !(sheet.open && sheet.contains(a) && ['jr-levels', 'jr-missions'].includes(d.action))) {
+    journeyClick(a);
+    return;
+  }
+  if (
+    sheet.open &&
+    sheet.contains(a) &&
+    ['detail', 'editions', 'care', 'gene-list', 'model-info', 'source-item', 'lab-search', 'jr-levels', 'jr-missions'].includes(d.action) &&
+    !(d.action === 'gene-list' && d.field) &&
+    !(d.action === 'lab-search' && sheetBody.querySelector('.lab-tabs'))
+  ) {
+    const trigger = [...sheetBody.querySelectorAll('[data-action]')].indexOf(a);
+    sheetHistory.push({ html: sheetBody.innerHTML, id: state.detail, route: state.detailRoute, scroll: sheet.scrollTop, trigger });
+  }
+  switch (d.action) {
+    case 'close':
+      closeSheet();
+      return;
+    case 'sheet-back': {
+      const previous = sheetHistory.pop();
+      if (!previous) return;
+      sheetBody.innerHTML = previous.html;
+      state.detail = previous.id;
+      state.detailRoute = previous.route;
+      const saveButton = sheetBody.querySelector('[data-action="save"]');
+      if (saveButton) {
+        saveButton.textContent = saved.has(state.detail) ? '★ Saved character' : '☆ Save character';
+        saveButton.setAttribute('aria-pressed', String(saved.has(state.detail)));
+      }
+      const trigger = sheetBody.querySelectorAll('[data-action]')[previous.trigger] || sheetBody.querySelector('.close');
+      trigger.focus({ preventScroll: true });
+      sheet.scrollTop = previous.scroll;
+      return;
+    }
+    case 'dismiss-start':
+      try {
+        localStorage.setItem('paradise-start-dismissed', '1');
+      } catch {}
+      document.querySelector('.start-card')?.remove();
+      return;
+    case 'sources':
+      showSources();
+      return;
+    case 'model-sources':
+      showSources(true);
+      return;
+    case 'models':
+      showModelPicker();
+      return;
+    case 'model': {
+      const fromSheet = sheet.open;
+      closeSheet();
+      selectModel(d.id);
+      rememberModel(d.id);
+      rerender();
+      if (fromSheet) {
+        guide.querySelector('.compact-model')?.focus({ preventScroll: true });
+      } else focusAfterRender(a);
+      broadcast(
+        modelsById[d.id].name +
+          (state.view === 'play'
+            ? ' play and care guide'
+            : state.view === 'find-food'
+              ? ' food sources'
+              : state.view === 'foods'
+                ? ' food cells'
+                : ' growth chart'),
+      );
+      return;
+    }
+    case 'open-model':
+      closeSheet();
+      selectModel(d.id);
+      rememberModel(d.id);
+      updateView('growth');
+      return;
+    case 'field':
+      state.field = d.id;
+      state.branch = 0;
+      state.foodTarget = '';
+      rerender();
+      focusAfterRender(a);
+      return;
+    case 'branch':
+      state.branch = Number(d.index);
+      state.foodTarget = '';
+      rerender();
+      focusAfterRender(a);
+      return;
+    case 'jump-branch':
+      state.branch = Number(d.index);
+      state.layout = 'guided';
+      rerender();
+      guide.querySelector('.branch.active').focus({ preventScroll: true });
+      return;
+    case 'layout':
+      state.layout = d.id;
+      rerender();
+      focusAfterRender(a);
+      return;
+    case 'source-item':
+      showFoodSource(d.field, d.id);
+      return;
+    case 'source-method':
+      state.sourceMethod = d.id;
+      rerender();
+      focusAfterRender(a);
+      return;
+    case 'source-area':
+      state.sourceAll = d.id === 'all';
+      if (!state.sourceAll) {
+        state.field = d.id;
+        state.branch = 0;
+        state.foodTarget = '';
+      }
+      rerender();
+      focusAfterRender(a);
+      return;
+    case 'reset-finder':
+      state.sourceQuery = '';
+      state.sourceMethod = 'all';
+      state.sourceAll = true;
+      rerender();
+      guide.querySelector('[data-input="source-query"]').focus({ preventScroll: true });
+      return;
+    case 'food-add':
+    case 'food-reset':
+    case 'food-undo':
+    case 'food-reading':
+      changeServing(d.action, d.id, a);
+      return;
+    case 'detail':
+      openDetail(d);
+      return;
+    case 'detail-route':
+      routeDetail(state.detail, Number(d.index));
+      return;
+    case 'save': {
+      const id = state.detail;
+      if (saved.has(id)) saved.delete(id);
+      else saved.add(id);
+      let persist = true;
+      try {
+        localStorage.setItem('paradise-field-guide-favorites-v1', JSON.stringify([...saved]));
+      } catch {
+        persist = false;
+      }
+      a.textContent = saved.has(id) ? '★ Saved character' : '☆ Save character';
+      a.setAttribute('aria-pressed', String(saved.has(id)));
+      if (state.view === 'characters') {
+        const t = guide.querySelector('[data-action="only-saved"]');
+        if (t) t.textContent = 'Saved (' + saved.size + ')';
+        renderResults();
+      }
+      broadcast((saved.has(id) ? 'Saved ' : 'Removed ') + nm(id) + (persist ? '' : ' for this visit'));
+      return;
+    }
+    case 'show-route': {
+      const r = groups.get(state.detail)[state.detailRoute];
+      if (!r.field) return;
+      const m = modelForFood(r.field, r.lockedModel);
+      closeSheet();
+      selectModel(m);
+      state.field = r.field;
+      state.branch = r.branch ?? 0;
+      state.foodTarget = '';
+      state.layout = 'guided';
+      updateView('growth', false);
+      document.getElementById('chart').scrollIntoView({ block: 'start' });
+      return;
+    }
+    case 'model-info':
+      showModelInfo();
+      return;
+    case 'editions':
+      showEditions();
+      return;
+    case 'compare-this':
+      closeSheet();
+      state.left = state.model;
+      state.right = MODELS.find((m) => m.id !== state.left && (m.id === 'neon' || state.left === 'neon')).id;
+      state.compareLayout = 'pair';
+      updateView('compare');
+      return;
+    case 'lab-search':
+      showTamaSearch(d.field);
+      return;
+    case 'jr-levels':
+    case 'jr-missions':
+      journeyClick(a);
+      return;
+    case 'gene-list':
+      showGenes(d.field && d.field !== 'all' ? d.field : null);
+      return;
+    case 'care':
+      showCare();
+      return;
+    case 'predict':
+      showPredictor();
+      return;
+    case 'egg':
+      showSheet(
+        'Egg and Baby',
+        '<p class="sheet-p">An Egg Bang starts a new planet and hatches Babymarutchi. After raising an adult, use <b>Lab Mode › Help › New Tama</b> to breed or start a new egg. Breeding can pass the parents’ appearance traits to the next generation.</p><h3>First character</h3>' +
+          imgButton(ATLAS.baby, null, null, null, nimg(ATLAS.baby) + nm(ATLAS.baby), 'special-button') +
+          refs('faq', 'how'),
+      );
+      return;
+    case 'coverage-note':
+      showSheet(
+        'Unlocks, linking & compatibility',
+        '<p class="sheet-p">On the six field-based models, the second field opens at Planet Level 4, after starting a new generation. The third opens at Level 6, after raising the second adult. Switch during Baby or Kid. Once Young starts, its field is fixed.</p><h3>Neon Planets</h3><p class="sheet-p">Start on Cosmic Planet, then unlock New Tamagotchi Planet and finally Tamagotchi Planet. Their curated rosters have separate Young and adult routes.</p><h3>Linking and compatibility</h3><ul class="sheet-list"><li>Every Paradise device can connect with every other one, but the games you can play depend on the shell. Item sending and the Playdate menu work on all of them.</li><li>Link minigames are not available on Pink Land, Blue Water, Purple Sky or Jade Forest.</li><li>Items and characters added with Jade Forest cannot be sent to or scanned on Pink Land, Blue Water or Purple Sky.</li><li>Paradise cannot connect to Tamagotchi Uni, Original Tamagotchi or Tamagotchi Connection.</li><li>You only raise characters from your own shell’s fields, even when breeding by connection.</li></ul><h3>My Lab Tamagotchi</h3><ul class="sheet-list"><li>It connects to any Paradise shell, but not to in-store Lab Tamas or another My Lab.</li><li>Special Food and the Lab need a Neon Planets shell on the other side.</li><li>The Lab garden holds six adults. A seventh swaps with one inside, and released Tamas cannot come back.</li><li>Items travel only from My Lab to Paradise. Items and Gotchi Points cannot go the other way.</li><li>Remove the star-shaped dial part of a Paradise case before connecting.</li></ul><h3>Good to know</h3><ul class="sheet-list"><li>One Tama Field holds four released Tamas, or eight after the expansion on Orange Tropics, White Glacier and later shells. When it is full, the earliest one leaves. Released Tamas cannot be cared for.</li><li>You can breed with a single device: hold the zoom dial, then Help › New Tama › Breed.</li><li>A SHOP CODE can be reused, including on several devices.</li><li>A new battery lasts about 10 hours of play.</li></ul><div class="source-links">' +
+          sourceLink('https://tamagotchi-official.com/us/series/paradise/faq/', 'Bandai · English Paradise FAQ') +
+          '</div>' +
+          refs('faqjp', 'levels', 'neon'),
+      );
+      return;
+    case 'compare-layout':
+      state.compareLayout = d.id;
+      rerender();
+      focusAfterRender(a);
+      return;
+    case 'diff':
+      state.differences = !state.differences;
+      rerender();
+      focusAfterRender(a);
+      return;
+    case 'only-saved':
+      state.savedOnly = !state.savedOnly;
+      state.page = 0;
+      renderPage();
+      focusAfterRender(a);
+      return;
+    case 'clear-index':
+      Object.assign(state, {
+        query: '',
+        indexModel: 'all',
+        indexField: 'all',
+        indexStage: 'all',
+        savedOnly: false,
+        raisedFilter: 'all',
+        page: 0,
+      });
+      renderPage();
+      guide.querySelector('input').focus({ preventScroll: true });
+      return;
+    case 'page':
+      state.page = Number(d.n);
+      renderResults();
+      document.getElementById('results').scrollIntoView({ block: 'nearest' });
+      return;
+  }
+});
+document.addEventListener('input', (e) => {
+  if (e.target.dataset.input === 'guide-query') {
+    state.searchQuery = e.target.value;
+    rememberHash();
+    document.getElementById('lookup-results').innerHTML = renderLookupResults();
+    return;
+  }
+  if (e.target.dataset.playInput) {
+    playInput(e.target);
+    return;
+  }
+  if (e.target.dataset.count) {
+    const key = e.target.dataset.count;
+    careCounts[key] = Math.min(CARE_MAX[key] ?? Infinity, Math.max(0, Math.floor(Number(e.target.value) || 0)));
+    const output = document.getElementById('predicted');
+    if (output) output.innerHTML = predictionResult();
+    return;
+  }
+  if (e.target.dataset.input === 'code-query') {
+    codesInput(e.target.value);
+    return;
+  }
+  if (e.target.dataset.input === 'source-query') {
+    state.sourceQuery = e.target.value;
+    const results = document.getElementById('finder-results');
+    if (results) results.innerHTML = finderResults();
+    return;
+  }
+  if (e.target.dataset.input === 'query') {
+    state.query = e.target.value;
+    state.page = 0;
+    renderResults();
+  }
+});
+document.addEventListener('change', (e) => {
+  if (e.target.dataset.playControl) {
+    playChange(e.target);
+    return;
+  }
+  const k = e.target.dataset.change;
+  if (!k) return;
+  if (k === 'searchScope') {
+    state.searchScope = e.target.value;
+    if (Object.hasOwn(modelsById, state.searchScope)) {
+      selectModel(state.searchScope);
+      rememberModel(state.searchScope);
+    }
+  } else if (k === 'left' || k === 'right') {
+    const other = k === 'left' ? 'right' : 'left',
+      old = state[k];
+    state[k] = e.target.value;
+    if (state[other] === state[k]) state[other] = old;
+  } else if (k === 'foodTarget') {
+    const target = e.target.value;
+    const i = ATLAS.fields[state.field].branches.findIndex((b) => b.adults.includes(target));
+    state.foodTarget = i >= 0 ? target : '';
+    if (i >= 0) state.branch = i;
+  } else if (['indexModel', 'indexField', 'indexStage'].includes(k)) {
+    state[k] = e.target.value;
+    state.page = 0;
+    if (k === 'indexModel' && state.indexModel !== 'all' && !modelsById[state.indexModel].fields.includes(state.indexField))
+      state.indexField = 'all';
+  }
+  rerender();
+  focusAfterRender(e.target);
+});
+document.addEventListener('submit', (e) => {
+  if (!e.target.matches('[data-guide-search]')) return;
+  e.preventDefault();
+  location.hash = searchAddress(state.model, e.target.querySelector('input').value.trim());
+});
+sheet.addEventListener('click', (e) => {
+  if (e.target === sheet) closeSheet();
+});
+sheet.addEventListener('close', () => {
+  if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
+  returnFocus = null;
+});
+window.addEventListener('hashchange', () => {
+  closeSheet();
+  applyHash();
+  if (location.hash !== '#content') window.scrollTo(0, 0);
+});
+applyHash();
+
+(() => {
+  const root = document.documentElement,
+    btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  const paint = () => {
+    const dark = root.dataset.theme === 'dark';
+    btn.innerHTML = ic(dark ? 'sun' : 'moon') + ' ' + (dark ? 'Light mode' : 'Dark mode');
+    btn.setAttribute('aria-pressed', String(dark));
+  };
+  btn.addEventListener('click', () => {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem('paradise-theme', next);
+    } catch {}
+    paint();
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+    let s = null;
+    try {
+      s = localStorage.getItem('paradise-theme');
+    } catch {}
+    if (!s) {
+      root.dataset.theme = e.matches ? 'dark' : 'light';
+      paint();
+    }
+  });
+  paint();
+})();
+// Printing always uses the light look.
+(() => {
+  const root = document.documentElement;
+  let saved = null;
+  const before = () => {
+    if (saved === null && root.dataset.theme === 'dark') {
+      saved = 'dark';
+      root.dataset.theme = 'light';
+    }
+  };
+  const after = () => {
+    if (saved !== null) root.dataset.theme = saved;
+    saved = null;
+  };
+  addEventListener('beforeprint', before);
+  addEventListener('afterprint', after);
+  matchMedia('print').addEventListener('change', (e) => (e.matches ? before() : after()));
+})();

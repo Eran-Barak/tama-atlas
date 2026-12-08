@@ -1,0 +1,217 @@
+/* Fun zone extras: Which Tama are you?, My Tama card, hidden parade */
+
+/* Which Tama are you? */
+.you-steps {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin: 0 0 10px;
+}
+.you-steps i {
+  width: 30px;
+  height: 6px;
+  border-radius: 6px;
+  background: #dfe6dc;
+}
+.you-steps i.done {
+  background: #79c3a9;
+}
+.you-steps i.now {
+  background: #f0cf58;
+}
+.arc.you .you-question,
+.arc.you .you-name {
+  margin: 4px 0 12px;
+  font: 800 1.45rem/1.15 var(--title);
+  text-align: center;
+  outline: none;
+}
+.arc.you .you-name {
+  margin-top: 0;
+  font-size: 2rem;
+}
+.you .overline {
+  margin: 12px 0 2px;
+  text-align: center;
+}
+.you .sheet-p,
+.you .sheet-note {
+  text-align: center;
+}
+.you-options {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.you-options.fields {
+  grid-template-columns: repeat(3, 1fr);
+}
+.you-option {
+  display: block;
+  min-height: 56px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: 700 1rem/1.2 var(--body);
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .you-option:hover {
+    border-color: #79c3a9;
+    background: #f1f8ee;
+  }
+}
+.you-option small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 500;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.you-option.field {
+  padding: 10px 6px;
+  text-align: center;
+  font-size: 0.86rem;
+}
+.you-food {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.you-food > :is(img, svg) {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.you-option.field b {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.you .match-bar {
+  justify-content: center;
+}
+
+/* My Tama card */
+.card-preview {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  margin: 4px 0 12px;
+}
+.card-img {
+  display: block;
+  width: min(100%, 330px);
+  height: auto;
+  border-radius: 18px;
+  box-shadow: 0 6px 22px rgb(0 0 0 / 0.16);
+}
+.card-wait {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+.card-actions {
+  justify-content: center;
+}
+.card-save {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.art-you {
+  background: #e7e2ff;
+}
+.art-you img {
+  width: 46px;
+  height: 46px;
+}
+.art-q.small {
+  position: absolute;
+  top: 4px;
+  right: 7px;
+  font-size: 1.25rem;
+  color: #5f4a88;
+  transform: none;
+}
+.art-mycard {
+  background: #d8efff;
+}
+.mini-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  width: 40px;
+  height: 52px;
+  padding-top: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.18);
+  transform: rotate(-5deg);
+}
+.mini-card b {
+  width: 100%;
+  height: 10px;
+  background: #174c48;
+}
+.arc-art .mini-card img {
+  width: 22px;
+  height: 22px;
+}
+.mini-card u {
+  width: 26px;
+  height: 3px;
+  border-radius: 3px;
+  background: #ccd7cf;
+}
+
+/* Hidden parade */
+.parade {
+  position: fixed;
+  left: 0;
+  bottom: 6px;
+  z-index: 60;
+  display: flex;
+  gap: 18px;
+  pointer-events: none;
+  animation: parade-walk 9s linear forwards;
+}
+.parade img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  animation: parade-hop 0.5s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.13s);
+}
+@keyframes parade-walk {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+@keyframes parade-hop {
+  to {
+    transform: translateY(-9px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .parade {
+    display: none;
+  }
+}
+@media print {
+  .parade {
+    display: none !important;
+  }
+}
