@@ -157,8 +157,8 @@ A new check script has to be added to the `CHECKS` list in `tools/check-all.mjs`
 As of the night of December 7 (`HANDOFF.md` section 10, item 000):
 
 - **No other assistant has changed anything.** The owner tried this handoff with Gemini and Copilot that afternoon. A review that night found the site, the code and the server exactly as the last Claude round left them. What is left of that try is two GitHub issues, neither acted on.
-- **Shop codes: decided.** Issue 1 is the owner's decision, in their words: keep the community shop-code list off the site and keep the Shop tab hidden. It is settled (see the list at the end of this section). Two small things are left in the code, and they are in the first task in `CHATGPT.md`, which any assistant may do.
-- **Issue 2 is not a to-do list.** Another assistant drafted it as "fact updates". Much of it has no source. `HANDOFF.md` section 11 has the check, line by line: three facts in it are true and missing from the guide (they are in the same first task), and the rest stays out.
+- **Shop codes: decided.** Issue 1 is the owner's decision, in their words: keep the community shop-code list off the site and keep the Shop tab hidden. It is settled (see the list at the end of this section). The first task added a check that rejects a populated shop-code list. See [the first-task handoff](HANDOFF-first-task.md) for the results and sources.
+- **Issue 2 is not a to-do list.** Another assistant drafted it as "fact updates". Much of it has no source. `HANDOFF.md` section 11 has the check, line by line: the first task added its three verified facts. The remaining claims stay out pending sources.
 - **The repository's format.** SHA-256 keeps some tools out (section 4). The owner has been offered a move to SHA-1, which only they can start, and has not answered yet.
 
 Waiting on the owner (`HANDOFF.md` section 10):

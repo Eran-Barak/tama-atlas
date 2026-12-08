@@ -216,6 +216,11 @@ const SOURCES = {
     'How the nap, field switch and skipped evolution prompts affect the four-hour Baby route.',
     'https://www.fuzzy-n-chic.com/tamaparadise_bbmarutchi.html',
   ],
+  bbNeeds: [
+    'TamaVault · Bbmarutchi',
+    'Community-reported Hunger and Happy intervals for Bbmarutchi.',
+    'https://tamavault.com/character/bbmarutchi/',
+  ],
   faq: [
     'Bandai · Paradise FAQ',
     'Model coverage, fields, compatibility, capacity and the My Lab garden.',
@@ -260,6 +265,11 @@ const SOURCES = {
     'Bandai · My Lab Tamagotchi (Japanese)',
     'Release date, price, Egg Hunt and Tama Search, Docking Simulator and compatible handhelds.',
     'https://tamagotchi-official.com/jp/item/01_1800/',
+  ],
+  labna: [
+    'Tama-Palace · My Lab in North America',
+    'Reports the release month announced by Tamagotchi US.',
+    'https://tamapalace.tumblr.com/post/831905199430008832/bandai-namco-us-announces-release-date-for-my-lab',
   ],
   labsearch: [
     'Neo_Mametchi · My Lab Tama Search and exclusives',
@@ -335,6 +345,7 @@ const SOURCES = {
 
 // Community-reported drain rates: minutes per heart for Hunger and Happy (TamaVault character database; Fandom wiki agrees where both list a value)
 const NEEDS = {
+  bbmarutchi: [5, 10],
   irukatchi: [70, 60],
   kametchi: [80, 70],
   kujiratchi: [90, 80],

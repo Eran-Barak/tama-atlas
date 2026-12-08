@@ -5,11 +5,10 @@
 // It reports a problem when
 // - a Lab code is not eight characters from 0-9 and A-Z without I and O, or has no letter in it;
 // - a Lab code names a character the guide does not have, or a character or code appears twice;
-// - a shop code is not eight digits or appears twice, or its name, price or type is not usable;
-// - a shop row uses an option the page does not know, or names a picture that is not in dist/art/shop/;
+// - the shop-code list contains any rows;
 // - a type has no icon in dist/index.html, or no filter button shows it.
 // It cannot tell whether a code works on a device. Ends with "problems: 0" when all is well.
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -40,28 +39,8 @@ for (const row of LAB_CODES) {
 for (const id of twice(LAB_CODES.map((r) => r[0]))) bad('character listed twice in LAB_CODES: ' + id);
 for (const code of twice(LAB_CODES.map((r) => r[1]))) bad('Lab code listed twice: ' + code);
 
-// ---- Shop codes: [code, name, price, type, options]
-const OPTIONS = ['neon', 'also', 'note', 'img'];
-for (const row of SHOP_CODES) {
-  const [code, name, price, type, extra = {}] = row;
-  const what = 'Shop code ' + code + ' (' + name + ')';
-  if (row.length < 4 || row.length > 5) bad('Shop row should be [code, name, price, type, options]: ' + JSON.stringify(row));
-  if (!/^[0-9]{8}$/.test(String(code)) || typeof code !== 'string') bad(what + ' should be eight digits, written in quotes');
-  if (typeof name !== 'string' || !name.trim() || name !== name.trim()) bad(what + ' needs a name with no spaces at either end');
-  if (!Number.isInteger(price) || price <= 0) bad(what + ' needs a price in Gotchi Points, a whole number above 0: ' + price);
-  if (!Object.hasOwn(CODE_TYPES, type)) bad(what + ' has the unknown type "' + type + '"');
-  if (typeof extra !== 'object' || extra === null) bad(what + ': the options should be written as { ... }');
-  else {
-    for (const key of Object.keys(extra)) if (!OPTIONS.includes(key)) bad(what + ' has the unknown option "' + key + '"');
-    if ('also' in extra && (!Object.hasOwn(CODE_TYPES, extra.also) || extra.also === type)) bad(what + ': "also" should be a second, different type');
-    if ('note' in extra && (typeof extra.note !== 'string' || !extra.note.trim())) bad(what + ': "note" should be a short line of text');
-    if ('neon' in extra && extra.neon !== true) bad(what + ': "neon" should be true or left out');
-    if ('img' in extra && (!/^[a-z0-9-]+$/.test(extra.img) || !existsSync(join(dist, 'art', 'shop', extra.img + '.png'))))
-      bad(what + ': no picture at dist/art/shop/' + extra.img + '.png');
-  }
-}
-for (const code of twice(SHOP_CODES.map((r) => r[0]))) bad('shop code listed twice: ' + code);
-for (const code of SHOP_CODES.map((r) => r[0]).filter((c) => LAB_CODES.some((r) => r[1] === c))) bad('code is in both lists: ' + code);
+// Keep the Shop tab hidden, as the owner decided in issue 1.
+if (!Array.isArray(SHOP_CODES) || SHOP_CODES.length !== 0) bad('SHOP_CODES must be an empty list.');
 
 // ---- Types, icons and filter buttons
 for (const [type, entry] of Object.entries(CODE_TYPES)) {
