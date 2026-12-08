@@ -930,8 +930,6 @@ const zoomArcade = (() => {
     const cw = Math.floor(W * s),
       ch = Math.floor(H * s);
     stage.style.width = cw + 'px';
-    stage.style.height = ch + 'px';
-    stage.style.setProperty('--u', cw / W + 'px');
     const dpr = Math.min(window.devicePixelRatio || 1, 3),
       pw = Math.round(cw * dpr),
       ph = Math.round(ch * dpr);

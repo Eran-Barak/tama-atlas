@@ -17,14 +17,15 @@ dialog:has(.za) .sheet-top h2 {
   padding: 8px 10px 12px;
 }
 .za {
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
 }
 /* The screen and its frame. zoom.js sets the size. It keeps its own colours in dark mode (class lit). */
 .za-stage {
-  --u: 2px;
   position: relative;
   width: 300px;
-  height: 440px;
+  /* The stage may receive the old unfolded width until WebKit's next resize callback. */
+  max-width: calc(100% - 12px);
   margin: 6px;
   border-radius: 12px;
   background: #173f3d;
@@ -49,23 +50,24 @@ dialog:has(.za) .sheet-top h2 {
 .za-screen {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  aspect-ratio: 150 / 220;
   image-rendering: pixelated;
   touch-action: none;
 }
 /* Invisible, named controls over the things drawn on the screen.
-   --x, --y, --w and --h are in screen pixels; --u is the size of one screen pixel. */
+   The drawn screen is 150 by 220 pixels. Percentages follow its actual size even during a fold. */
 .za-hit {
   position: absolute;
-  left: calc(var(--x) * var(--u));
-  top: calc(var(--y) * var(--u));
+  left: calc(var(--x) * 100% / 150);
+  top: calc(var(--y) * 100% / 220);
   box-sizing: border-box;
-  width: calc(var(--w) * var(--u));
-  height: calc(var(--h) * var(--u));
+  width: calc(var(--w) * 100% / 150);
+  height: calc(var(--h) * 100% / 220);
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: calc(4 * var(--u));
+  border-radius: 8px;
   background: transparent;
   color: transparent;
   font-size: 0;
