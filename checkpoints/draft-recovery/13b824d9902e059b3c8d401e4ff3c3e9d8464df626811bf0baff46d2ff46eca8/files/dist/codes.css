@@ -1,0 +1,449 @@
+/* The Codes page (codes.js): Lab codes and shop codes as cards, each with its code on eight tiles. */
+
+/* ---------- Tabs: how many codes each kind has ---------- */
+.code-tabs a span {
+  margin-left: 2px;
+  color: #5c7268;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+/* ---------- Where to type it: the menu steps ---------- */
+.code-how > div > strong {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.code-how > div > strong .ic {
+  width: 19px;
+  height: 19px;
+  color: #2f7d62;
+}
+.code-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #274c40;
+  font-weight: 700;
+}
+.code-steps li {
+  white-space: nowrap;
+}
+/* Wide screens: each step is a chip, with a small arrow to the next one */
+@media (min-width: 701px) {
+  .code-steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 24px;
+  }
+  .code-steps li {
+    position: relative;
+    padding: 6px 11px;
+    border: 1px solid #cfdacb;
+    border-radius: 9px;
+    background: #fff;
+    font-size: 0.9rem;
+    line-height: 1.2;
+  }
+  .code-steps li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    right: -16px;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin-top: -4px;
+    border-top: 2px solid #7f988b;
+    border-right: 2px solid #7f988b;
+    transform: rotate(45deg);
+  }
+}
+/* Phones: one short line of words after the pencil. The label is still read out. */
+@media (max-width: 700px) {
+  .finder-controls.code-how > div {
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .code-how > div > strong {
+    flex-basis: auto;
+    padding-top: 2px;
+  }
+  .code-how > div > strong span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .code-steps {
+    font-size: 0.93rem;
+    line-height: 1.45;
+  }
+  .code-steps li {
+    display: inline;
+  }
+  .code-steps li:not(:last-child)::after {
+    content: '›';
+    margin: 0 6px;
+    color: #7f988b;
+    font-weight: 800;
+  }
+}
+
+/* ---------- Progress: how many codes are ticked ---------- */
+.code-panel .facts.chips {
+  margin: 0 0 12px;
+}
+/* Phones: the search box takes the full width, and the three facts become short lines
+   in place of chips that each fill a row */
+@media (max-width: 620px) {
+  .code-panel .finder-search {
+    flex-basis: 100%;
+  }
+  .code-panel .facts.chips {
+    display: grid;
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+  .code-panel .facts.chips li {
+    align-items: flex-start;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+  .code-panel .facts.chips li .ic {
+    margin-top: 1px;
+  }
+}
+.code-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: 40px;
+}
+.code-progress p {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+.code-progress p .ic {
+  width: 20px;
+  height: 20px;
+  color: #2f7d62;
+}
+.code-progress p b {
+  color: var(--ink);
+  font: 800 1.2rem var(--title);
+}
+.code-meter {
+  flex: 1 1 90px;
+  max-width: 220px;
+  height: 7px;
+  border-radius: 7px;
+  background: #e3eae0;
+  overflow: hidden;
+}
+.code-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #79c3a9, #4f9f84);
+}
+.code-progress .choice {
+  margin-left: auto;
+  padding: 6px 11px;
+}
+.code-panel .finder-total {
+  min-height: 0;
+  margin: 2px 0 10px;
+}
+.code-panel .finder-total:empty {
+  margin-bottom: 8px;
+}
+
+.code-panel .more {
+  margin-top: 16px;
+}
+
+/* ---------- Groups and cards ---------- */
+.code-group + .code-group {
+  margin-top: 20px;
+}
+.code-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 9px;
+  font-size: 1.15rem;
+}
+.code-group h3 img {
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+.code-group h3 .ic {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+.code-group h3 span {
+  margin-left: -2px;
+  color: var(--muted);
+  font: 700 0.86rem var(--body);
+  letter-spacing: 0;
+}
+.code-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 1000px) {
+  .code-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .code-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.code-card {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.code-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.code-who {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 12px;
+  text-align: left;
+}
+button.code-who:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+}
+.code-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: var(--tile, #eef5e8);
+}
+.code-art img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.code-art .ic {
+  width: 26px;
+  height: 26px;
+}
+.code-text {
+  min-width: 0;
+}
+.code-text strong {
+  display: block;
+  font: 750 1.06rem/1.15 var(--title);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.code-text small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+.code-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.code-home img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+/* What kind of shop item it is, by colour and icon */
+.code-art.t-food {
+  background: #ffe8cf;
+  color: #8a4a12;
+}
+.code-art.t-snack {
+  background: #ffe0ea;
+  color: #9a3558;
+}
+.code-art.t-hat {
+  background: #e8e2fb;
+  color: #5a4595;
+}
+.code-art.t-glasses {
+  background: #dcebfb;
+  color: #2b5a8a;
+}
+.code-art.t-accessory {
+  background: #fbe3f4;
+  color: #8a3b78;
+}
+.code-art.t-bigtoy {
+  background: #dcf1e0;
+  color: #2c6a45;
+}
+.code-art.t-toy {
+  background: #fff1c2;
+  color: #7a5a0c;
+}
+.code-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e7e2ff;
+  color: #4c3a80;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.code-note {
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
+/* ---------- The code: eight tiles, four and four. Number tiles are tinted. ---------- */
+/* The tiles are inline, so selecting a code and copying it gives the eight characters on one line. */
+.code-strip {
+  display: block;
+  white-space: nowrap;
+  color: #173f3d;
+  /* The body font, because its Q cannot be mistaken for an O */
+  font: 800 1.22rem/40px var(--body);
+  letter-spacing: 0;
+  text-align: center;
+}
+.code-strip span {
+  display: inline-block;
+  width: calc((100% - 34px) / 8);
+  height: 40px;
+  margin-right: 4px;
+  border-radius: 9px;
+  vertical-align: top;
+}
+.code-strip span:nth-child(4) {
+  margin-right: 10px;
+}
+.code-strip span:last-child {
+  margin-right: 0;
+}
+.code-strip .num {
+  background: #d9efd0;
+  color: #15473d;
+}
+.code-strip .let {
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #c5d2c8;
+}
+.code-card.done .code-strip {
+  opacity: 0.55;
+}
+
+/* ---------- The tick ---------- */
+.code-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid #7b9488;
+  border-radius: 50%;
+  background: #fff;
+  color: #7b9488;
+}
+.code-tick .ic {
+  width: 20px;
+  height: 20px;
+}
+.code-tick:hover {
+  border-color: #2f7d62;
+  color: #2f7d62;
+}
+.code-tick[aria-pressed='true'] {
+  border-color: #2f7d62;
+  background: #2f7d62;
+  color: #fff;
+}
+@media (max-width: 700px) {
+  .code-tick {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---------- A character's Lab code on its own sheet ---------- */
+.code-mini {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.code-mini b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.code-mini b .ic {
+  width: 19px;
+  height: 19px;
+  color: #2f7d62;
+}
+.code-mini .code-strip {
+  flex: 1 1 250px;
+  max-width: 320px;
+}
+.code-mini .food-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+/* ---------- A code's picture in the guide-wide search ---------- */
+.lookup-art .answer-mark .ic {
+  width: 24px;
+  height: 24px;
+}
