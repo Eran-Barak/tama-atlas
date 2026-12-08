@@ -17,3 +17,7 @@ Golden Peaches in the simulator require a perfect Egg Hunt on Orange Tropics or 
 The guide carries the active shell and target into food and character routes. The tracker offers secret results only for the eligible Young. The route review covered 336 standard adult routes across 21 shell and habitat combinations, 63 food categories, 210 ingredient entries and 22 My Lab gene outcomes. Source disagreements and undocumented timings remain identified in the guide.
 
 The existing simulator, touch, game, folding-screen and page checks cover the public entry points. The new checks exercise an interrupted simulator load, Galaxy on an existing Neon save, stage restrictions and game completion. Real-device timing and graphics remain best checked in Safari on a phone.
+
+## WebKit fold and replay check
+
+WebKit 26.5 briefly left the wide-screen simulator canvas at 426 pixels when folding to a 382 × 580 viewport. The shell now fits its dialog at every intermediate width. My Lab preserves its 5:4 screen and the Arcade retains a painted frame during resizing. The fold test covers both shell shapes and forces the previous width synchronously. A phone-sized WebKit pass opened Galaxy and the My Lab menu and played and replayed Poop Scoop across 382 × 580 and 951 × 585 screens with reduced motion.

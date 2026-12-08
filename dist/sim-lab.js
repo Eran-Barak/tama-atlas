@@ -1237,6 +1237,9 @@ const tamaLab = (() => {
       }
     if (from < 0) drawRoom(g);
     for (let i = Math.max(0, from); i < stack.length; i++) stack[i].draw(g);
+    present();
+  }
+  function present() {
     vg.imageSmoothingEnabled = false;
     vg.drawImage(buf.cv, 0, 0, view.width, view.height);
   }
@@ -1348,10 +1351,10 @@ const tamaLab = (() => {
       ph = Math.floor(H * s),
       dpr = Math.min(window.devicePixelRatio || 1, 3);
     stageEl.style.width = pw + 'px';
-    stageEl.style.height = ph + 'px';
     if (view.width !== Math.round(pw * dpr)) {
       view.width = Math.round(pw * dpr);
       view.height = Math.round(ph * dpr);
+      present();
     }
   }
   function mount(el) {
@@ -1384,6 +1387,11 @@ const tamaLab = (() => {
       letGo();
     });
     on(window, 'resize', fit);
+    if (window.ResizeObserver) {
+      const sizeWatch = new ResizeObserver(fit);
+      sizeWatch.observe(sheetBody.querySelector('.sheet-top'));
+      offs.push(() => sizeWatch.disconnect());
+    }
     on(el, 'pointerdown', (e) => {
       if (e.pointerType === 'touch') K.touchy = true;
       const b = e.target.closest('.ts-key');

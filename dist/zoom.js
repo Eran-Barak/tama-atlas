@@ -938,6 +938,7 @@ const zoomArcade = (() => {
     if (view.width !== pw || view.height !== ph) {
       view.width = pw;
       view.height = ph;
+      present(); // A backing-store resize clears the canvas. Keep the current game visible.
     }
   }
 
