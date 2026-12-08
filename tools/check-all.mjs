@@ -146,8 +146,11 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 }
 
 // ---- What a result looks like ----
-const lastLine = (out) => out.trimEnd().split('\n').pop() || '';
-const tail = (out, lines) => out.trimEnd().split('\n').slice(-lines).join('\n');
+// On GitHub a check may end with a note of its own for the run's page (check-live.mjs does: a line starting "::").
+// That is not its result, so those lines are left out before the last line is read.
+const ownLines = (out) => out.trimEnd().split('\n').filter((line) => !line.startsWith('::'));
+const lastLine = (out) => ownLines(out).pop() || '';
+const tail = (out, lines) => ownLines(out).slice(-lines).join('\n');
 const passes = (check, result) => result.code === 0 && lastLine(result.out).includes(check.name.startsWith('ufo') ? 'giveaways 0' : 'problems: 0');
 const note = (level, title, text) => {
   // On GitHub these become the notes shown on the pull request, which is where the owner and the next assistant read them.
