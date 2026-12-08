@@ -140,6 +140,50 @@ for (const shell of ['pink', 'neon']) {
   if (shell === 'neon' && (!s.trips.includes('monster') || gift !== 'Travel souvenir')) fail('Neon: visit lost a past trip or gave an unverified named reward');
 }
 
+// A Baby drinks Baby Milk and nothing else; the bottle is for Babies only.
+for (const m of M) {
+  const s = T.start(m.id);
+  s.clock = ten.getTime() + 2 * 3600000; // noon: awake
+  const t = T.newEgg(s);
+  t.stage = 'baby';
+  t.hunger = 5;
+  const meal = FC[t.field][0].items[0];
+  s.food[meal.id] = 3;
+  for (const key of ['pellets', String(meal.id), 'f_sandwich']) {
+    const res = T.feed(s, key);
+    if (res.ok || res.why !== 'baby') fail(m.id + ': a Baby ate ' + key);
+  }
+  if (!T.feed(s, 'milk').ok || t.hunger <= 5 || s.food[meal.id] !== 3) fail(m.id + ': a Baby could not drink its milk, or lost food it could not eat');
+  t.stage = 'kid';
+  if (T.feed(s, 'milk').why !== 'grown') fail(m.id + ': a Kid drank Baby Milk');
+}
+// Every field's two Egg Hunt sites find food, and together they find food for all three of its food cells,
+// so a Kid can be steered to any of its Young by hunting. What a hunt finds lands in the bag, and a Kid fed it
+// gains the points for the matching cell.
+for (const m of M)
+  for (const fid of m.fields) {
+    const cellOf = (it) => FC[fid].findIndex((cell) => cell.items.includes(it));
+    const covered = new Set();
+    for (const site of T.HUNT_SITES) {
+      const s = T.start(m.id);
+      s.field = fid;
+      const pool = T.huntPool(s, site);
+      if (!pool.length) fail(m.id + ' ' + fid + ': nothing to find at the ' + site);
+      pool.forEach((it) => covered.add(cellOf(it)));
+      s.planet.level = 1;
+      s.huntFree = 1;
+      const res = T.hunt(s, site, 1);
+      const bag = Object.values(s.food).reduce((a, b) => a + b, 0);
+      if (!res || res.got.length !== res.n || bag < res.n || res.got.some((k) => !pool.some((it) => String(it.id) === k))) fail(m.id + ' ' + fid + ': ' + site + ' hunt did not fill the bag with its own finds');
+      s.clock = ten.getTime() + 2 * 3600000;
+      const t = T.newEgg(s);
+      Object.assign(t, { stage: 'kid', field: fid, hunger: 0 });
+      const key = res.got[0],
+        info = T.foodInfo(s, key);
+      if (!T.feed(s, key).ok || t.pts[info.cell] !== info.points) fail(m.id + ' ' + fid + ': a Kid fed a hunted ' + info.name + ' did not gain its points');
+    }
+    if (covered.size !== 3 || covered.has(-1)) fail(m.id + ' ' + fid + ': the two hunt sites cover food cells ' + [...covered].join(','));
+  }
 // A perfect hunt with a guaranteed winning draw awards a peach only on the two supported shells.
 const normalRandom = Math.random;
 try {
