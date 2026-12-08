@@ -134,7 +134,8 @@ def tests(branch):
     # (December 8, 2026: today's rules check stopped at a missing sendGift on the guide saved after PR 3). A saved
     # main-branch version is held to the checks main ran when it was saved: its whole tools/ folder replaces
     # today's in this test copy. A draft keeps today's checks, because its own were never reviewed on main and
-    # could have been weakened along with its guide. Nothing here changes the restore branch or main.
+    # could have been weakened along with its guide. Only the backup workflow writes recovery/ keys, for main
+    # revisions; a hand-made recovery/ tag would bring its own checks too. Nothing here changes the branch or main.
     tag, _ = restore_branch(branch)
     if not tag.startswith("recovery/"):
         print("This restore brings back a draft, so today's checks run on it.")
@@ -186,7 +187,9 @@ def prepare(version):
         if remote("refs/heads/main") != base:
             raise ValueError("Main advanced while creating the branch. Prepare a new restore from main.")
         title = f"Restore the guide to {saved[:12]}"
-        body = (f"Restore the tracked dist/ files from {tag}. The comparison base is {base}. "
+        held = ("The checks are the ones main ran when this version was saved."
+                if tag.startswith("recovery/") else "A draft is held to today's checks.")
+        body = (f"Restore the tracked dist/ files from {tag}. The comparison base is {base}. {held} "
                 "Review the account client and offline behavior against the current Worker. "
                 "Wait for Safe to merge? before publishing.")
         query = urlencode({"quick_pull": "1", "title": title, "body": body})

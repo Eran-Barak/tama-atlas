@@ -159,6 +159,7 @@ with tempfile.TemporaryDirectory() as tmp:
         report = restore(runner, "prepare", tag)
         assert f"compare/main...{branch}?quick_pull=1" in report
         assert ("Proposed version" in report) == (kind == "draft-recovery")
+        assert ("main+ran+when+this+version+was+saved" in report) == (kind == "recovery")
         head = git(origin, "rev-parse", branch)
         assert git(origin, "rev-parse", branch + ":dist") == git(origin, "rev-parse", target + ":dist")
         assert git(origin, "rev-parse", branch + "^") == base
