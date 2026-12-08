@@ -14,6 +14,10 @@ The [current handoff](HANDOFF.md) records the live visitor release and open work
 
 The latest change to the visitor experience in this record is “Tamas keep to the ground” below. Before the simulator releases, [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9) added illustrated routes across Growth, Foods, Compare, My Tama and Search. The live check recorded 41 passes for `tama-atlas-6ff187559619`. [Deployment record](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018)
 
+## GitHub checks on Node 24 · December 8, 2026 (evening)
+
+Every job on GitHub carried a warning that its setup actions ran on the deprecated Node 20. The checks and the Copilot setup now use `actions/setup-node@v6` and `actions/setup-python@v6`, which run on Node 24 (`runs.using: node24` in their `action.yml`; their breaking changes concern npm caching and `always-auth`, which this repository does not use). A failed check's note on the run page now shows its PROBLEM lines or the error it stopped on, instead of 25 lines of traceback. Nothing changes for visitors.
+
 ## Tamas keep to the ground · December 8, 2026 (evening)
 
 On the owner’s device a Tama in Field view walks anywhere on the ground, never over trees or water, and the picture slides along with it. With a sprite pack, the simulators’ single walking rectangle crossed jungle, rivers, ponds, cliffs and hedges on every shell. Now Tamas, visitors, toys and poops keep to the open ground traced on each of the nine device field pictures, and the Field view slides only as the Tama nears the edge of the middle of the screen. Water and Sky Tamas keep to open water and the sea of clouds (estimates). Three Forest characters, Roar Young, Panbootchi and Rushraditchi, now show their device sprites on Orange Tropics and White Glacier, and the last two in My Lab. Details, sources and checks: [gameplay notes](HANDOFF-gameplay.md).
