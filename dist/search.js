@@ -175,7 +175,7 @@ function searchSections(query, scope) {
         rank,
         title,
         detail: 'Fun zone · ' + text,
-        image: '<span class="answer-mark" aria-hidden="true">★</span>',
+        image: '<span class="arc-art art-' + id + '" aria-hidden="true">' + tileArt(id) + '</span>',
         href: '#fun/' + id,
       });
   }

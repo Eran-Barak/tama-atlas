@@ -211,29 +211,73 @@
   font-size: 0.9rem;
   color: var(--muted);
 }
-.tama-stages {
+.tama-stage-path {
   list-style: none;
-  display: flex;
-  gap: 6px;
-  margin: 14px 0 0;
-  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0 0;
+  padding: 12px 0 2px;
+  border-top: 1px solid var(--line);
 }
-.tama-stages li {
-  flex: 1;
+.tama-stage-path li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
   text-align: center;
-  font-size: 0.82rem;
-  font-weight: 700;
+  min-width: 0;
+  line-height: 1.2;
+}
+.tama-stage-path li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 22px;
+  left: calc(50% + 22px);
+  right: calc(-50% + 22px);
+  border-top: 2px dotted var(--line);
+}
+.tama-stage-art {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--tile);
+}
+.tama-stage-art img {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.tama-stage-art.unknown {
+  border-style: dashed;
+  background: var(--paper);
   color: var(--muted);
-  padding: 7px 2px 6px;
-  border-top: 4px solid #e3e8df;
 }
-.tama-stages li.done {
-  border-color: #8cbd91;
-  color: #42715c;
+.tama-stage-path strong {
+  margin-top: 6px;
+  font-size: 0.85rem;
 }
-.tama-stages li.now {
-  border-color: #245646;
-  color: var(--ink);
+.tama-stage-path small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.tama-stage-path [aria-current="step"] .tama-stage-art {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tama-stage-path [aria-current="step"] small {
+  color: var(--accent);
+  font-weight: 750;
+}
+.tama-now .portrait > .ic {
+  width: 42%;
+  height: 42%;
+  color: var(--muted);
 }
 .tama-panel h2 {
   font-size: 1.35rem;
