@@ -10,15 +10,8 @@
 // The list writes "Potsunentchi" for 0Y1G7G66 beside the Tropics picture and the place Tropics,
 // so the row here is tropical-potsunentchi (Tropical Potsunentchi), not the Land adult.
 //
-// SHOP_CODES. One row per code: [code, item name, price in Gotchi Points, type, { neon, also, note, img }].
-// Types are the keys of CODE_TYPES. Item names are the device's capitals written in title case.
-// neon: Tamagotchi Center files the item under Neon Planets. also: a second type the same code unlocks.
-// note: one short line under the code.
-// img: a picture in art/shop/, without ".png". Without one, the card shows its type's icon.
-// The list is empty on purpose: Bandai's news posts ask players not to share shop codes,
-// so the owner decides whether to list them. HANDOFF.md has the details.
-// The Shop tab, its filters and its search results appear on their own once this list has rows.
-// tools/check-codes.mjs checks the shape of both lists.
+// SHOP_CODES stays empty and the Shop tab stays hidden. The owner decided in issue 1 to honor
+// Bandai's request to keep shop codes private. tools/check-codes.mjs rejects any shop entry.
 
 // [heading on the page, what one item is called (search uses it), icon]
 const CODE_TYPES = {

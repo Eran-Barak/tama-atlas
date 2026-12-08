@@ -993,7 +993,8 @@ const tamaSim = (() => {
   }
   function snackList() {
     const rows = [];
-    for (const [key, name] of T.SNACKS) {
+    const snacks = T.snacksFor(S);
+    for (const [key, name] of snacks) {
       const n = key === 'jelly' ? -1 : S.snack[key] || 0;
       if (n === 0) continue;
       rows.push({ key, label: name, right: n < 0 ? '∞' : 'x' + n, icon: () => spr(key) });
@@ -1001,7 +1002,7 @@ const tamaSim = (() => {
     list(rows, {
       title: 'Snack',
       foot: (r) => {
-        const row = T.SNACKS.find((x) => x[0] === r.key);
+        const row = snacks.find((x) => x[0] === r.key);
         return '+' + row[3] + ' Happy';
       },
       onPick(r) {
@@ -2482,7 +2483,7 @@ const tamaSim = (() => {
           ['clock', '<b>15 minutes</b> per Baby cell, about <b>26 hours</b> as a Kid and <b>24</b> as a Young, at real-time speed.'],
           ['moon', 'Sleeps at <b>10 PM</b>, wakes at <b>10 AM</b>. While this page is closed, a Tama Sitter looks after it (Lab › Settings).'],
           ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>swipe or pinch</b> it to zoom, <b>hold</b> it for Lab mode. In games, tap, hold or slide where you play.'],
-          ['info', 'Unofficial. Drain speeds, poop timing, snack and toy prices are stand-ins: nobody has published them.'],
+          ['info', 'Hunger and Happy use community-reported rates where available. Other drain speeds, poop timing, and snack and toy prices are estimates.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +
       '</div>'
