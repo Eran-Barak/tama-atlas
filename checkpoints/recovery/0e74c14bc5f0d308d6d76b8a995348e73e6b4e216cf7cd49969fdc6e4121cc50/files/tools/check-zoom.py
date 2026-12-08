@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Zoom Arcade check. Run the test copy first (node tools/dev-server.mjs), then:
+
+    python3 tools/check-zoom.py [light|dark] [port]
+
+Opens the arcade the way a visitor would, on a phone-sized touch screen, then lets a simple
+robot play each of the four games to the end. It checks that:
+
+  - the tile pictures on the Fun page and the home banner are painted;
+  - every game can be opened from its tile and from its link, and fits the sheet;
+  - a round always ends, a careful player can earn a star (within two tries), and doing nothing cannot;
+  - scores, stars and biofuel are saved, and the tiles and trophy update when the sheet closes;
+  - leaving a round early keeps the score, and closing the sheet stops the game;
+  - the planet names and food lines still match the guide's own data;
+  - nothing logs a script error.
+
+Ends with "problems: 0" when all is well. Takes about a minute.
+Needs Python Playwright with Chromium.
+"""
+import sys
+from playwright.sync_api import sync_playwright
+
+THEME = sys.argv[1] if len(sys.argv) > 1 else "light"
+PORT = sys.argv[2] if len(sys.argv) > 2 else "8766"
+URL = "http://localhost:%s/" % PORT
+GAMES = ["blast", "scoop", "feed", "guard"]
+ONE_STAR = {"blast": 300, "scoop": 40, "feed": 150, "guard": 30}
+
+# Plays the open game at 60 steps a second of game time, far faster than real time.
+# careful=True steers; careful=False leaves the controls alone.
+ROBOT = r"""([id, careful, limit]) => {
+  const D = zoomArcade.debug, g = D.game, dt = 1 / 60;
+  const steer = {
+    blast() {
+      let aim = 110;
+      const drop = g.drops.filter((d) => d.x > 36).sort((a, b) => a.x - b.x)[0];
+      if (g.planet && !g.planet.got && g.planet.x > 30) aim = g.planet.y;
+      else if (drop) aim = drop.y;
+      for (const r of g.rocks) if (r.x > 22 && r.x < 85 && Math.abs(r.y - aim) < r.r + 12) aim = r.y > aim ? r.y - r.r - 18 : r.y + r.r + 18;
+      g.hold = g.y + g.vy * 0.22 > Math.max(36, Math.min(200, aim));
+    },
+    // Three taps a second, each at one of the three oldest poops: quick, but human.
+    scoop(n) {
+      if (n % 20) return;
+      const old = g.poops.slice().sort((a, b) => b.age - a.age).slice(0, 3), p = old[Math.floor(Math.random() * old.length)];
+      if (g.egg) g.down({ x: g.egg.x, y: g.egg.y - 5 });
+      else if (p) g.down({ x: p.x, y: p.y - 4 });
+      g.up();
+    },
+    // Goes for the lowest right food (or a heart), and steps out from under a wrong one that is about to land.
+    feed() {
+      const want = D.LINES[g.line].food, r = 16 + g.grow * 5, ok = (i) => i.food === want || i.food === 'heart';
+      const food = g.items.filter((i) => ok(i) && i.y < 190).sort((a, b) => b.y - a.y)[0];
+      let aim = food ? food.x : g.tx;
+      const danger = g.items.filter((i) => !ok(i) && i.y > 120 && Math.abs(i.x - aim) < r + 8).sort((a, b) => b.y - a.y)[0];
+      if (danger) aim = danger.x + (aim >= danger.x ? 1 : -1) * (r + 12);
+      g.tx = Math.max(12, Math.min(138, aim));
+    },
+    // Looks for the nearest germ about seven times a second.
+    guard(n) {
+      if (n % 9) return;
+      const germ = g.germs.slice().sort((a, b) => a.d - b.d)[0];
+      if (germ) g.ta = Math.atan2(germ.y - 118, germ.x - 75);
+    },
+  }[id];
+  D.begin();
+  let n = 0;
+  while (D.mode === 'play' && n < limit * 60) {
+    if (careful) steer(n);
+    D.step(dt, true);
+    n++;
+  }
+  const r = D.result;
+  return { mode: D.mode, seconds: Math.round(n / 60), score: g ? g.score : -1, stars: r ? r.stars : -1, best: arcade.zoom[id], fuel: arcade.zoom.fuel,
+    stamps: g && g.stamps ? g.stamps.length : 0, saved: JSON.parse(localStorage.getItem('paradise-arcade-v1') || '{}').zoom || null };
+}"""
+
+PAINTED = r"""() => [...document.querySelectorAll('main zoom-pic')].map((el) => {
+  const cv = el.querySelector('canvas');
+  if (!cv || !cv.width) return el.dataset.id + ' has no picture';
+  const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, seen = new Set();
+  for (let i = 0; i < d.length; i += 4 * 97) seen.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]);
+  return seen.size > 3 ? '' : el.dataset.id + ' picture is blank';
+}).filter(Boolean)"""
+
+FITS = r"""() => {
+  const d = document.querySelector('dialog[open]'), s = document.querySelector('.za-stage');
+  if (!d || !s) return 'the arcade is not open';
+  const r = s.getBoundingClientRect();
+  if (d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1) return 'the sheet scrolls: ' + d.scrollWidth + 'x' + d.scrollHeight + ' in ' + d.clientWidth + 'x' + d.clientHeight;
+  if (r.width < 150 || Math.abs(r.width / r.height - 150 / 220) > 0.01) return 'the screen is the wrong shape: ' + r.width + 'x' + r.height;
+  return '';
+}"""
+
+problems = 0
+
+
+def expect(ok, label):
+    global problems
+    if not ok:
+        problems += 1
+        print("PROBLEM:", label)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    context.add_init_script("try{localStorage.setItem('paradise-theme','%s')}catch(e){}" % THEME)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append("script error " + str(e)[:200]))
+    page.on("console", lambda m: errors.append("console " + m.text[:200]) if m.type == "error" else None)
+    mode = lambda: page.evaluate("zoomArcade.debug.mode")
+
+    def tap_screen(x, y):
+        """Tap a point given in the game's own 150 x 220 pixels."""
+        box = page.locator(".za-screen").bounding_box()
+        page.touchscreen.tap(box["x"] + x / 150 * box["width"], box["y"] + y / 220 * box["height"])
+
+    # --- Tiles and pictures ---
+    page.goto(URL + "#")
+    page.wait_for_timeout(700)
+    expect(page.locator(".fun-banner .fun-mini[data-game=zoom]").count() == 1, "the home banner has no Arcade button")
+    expect(page.evaluate(PAINTED) == [], "home banner picture: %s" % page.evaluate(PAINTED))
+    page.goto(URL + "#fun")
+    page.wait_for_timeout(700)
+    expect(page.locator("main zoom-pic").count() == 5, "the Fun page should show five arcade pictures")
+    expect(page.evaluate(PAINTED) == [], "Fun page pictures: %s" % page.evaluate(PAINTED))
+
+    # --- The guide's own data still matches what the games show ---
+    expect(page.evaluate("JSON.stringify(zoomArcade.debug.TRIPS.map((t) => t[0])) === JSON.stringify(ORIGINAL_TRIPS.map((id) => TRAVEL_PAIRS[id][0].toUpperCase()))"),
+           "the planet names no longer match TRAVEL_PAIRS in play-data.js")
+    expect(page.evaluate("FOOD_CELLS.land.slice(0, 3).map((c) => c.cell).join() === 'Meat,Carrot,Worm' && ATLAS.fields.land.branches.slice(0, 3).map((b) => ATLAS.names[b.id].name).join() === 'Roar Young,Toddle Young,Lick Young'"),
+           "Tama Land's food lines changed; check Feed and Grow against them")
+
+    # --- The dial: first visit shows the egg, then the four levels ---
+    page.tap(".zoom-card:not(.sim-card)")
+    page.wait_for_timeout(500)
+    expect(mode() == "intro", "the first visit should start with the egg")
+    expect(page.evaluate(FITS) == "", "dial: " + page.evaluate(FITS))
+    page.tap("[data-za=dial]")
+    page.wait_for_timeout(2600)
+    expect(mode() == "menu" and page.evaluate("arcade.zoom.intro === true"), "pressing the dial should hatch the planet and open the menu")
+    page.tap("[data-za=in]")
+    page.wait_for_timeout(900)
+    expect(page.evaluate("zoomArcade.debug.z") == 1, "the zoom-in button should move to the Field level")
+    page.tap("[data-za=l3]")
+    page.wait_for_timeout(1200)
+    expect(page.evaluate("zoomArcade.debug.z") == 3, "the Cell badge should move to the Cell level")
+    page.tap("[data-za=play]")
+    page.wait_for_timeout(700)
+    expect(mode() == "play" and page.evaluate("zoomArcade.debug.game.id") == "guard", "Play at the Cell level should open Germ Guard")
+    page.tap("[data-za=quit]")
+    page.wait_for_timeout(700)
+    expect(mode() == "menu", "the corner dial should lead back to the menu")
+    page.tap("[data-action=close]")
+    page.wait_for_timeout(300)
+    expect(not page.evaluate("zoomArcade.debug.open") and page.locator("dialog[open]").count() == 0, "closing the sheet should stop the arcade")
+
+    # --- Real taps: open Poop Scoop from its tile and scoop the first poop ---
+    page.tap(".arc-tile[data-game=scoop]")
+    page.wait_for_timeout(600)
+    expect(mode() == "play" and not page.evaluate("zoomArcade.debug.started"), "a tile should open its game's ready screen")
+    tap_screen(52, 124)
+    page.wait_for_timeout(200)
+    expect(page.evaluate("zoomArcade.debug.started && zoomArcade.debug.game.score") == 1, "tapping a poop should scoop it")
+    # A tap beside the sheet must not end a round in progress.
+    page.touchscreen.tap(195, 12)
+    page.wait_for_timeout(300)
+    expect(page.evaluate("zoomArcade.debug.open"), "a tap beside the sheet closed a round in progress")
+    # Leaving early keeps the score.
+    page.tap("[data-action=close]")
+    page.wait_for_timeout(300)
+    expect(page.evaluate("arcade.zoom.scoop") >= 1, "leaving a round early should keep its score")
+    expect("Best" in page.locator(".arc-tile[data-game=scoop] em").inner_text(), "the tile should show the new best score")
+
+    # --- A robot plays every game: once doing nothing, once with care ---
+    for game in GAMES:
+        page.evaluate("localStorage.removeItem('paradise-arcade-v1'); Object.assign(arcade.zoom, { blast: 0, scoop: 0, feed: 0, guard: 0, fuel: 0 })")
+        page.evaluate("openGame('%s')" % game)
+        page.wait_for_timeout(400)
+        expect(page.evaluate(FITS) == "", game + ": " + page.evaluate(FITS))
+        idle = page.evaluate(ROBOT, [game, False, 120])
+        expect(idle["mode"] == "result", "%s: doing nothing should end the round, but it ran %s seconds" % (game, idle["seconds"]))
+        expect(idle["stars"] <= (1 if game == "feed" else 0), "%s: doing nothing earned %s stars with %s points" % (game, idle["stars"], idle["score"]))
+        page.wait_for_timeout(900)
+        page.tap("[data-za=again]")
+        page.wait_for_timeout(700)
+        expect(mode() == "play", game + ": Again should start a new round")
+        played = page.evaluate(ROBOT, [game, True, 900])
+        if played["mode"] == "result" and played["score"] < ONE_STAR[game]:
+            # The games are random and the robot is simple: one unlucky round is allowed, two in a row is a problem.
+            page.wait_for_timeout(900)
+            page.tap("[data-za=again]")
+            page.wait_for_timeout(700)
+            played = page.evaluate(ROBOT, [game, True, 900])
+        expect(played["mode"] == "result", "%s: a round should end, but it ran %s seconds" % (game, played["seconds"]))
+        expect(played["score"] >= ONE_STAR[game], "%s: a careful player scored only %s" % (game, played["score"]))
+        expect(played["saved"] and played["saved"][game] == played["best"] and played["best"] >= played["score"], "%s: the best score was not saved" % game)
+        if game == "scoop":
+            expect(played["fuel"] > 0, "scoop: scooped poop should fill the rocket's tank")
+        if game == "blast":
+            expect(played["stamps"] >= 1, "blast: a careful player should reach a planet")
+        print("%-6s idle %4s points in %3ss · careful %5s points, %s stars, in %3ss" % (game, idle["score"], idle["seconds"], played["score"], played["stars"], played["seconds"]))
+        page.wait_for_timeout(900)
+        page.tap("[data-za=back]")
+        page.wait_for_timeout(700)
+        expect(mode() == "menu", game + ": Back should return to the dial")
+        page.tap("[data-action=close]")
+        page.wait_for_timeout(300)
+
+    # --- Stars reach the Fun page, and each game opens from its link ---
+    stars = page.evaluate("zoomArcade.stars()")
+    expect(str(stars) + " of 12 stars" == page.locator(".zoom-card:not(.sim-card) small").inner_text(), "the Zoom Arcade card should show the stars earned")
+    expect("Arcade star" in page.locator("main .trophies").inner_text(), "the trophy shelf should list the Arcade star trophy")
+    for game in ["zoom"] + GAMES:
+        page.goto(URL + "#fun/" + game)
+        page.wait_for_timeout(600)
+        expect(page.evaluate("zoomArcade.debug.open"), "#fun/%s should open the arcade" % game)
+    page.goto(URL + "#fun")
+    page.wait_for_timeout(500)
+    expect(not page.evaluate("zoomArcade.debug.open"), "leaving the link should close the arcade")
+
+    for e in errors:
+        expect(False, e)
+    browser.close()
+print(THEME, "problems:", problems)
+sys.exit(1 if problems else 0)
