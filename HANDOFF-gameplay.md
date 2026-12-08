@@ -21,3 +21,5 @@ The existing simulator, touch, game, folding-screen and page checks cover the pu
 ## WebKit fold and replay check
 
 WebKit 26.5 briefly left the wide-screen simulator canvas at 426 pixels when folding to a 382 × 580 viewport. The shell now fits its dialog at every intermediate width. My Lab preserves its 5:4 screen and the Arcade retains a painted frame during resizing. The fold test covers both shell shapes and forces the previous width synchronously. A phone-sized WebKit pass opened Galaxy and the My Lab menu and played and replayed Poop Scoop across 382 × 580 and 951 × 585 screens with reduced motion.
+
+The production replay walkthrough also found a brief 26-pixel overflow when Poop Scoop folded after a second round. The Arcade now limits the frame to the available width and positions the controls as percentages of the 150 × 220 screen. The fold check compares their rectangles with the visible canvas while forcing the previous wide-screen size.

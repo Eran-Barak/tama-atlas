@@ -306,6 +306,27 @@ with sync_playwright() as p:
                   } finally { bezel.style.width = old; }
                 }""")
                 if not fits: bad(label, "the previous screen width overflowed or distorted the folded view")
+            if step == "outer screen, upright" and sel == ".za-stage":
+                # WebKit can briefly keep the old arcade width after a replay and fold.
+                # The frame and the named touch targets must follow the visible canvas during that pass.
+                fits = page.evaluate("""() => {
+                  const d = document.querySelector('dialog[open]'), stage = d.querySelector('.za-stage'), cv = stage.querySelector('canvas');
+                  const previous = stage.style.width;
+                  try {
+                    stage.style.width = '368px';
+                    const r = cv.getBoundingClientRect();
+                    const hits = [...stage.querySelectorAll('.za-hit:not([hidden])')];
+                    return hits.length > 0 && d.scrollWidth <= d.clientWidth + 1 && Math.abs(r.width / r.height - 150 / 220) < 0.01 &&
+                      hits.every(hit => {
+                        const b = hit.getBoundingClientRect(), get = k => Number(hit.style.getPropertyValue('--' + k));
+                        return Math.abs(b.left - r.left - get('x') * r.width / 150) < 1 &&
+                          Math.abs(b.top - r.top - get('y') * r.height / 220) < 1 &&
+                          Math.abs(b.width - get('w') * r.width / 150) < 1 &&
+                          Math.abs(b.height - get('h') * r.height / 220) < 1;
+                      });
+                  } finally { stage.style.width = previous; }
+                }""")
+                if not fits: bad(label, "the previous arcade width overflowed, distorted the screen, or moved a touch target")
             want = fresh.get((step, title)) if isinstance(step, str) else None
             if want and abs(got["w"] - want) > 2: bad(label, "screen is %d wide, a freshly opened one is %d" % (got["w"], want))
     ctx.close()
