@@ -330,8 +330,10 @@ dialog:has(.ts-wait) {
   }
   .ts {
     /* What the sheet needs besides the screen, read by simHub.room() (sim-hub.js): the title bar, the
-       device's top row and buttons, the row of zoom buttons and the line under them. */
-    --ts-reserve: 264px;
+       device's top row and buttons, the row of zoom buttons and the line under them, which takes two lines
+       here. At 264px the second line ended under the edge of the sheet on the iPhone Duo's outer screen
+       (382 x 580). */
+    --ts-reserve: 276px;
     gap: 6px;
   }
   .ts.ts-wide {
