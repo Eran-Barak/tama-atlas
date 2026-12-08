@@ -97,6 +97,7 @@ html[data-theme="dark"] .route-cover .portrait:not(.lit,.lit *){background:#111b
 html[data-theme="dark"] .route-steps:not(.lit,.lit *){background:#050505;border:1px solid var(--line)}
 html[data-theme="dark"] .route-steps li:not(.lit,.lit *){border-bottom:1px solid #181e16}
 html[data-theme="dark"] .route-steps li:last-child:not(.lit,.lit *){border:0}
+html[data-theme="dark"] .route-steps li:not(:last-child):not(.lit,.lit *)::after{background:var(--line)}
 html[data-theme="dark"] .route-steps li:not(.lit,.lit *)::before{background:#101b07;color:#81aa94}
 html[data-theme="dark"] .source-list li:not(.lit,.lit *){border-bottom:1px solid var(--line)}
 html[data-theme="dark"] .source-list li:last-child:not(.lit,.lit *){border-bottom:0}
@@ -144,6 +145,7 @@ html[data-theme="dark"] .food-planner:not(.lit,.lit *){background:#0a0f0c}
 html[data-theme="dark"] .planner-title > strong:not(.lit,.lit *){color:#81ad9e}
 html[data-theme="dark"] .food-meter i:not(.lit,.lit *){background:#19241b}
 html[data-theme="dark"] .food-meter .lit:not(.lit,.lit *){background:#59926f}
+html[data-theme="dark"] .food-meter .lit:not(.lit,.lit *)::after{background:#050505}
 html[data-theme="dark"] .planner-hint:not(.lit,.lit *),html[data-theme="dark"] .portion-log:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .portion-button:not(.lit,.lit *){background:#050505;border:1px solid var(--line)}
 html[data-theme="dark"] .portion-button:hover:not(:disabled):not(.lit,.lit *){border-color:#5b7958;background:#0b1205}
@@ -463,10 +465,13 @@ html[data-theme="dark"] .puzzle-reveal:not(.lit,.lit *){background:var(--tile)}
 html[data-theme="dark"] .puzzle-stats div:not(.lit,.lit *){background:#0e110b}
 html[data-theme="dark"] .puzzle-stats dt:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .mcard:not(.lit,.lit *){border:0;background:none}
-html[data-theme="dark"] .mcard-back:not(.lit,.lit *){border:3px solid #050505;background:#42897f repeating-linear-gradient(45deg, rgb(5 5 5 / 0.22) 0 6px, transparent 6px 12px);box-shadow:0 2px 5px rgb(233 233 233 / 0.16)}
-html[data-theme="dark"] .mcard-back:not(.lit,.lit *)::after{color:rgb(5 5 5 / 0.9)}
+html[data-theme="dark"] .mcard-back:not(.lit,.lit *){border:3px solid #050505;background:radial-gradient(circle, #081f18 0 1px, transparent 1.3px) 4px 3px / 15px 17px,
+    linear-gradient(150deg, #57968f, #84b1ab);box-shadow:0 2px 5px rgb(233 233 233 / 0.16)}
+html[data-theme="dark"] .mcard-back:not(.lit,.lit *)::before{background:linear-gradient(155deg, #251a05 0 36%, #3f3105 37% 51%, #2b1e05 52% 68%, #5d4c10 69%)}
+html[data-theme="dark"] .mcard-back:not(.lit,.lit *)::after{border:2px solid #2c1b05;border-top-color:transparent}
 html[data-theme="dark"] .mcard-face:not(.lit,.lit *){border:3px solid #050505;background:var(--tile);box-shadow:0 2px 5px rgb(233 233 233 / 0.16)}
-html[data-theme="dark"] .mcard.done .mcard-face:not(.lit,.lit *){border-color:#185a43}
+html[data-theme="dark"] .mcard.done .mcard-face:not(.lit,.lit *){border-color:#367159}
+html[data-theme="dark"] .mcard.done .mcard-face:not(.lit,.lit *)::after{border:solid #82af9c;border-width:0 0 2px 2px}
 html[data-theme="dark"] .trivia-track:not(.lit,.lit *){background:#151a14}
 html[data-theme="dark"] .trivia-track i:not(.lit,.lit *){background:linear-gradient(90deg, #185a43, #357d65)}
 html[data-theme="dark"] .trivia-art:not(.lit,.lit *){background:#0e130b}
@@ -480,7 +485,11 @@ html[data-theme="dark"] .egg-shell:not(.lit,.lit *){background:radial-gradient(c
 html[data-theme="dark"] .egg-crack:not(.lit,.lit *){background:#050505}
 html[data-theme="dark"] .egg-count:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .egg-half:not(.lit,.lit *){background:var(--shell, #8e4605)}
-html[data-theme="dark"] .flag-stage:not(.lit,.lit *){background:radial-gradient(ellipse 60px 18px at 50% 78%, rgb(233 233 233 / 0.12), transparent 70%), linear-gradient(#054705, #056205)}
+html[data-theme="dark"] .flag-stage:not(.lit,.lit *){background:radial-gradient(ellipse 23% 6% at 50% 78%, rgb(123 172 151 / 0.24), transparent 72%),
+    radial-gradient(ellipse 80% 23% at 50% 83%, transparent 0 77%, #161e05 78% 80%, transparent 81%),
+    radial-gradient(ellipse 60% 21% at 7% 54%, #1a572f 0 97%, transparent 100%),
+    radial-gradient(ellipse 60% 25% at 86% 51%, #134b2b 0 97%, transparent 100%),
+    linear-gradient(to bottom, #052c29 0%, #091805 51%, #195923 51%, #1a3d05 100%)}
 html[data-theme="dark"] .flag:not(.lit,.lit *){background:#b78c62}
 html[data-theme="dark"] .flag:not(.lit,.lit *)::after{border:3px solid #abbbcb}
 html[data-theme="dark"] .flag.white:not(.lit,.lit *)::after{background:#050505}
@@ -490,11 +499,19 @@ html[data-theme="dark"] .flag-timer i:not(.lit,.lit *){background:#864d05}
 html[data-theme="dark"] .flag-key:not(.lit,.lit *){border:2px solid var(--line);background:#050505;color:var(--ink)}
 html[data-theme="dark"] .flag-key span:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .flag-key:active:not(:disabled):not(.lit,.lit *){background:#0e130b}
-html[data-theme="dark"] .ufo-sky:not(.lit,.lit *){background:radial-gradient(ellipse 46% 17% at 18% 46%, #054805 0 99%, transparent 100%), radial-gradient(ellipse 40% 14% at 84% 46%, #055109 0 99%, transparent 100%),
-    linear-gradient(#05272a 0 45%, #056305 45%)}
+html[data-theme="dark"] .ufo-sky:not(.lit,.lit *){background:radial-gradient(ellipse 85% 25% at 72% 110%, #205a2c 0 98%, transparent 100%),
+    radial-gradient(ellipse 68% 29% at 2% 84%, #1c3c09 0 98%, transparent 100%),
+    radial-gradient(ellipse 68% 21% at 88% 69%, #225130 0 97%, transparent 100%),
+    radial-gradient(ellipse 54% 14% at 10% 62%, #153b21 0 98%, transparent 100%),
+    linear-gradient(#07343a, #0b190d 66%, #264e2a 67%)}
 html[data-theme="dark"] .ufo-ship:not(.lit,.lit *){border:0;background:none}
-html[data-theme="dark"] .ufo-dome:not(.lit,.lit *){border:3px solid #c1c5e9;border-bottom:0;background:radial-gradient(circle at 50% 72%, #502f05 0 20%, #d4823d 21% 26%, transparent 27%), #e858b3}
-html[data-theme="dark"] .ufo-rim:not(.lit,.lit *){border:3px solid #c1c5e9;background:linear-gradient(#055f95, #2c8ddc)}
+html[data-theme="dark"] .ufo-dome:not(.lit,.lit *){border:3px solid #c1c5e9;border-bottom:0;background:radial-gradient(ellipse at 33% 25%, #150b0a 0 8%, transparent 13%),
+    radial-gradient(circle at 50% 72%, #3a1f05 0 20%, #b38d67 21% 26%, transparent 27%),
+    linear-gradient(145deg, #772e4a, #d0609c 69%, #d67eb4)}
+html[data-theme="dark"] .ufo-rim:not(.lit,.lit *){border:3px solid #c1c5e9;background:radial-gradient(ellipse 5% 11% at 22% 66%, #05211d 0 88%, transparent 100%),
+    radial-gradient(ellipse 5% 11% at 50% 76%, #05211d 0 88%, transparent 100%),
+    radial-gradient(ellipse 5% 11% at 78% 66%, #05211d 0 88%, transparent 100%),
+    linear-gradient(#05363e, #1a5c76 37%, #5e8eb8 41%, #5f8bab 68%, #76a5c8)}
 html[data-theme="dark"] .ufo-sky:focus:not(.lit,.lit *),html[data-theme="dark"] .quiz-options:focus:not(.lit,.lit *),html[data-theme="dark"] .flag-pad:focus:not(.lit,.lit *),html[data-theme="dark"] .mgrid:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .ufo-beam:not(.lit,.lit *){background:linear-gradient(rgb(30 22 5 / 0.9), rgb(30 22 5 / 0.3))}
 html[data-theme="dark"] .match-stars:not(.lit,.lit *){color:#e98455}
@@ -565,8 +582,11 @@ html[data-theme="dark"] .mini-card u:not(.lit,.lit *){background:#242e27}
 /* ui.css */
 html[data-theme="dark"] .ic:not(.lit,.lit *){fill:none;stroke:currentColor}
 html[data-theme="dark"] .navigation a:not(.lit,.lit *){color:#899d9a;text-decoration:none}
+@media (hover: hover){
 html[data-theme="dark"] .navigation a:hover:not(.lit,.lit *){background:#0e130c}
+}
 html[data-theme="dark"] .navigation a[aria-current='page']:not(.lit,.lit *){color:#88b9b1;background:#0e1808}
+html[data-theme="dark"] .navigation a[aria-current='page']:not(.lit,.lit *)::after{background:currentColor}
 html[data-theme="dark"] .navigation .nav-fun:not(.lit,.lit *){color:#c8a668;background:#1b1105}
 html[data-theme="dark"] .navigation .nav-fun .ic:not(.lit,.lit *){color:#ac7407;fill:#542d05}
 html[data-theme="dark"] .navigation .nav-fun:hover:not(.lit,.lit *){background:#2d1905}
@@ -590,6 +610,8 @@ html[data-theme="dark"] .fun-mini .arc-art:not(.lit,.lit *){border:1px solid #37
 html[data-theme="dark"] .facts li .ic:not(.lit,.lit *){color:#559a82}
 html[data-theme="dark"] .facts.chips li:not(.lit,.lit *){border:1px solid var(--line);background:#050505}
 html[data-theme="dark"] .more > summary:not(.lit,.lit *){color:#73ab9e}
+html[data-theme="dark"] .more > summary:not(.lit,.lit *)::after{border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor}
+html[data-theme="dark"] .more > summary:focus-visible:not(.lit,.lit *){outline:3px solid #5a9bd4;outline-offset:2px}
 html[data-theme="dark"] .more > summary:hover span:not(.lit,.lit *){text-decoration:underline}
 html[data-theme="dark"] .more[open] > summary .ic:not(.lit,.lit *){fill:#0d1e08}
 html[data-theme="dark"] .more-body:not(.lit,.lit *){color:var(--muted)}
@@ -607,8 +629,10 @@ html[data-theme="dark"] .extra-notes h3 .ic:not(.lit,.lit *){color:#559a82}
 html[data-theme="dark"] .arc-daily:not(.lit,.lit *){border:1px solid #422905;background:linear-gradient(120deg, #1a1005, #2b121c)}
 html[data-theme="dark"] .tama-panel h3 > .ic:not(.lit,.lit *),html[data-theme="dark"] .tama-start h2 > .ic:not(.lit,.lit *),html[data-theme="dark"] .arc-shelf h2 > .ic:not(.lit,.lit *),html[data-theme="dark"] .arc-fact h2 > .ic:not(.lit,.lit *),html[data-theme="dark"] .sticker-badges h3 > .ic:not(.lit,.lit *),html[data-theme="dark"] h2 > .ic:not(.lit,.lit *),html[data-theme="dark"] h3 > .ic:not(.lit,.lit *){color:#559a82}
 /* zoom.css */
-html[data-theme="dark"] .za-stage:not(.lit,.lit *){background:#9cc0be;box-shadow:0 0 0 5px #9cc0be,
-    0 0 0 6px #bad1d0}
+html[data-theme="dark"] .za-stage:not(.lit,.lit *){background:#9cc0be;box-shadow:0 0 0 2px #b0cbcd,
+    0 -1px 0 4px #598687,
+    0 1px 0 4px #91b2b4,
+    0 0 0 6px #9cc0be}
 html[data-theme="dark"] .za-stage:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .za-stage:focus-visible:not(.lit,.lit *){outline:3px solid #5a9bd4;outline-offset:7px}
 html[data-theme="dark"] .za-hit:not(.lit,.lit *){border:0;background:transparent;color:transparent;-webkit-tap-highlight-color:transparent}
@@ -695,6 +719,8 @@ html[data-theme="dark"] .ts-dial:not(.lit,.lit *)::before{background:conic-gradi
     #e9e9e959 0 140deg,
     #e9e9e900 0
   )}
+html[data-theme="dark"] .ts[data-game="sim-neon"] .ts-dial:not(.lit,.lit *)::before{background:conic-gradient(from -92.5deg, #e9e9e959 0 5deg, #e9e9e900 0 45deg, #e9e9e959 0 50deg,
+    #e9e9e900 0 90deg, #e9e9e959 0 95deg, #e9e9e900 0 135deg, #e9e9e959 0 140deg, #e9e9e900 0 180deg, #e9e9e959 0 185deg, #e9e9e900 0)}
 html[data-theme="dark"] .ts-dial i:not(.lit,.lit *){border:2px dashed #e9e9e933}
 html[data-theme="dark"] .ts-dial i:not(.lit,.lit *)::after{background:#050505;box-shadow:0 0 0 2px #e9e9e945}
 html[data-theme="dark"] .ts-where:not(.lit,.lit *){color:#e9e9e9a6}
@@ -786,6 +812,10 @@ html[data-theme='dark']:not(.lit *) .quiz-stage.revealed .quiz-art{animation-nam
 html[data-theme='dark']:not(.lit *) .sticker-art img{filter:brightness(0) invert(0.914)}
 html[data-theme='dark']:not(.lit *) .sticker.got .sticker-art img{filter:none}
 html[data-theme='dark']:not(.lit *) img.art-shadow{filter:brightness(0) invert(0.914)}
+html[data-theme='dark']:not(.lit *) .mcard-back{background:radial-gradient(circle, #80aaab 0 1px, transparent 1.3px) 4px 3px / 15px 17px,
+    linear-gradient(150deg, #214746, #152f34);border-color:#41686a}
+html[data-theme='dark']:not(.lit *) .mcard-back::before{background:linear-gradient(155deg, #e7d69e 0 36%, #c6b779 37% 51%, #dccc95 52% 68%, #a8965e 69%)}
+html[data-theme='dark']:not(.lit *) .mcard-back::after{border-color:#e9d59a;border-top-color:transparent}
 html[data-theme='dark']:not(.lit *) .evo{background:rgb(7 19 14 / 0.55)}
 html[data-theme='dark']:not(.lit *) .sim-shot{background:var(--tile-dark)}
 html[data-theme='dark']:not(.lit *) .sim-shot img{mix-blend-mode:normal;border-radius:10px}

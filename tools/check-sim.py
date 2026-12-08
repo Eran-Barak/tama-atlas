@@ -87,6 +87,19 @@ def bad(*line):
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
+    # A dropped script during the first visit must not require a page reload.
+    if THEME == 'light':
+        retry = browser.new_context(service_workers='block')
+        cold = retry.new_page()
+        cold_errors = []
+        cold.on('pageerror', lambda error: cold_errors.append(str(error)))
+        cold.route('**/sim-touch.js', lambda route: route.abort(), times=1)
+        cold.goto(URL + '#fun/sim-pink')
+        cold.get_by_role('button', name='Try again').click()
+        cold.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open")
+        if cold_errors or cold.locator('script[src="sim-core.js"]').count() != 1:
+            bad('retry loaded a simulator script twice', cold_errors)
+        retry.close()
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
     ctx.add_init_script("try{localStorage.setItem('paradise-theme','%s')}catch(e){}" % THEME)
     ctx.add_init_script(HELP)
@@ -132,7 +145,9 @@ with sync_playwright() as p:
         # Hatch, then look at the four views and the menus.
         ev("(__sim.noon(), TSIM.advance(tamaSim.debug.S, 3, false), __sim.run(5), __sim.clear())")
         if ev("tamaSim.debug.S.tama.stage") != "baby": bad(shell, "egg did not hatch")
-        for lv in (0, 1, 3, 2):
+        levels = page.locator(".ts-zoom [data-ts-level]")
+        if levels.count() != (5 if shell == "neon" else 4): bad(shell, "wrong number of zoom stops", levels.count())
+        for lv in ((-1, 0, 1, 3, 2) if shell == "neon" else (0, 1, 3, 2)):
             ev("(tamaSim.debug.goZoom(%d), __sim.run(1.2))" % lv)
             if ev("tamaSim.debug.zoom") != lv: bad(shell, "zoom level", lv)
             ev("(tamaSim.debug.press('A'), __sim.run(0.2))")
@@ -154,6 +169,28 @@ with sync_playwright() as p:
         for gid in games["lab"]:
             out = ev("__sim.play('lab', '%s', 150)" % gid)
             if out: bad(shell, out)
+        # An empty outside lane misses the treasure. The walk must still end.
+        if shell == "pink":
+            walk = ev("""() => {
+              const D = tamaSim.debug, random = Math.random;
+              try {
+                Math.random = () => 0.99;
+                tamaSim.games.walking(); D.turn(-2);
+                const trail = D.top;
+                for (let n = 0; n < 1200 && D.top === trail; n++) D.step(1 / 30);
+                return D.top && D.top.describe();
+              } finally { Math.random = random; __sim.clear(); }
+            }""")
+            if not walk or "Turned back" not in walk: bad(shell, "missing the treasure did not finish Walking", walk)
+        if shell == "neon":
+            result = ev("""() => {
+              const D = tamaSim.debug;
+              tamaSim.labStart('escape'); D.press('B'); __sim.run(3.1);
+              const round = D.top;
+              for (let n = 0; n < 45 && D.top === round; n++) { D.press('A'); D.step(1 / 30); }
+              const result = D.top.describe(); __sim.clear(); return result;
+            }""")
+            if "100 %" not in result: bad(shell, "a full escape gauge did not finish the game", result)
         # A whole life.
         ev("(tamaSim.debug.S.planet.level = 0, tamaSim.debug.S.planet.kid = false, TSIM.newEgg(tamaSim.debug.S))")
         grown = ev("__sim.raise()")
@@ -192,6 +229,16 @@ with sync_playwright() as p:
     page.locator('.ts-key[data-ts="B"]').click()
     ev("tamaLab.debug.clear()")
     if ev("tamaLab.debug.L.garden.length") != 1 or ev("tamaLab.debug.L.log.length") != 1: bad("lab", "the Tama met on a search should move into the Garden and the Lab Log")
+    # Completing the meter ends the shift immediately. A completed shift pays exactly once.
+    charge = ev("""() => {
+      const D = tamaLab.debug, before = D.L.gp, jobs = D.L.jobs;
+      D.clear(); D.job(); D.press('B');
+      for (let i = 0; i < 21; i++) { D.press(i % 2 ? 'A' : 'B'); D.step(0.02); }
+      D.step(0.1);
+      return [D.L.gp - before, D.L.jobs - jobs];
+    }""")
+    if charge != [300, 1]: bad("lab", "full Charge UFO meter should finish the shift and pay once", charge)
+    ev("tamaLab.debug.clear()")
     # Make a toy (menu: Craft Room is the 4th entry), then send it to Pink Land.
     ev("(tamaLab.debug.L.gp = 1000, tamaLab.debug.craftRoom())")
     for key in ["B", "B", "B", "B"]:
@@ -206,6 +253,7 @@ with sync_playwright() as p:
         page.locator('.ts-key[data-ts="%s"]' % key).click()
         page.wait_for_timeout(120)
     if ev("(TSIM.store.gifts.pink || []).length") != 1: bad("lab", "the toy was not sent to Pink Land")
+    if ev("tamaLab.debug.L.items.length") != made: bad("lab", "sending a toy removed it from My Lab")
     if errors: bad("lab", errors[:4]); errors.clear()
     page.keyboard.press("Escape")
     page.wait_for_timeout(150)
@@ -213,7 +261,33 @@ with sync_playwright() as p:
     page.wait_for_timeout(200)
     page.goto(URL + "#fun/sim-pink")
     page.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open", timeout=15000)
-    if not page.evaluate("tamaSim.debug.S.toys.some((k) => k.startsWith('lab:'))"): bad("pink", "the My Lab toy did not arrive")
+    purchase = ev("""() => {
+      const D = tamaSim.debug, S = D.S;
+      const row = TSIM.shopRows(S, 'toys').find((r) => r.key.startsWith('lab:'));
+      if (!row || S.toys.includes(row.key)) return 'download should first appear in the shop';
+      __sim.clear();
+      S.gp = 500;
+      S.planet.level = 2;
+      D.labMode(); D.press('B'); D.turn(2); D.press('B'); D.turn(-1); D.press('B');
+      if (!S.toys.includes(row.key) || S.gp !== 500 - TSIM.priceOf(S, row.price, 'toys')) return 'could not buy the downloaded toy';
+      S.placed[S.field] = [row.key];
+      const recoloured = row.key.split(':');
+      recoloured[3] = '2'; recoloured[4] = row.name.replace('Red ', 'Pink ');
+      const key = recoloured.join(':');
+      TSIM.store.gifts.pink = [{ key, name: recoloured[4] }];
+      TSIM.collectGifts(S);
+      if (S.toys.includes(row.key) || !S.toys.includes(key) || S.placed[S.field][0] !== key) return 'new colour should update owned and placed toys';
+      if (TSIM.shopRows(S, 'toys').some((r) => r.key === key || r.key === row.key)) return 'already-owned design appeared for sale again';
+      if (tamaLab.craftSprite(key).src.toDataURL() === tamaLab.craftSprite(row.key).src.toDataURL()) return 'red and pink downloads look the same';
+      return '';
+    }""")
+    if purchase: bad("pink", purchase)
+    page.reload()
+    page.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open", timeout=15000)
+    if not ev("""() => {
+      const s = tamaSim.debug.S, key = Object.values(s.labShop)[0];
+      return key && key.split(':')[4] === 'Pink Fountain' && s.toys.includes(key) && s.placed[s.field].includes(key);
+    }"""): bad("pink", "downloaded name, colour or placement did not survive a reload")
     page.wait_for_timeout(600)
     if errors: bad("pink after gift", errors[:4])
     print("lab ok")

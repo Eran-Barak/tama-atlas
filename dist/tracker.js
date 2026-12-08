@@ -246,7 +246,7 @@ function goalStatus() {
     tier = r.tier;
   let tone = 'ok',
     text = '';
-  const cell = family ? 'the ' + family.cell + ' cell' : 'no leading food cell (pellets or a tie)';
+  const cell = family ? 'the ' + family.cell + ' cell' : 'no leading food cell (' + defaultMeal(run.field) + ' or a tie)';
   const peachModel = ['orange', 'white'].includes(run.model);
   const limit = [0, 1, 5][tier];
   // Goal no longer reachable: show the adult this Tama is actually heading for instead.
@@ -432,12 +432,13 @@ function stagePanel() {
     );
   }
   if (run.stage === 'kid') {
+    const target = goalRoute()?.branch === run.branch ? run.target : '';
     const meal =
       run.branch == null
         ? ''
-        : quickMeal(fid, run.branch) + '<p class="tama-links">' + foodLink(fid, run.branch, 'All foods for this cell') + '</p>';
+        : quickMeal(fid, run.branch) + '<p class="tama-links">' + foodLink(fid, run.branch, 'All foods for this cell', target, run.model) + '</p>';
     return (
-      '<section class="tama-panel"><h3>' + ic('food') + ' Which food cell are you feeding?</h3><p>The most-filled cell when Kid ends picks the Young.</p>' +
+      '<section class="tama-panel"><h3>' + ic('food') + ' Which food cell are you feeding?</h3><p>The food type with the most completed cells when Kid ends picks the Young.</p>' +
       branchPicker('Planned Young') +
       meal +
       '</section>' +
@@ -640,7 +641,6 @@ function homeTamaCard() {
 }
 function showResultPicker() {
   const b = runBranch(),
-    f = runField(),
     t = predictedTier(run.mistakes, run.hunger, run.happy);
   const options = b.adults
     .map((id, i) =>
@@ -655,7 +655,7 @@ function showResultPicker() {
     .join('');
   const others = [];
   const secret = ATLAS.specials.find((s) => s.field === run.field && modelsById[run.model].name === s.model);
-  if (secret) others.push(secret.id);
+  if (secret?.branches.includes(b.id)) others.push(secret.id);
   ATLAS.genes.filter((g) => run.model === 'neon' && g.field === run.field && g.branch === b.id).forEach((g) => others.push(g.id));
   const extra = others.length
     ? '<h3>Special results</h3><div class="special-list">' +
@@ -767,7 +767,7 @@ function trackerClick(a) {
       restoreTitle();
       return;
     case 'my-call-missed':
-      run.mistakes += 1;
+      run.mistakes = Math.min(run.mistakes + 1, COUNTER_MAX.mistakes);
       run.callEnds = 0;
       run.callDone = false;
       refreshTama('[data-action="my-call-start"]');

@@ -121,6 +121,18 @@ with sync_playwright() as p:
     page.fill("#arc-guess", "meowchi")
     page.wait_for_timeout(300)
     expect_text("Mystery Tama meowchi", page.inner_text("#arc-suggest"), "Meowtchi")
+    # Track a Blue Water goal from a browser that last viewed Pink Land.
+    page.goto(URL + "#growth/pink/land/0/guided")
+    page.goto(URL + "#tama")
+    page.select_option('[data-my-change="model"]', 'blue')
+    page.select_option('[data-my-change="target"]', 'irukatchi')
+    page.select_option('[data-my-change="stage"]', 'kid')
+    page.click('[data-action="my-start"]')
+    page.click('.tama-links a')
+    if not page.url.endswith('#foods/blue/water/0/irukatchi'):
+        problems += 1
+        print('Tracker food link lost its shell, branch or adult:', page.url)
+    expect_text("tracked food target", page.inner_text(".food-target-route"), "Irukatchi")
     context.close()
     browser.close()
 print("problems:", problems)

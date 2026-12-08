@@ -4,7 +4,7 @@
 // Everything sits inside tamaSim so its short names cannot clash with the rest of the site.
 //
 // The screen is the device's own 128 x 128 pixels, drawn in whole pixels and enlarged.
-// Controls follow the device: turn the dial to zoom between Space, Field, Tama and Cell; A opens the
+// Turn the dial through Space, Field, Tama and Cell, with Galaxy outside Space on Neon. A opens the
 // menu for that view, B confirms, C goes back; holding the dial opens Lab mode.
 // The screen also answers touch (sim-touch.js reads the gestures; "Touch on the screen" below says what each
 // does). Every gesture ends up as a press of A, B or C or a turn of the dial, so the games never need to know
@@ -23,7 +23,10 @@ const tamaSim = (() => {
     WHITE = '#ffffff',
     GOLD = '#ffe45c';
   const LEVELS = ['Space', 'Field', 'Tama', 'Cell'];
-  const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // The original four views keep their ids. Neon's Galaxy is one step outside Space.
+  const minZoom = (id) => id === 'neon' ? -1 : 0;
+  const levelName = (lv) => lv === -1 ? 'Galaxy' : LEVELS[lv];
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -53,7 +56,7 @@ const tamaSim = (() => {
   let touchy = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   let zoom = 2,
     zt = null, // zoom transition { from, to, t }
-    zwant = -1, // a level asked for while the screen was still zooming: the next zoom goes there
+    zwant = null, // a level asked for while the screen was still zooming: the next zoom goes there
     stack = [], // scenes above the world; the top one gets the buttons
     queue = [], // things waiting to be shown (evolution, level up, a message)
     banner = null; // a short label after a zoom or a field change
@@ -119,6 +122,19 @@ const tamaSim = (() => {
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) txt(c, str, x + dx, y + dy, o.edge || NAVY, o); // prettier-ignore
     txt(c, str, x, y, o.color || WHITE, o);
   };
+  // Three short glints fan out after a completed action. The timer belongs to the scene.
+  function glints(c, x, y, age, color = GOLD) {
+    if (motionPreference.matches || age < 0 || age >= 0.45) return;
+    const p = age / 0.45, reach = 4 + 9 * p, size = p > 0.68 ? 1 : 2;
+    for (let i = -1; i <= 1; i++) {
+      const px = Math.round(x + i * reach), py = Math.round(y - reach * (i === 0 ? 1 : 0.55) + 4 * p * p);
+      c.fillStyle = color;
+      c.fillRect(px - size, py, 2 * size + 1, 1);
+      c.fillRect(px, py - size, 1, 2 * size + 1);
+      c.fillStyle = WHITE;
+      c.fillRect(px, py, 1, 1);
+    }
+  }
   const charName = (id) => (ATLAS.names[id] ? ATLAS.names[id].name : id);
   const tick2 = () => Math.floor(time * 2); // the device animates at about two frames a second
   const say = (line) => {
@@ -556,14 +572,9 @@ const tamaSim = (() => {
     things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
     if (map.lite) life(c, S.field, 'field', 'front');
   }
+  const toySprite = (key) => key.startsWith('lab:') ? tamaLab.craftSprite(key) : spr(key);
   function drawToy(c, key, x, y) {
-    if (key.startsWith('lab:')) {
-      // A toy crafted in My Lab: its picture comes from the My Lab pack, in the colour it was sprayed.
-      const [, pack, id, pal] = key.split(':');
-      const s = A.byId('mylab', Number(id), 64, 64, 1, () => A.lite('toy_ball', 64, 64, 1), Number(pal), pack);
-      return A.draw(c, s, 0, x, y);
-    }
-    const s = spr(key);
+    const s = toySprite(key);
     A.draw(c, s, 0, x + (64 - s.w) / 2, y + (64 - s.h));
   }
   function walk(dt) {
@@ -689,24 +700,29 @@ const tamaSim = (() => {
     } else if (t.ill) label(c, touchy ? 'Tap, tap, tap!' : 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
     label(c, charName(t.id), W / 2, 2, { align: 'center' });
   }
-  const drawLevel = (c, lv, o) => [viewSpace, viewField, viewTama, viewCell][lv](c, o);
+  function viewGalaxy(c) {
+    A.live.galaxy(c, S.field, S.fields, motionPreference.matches ? 0 : time);
+    label(c, HABITATS[S.field].short, W / 2, 105, { align: 'center' });
+  }
+  const drawLevel = (c, lv, o) => lv === -1 ? viewGalaxy(c) : [viewSpace, viewField, viewTama, viewCell][lv](c, o);
 
   /* ---------- Zooming ---------- */
   const maxZoom = () => 3;
   function goZoom(to) {
-    to = clamp(to, 0, maxZoom());
+    to = clamp(to, minZoom(shell), maxZoom());
     if (to === zoom || zt || top()) return;
     zt = { from: zoom, to, t: 0 };
     snd.zoom(to > zoom);
     if (to === 1) settleWanderers();
-    banner = { text: LEVELS[to], t: 1.6 };
+    banner = { text: levelName(to), t: 1.6 };
     paintDial(to);
-    tell(LEVELS[to] + ' view. ' + levelHint(to));
+    tell(levelName(to) + ' view. ' + levelHint(to));
   }
   function levelHint(lv) {
     const t = S.tama,
       a = touchy ? ' Tap the screen, or press A,' : ' Press A';
-    if (lv === 0) return 'Your planet, level ' + S.planet.level + '.' + (T.starNightAt(S.clock) ? ' Shooting stars tonight.' : '') + a + ' for the menu.';
+    if (lv === -1) return HABITATS[S.field].name + ' · ' + S.fields.length + ' of 3 planets open.' + a + ' for Switch Planets and Galaxy Level.';
+    if (lv === 0) return (shell === 'neon' ? HABITATS[S.field].name + ', Galaxy level ' : 'Your planet, level ') + S.planet.level + '.' + (T.starNightAt(S.clock) ? ' Shooting stars tonight.' : '') + a + ' for the menu.';
     if (lv === 1) {
       const n = S.poops.filter((p) => p.field === S.field).length;
       return HABITATS[S.field].name + (n ? '. ' + n + ' poop to clean.' : '.') + a + ' for the menu.';
@@ -754,7 +770,7 @@ const tamaSim = (() => {
       scaled(bufC, 4 - e * 3, 1);
       scaled(bufB, 1 - e * 0.75, clamp(1 - e * 1.6 + 0.2, 0, 1));
     }
-    if (!reduced && p > 0.15 && p < 0.85) put(c, 'burst', Math.floor(p * 12) % 4, 0, 0);
+    if (!motionPreference.matches && p > 0.15 && p < 0.85) put(c, 'burst', Math.floor(p * 12) % 4, 0, 0);
   }
 
   /* ---------- What the buttons do in each view ---------- */
@@ -764,7 +780,7 @@ const tamaSim = (() => {
     if (zoom === 3 && t && t.ill) return mash();
     if (b === 'A') {
       snd.key();
-      return [spaceMenu, fieldMenu, tamaMenu, cellMenu][zoom]();
+      return zoom === -1 ? galaxyMenu() : [spaceMenu, fieldMenu, tamaMenu, cellMenu][zoom]();
     }
     if (b === 'B') {
       if (zoom === 3 && t && t.ready) return doEvolveKid();
@@ -775,7 +791,7 @@ const tamaSim = (() => {
     }
     if (b === 'C') {
       snd.back();
-      tell(LEVELS[zoom] + ' view. ' + levelHint(zoom));
+      tell(levelName(zoom) + ' view. ' + levelHint(zoom));
     }
   }
   const needTama = (run) => () => {
@@ -814,18 +830,21 @@ const tamaSim = (() => {
             : { off: 'The Shirotamas are resting. Egg Hunt is once a day, and again after each evolution.' },
       ],
       ['Outside Toys', toyMenu, S.planet.level < 2 ? { off: 'Outside toys open at planet level 2.' } : null],
-      [
-        isPlanet(S.field) ? 'Planets' : 'Fields',
-        fieldsMenu,
-        S.fields.length < 2 ? { off: 'Another ' + (isPlanet(S.field) ? 'planet' : 'field') + ' opens at planet level 4.' } : null,
-      ],
+      ...(shell === 'neon' ? [] : [['Fields', fieldsMenu, S.fields.length < 2 ? { off: 'Another field opens at planet level 4.' } : null]]),
     ]);
   }
   function spaceMenu() {
     menu([
-      ['Planet Lv.', showLevel],
+      ...(shell === 'neon' ? [] : [['Planet Lv.', showLevel]]),
       ['Travel', travelMenu, T.tripList(S).some((r) => r.open) ? null : { off: 'Space travel opens at a higher planet level.' }],
       ['Connection', connectMenu],
+    ]);
+  }
+  function galaxyMenu() {
+    const stage = S.tama && S.tama.stage;
+    menu([
+      ['Switch Planets', fieldsMenu, stage === 'baby' || stage === 'kid' ? null : { off: 'Switch planets during Baby or Kid.' }],
+      ['Galaxy Level', showLevel],
     ]);
   }
   function cellMenu() {
@@ -938,18 +957,20 @@ const tamaSim = (() => {
   }
   function showLevel() {
     const lv = S.planet.level,
-      next = PLANET_STEPS[lv + 1];
+      next = PLANET_STEPS[lv + 1],
+      title = shell === 'neon' ? 'Galaxy Lv.' : 'Planet Lv.',
+      goal = shell === 'neon' ? 'Sim goal: ' : 'Next: ';
     panelScene(
       (c) => {
         put(c, 'menubg2', 0, 0, 0);
         txt(c, S.planet.name || 'Planet', W / 2, 4, WHITE, { align: 'center' });
-        txt(c, 'Planet Lv. ' + lv, W / 2, 20, GOLD, { align: 'center' });
+        txt(c, title + ' ' + lv, W / 2, 20, GOLD, { align: 'center' });
         box(c, 2, 42, W - 4, 84, 'box72');
-        const lines = A.wrapText(fw, next ? 'Next: ' + next[0] : 'Paradise! Your planet is fully grown.', W - 18);
+        const lines = A.wrapText(fw, next ? goal + next[0] : 'Paradise! Your planet is fully grown.', W - 18);
         lines.slice(0, 4).forEach((ln, i) => txt(c, ln, 9, 47 + i * 13));
         txt(c, 'Fuel ' + S.fuel + '%  ' + S.planet.adults + ' adults', W / 2, 106, '#b0306a', { align: 'center' });
       },
-      { describe: () => 'Planet level ' + lv + '. ' + (next ? 'Next: ' + next[0] + '.' : 'Fully grown.') + ' Biofuel ' + S.fuel + ' percent.' },
+      { describe: () => (shell === 'neon' ? 'Galaxy level ' : 'Planet level ') + lv + '. ' + (next ? goal + next[0] + '.' : 'Fully grown.') + ' Biofuel ' + S.fuel + ' percent.' },
     );
     tell(top().describe());
   }
@@ -1042,7 +1063,11 @@ const tamaSim = (() => {
         const stage = Math.min(3, Math.floor(el / 0.7));
         drawPet(c, 38, 42, { pose: stage < 3 ? pose('eat') : pose(cheer), noMark: stage < 3 });
         const food = icon ? icon() : null;
-        if (stage < 3 && food && food.src) A.draw(c, food, Math.min(food.n - 1, stage), 6 + (32 - food.w) / 2, 62 + (32 - food.h) / 2 + (Math.floor(el * 6) % 2));
+        if (stage < 3 && food && food.src) {
+          const lift = food.lite && !motionPreference.matches ? Math.sin(Math.PI * (el % 0.7) / 0.7) : 0;
+          A.draw(c, food, Math.min(food.n - 1, stage), Math.round(6 + (32 - food.w) / 2 + lift * 12), Math.round(62 + (32 - food.h) / 2 - lift * 5));
+          if (food.lite) glints(c, 46, 72, (el % 0.7) - 0.33, '#f3b56b');
+        }
         if (stage !== bite) {
           bite = stage;
           stage < 3 ? snd.eat() : snd.good();
@@ -1072,6 +1097,7 @@ const tamaSim = (() => {
     if (!T.awake(S)) return message('Your Tama is asleep.');
     let scrubs = 0,
       lastKey = '',
+      scrubAt = -1,
       rinse = 0;
     const NEED = 8;
     const scene = {
@@ -1082,7 +1108,22 @@ const tamaSim = (() => {
         drawPet(c, 32, 42, { pose: { b: rinse ? 3 : 17, e: rinse ? 2 : -1, m: rinse ? 1 : -1 }, noMark: true });
         if (!rinse) {
           put(c, 'sponge', 0, 36 + (scrubs % 2) * 26, 50 + (scrubs % 3) * 6);
-          for (let i = 0; i < Math.min(scrubs, NEED); i++) put(c, 'e_drops', 0, 30 + ((i * 23) % 60), 44 + ((i * 17) % 40));
+          const drops = spr('e_drops');
+          for (let i = 0; i < scrubs; i++) {
+            const x = 30 + ((i * 23) % 60), y = 44 + ((i * 17) % 40);
+            if (!drops.lite) A.draw(c, drops, 0, x, y);
+            else {
+              const float = motionPreference.matches ? 0 : Math.round(Math.sin(time * 2 + i) * 2);
+              c.fillStyle = '#62bdd0';
+              c.fillRect(x + 1, y + float, 4, 6);
+              c.fillRect(x, y + 1 + float, 6, 4);
+              c.fillStyle = '#d4f8f7';
+              c.fillRect(x + 1, y + 1 + float, 4, 3);
+              c.fillStyle = WHITE;
+              c.fillRect(x + 1, y + 1 + float, 2, 1);
+            }
+          }
+          if (drops.lite) glints(c, 42 + (scrubs % 2) * 26, 48 + (scrubs % 3) * 6, time - scrubAt, '#72d1ce');
           label(c, touchy ? 'Rub! or A B A B' : 'A B A B…', W / 2, 108, { align: 'center', color: GOLD });
           bar(c, 24, 122, 80, 3, '#ffffff');
           bar(c, 24, 122, Math.round((80 * scrubs) / NEED), 3, '#39c6c0');
@@ -1104,6 +1145,7 @@ const tamaSim = (() => {
         if (b === 'C') return pop(scene);
         if (b !== lastKey) {
           lastKey = b;
+          scrubAt = time;
           scrubs++;
           snd.step(scrubs);
           if (scrubs >= NEED) {
@@ -1183,7 +1225,7 @@ const tamaSim = (() => {
   const toyName = (key) => (key.startsWith('lab:') ? key.split(':')[4] || 'My Lab toy' : TOY_NAMES()[key] || key);
   function toyMenu() {
     const placed = (S.placed[S.field] = S.placed[S.field] || []);
-    const rows = () => S.toys.map((key) => ({ key, label: toyName(key), right: placed.includes(key) ? 'out' : '', icon: key.startsWith('lab:') ? null : () => spr(key) }));
+    const rows = () => S.toys.map((key) => ({ key, label: toyName(key), right: placed.includes(key) ? 'out' : '', icon: () => toySprite(key) }));
     list(rows(), {
       title: 'Outside Toys',
       empty: 'Buy toys in the Lab shop',
@@ -1205,14 +1247,14 @@ const tamaSim = (() => {
         HABITATS[fid].short + (fid === S.field ? ' ●' : ''),
         () => {
           if (fid === S.field) return;
-          if (!T.switchField(S, fid)) return message('A Young cannot change ' + (isPlanet(fid) ? 'planet' : 'field') + '.');
+          if (!T.switchField(S, fid)) return message(shell === 'neon' ? 'Switch planets during Baby or Kid.' : 'A Young cannot change field.');
           settleWanderers();
           pet.x = pet.tx = 256;
           banner = { text: HABITATS[fid].name, t: 2 };
           snd.zoom(true);
           tell('Now in ' + HABITATS[fid].name + '.');
         },
-        S.fields.includes(fid) ? null : { off: 'Opens at planet level ' + (i === 1 ? 4 : 6) + '.' },
+        S.fields.includes(fid) ? null : { off: (shell === 'neon' ? 'In this simulator, opens at Galaxy Level ' : 'Opens at planet level ') + (i === 1 ? 4 : 6) + '.' },
       ]),
     );
   }
@@ -1266,6 +1308,7 @@ const tamaSim = (() => {
             if (open) {
               const f = A.food(fw, key);
               A.draw(c, f, 0, x + (32 - f.w) / 2, y + (32 - f.h) / 2);
+              if (f.lite) glints(c, x + 16, y + 10, el - (0.5 + i * 0.22));
             } else A.draw(c, egg, Math.floor(time * 6 + i) % 2, x, y);
           });
           box(c, 2, 98, W - 4, 28, 'box40');
@@ -1306,13 +1349,35 @@ const tamaSim = (() => {
         const el = time - t0;
         put(c, 'evobg', 0, 0, 0);
         put(c, 'glow', 0, 0, 0);
-        const flick = el < 2.4 ? Math.floor(el * (3 + el * 5)) % 2 : 1;
-        if (el > 1.9 && el < 2.6) put(c, 'flash', 0, 0, 0);
-        A.drawChar(c, fw, flick && el > 0.8 ? to : from, { b: el > 2.6 ? (tick2() % 2 ? 3 : 10) : 0, e: el > 2.6 ? 2 : 0, m: el > 2.6 ? 1 : 0 }, 32, 34, { eyesFrom: S.tama.eyes });
+        const reveal = clamp((el - 1.55) / 0.85, 0, 1);
+        const calm = motionPreference.matches;
+        const guide = spr('evobg').lite;
+        const face = { b: el > 2.6 && !calm ? (tick2() % 2 ? 3 : 10) : 0, e: el > 2.6 ? 2 : 0, m: el > 2.6 ? 1 : 0 };
+        const paint = (id) => A.drawChar(c, fw, id, face, 32, 34, { eyesFrom: S.tama.eyes });
+        if (guide && !calm && reveal > 0 && reveal < 1) {
+          // A rising seam uncovers the new portrait. Only the revealed pixels of each form are painted.
+          const seam = Math.round(98 - 64 * reveal);
+          c.save();
+          c.beginPath(); c.rect(0, 0, W, seam); c.clip();
+          paint(from);
+          c.restore();
+          c.save();
+          c.beginPath(); c.rect(0, seam, W, H - seam); c.clip();
+          paint(to);
+          c.restore();
+          c.fillStyle = '#fff1a1';
+          c.fillRect(28, seam, 8, 1); c.fillRect(92, seam, 8, 1);
+          glints(c, 32, seam, el - 1.6); glints(c, 96, seam, el - 1.96);
+        } else if (guide || calm) paint(reveal >= 0.5 ? to : from);
+        else {
+          const flick = el < 2.4 ? Math.floor(el * (3 + el * 5)) % 2 : 1;
+          if (el > 1.9 && el < 2.6) put(c, 'flash', 0, 0, 0);
+          paint(flick && el > 0.8 ? to : from);
+        }
         if (el > 2.6) {
           if (!rang) ((rang = true), snd.evolve());
-          A.draw(c, spr('fireworks'), Math.floor(el * 5) % 4, 4, 2);
-          A.draw(c, spr('fireworks'), Math.floor(el * 5 + 2) % 4, 62, 8);
+          A.draw(c, spr('fireworks'), calm ? 2 : Math.floor(el * 5) % 4, 4, 2);
+          A.draw(c, spr('fireworks'), calm ? 2 : Math.floor(el * 5 + 2) % 4, 62, 8);
           box(c, 2, 100, W - 4, 26, 'box24');
           txt(c, charName(to), W / 2, 104, NAVY, { align: 'center' });
         }
@@ -1335,9 +1400,14 @@ const tamaSim = (() => {
         viewTama(c, { noPet: true });
         if (el < 1.6) {
           const s = A.field.egg(fw, S.field);
-          if (s.src) c.drawImage(s.src, (Math.floor(el * 8) % 2) * s.w, 0, s.w, s.h, 32 + (Math.floor(el * 12) % 2 ? 2 : -2), 42, 64, 64);
+          const frame = motionPreference.matches ? 0 : Math.floor(el * 8) % Math.min(2, s.n);
+          const rock = motionPreference.matches ? 0 : Math.round(Math.sin(el * 12) * (el < 0.8 ? 1 : 3));
+          if (s.src) c.drawImage(s.src, frame * s.w, 0, s.w, s.h, 32 + rock, 42, 64, 64);
         } else {
-          if (el < 2.1) put(c, 'flash', 0, 0, 0);
+          const flash = spr('flash');
+          if (flash.lite) {
+            glints(c, 40, 60, el - 1.6); glints(c, 89, 57, el - 1.7);
+          } else if (!motionPreference.matches && el < 2.1) A.draw(c, flash, 0, 0, 0);
           drawPet(c, 32, 42, { pose: pose('joy') });
         }
         if (el > 1.6 && !scene.rang) ((scene.rang = true), snd.evolve());
@@ -1631,7 +1701,7 @@ const tamaSim = (() => {
         Object.assign(r, {
           label: r.name,
           right: T.priceOf(S, r.price, kind) + 'G',
-          icon: () => (tab === 'toys' || tab === 'snack' || T.SHOP_FOOD.some((x) => x[0] === r.key) ? spr(r.key) : A.food(fw, r.key)),
+          icon: () => tab === 'toys' ? toySprite(r.key) : tab === 'snack' || T.SHOP_FOOD.some((x) => x[0] === r.key) ? spr(r.key) : A.food(fw, r.key),
           off: S.gp < T.priceOf(S, r.price, kind) ? 'Not enough Gotchi Points.' : '',
         }),
       );
@@ -1720,7 +1790,7 @@ const tamaSim = (() => {
           'How to play',
           () =>
             message(
-              'Turn the dial to zoom: Space, Field, Tama, Cell. A opens the menu, B chooses, C goes back. ' +
+              (shell === 'neon' ? 'Turn the dial to zoom: Galaxy, Space, Field, Tama, Cell. ' : 'Turn the dial to zoom: Space, Field, Tama, Cell. ') + 'A opens the menu, B chooses, C goes back. ' +
                 'The screen works by touch too: tap it for the menu and tap to choose, swipe or pinch it to zoom, hold it for Lab mode. ' +
                 'Feed and play at Tama view. Clean poop and hunt eggs at Field view. Check cells and treat illness at Cell view.',
             ),
@@ -1780,7 +1850,7 @@ const tamaSim = (() => {
         box(c, 2, 4, W - 4, 120, 'box104');
         txt(c, S.planet.name || 'Planet', W / 2, 8, NAVY, { align: 'center' });
         [
-          ['Planet Lv.', S.planet.level],
+          [shell === 'neon' ? 'Galaxy Lv.' : 'Planet Lv.', S.planet.level],
           ['Points', S.gp + 'G'],
           ['Generation', S.planet.gens],
           ['Adults', S.planet.adults],
@@ -2041,7 +2111,7 @@ const tamaSim = (() => {
     queue = [];
     S = T.start(shell);
     zoom = 2;
-    zwant = -1;
+    zwant = null;
     paintDial(2);
     boot();
   }
@@ -2059,9 +2129,9 @@ const tamaSim = (() => {
           T.store.set.hint = false;
           queue.push(() =>
             message(
-              touchy
-                ? 'This is Tama view. Tap the screen, or press A, to feed, clean or play. Swipe the screen or turn the dial to zoom out to the Field and Space, or in to the Cells.'
-                : 'This is Tama view. Press A to feed, clean or play. Turn the dial to zoom out to the Field and Space, or in to the Cells.',
+              'This is Tama view. ' + (touchy ? 'Tap the screen or press A' : 'Press A') + ' to feed, clean or play. ' +
+                (touchy ? 'Swipe or turn the dial' : 'Turn the dial') + ' to zoom out to ' +
+                (shell === 'neon' ? 'Field, Space and Galaxy' : 'Field and Space') + ', or in to Cell.',
               null,
               { optional: true },
             ),
@@ -2116,14 +2186,14 @@ const tamaSim = (() => {
     time += dt;
     const t = top();
     if (zt) {
-      zt.t += dt / (reduced ? 0.01 : 0.55);
+      zt.t += dt / (motionPreference.matches ? 0.01 : 0.55);
       if (zt.t >= 1) {
         zoom = zt.to;
         zt = null;
         // The dial was turned on while the screen zoomed: carry on to where it points now.
-        if (zwant >= 0) {
+        if (zwant !== null) {
           const to = zwant;
-          zwant = -1;
+          zwant = null;
           goZoom(to);
         }
       }
@@ -2211,7 +2281,7 @@ const tamaSim = (() => {
     if (zt) {
       // Turned again while the screen is still zooming: the next zoom carries on from where this one is going.
       if (!t && S.boot >= 2) {
-        zwant = clamp((zwant >= 0 ? zwant : zt.to) + d, 0, maxZoom());
+        zwant = clamp((zwant ?? zt.to) + d, minZoom(shell), maxZoom());
         paintDial(zwant);
       }
       return;
@@ -2226,7 +2296,7 @@ const tamaSim = (() => {
   function describe() {
     const t = top();
     if (t && t.describe) say(t.describe());
-    else if (!t && S && S.boot >= 2) say(LEVELS[zoom] + ' view. ' + levelHint(zoom));
+    else if (!t && S && S.boot >= 2) say(levelName(zoom) + ' view. ' + levelHint(zoom));
   }
   // A little buzz under the finger, where the phone can (not on iPhone).
   function buzz() {
@@ -2240,18 +2310,18 @@ const tamaSim = (() => {
   /* ---------- The zoom dial ---------- */
   // Turn it round with a finger, as on the device, or slide a finger straight across it (to the right or up
   // turns it on). − and + beside it turn it one step, and keep turning while held. A short press of the dial is
-  // B, as on the device; holding it opens Lab mode. Its pointer stands at one of four marks, from Space round
+  // B, as on the device; holding it opens Lab mode. Its pointer stands at the current zoom mark, from Galaxy or Space round
   // to Cell, and the level's name is written in the middle.
   const SPIN = Math.PI / 4; // the gap between two marks
   function paintDial(lv) {
     if (!root) return;
     const dial = root.querySelector('.ts-dial');
     if (!dial) return;
-    dial.style.setProperty('--turn', -67.5 + 45 * lv + 'deg');
-    dial.setAttribute('aria-valuenow', String(lv + 1));
-    dial.setAttribute('aria-valuetext', LEVELS[lv]);
+    dial.style.setProperty('--turn', (shell === 'neon' ? -45 : -67.5) + 45 * lv + 'deg');
+    dial.setAttribute('aria-valuenow', String(lv - minZoom(shell) + 1));
+    dial.setAttribute('aria-valuetext', levelName(lv));
     const where = dial.querySelector('.ts-where');
-    if (where) where.textContent = LEVELS[lv];
+    if (where) where.textContent = levelName(lv);
     root.querySelectorAll('[data-ts-level]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.tsLevel) === lv)));
   }
   let dialDrag = null,
@@ -2448,7 +2518,7 @@ const tamaSim = (() => {
       '</span>' +
       '<div class="ts-wheel">' +
       '<button type="button" class="ts-step" data-ts-step="-1" aria-label="Dial back: zoom out, or up a list"><span aria-hidden="true">−</span></button>' +
-      '<div class="ts-dial" role="slider" tabindex="0" aria-label="Zoom dial. Turn it or slide across it to zoom, press it for B, hold it for Lab mode." aria-valuemin="1" aria-valuemax="4" aria-valuenow="3" aria-valuetext="Tama">' +
+      '<div class="ts-dial" role="slider" tabindex="0" aria-label="Zoom dial. Turn it or slide across it to zoom, press it for B, hold it for Lab mode." aria-valuemin="1" aria-valuemax="' + (4 - minZoom(id)) + '" aria-valuenow="' + (3 - minZoom(id)) + '" aria-valuetext="Tama">' +
       '<i></i><span class="ts-where" aria-hidden="true">Tama</span></div>' +
       '<button type="button" class="ts-step" data-ts-step="1" aria-label="Dial forward: zoom in, or down a list"><span aria-hidden="true">+</span></button>' +
       '</div></div>' +
@@ -2468,6 +2538,7 @@ const tamaSim = (() => {
       '</div>' +
       '<p class="ts-say arc-status" role="status"></p>' +
       '<div class="ts-zoom" role="group" aria-label="Zoom level">' +
+      (id === 'neon' ? '<button type="button" data-ts-level="-1" aria-pressed="false">Galaxy</button>' : '') +
       LEVELS.map((n, i) => '<button type="button" data-ts-level="' + i + '" aria-pressed="false">' + n + '</button>').join('') +
       '<button type="button" class="ts-lab" data-ts="lab">Lab</button></div>' +
       '<div class="ts-tools"><span class="ts-speed" role="group" aria-label="Time speed">' +
@@ -2483,6 +2554,7 @@ const tamaSim = (() => {
           ['clock', '<b>15 minutes</b> per Baby cell, about <b>26 hours</b> as a Kid and <b>24</b> as a Young, at real-time speed.'],
           ['moon', 'Sleeps at <b>10 PM</b>, wakes at <b>10 AM</b>. While this page is closed, a Tama Sitter looks after it (Lab › Settings).'],
           ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>swipe or pinch</b> it to zoom, <b>hold</b> it for Lab mode. In games, tap, hold or slide where you play.'],
+          ...(id === 'neon' ? [['planet', 'Zoom out past Space to <b>Tama Galaxy</b>. Switch planets during Baby or Kid. Galaxy progression and travel unlock levels here are simulator estimates.']] : []),
           ['info', 'Hunger and Happy use community-reported rates where available. Other drain speeds, poop timing, and snack and toy prices are estimates.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +
@@ -2521,7 +2593,7 @@ const tamaSim = (() => {
     time = 0;
     simAcc = 0;
     zt = null;
-    zwant = -1;
+    zwant = null;
     fingers.clear();
     queue = [];
     clearScenes();
@@ -2619,7 +2691,7 @@ const tamaSim = (() => {
     if (S.boot < 2) boot();
     else {
       readNotes();
-      if (gifts.length) queue.push(() => message('A parcel from My Lab: ' + gifts.map((x) => x.name).join(', ') + '. Find it under Outside Toys at Field view.'));
+      if (gifts.length) queue.push(() => message('My Lab download: ' + gifts.map((x) => x.name).join(', ') + '. New toys are in the Lab shop. Owned toys use the new design.'));
       describe();
     }
     coach();
@@ -2670,7 +2742,7 @@ const tamaSim = (() => {
     kit: {
       get S() { return S; }, get fw() { return fw; }, get time() { return time; }, get shell() { return shell; },
       W, H, NAVY, WHITE, GOLD, T, A, spr, put, txt, txtW, box, bar, label, push, pop, message, menu, list, snd, tell, say, clamp, rnd, pick, tick2,
-      drawPet, pose, viewTama, charName, act, clearScenes, labMode, held, lightNow, panelScene, ask, coachCard, buzz,
+      get reducedMotion() { return motionPreference.matches; }, glints, drawPet, pose, viewTama, charName, act, clearScenes, labMode, held, lightNow, panelScene, ask, coachCard, buzz,
       get touchy() { return touchy; }, set touchy(v) { touchy = !!v; },
     }, // prettier-ignore
     labGamesHook: null,

@@ -26,7 +26,9 @@ const TSIM = (() => {
     sickDeath: 5, // five illnesses in one stage (guide)
     starve: 24 * 60, // an empty Hunger gauge for this many waking minutes ends the Tama's life (stand-in)
     mash: 8, // presses to beat a germ or chase the Grim Gotchi away
+    neonTravel: 3, // simulator threshold for Sweet Planet; Bandai confirms the destination but gives no unlock level
     foodPoint: 5, // five food points make one cell (guide)
+    labToyPrice: 150, // simulator price for downloaded toys; the manual shows one example rather than a full price list
   };
   // Which firmware collection, and which family of the guide's Play data, each shell uses.
   const SHELLS = {
@@ -114,6 +116,7 @@ const TSIM = (() => {
       food: {},
       snack: {},
       toys: [],
+      labShop: {}, // latest downloadable design per My Lab pattern
       placed: {},
       tama: null,
       poops: [],
@@ -294,8 +297,9 @@ const TSIM = (() => {
   function hatchKid(s) {
     const t = s.tama;
     if (!t || t.stage !== 'baby' || !t.ready) return false;
-    if (t.field !== t.ready) t.field = s.field;
-    evolve(s, fieldData(t.field).kid, { stage: 'kid', pts: [0, 0, 0], mistakes: 0, ready: '' });
+    // The four matching cells earned this offer, even if the Baby has since visited another habitat.
+    s.field = t.ready;
+    evolve(s, fieldData(t.ready).kid, { stage: 'kid', field: t.ready, pts: [0, 0, 0], mistakes: 0, ready: '' });
     return true;
   }
 
@@ -643,6 +647,7 @@ const TSIM = (() => {
   function switchField(s, fid) {
     if (!s.fields.includes(fid) || fid === s.field) return false;
     const t = s.tama;
+    if (s.shell === 'neon' && (!t || (t.stage !== 'baby' && t.stage !== 'kid'))) return false;
     if (t && t.stage === 'young') return false; // a Young cannot change field (guide)
     s.field = fid;
     s.planet.switched = true;
@@ -686,8 +691,8 @@ const TSIM = (() => {
     let peach = false;
     if (n === 9) {
       bump(s, 'egg-hunt');
-      // A perfect hunt may bring a Golden Peach: about half the time on Orange Tropics and White Glacier, rarely elsewhere (guide).
-      if (Math.random() < (SHELLS[s.shell].family === 'late' ? 0.5 : 0.1)) {
+      // Only Orange Tropics and White Glacier can find a Golden Peach in a perfect Egg Hunt.
+      if (SHELLS[s.shell].family === 'late' && Math.random() < 0.5) {
         peach = true;
         s.food.peach = (s.food.peach || 0) + 1;
       }
@@ -709,7 +714,10 @@ const TSIM = (() => {
       return rows;
     }
     if (tab === 'snack') return snacksFor(s).filter((r) => r[2] > 0 && lv >= r[4]).map(([key, name, price]) => ({ key, name, price, kind: 'snack' }));
-    if (tab === 'toys') return TOYS.filter(([key]) => !s.toys.includes(key)).map(([key, name, price]) => ({ key, name, price, kind: 'toys' }));
+    if (tab === 'toys') {
+      const downloads = Object.values(s.labShop).map((key) => [key, key.split(':')[4], TUNE.labToyPrice]);
+      return [...TOYS, ...downloads].filter(([key]) => !s.toys.includes(key)).map(([key, name, price]) => ({ key, name, price, kind: 'toys' }));
+    }
     return [];
   }
   function buy(s, row) {
@@ -786,22 +794,40 @@ const TSIM = (() => {
     if (s.fuel < 100) return false;
     s.fuel = 0;
     if (!s.trips.includes(trip)) s.trips.push(trip);
-    const gift = TRAVEL_PAIRS[trip][1][s.trips.length % 2];
+    const pair = s.shell === 'neon' ? ['Travel souvenir'] : TRAVEL_PAIRS[trip][1];
+    const gift = pair.find((item) => !s.souvenirs.includes(item)) || pair[0];
     if (!s.souvenirs.includes(gift)) s.souvenirs.push(gift);
     checkMissions(s);
     return gift;
   }
   const tripList = (s) => {
     const fam = SHELLS[s.shell].family,
-      levels = TRAVEL_LEVELS[fam === 'neon' ? 'late' : fam] || TRAVEL_LEVELS.base;
+      levels = fam === 'neon' ? { sweet: TUNE.neonTravel } : TRAVEL_LEVELS[fam];
     return Object.keys(levels).map((id) => ({ id, name: TRAVEL_PAIRS[id][0], level: levels[id], open: s.planet.level >= levels[id] }));
   };
   // Items crafted in the My Lab simulator arrive here (one way, as on the devices).
+  const giftPattern = (key) => key.split(':').slice(0, 3).join(':');
+  function sendGift(shell, item) {
+    const pattern = giftPattern(item.key);
+    const pending = (store.gifts[shell] || []).filter((gift) => giftPattern(gift.key) !== pattern);
+    pending.push({ key: item.key, name: item.name });
+    store.gifts[shell] = pending;
+    save();
+  }
   function collectGifts(s) {
     const list = store.gifts[s.shell] || [];
     if (!list.length) return [];
     store.gifts[s.shell] = [];
-    for (const g of list) if (!s.toys.includes(g.key)) s.toys.push(g.key);
+    for (const gift of list) {
+      // The pattern is shared by its different spray colours. A new download replaces that design
+      // in the Shop and on toys already placed. This also handles toys acquired directly in older saves.
+      const pattern = giftPattern(gift.key);
+      s.labShop[pattern] = gift.key;
+      const replace = (keys) => [...new Set(keys.map((key) => key.startsWith(pattern + ':') ? gift.key : key))];
+      s.toys = replace(s.toys);
+      for (const field of Object.keys(s.placed)) s.placed[field] = replace(s.placed[field]);
+    }
+    save(); // keep the catalogue, any placed recolours and the emptied delivery queue together
     return list;
   }
 
@@ -813,6 +839,6 @@ const TSIM = (() => {
     youngBranch, adultFor, heading, hatchKid, levelUp, hunters, capacity, difficulty, playList,
     missionValue, checkMissions, bump, earn, addSet, note, logChar,
     awake, foodInfo, fieldPellets, fill, feed, snack, bath, played, cure, cleanPoop, sleepNow, wakeNow, switchField,
-    canHunt, huntPool, hunt, priceOf, shopRows, buy, recipes, cook, release, nextEgg, breed, playdate, travel, tripList, collectGifts, die, rescue, rates,
+    canHunt, huntPool, hunt, priceOf, shopRows, buy, recipes, cook, release, nextEgg, breed, playdate, travel, tripList, sendGift, collectGifts, die, rescue, rates,
   }; // prettier-ignore
 })();

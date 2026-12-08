@@ -215,6 +215,13 @@ function compatible(r, mid) {
 function routeMatches(r, mid, fid, kind) {
   return compatible(r, mid) && (fid === 'all' || r.field === fid || !r.field) && (kind === 'all' || r.kind === kind);
 }
+function routeScope() {
+  if (state.view === 'characters') return state.indexModel;
+  if (state.view === 'search') return state.searchScope;
+  if (state.view === 'compare') return 'all';
+  if (state.view === 'tama' && run) return run.model;
+  return state.model;
+}
 function routeButtons(routes, scope, showOthers) {
   const buttons = [];
   for (const [i, r] of routes.entries()) {
@@ -996,10 +1003,10 @@ const startCard = () =>
       ic('food') +
       '<b>Feed one food type</b><small>As a Kid. It picks the Young.</small></li><li>' +
       ic('heart') +
-      '<b>Keep mistakes low</b><small>As a Young. It picks the adult.</small></li></ol>' +
+      '<b>Follow the adult’s care tier</b><small>Mistakes count from Kid through Young.</small></li></ol>' +
       more(
         'The details',
-        '<ul class="sheet-list"><li>Your shell’s color sets the first field or planet. Two more unlock as your planet levels up.</li><li>The food cell you fill most as a Kid picks the Young. Mixed food or only pellets gives the default branch.</li><li>Perfect care also needs five full Hunger and five full Happy refills as a Young.</li></ul>',
+        '<ul class="sheet-list"><li>Your shell’s color sets the first field or planet. Two more unlock as your planet levels up.</li><li>Count completed food cells at the end of Kid. The type with the most picks the Young. A tie for the lead or zero completed cells gives the default branch.</li><li>Perfect care also needs five full Hunger and five full Happy refills as a Young.</li></ul>',
       ) +
       '<div class="start-links"><a class="text-link" href="#tama">' +
       ic('pencil') +
@@ -1187,14 +1194,7 @@ function routeDetail(id, routeIndex) {
     b = r.branch != null ? field.branches[r.branch] : null;
   const metaLabel =
     { Adult: 'Standard adult', Secret: 'Shell-exclusive adult', Gene: 'Gene adult', Alternate: 'Alternate growth' }[r.kind] || r.kind;
-  const scope =
-    state.view === 'characters'
-      ? state.indexModel
-      : state.view === 'search'
-        ? state.searchScope
-        : state.view === 'compare'
-          ? 'all'
-          : state.model;
+  const scope = routeScope();
   const allowed = r.lockedModel ? [modelsById[r.lockedModel]] : r.field ? available(r.field) : MODELS;
   const routePlace =
     (r.field ? titleField(r.field) : 'All seven models') + (compatible(r, scope) ? '' : ' · ' + allowed.map((m) => m.name).join(', '));
@@ -1295,11 +1295,12 @@ function routeDetail(id, routeIndex) {
       'Hatch an egg to meet Babymarutchi. Your first habitat depends on the shell.',
       'Babymarutchi earns one environment cell every 15 minutes awake. Four matching cells offer the Kid for that field or planet.',
     ];
+    const model = modelsById[scope] || modelsById[state.model];
     tail =
       '<h3>Kids on ' +
-      esc(modelsById[state.model].name) +
+      esc(model.name) +
       '</h3><div class="special-list">' +
-      modelsById[state.model].fields
+      model.fields
         .map((fid) =>
           imgButton(
             ATLAS.fields[fid].kid,
@@ -1518,7 +1519,7 @@ function showEditions() {
     'Special editions & My Lab',
     '<div class="edition"><img src="art/models/purple-sky-takepara-shinako.webp" alt="Glitter Purple Sky collaboration shell"><div><h3>TAKEPARA &amp; SHINAKO</h3><p>Purple Sky in a glitter shell with a matching lanyard and a special raising guide. Every field, adult route, and the Yayacorntchi secret follow Purple Sky.</p>' +
       packed('open-model', 'id', 'purple', 'Open Purple Sky chart', 'text-link') +
-      '</div></div><div class="edition"><img src="art/models/neon-planets.webp" alt="Neon Planets handheld"><div><h3>Premium Sets</h3><p>Orange Tropics, White Glacier, and Neon Planets have Japanese Premium Sets that bundle the corresponding handheld with a soft case. Select the matching model for its full chart.</p></div></div><div class="edition"><img src="art/models/my-lab-tamagotchi.webp" alt="My Lab Tamagotchi"><div><h3>My Lab Tamagotchi</h3><p>Released in Japan on November 7, 2026 for ¥9,900. Bandai US announced a December 2026 release for North America. A larger home unit with a horizontal screen and three AAA batteries. It has a research log and garden in place of a handheld’s egg-to-adult chart: you meet Tamas there, you do not raise them.</p></div></div><h3>How My Lab plays</h3><ul class="sheet-list"><li><b>Egg Hunt and Tama Search.</b> Collect food in the Egg Hunt, then take it to a field on a Tama Search. The field and the food decide which of the 150+ Tamas you meet.</li><li><b>Docking Simulator.</b> Pick three Tamas registered in the research log and preview what their offspring could look like. A saved result is what Neon Planets receives as Special Food.</li><li><b>Minigames and crafting.</b> 20+ minigames earn Gotchi Points, which buy materials for toys and planet decorations. Items you send also stay in My Lab.</li><li><b>Garden.</b> Holds six Tamas. A Neon Planets adult released there cannot return.</li></ul><h3>What each handheld can do with My Lab</h3><p class="sheet-p">All seven handhelds can receive crafted items and play with Tamas in the garden; a match there can produce an egg on the handheld. Only Neon Planets can also receive Special Food and release adults into the garden. My Lab never sends a Tama to a handheld.</p><p class="sheet-p">Special Food arrives only while your Neon Tama is an adult. Accepting it starts a new egg, and the current adult goes to its field or to the garden. Raising the new baby as instructed can produce the simulated Tama, but it is not guaranteed.</p><div class="compare-actions">' +
+      '</div></div><div class="edition"><img src="art/models/neon-planets.webp" alt="Neon Planets handheld"><div><h3>Premium Sets</h3><p>Orange Tropics, White Glacier, and Neon Planets have Japanese Premium Sets that bundle the corresponding handheld with a soft case. Select the matching model for its full chart.</p></div></div><div class="edition"><img src="art/models/my-lab-tamagotchi.webp" alt="My Lab Tamagotchi"><div><h3>My Lab Tamagotchi</h3><p>Released in Japan on November 7, 2026 for ¥9,900. Bandai US announced a December 2026 release for North America. A larger home unit with a horizontal screen and three AAA batteries. It has a research log and garden in place of a handheld’s egg-to-adult chart: you meet Tamas there, you do not raise them.</p></div></div><h3>How My Lab plays</h3><ul class="sheet-list"><li><b>Egg Hunt and Tama Search.</b> Collect food in the Egg Hunt, then take it to a field on a Tama Search. The field and the food decide which of the 150+ Tamas you meet.</li><li><b>Docking Simulator.</b> Pick three Tamas registered in the research log and preview what their offspring could look like. A saved result is what Neon Planets receives as Special Food.</li><li><b>Minigames and crafting.</b> 20+ minigames earn Gotchi Points, which buy materials for toys and planet decorations. Sending an item makes it available to buy in the handheld’s Shop. You keep it in My Lab.</li><li><b>Garden.</b> Holds six Tamas. A Neon Planets adult released there cannot return.</li></ul><h3>What each handheld can do with My Lab</h3><p class="sheet-p">All seven handhelds can receive crafted items and play with Tamas in the garden; a match there can produce an egg on the handheld. Only Neon Planets can also receive Special Food and release adults into the garden. My Lab never sends a Tama to a handheld.</p><p class="sheet-p">Special Food arrives only while your Neon Tama is an adult. Accepting it starts a new egg, and the current adult goes to its field or to the garden. Raising the new baby as instructed can produce the simulated Tama, but it is not guaranteed.</p><div class="compare-actions">' +
       packed('lab-search', 'field', 'land', 'Tama Search table', 'primary') +
       action('gene-list', 'Neon gene routes', 'text-link') +
       '</div>' +

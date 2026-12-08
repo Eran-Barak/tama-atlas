@@ -1074,6 +1074,15 @@ dialog {
   padding: 0;
   box-shadow: 0 25px 90px #0c2d2a40;
 }
+@media screen and (prefers-reduced-motion: no-preference) {
+  dialog[open]::backdrop {
+    animation: guide-backdrop-in 150ms ease-out;
+  }
+  @keyframes guide-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
 dialog::backdrop {
   background: #102d2c80;
   backdrop-filter: blur(3px);
@@ -1159,6 +1168,7 @@ body:has(dialog[open]) {
   border-radius: 10px;
 }
 .route-steps li {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -1168,12 +1178,26 @@ body:has(dialog[open]) {
 .route-steps li:last-child {
   border: 0;
 }
+/* A continuous line joins the numbered care steps when one of them wraps on a phone. */
+.route-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(11px + 0.7rem);
+  top: calc(10px + 1.4rem);
+  bottom: -11px;
+  width: 2px;
+  background: var(--line);
+  pointer-events: none;
+}
 .route-steps li::before {
   counter-increment: steps;
   content: counter(steps);
+  align-self: flex-start;
+  position: relative;
+  z-index: 1;
   flex: none;
   text-align: center;
-  line-height: 1.4;
+  line-height: 1.4rem;
   width: 1.4rem;
   background: #e3efd9;
   border-radius: 50%;
@@ -2089,6 +2113,15 @@ body:has(dialog[open]) {
 }
 .food-meter .lit {
   background: #42825b;
+}
+.food-meter .lit::after {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 4px;
+  margin: 2px auto;
+  border-radius: 50%;
+  background: #fff;
 }
 .planner-hint,
 .portion-log {
