@@ -160,6 +160,7 @@ function planetLadder(mid) {
     if (documented) {
       unlocks.push(...step[1]);
       if (level === (book === 'jade' ? 3 : 6)) unlocks.push('Deco items and planet accessories');
+      if (book === 'jade' && level === 6) unlocks.push('Random Boba replaces Random Jelly in the Lab shop');
     }
     return { req: step[0], unlocks };
   });
@@ -229,7 +230,7 @@ function levelsBody(mid) {
     '<ol class="level-ladder">' +
     rows +
     '</ol>' +
-    refs('levels', 'faq') +
+    (book === 'jade' ? refs('levels', 'faq', 'menuLevels') : refs('levels', 'faq')) +
     '</div>'
   );
 }

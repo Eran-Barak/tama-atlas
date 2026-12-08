@@ -55,6 +55,43 @@ const fail = (line) => {
   problems++;
   console.log('PROBLEM', line);
 };
+// Follow the alternate evolution and measure each gauge while Bbmarutchi is awake.
+{
+  const s = T.start('pink');
+  s.clock = ten.getTime();
+  const t = T.newEgg(s);
+  t.stage = 'baby';
+  t.up = T.TUNE.bb;
+  const hunger = t.hunger, happy = t.happy;
+  for (let minute = 1; minute <= 10; minute++) {
+    T.advance(s, 1, false);
+    if (t.id !== AT.bb || t.hunger !== hunger - Math.floor(minute / 5) || t.happy !== happy - Math.floor(minute / 10)) {
+      fail('Bbmarutchi: unexpected gauges at minute ' + minute + ' (' + t.hunger + ' Hunger, ' + t.happy + ' Happy)');
+      break;
+    }
+  }
+}
+for (const shell of ['pink', 'blue', 'purple', 'jade']) {
+  const shop = T.start(shell);
+  const shopSnack = () => T.shopRows(shop, 'snack').find((r) => r.key === 's_randomjelly');
+  shop.planet.level = 5;
+  if (shopSnack()) fail(shell + ': random snack available before level 6');
+  shop.planet.level = 6;
+  const name = shell === 'jade' ? 'Random Boba' : 'Random Jelly';
+  if (shopSnack()?.name !== name) fail(shell + ': expected ' + name + ' at level 6');
+  if (shell === 'jade') {
+    // Feed one snack saved under the old name, then one bought from the updated shop.
+    T.newEgg(shop).stage = 'kid';
+    shop.snack.s_randomjelly = 1;
+    shop.gp = 10000;
+    const row = shopSnack();
+    if (!row || !T.buy(shop, row) || shop.snack.s_randomjelly !== 2) fail('Jade: Random Boba purchase did not join saved inventory');
+    for (const left of [1, 0]) {
+      const fed = T.snack(shop, 's_randomjelly');
+      if (!fed.ok || fed.row[1] !== name || shop.snack.s_randomjelly !== left) fail('Jade: Random Boba feeding failed');
+    }
+  }
+}
 for (const m of M) {
   for (let cell = 0; cell < 4; cell++) {
     const s = raise(m.id, 'careful', cell),

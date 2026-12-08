@@ -144,7 +144,7 @@
   - Search by character, by field or planet, or by the code itself. A search has its own link, for example `#codes/lab/all/Mametchi`.
   - Tick a code off once it is typed in. Ticks are saved in the browser, count towards "12 of 39 done", can be hidden, and travel with backups and device sync.
   - A character's own sheet now shows its Lab code. Guide search has a Codes group (by character, by code, or the word "codes"). Quick answers gained "Where do I type a code?".
-  - The Shop tab is built and tested but switched off: shop codes with prices, filtered by Food, Snacks, Deco and Toys. `SHOP_CODES` in `codes-data.js` is empty until the owner decides (see `HANDOFF.md`, open items).
+  - The Shop tab is built and tested but switched off: shop codes with prices, filtered by Food, Snacks, Deco and Toys. `SHOP_CODES` in `codes-data.js` stays empty by the owner’s decision (see `HANDOFF.md`, section 10).
   - Nine new icons (key, microscope, bag, cone, hat, glasses, bow, slide, ball), 52 in all.
 - **Top bar for eight tabs.** One row with the logo and Search from 1,161 px wide. From 821 to 1,160 px the tabs sit under the logo. Up to 820 px (was 640) the tabs are icons above small labels. Measured at 44 widths from 320 to 1,920 px: nothing overlaps and nothing scrolls sideways.
 
@@ -178,6 +178,8 @@
 - Browser storage keys: `paradise-my-tama-v1` (tracker), `paradise-raised-v1` (collection), `paradise-theme`, `paradise-start-dismissed`, `paradise-timer-alert`, `paradise-quiz-best-v1`, `paradise-arcade-v1` (game scores, sound setting, puzzle state), `paradise-history-v1` (generations diary), `paradise-planet-v1` (planet level and missions), `paradise-codes-v1` (codes ticked as done). `BACKUP_KEYS` in `tracker.js` lists what backups and device sync carry.
 
 ## Data checks
+
+December 7, 2026 (first ChatGPT task): My Lab’s edition card adds the North American release month announced by Tamagotchi US. Bbmarutchi’s sheet and the simulators use TamaVault’s community-reported intervals of 5 minutes for Hunger and 10 for Happy. Jade Forest’s guide and simulator shop offer Random Boba from planet level 6. The Codes check rejects a populated shop-code list. The 39 Lab codes remain available.
 
 December 7, 2026 (night): a list of "fact updates" that another assistant drafted for the owner (GitHub issue 2) was checked line by line, and nothing from it was added. Three of its facts are true and missing from the guide, and wait for the next round: My Lab Tamagotchi's North American release in December 2026, Bbmarutchi's drain rates (Hunger every 5 minutes, Happy every 10), and Random Boba in Jade Forest's shop from planet level 6. Several are unfounded or wrong, among them "Spacey Land" as a Neon travel destination (it is a place in Tamagotchi m!x), a black-hole event on Neon Planets, a Golden Peach that adds Happy, a Tama Star that rescues a Tama, and drain rates for Tropical, Ice and Neon characters. `HANDOFF.md`, section 11, has every line with its source. The same night a review confirmed that no other assistant had changed the site: the live version was still the one published that afternoon.
 

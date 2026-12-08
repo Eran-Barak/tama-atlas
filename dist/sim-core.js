@@ -19,7 +19,7 @@ const TSIM = (() => {
     kid: 26 * 60, // guide: about 26 hours
     young: 24 * 60, // guide: about 24 hours
     call: 15, // an empty gauge ignored for 15 minutes is a care mistake (guide)
-    drain: { baby: [7, 10], kid: [35, 45], young: [45, 55], adult: [60, 60], bb: [60, 60] }, // minutes per step; adults use NEEDS when listed
+    drain: { baby: [7, 10], kid: [35, 45], young: [45, 55], adult: [60, 60] }, // minutes per step when the guide has no rate for this character
     poop: { baby: 35, kid: 90, young: 120, adult: 180, bb: 180 },
     dark: 60, // poop turns dark after about an hour (guide)
     darkSick: 6, // six dark poops make a Tama sick (guide)
@@ -64,6 +64,9 @@ const TSIM = (() => {
     ['s_cotton', 'Dancing Cotton Candy', 600, 5, 9, 'dance'],
     ['s_soda', 'Sparkling Drink', 1000, 20, 9],
   ];
+  // Jade's Boba shares Jelly's inventory key so snacks from older saves still work.
+  const JADE_SNACKS = SNACKS.map((row) => row[0] === 's_randomjelly' ? [row[0], 'Random Boba', ...row.slice(2)] : row);
+  const snacksFor = (s) => s.shell === 'jade' ? JADE_SNACKS : SNACKS;
   const TOYS = [
     ['toy_ball', 'Ball', 300],
     ['toy_balloon', 'Balloons', 400],
@@ -348,7 +351,7 @@ const TSIM = (() => {
   }
 
   /* ---------- One minute of a Tama's life ---------- */
-  const rates = (t) => (t.stage === 'adult' && NEEDS[t.id]) || TUNE.drain[t.stage] || TUNE.drain.adult;
+  const rates = (t) => NEEDS[t.id] || TUNE.drain[t.stage] || TUNE.drain.adult;
   function fallIll(s) {
     const t = s.tama;
     if (t.ill) return;
@@ -559,7 +562,7 @@ const TSIM = (() => {
   }
   function snack(s, key) {
     const t = s.tama,
-      row = SNACKS.find((r) => r[0] === key);
+      row = snacksFor(s).find((r) => r[0] === key);
     if (!row || !awake(s)) return { ok: false, why: 'asleep' };
     if (key !== 'jelly') {
       if (!(s.snack[key] > 0)) return { ok: false, why: 'none' };
@@ -705,7 +708,7 @@ const TSIM = (() => {
           FOOD_CELLS[fid].forEach((cell) => cell.items.forEach((it) => it.price && rows.push({ key: String(it.id), name: it.name, price: it.price, kind: 'food' })));
       return rows;
     }
-    if (tab === 'snack') return SNACKS.filter((r) => r[2] > 0 && lv >= r[4]).map(([key, name, price]) => ({ key, name, price, kind: 'snack' }));
+    if (tab === 'snack') return snacksFor(s).filter((r) => r[2] > 0 && lv >= r[4]).map(([key, name, price]) => ({ key, name, price, kind: 'snack' }));
     if (tab === 'toys') return TOYS.filter(([key]) => !s.toys.includes(key)).map(([key, name, price]) => ({ key, name, price, kind: 'toys' }));
     return [];
   }
@@ -803,7 +806,7 @@ const TSIM = (() => {
   }
 
   return {
-    MAX, TUNE, SHELLS, SNACKS, TOYS, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
+    MAX, TUNE, SHELLS, SNACKS, snacksFor, TOYS, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
     get store() { return store; },
     save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
     dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,
