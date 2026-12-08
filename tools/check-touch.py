@@ -133,6 +133,24 @@ def rect(page, sel):
     return page.evaluate("(s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2]; }", sel)
 
 
+def check_button_holds(page, fingers, debug):
+    a, b = [rect(page, "dialog[open] .ts-key[data-ts='%s']" % key)[:2] for key in "AB"]
+    held = lambda: page.evaluate("[%s.held.A, %s.held.B]" % (debug, debug))
+    fingers.send("touchStart", {1: a})
+    fingers.send("touchStart", {1: a, 2: b})
+    if held() != [True, True]: bad(debug, "A and B on the shell did not hold together", held())
+    fingers.send("touchEnd", {2: b})
+    if held() != [True, False]: bad(debug, "releasing B on the shell also let go of A", held())
+    lit = page.locator("dialog[open] .ts-key.is-held").evaluate_all("(caps) => caps.map(cap => cap.dataset.ts)")
+    if lit != ["A"]: bad(debug, "the shell should show just A held", lit)
+    # The same button held by a keyboard and a finger lasts until the last source lifts.
+    page.keyboard.down("a")
+    fingers.send("touchEnd", {})
+    if held() != [True, False]: bad(debug, "lifting the finger also released the keyboard", held())
+    page.keyboard.up("a")
+    if held() != [False, False]: bad(debug, "button stuck after both sources lifted", held())
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     ctx = browser.new_context(viewport={"width": 382, "height": 580}, is_mobile=True, has_touch=True)
@@ -257,6 +275,23 @@ with sync_playwright() as p:
     F.tap_page(cx, cy, ms=850)
     if ev("__t.kind()") != "lab": bad("holding the dial did not open Lab mode", ev("__t.kind()"))
 
+    # An interrupted hold must not open the Lab 600ms later, or turn into a tap.
+    ev("__t.clear()")
+    F.send("touchStart", {1: (cx, cy)})
+    ev("window.dispatchEvent(new Event('blur'))")
+    F.wait(660)
+    F.send("touchEnd", {})
+    if ev("__t.kind()"): bad("the dial acted after the window lost focus", ev("__t.kind()"))
+    F.send("touchStart", {1: F.at(64, 64)})
+    ev("window.dispatchEvent(new Event('blur'))")
+    F.wait(660)
+    F.send("touchEnd", {})
+    if ev("__t.kind()"): bad("the screen acted after the window lost focus", ev("__t.kind()"))
+    # The dial can also be pressed from a hardware keyboard.
+    page.locator("dialog[open] .ts-dial").focus()
+    page.keyboard.press("Space")
+    if ev("__t.kind()") != "panel": bad("Space on the dial did not act as B", ev("__t.kind()"))
+
     # The bath: rub the screen from side to side.
     ev("(__t.clear(), __t.noon(), tamaSim.debug.goZoom(2), __t.run(1))")
     ev("(tamaSim.debug.press('A'), tamaSim.debug.turn(1), tamaSim.debug.turn(1), tamaSim.debug.press('B'))")
@@ -281,6 +316,7 @@ with sync_playwright() as p:
     F.send("touchEnd", {})
     F.wait(30)
     if ev("tamaSim.debug.held.A || tamaSim.debug.held.B"): bad("a button stayed held after every finger lifted")
+    check_button_holds(page, F, "tamaSim.debug")
 
     # Walking: the finger steers.
     ev("(__t.clear(), __t.noon(), tamaSim.games.walking(), __t.spy(tamaSim.debug.top, 'point', 'walk'))")
@@ -395,6 +431,7 @@ with sync_playwright() as p:
     if ev("[%s.held.A, %s.held.B]" % (D, D)) != [True, True]: bad("lab: two fingers did not hold A and B in the Egg Hunt")
     F.send("touchEnd", {})
     F.wait(60)
+    check_button_holds(page, F, D)
     ev(D + ".clear()")
     if errors: bad("lab:", errors[:4]); errors.clear()
     page.keyboard.press("Escape")

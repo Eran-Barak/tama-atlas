@@ -25,7 +25,7 @@ dialog:has(.ts-wait) .sheet-top h2 {
   --ts-b: #f58bb0;
   --ts-key: #ffd45c;
   --ts-dial: #7fd0f0;
-  --ts-ink: #ffffff;
+  --ts-ink: #223648;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
@@ -91,7 +91,9 @@ dialog:has(.ts-wait) .sheet-top h2 {
   color: var(--ts-ink);
   font: 800 0.98rem/1 var(--title);
   letter-spacing: 0.01em;
-  opacity: 0.92;
+}
+.ts[data-game="sim-neon"] .ts-name {
+  color: #ffffff;
 }
 /* The zoom dial, with − and + on either side of it. */
 .ts-wheel {
@@ -101,6 +103,7 @@ dialog:has(.ts-wait) .sheet-top h2 {
   gap: 8px;
 }
 .ts-step {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
@@ -119,6 +122,13 @@ dialog:has(.ts-wait) .sheet-top h2 {
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+/* The small dial stops still accept a full fingertip in short-screen layouts. */
+.ts-step::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((var(--step) - 44px) / 2));
+  border-radius: 50%;
 }
 .ts-step:active {
   transform: translateY(2px);
@@ -314,8 +324,8 @@ dialog:has(.ts-wait) .sheet-top h2 {
   height: 54px;
   border: 0;
   border-radius: 50%;
-  background: var(--ts-key);
-  color: #0000008c;
+  background: radial-gradient(ellipse at 34% 22%, #ffffff66, #ffffff00 55%), var(--ts-key);
+  color: #192b35;
   font: 800 1.15rem/1 var(--title);
   box-shadow:
     inset 0 3px 0 #ffffff66,
@@ -328,11 +338,13 @@ dialog:has(.ts-wait) .sheet-top h2 {
 .ts-key:nth-child(2) {
   margin-top: 8px;
 }
-.ts-key:active {
+.ts-key:active,
+.ts-key.is-held {
   transform: translateY(2px);
   box-shadow:
     inset 0 2px 0 #ffffff66,
-    inset 0 -3px 0 #00000026;
+    inset 0 -3px 0 #00000026,
+    0 0 0 3px #1a3545;
 }
 .ts-key:focus-visible {
   outline: 3px solid #ffffff;

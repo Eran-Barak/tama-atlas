@@ -24,8 +24,12 @@ body {
 .masthead {
   margin-left: calc(0px - env(safe-area-inset-left, 0px));
   margin-right: calc(0px - env(safe-area-inset-right, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
+}
+html {
+  scroll-padding-top: calc(72px + env(safe-area-inset-top, 0px));
 }
 .footer {
   padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
@@ -66,6 +70,18 @@ dialog:has(.ts-wait) {
 }
 /* Safari on a phone zooms the page when a box with letters under 16px is tapped. */
 @media (pointer: coarse) {
+  .topbar .navigation a,
+  .search-guide-link,
+  .sheet-top .close,
+  .sheet-top .sheet-back {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sheet-top h2,
+  .route-cover h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .quiz-scope select {
     font-size: 1rem;
   }
@@ -103,6 +119,68 @@ dialog:has(.ts-wait) {
   /* Links inside a line of text: the padding widens what a finger can hit without moving the line. */
   .field-models a {
     padding-block: 10px;
+  }
+}
+
+.navigation .nav-short {
+  display: none;
+}
+
+/* Use the space beside the page gutter for the tabs. The folded screen and a mini iPhone
+   have room for eight fingertip targets when the character index uses its short name. */
+@media (pointer: coarse) and (max-width: 480px) {
+  .topbar .navigation {
+    flex-wrap: wrap;
+    margin-inline: calc((100% - 100vw + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)) / 2 + 1px);
+  }
+  .topbar .navigation a {
+    flex: 1 0 auto;
+    padding-inline: 1px;
+    font-size: 0.75rem;
+    letter-spacing: -0.015em;
+  }
+}
+@media (pointer: coarse) and (min-width: 375px) and (max-width: 402px) {
+  .navigation .nav-name {
+    display: none;
+  }
+  .navigation .nav-short {
+    display: inline;
+  }
+}
+/* Below the width of eight adjacent targets, keep the eight sections in reading order.
+   On a short screen these two rows scroll away so they never cover a care table. */
+@media (pointer: coarse) and (max-width: 374px) {
+  .topbar .navigation {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, auto));
+    justify-content: stretch;
+    margin-inline: 0;
+  }
+  .topbar .navigation a {
+    flex-direction: row;
+    gap: 3px;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .navigation a .ic {
+    width: 16px;
+    height: 16px;
+  }
+  .nav-dot {
+    right: 3px;
+  }
+  html {
+    scroll-padding-top: calc(98px + env(safe-area-inset-top, 0px));
+  }
+}
+@media (pointer: coarse) and (max-width: 374px) and (max-height: 640px) {
+  .masthead {
+    position: static;
+  }
+  html {
+    scroll-padding-top: env(safe-area-inset-top, 0px);
   }
 }
 
@@ -757,9 +835,33 @@ dialog:has(.ts-wait) {
   }
 }
 
+/* Unfold to read the target and its growth steps side by side. Both columns stay in
+   the same sheet, so folding it again preserves the selected character and route. */
+@media (orientation: landscape) and (min-width: 780px) and (max-height: 700px) {
+  dialog:has(.character-route) {
+    width: min(980px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  }
+  .character-route {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    align-items: start;
+  }
+  .route-directions > .route-steps {
+    margin-top: 0;
+  }
+}
+
 /* A roomy sideways screen (a folding phone's inner screen, a short laptop window): larger scenes
    and larger buttons. */
 @media (orientation: landscape) and (max-height: 700px) and (min-height: 500px) and (min-width: 880px) {
+  /* A camera on just one edge would centre the sheet on the remaining space and
+     push the picture across the fold. Keep the binding at the screen's midpoint. */
+  #sheet {
+    --book-edge: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    inset-inline: var(--book-edge);
+    max-width: calc(100% - 12px - var(--book-edge) - var(--book-edge));
+  }
   .sheet-inner > :is(.ufos, .quiz, .eggs, .trivia, .you, .puzzle) {
     --scene: 1.8;
   }

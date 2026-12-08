@@ -76,6 +76,17 @@
   text-align: center;
   font-size: 0.86rem;
 }
+.you-food {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.you-food > :is(img, svg) {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
 .you-option.field b {
   display: block;
   margin-bottom: 3px;

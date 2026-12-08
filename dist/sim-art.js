@@ -1974,7 +1974,47 @@ const simArt = (() => {
         stamp(c, 'star', cx + 11, cy - 20, 1);
       } else c.fillRect(cx - 2, cy + 6, 5, 1);
     },
-    /* Delivering Vitamin and Space Jump: landings, the goal, the one who hops */
+    /* Space Jump follows its own route through stars and moons, with an atlas beacon at the top. */
+    jumpSky(c, w, h) {
+      stars(c, w, h, 83, '#172548');
+      globe(c, 100, 34, 10, '#596398', '#8586b5', 22);
+      disc(c, 16, 85, 3, 3, '#726c9a');
+      c.fillStyle = '#bdc6ef';
+      c.fillRect(26, 19, 1, 5);
+      c.fillRect(24, 21, 5, 1);
+    },
+    jumpStar(c, w, h, f) {
+      stamp(c, 'star', w / 2 - 10, h / 2 - 7, 3,
+        { y: '#e6a047', Y: f % 2 ? '#ffe695' : '#ffedba' });
+    },
+    jumpMoon(c, w, h) {
+      const x = w / 2, y = h / 2 + 2;
+      ball(c, x, y, 11, '#a2b6e6');
+      disc(c, x + 4, y + 3, 3, 2, '#7389bd');
+      disc(c, x - 2, y - 3, 2, 1, '#8499cc');
+    },
+    jumpRing(c, w, h) {
+      const x = w / 2, y = h / 2 + 2;
+      ball(c, x, y, 8, '#bda5f4');
+      c.fillStyle = '#ffca82';
+      for (let k = -13; k <= 13; k++) c.fillRect(x + k, y + 2 - Math.round(k / 4), 1, 2);
+    },
+    jumpBeacon(c, w, h, f) {
+      const x = w / 2, y = h / 2;
+      disc(c, x, y + 6, 13, 4, '#8393bf');
+      c.fillStyle = '#e0e8ff';
+      c.fillRect(x - 1, y - 9, 2, 15);
+      c.fillStyle = f % 2 ? '#ffc85c' : '#ffe18a';
+      c.fillRect(x + 1, y - 9, 9, 5);
+      c.fillRect(x + 1, y - 4, 5, 2);
+    },
+    jumpRock(c, w, h, f) {
+      const x = w / 2, y = h / 2;
+      disc(c, x, y, 7, 6, '#eef0ff');
+      disc(c, x, y, 6, 5, '#855f78');
+      disc(c, x - 2 + f % 2, y - 2, 2, 1, '#e2b1c1');
+    },
+    /* Delivering Vitamin: landings and the capsule at the top. */
     v_fluff(c, w, h, f) {
       c.fillStyle = 'rgba(160,90,90,.25)';
       c.fillRect(w / 2 - 10, h / 2 + 9, 20, 2);
@@ -2349,6 +2389,25 @@ const simArt = (() => {
         c.fillRect(24, y + 24, 3, 1);
       },
     },
+    pilot: {
+      acc: '#63d5dd',
+      body: '#edf5ff',
+      under(c, y) {
+        box(c, 3, y + 16, 7, 10, '#7899bb', BOT.navy, 2);
+      },
+      hat(c, y) {
+        disc(c, 16, y + 6, 9, 4, '#78a6c8');
+        disc(c, 16, y + 5, 8, 3, '#ebfbff');
+      },
+      over(c, y) {
+        c.fillStyle = '#63d5dd';
+        c.fillRect(8, y + 14, 16, 2);
+        c.fillStyle = '#6686a2';
+        c.fillRect(13, y + 22, 6, 3);
+        c.fillStyle = '#ffe695';
+        c.fillRect(14, y + 23, 2, 1);
+      },
+    },
     courier: {
       acc: '#e8456b',
       hat(c, y) {
@@ -2433,6 +2492,7 @@ const simArt = (() => {
     cl_monk: ['sky', ['idle', 'cheer', 'blink', 'idle', 'oops']],
     fr_shiro: ['picker', ['idle', 'step', 'idle', 'cheer']],
     d_shiro: ['sweeper', ['idle']],
+    jumpPilot: ['pilot', ['idle', 'cheer', 'oops', 'idle', 'blink']],
     v_hero: ['courier', ['idle', 'cheer', 'oops', 'idle', 'blink']],
     s_shiro: ['plain', STEP],
     shiro: ['plain', STEP],

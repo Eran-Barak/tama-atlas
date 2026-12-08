@@ -9,6 +9,8 @@ windows side by side. It also looks at a phone on its side, a short laptop windo
 computer, where nothing should have changed. dist/fold.css holds the layouts this checks. It checks that:
 
   - every page, sheet and game opens with no script error and nothing wider than the screen;
+  - the eight navigation tabs, Close and Back are fingertip-sized; Back returns to the tapped character;
+  - unfolding a character route puts its portrait opposite its growth steps and keeps its selected route;
   - on a sideways, short screen each game and simulator opens as two pages: the picture on the left half,
     the controls on the right half, and the line between them in the middle of the screen (where an opened
     folding phone folds), with the picture whole and inside the screen;
@@ -150,6 +152,14 @@ with sync_playwright() as p:
             else:
                 page.wait_for_timeout(450)
 
+        page.goto(URL + "#growth")
+        tabs = ev("""() => [...document.querySelectorAll('.navigation a')].map(a => {
+          const b = a.getBoundingClientRect();
+          return [a.textContent.trim(), b.width, b.height, b.left, b.right];
+        })""")
+        if len(tabs) != 8 or any(w < 43.9 or h < 43.9 or l < -1 or r > width + 1 for _, w, h, l, r in tabs):
+            bad(name, "navigation targets should fit the screen and a fingertip", tabs)
+
         if name in FULL:
             for route in ROUTES:
                 page.goto(URL + "#" + route)
@@ -260,6 +270,47 @@ with sync_playwright() as p:
         look("Mystery Tama with guesses")
         ev("try{localStorage.removeItem('paradise-arcade-v1')}catch(e){}")
         ctx.close()
+
+    # Keep the same route when a phone unfolds, rotates or folds back. The open inner screen
+    # puts the portrait and directions either side of its centre. Back restores the control
+    # used to enter the next character so keyboard and switch users can continue at that spot.
+    ctx = browser.new_context(viewport={"width": 382, "height": 580}, has_touch=True, is_mobile=True)
+    ctx.add_init_script("localStorage.setItem('paradise-theme','%s')" % THEME)
+    page = ctx.new_page()
+    page.goto(URL + "#growth")
+    page.evaluate("openDetail({id:ATLAS.baby})")
+    for w, h, split in [(382, 580, False), (951, 585, True), (669, 867, False), (844, 390, True), (320, 568, False)]:
+        page.set_viewport_size({"width": w, "height": h})
+        # Model an asymmetric camera inset on the opened book. The two page widths
+        # share the larger safe margin so the binding still sits on the physical fold.
+        page.evaluate("""width => {
+          const d = document.querySelector('dialog[open]');
+          if (width === 951) d.style.setProperty('--book-edge', '46px');
+          else d.style.removeProperty('--book-edge');
+        }""", w)
+        data = page.evaluate("""() => {
+          const d = document.querySelector('dialog[open]');
+          const overview = d.querySelector('.route-overview').getBoundingClientRect();
+          const directions = d.querySelector('.route-directions').getBoundingClientRect();
+          const close = d.querySelector('.close').getBoundingClientRect();
+          const sheet = d.getBoundingClientRect();
+          return {same: state.detail === ATLAS.baby, margin: Math.min(sheet.left, innerWidth - sheet.right), left: overview.right, right: directions.left,
+            stacked: directions.top >= overview.bottom - 1, close: Math.min(close.width, close.height)};
+        }""")
+        if (not data["same"] or data["close"] < 44 or (w == 951 and data["margin"] < 46)
+                or (split and not (data["left"] < w / 2 < data["right"])) or (not split and not data["stacked"])):
+            bad("character route", w, h, data)
+    button = page.locator('.route-directions [data-action="detail"]').first
+    next_id = button.get_attribute("data-id")
+    button.click()
+    back = page.locator('.sheet-back')
+    box = back.bounding_box()
+    if min(box["width"], box["height"]) < 44:
+        bad("Back is too small", box)
+    back.click()
+    if page.evaluate("document.activeElement.dataset.id") != next_id:
+        bad("Back did not focus the character that opened the nested route")
+    ctx.close()
 
     # Unfolding, turning and folding with a game open. Between the two screens Safari passes through an odd size
     # for a moment (466 x 498 was measured); the sheet must come out right at the end of every step.
