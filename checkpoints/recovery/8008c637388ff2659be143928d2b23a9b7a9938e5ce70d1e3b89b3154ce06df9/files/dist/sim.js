@@ -1,0 +1,2760 @@
+'use strict';
+// Shell simulators: the screen, the dial and the three buttons. One simulator per shell, each with its
+// own saved Tama. The rules are in sim-core.js, the pictures in sim-art.js, the minigames in sim-games.js.
+// Everything sits inside tamaSim so its short names cannot clash with the rest of the site.
+//
+// The screen is the device's own 128 x 128 pixels, drawn in whole pixels and enlarged.
+// Turn the dial through Space, Field, Tama and Cell, with Galaxy outside Space on Neon. A opens the
+// menu for that view, B confirms, C goes back; holding the dial opens Lab mode.
+// The screen also answers touch (sim-touch.js reads the gestures; "Touch on the screen" below says what each
+// does). Every gesture ends up as a press of A, B or C or a turn of the dial, so the games never need to know
+// which was used. A scene may say how touch works on it:
+//   tap(x, y)    a tap at that point of the screen; return true if it was used (otherwise a tap is B)
+//   pad          the screen is a set of buttons held down by fingers: 'A' or 'B' (all of it), 'lr' (left A,
+//                right B), 'abc' (thirds), 'rub' (left A, right B, and sliding across presses the other)
+//   point(x, y)  steer by pointing: called as a finger touches and moves
+//   axis, stepPx dragging along 'x' or 'y' turns the dial one step per stepPx screen pixels
+const tamaSim = (() => {
+  const T = TSIM,
+    A = simArt,
+    W = 128,
+    H = 128;
+  const NAVY = '#12127a',
+    WHITE = '#ffffff',
+    GOLD = '#ffe45c';
+  const LEVELS = ['Space', 'Field', 'Tama', 'Cell'];
+  // The original four views keep their ids. Neon's Galaxy is one step outside Space.
+  const minZoom = (id) => id === 'neon' ? -1 : 0;
+  const levelName = (lv) => lv === -1 ? 'Galaxy' : LEVELS[lv];
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const buf = A.mk(W, H),
+    g = buf.c,
+    bufB = A.mk(W, H),
+    bufC = A.mk(W, H);
+
+  let root = null,
+    view = null,
+    vg = null,
+    stageEl = null,
+    sayEl = null,
+    offs = [],
+    raf = 0,
+    last = 0,
+    sizeWatch = null;
+  let S = null, // the saved game of the open shell
+    shell = '',
+    fw = '',
+    model = null;
+  let time = 0, // seconds since the simulator opened; drives every animation
+    simAcc = 0,
+    saveIn = 0;
+  const held = { A: false, B: false, C: false }; // buttons being held down right now (a few minigames use this)
+  // A touch screen: the hints on the screen speak of tapping. Turns true the first time a finger is used.
+  let touchy = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  let zoom = 2,
+    zt = null, // zoom transition { from, to, t }
+    zwant = null, // a level asked for while the screen was still zooming: the next zoom goes there
+    stack = [], // scenes above the world; the top one gets the buttons
+    queue = [], // things waiting to be shown (evolution, level up, a message)
+    banner = null; // a short label after a zoom or a field change
+
+  /* ---------- Sound (follows the Fun zone's switch) ---------- */
+  function tone(f, d = 0.08, o = {}) {
+    if (!arcade.sound) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = audioCtx || new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime + (o.at || 0),
+        osc = audioCtx.createOscillator(),
+        gn = audioCtx.createGain();
+      osc.type = o.type || 'square';
+      osc.frequency.setValueAtTime(f, t0);
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + d);
+      gn.gain.setValueAtTime(o.vol === undefined ? 0.035 : o.vol, t0);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      osc.connect(gn);
+      gn.connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + d + 0.02);
+    } catch {
+      /* no audio */
+    }
+  }
+  const snd = {
+    key: () => tone(1480, 0.03, { vol: 0.02 }),
+    ok: () => tone(1175, 0.06),
+    back: () => tone(660, 0.05, { vol: 0.025 }),
+    no: () => tone(180, 0.16, { type: 'sawtooth', to: 110, vol: 0.04 }),
+    zoom: (inward) => tone(inward ? 520 : 880, 0.11, { to: inward ? 940 : 470, vol: 0.03 }),
+    call: () => [0, 0.18, 0.36].forEach((at) => tone(1568, 0.09, { at })),
+    eat: () => tone(330, 0.05, { to: 260, vol: 0.03 }),
+    good: () => [784, 988, 1319].forEach((f, i) => tone(f, 0.08, { at: i * 0.08 })),
+    bad: () => [392, 330, 262].forEach((f, i) => tone(f, 0.12, { at: i * 0.12, type: 'triangle', vol: 0.06 })),
+    evolve: () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.11, { at: i * 0.1 })),
+    bang: () => {
+      tone(95, 0.5, { type: 'sawtooth', to: 38, vol: 0.07 });
+      [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.12, { at: 0.25 + i * 0.07 }));
+    },
+    step: (n = 0) => tone(620 * Math.pow(1.06, n), 0.05, { vol: 0.03 }),
+    coin: () => [1319, 1760].forEach((f, i) => tone(f, 0.06, { at: i * 0.06 })),
+    sweep: () => tone(900, 0.18, { to: 300, type: 'triangle', vol: 0.04 }),
+    star: () => [1568, 1976, 2349].forEach((f, i) => tone(f, 0.14, { at: i * 0.12, type: 'triangle', vol: 0.05 })),
+  };
+
+  /* ---------- Drawing helpers ---------- */
+  const spr = (name, pal) => A.role(fw, name, pal);
+  const put = (c, name, f, x, y, flip) => A.draw(c, spr(name), f, x, y, flip);
+  const txt = (c, str, x, y, color = NAVY, o) => A.text(c, fw, str, x, y, color, o);
+  const txtW = (str) => A.textW(fw, str);
+  const box = (c, x, y, w, h, kind = 'box72') => A.panel(c, spr(kind), x, y, w, h, 7);
+  function bar(c, x, y, w, h, col = GOLD) {
+    c.fillStyle = col;
+    c.fillRect(x + 1, y, w - 2, h);
+    c.fillRect(x, y + 1, w, h - 2);
+  }
+  // White text with a navy edge, for words laid over scenery.
+  const label = (c, str, x, y, o = {}) => {
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) txt(c, str, x + dx, y + dy, o.edge || NAVY, o); // prettier-ignore
+    txt(c, str, x, y, o.color || WHITE, o);
+  };
+  // Three short glints fan out after a completed action. The timer belongs to the scene.
+  function glints(c, x, y, age, color = GOLD) {
+    if (motionPreference.matches || age < 0 || age >= 0.45) return;
+    const p = age / 0.45, reach = 4 + 9 * p, size = p > 0.68 ? 1 : 2;
+    for (let i = -1; i <= 1; i++) {
+      const px = Math.round(x + i * reach), py = Math.round(y - reach * (i === 0 ? 1 : 0.55) + 4 * p * p);
+      c.fillStyle = color;
+      c.fillRect(px - size, py, 2 * size + 1, 1);
+      c.fillRect(px, py - size, 1, 2 * size + 1);
+      c.fillStyle = WHITE;
+      c.fillRect(px, py, 1, 1);
+    }
+  }
+  const charName = (id) => (ATLAS.names[id] ? ATLAS.names[id].name : id);
+  const tick2 = () => Math.floor(time * 2); // the device animates at about two frames a second
+  const say = (line) => {
+    if (sayEl && sayEl.textContent !== line) sayEl.textContent = line;
+  };
+  const tell = (line) => {
+    say(line);
+    broadcast(line);
+  };
+
+  /* ---------- Scenes ---------- */
+  // A scene is { draw(c), update(dt), press(btn), turn(dir), busy }. "busy" scenes stop the Tama's clock
+  // (a minigame, an animation); menus and messages let it run, as on the device.
+  const top = () => stack[stack.length - 1] || null;
+  function push(scene) {
+    stack.push(scene);
+    if (scene.enter) scene.enter();
+    return scene;
+  }
+  function pop(scene) {
+    const i = scene ? stack.indexOf(scene) : stack.length - 1;
+    if (i < 0) return;
+    const [gone] = stack.splice(i, 1);
+    if (gone.leave) gone.leave();
+    describe();
+  }
+  const clearScenes = () => {
+    stack = [];
+  };
+
+  // A pop-up list, like the device's A menu. items: [label, run, { off: 'why not' }]
+  function menu(items, o = {}) {
+    let at = clamp(o.at || 0, 0, items.length - 1);
+    // Where the box sits on the screen.
+    const place = () => {
+      const w = Math.min(W - 6, Math.max(...items.map((it) => txtW(it[0]))) + 22),
+        h = items.length * 14 + 9;
+      return { x: o.left ? 3 : W - w - 3, y: o.top ? 3 : H - h - 3, w, h };
+    };
+    const scene = {
+      kind: 'menu',
+      axis: 'y', // dragging up and down moves through the items
+      stepPx: 14,
+      draw(c) {
+        const { x, y, w, h } = place();
+        box(c, x, y, w, h);
+        items.forEach((it, i) => {
+          const yy = y + 4 + i * 14;
+          if (i === at) {
+            bar(c, x + 4, yy + 1, w - 8, 13);
+            put(c, 'arrows', 3, x + 1, yy - 1);
+          }
+          txt(c, it[0], x + 15, yy, it[2] && it[2].off ? '#8a8fb8' : NAVY);
+        });
+      },
+      press(b) {
+        if (b === 'A') {
+          at = (at + 1) % items.length;
+          snd.key();
+          tell(items[at][0]);
+        } else if (b === 'B') {
+          const it = items[at];
+          if (it[2] && it[2].off) {
+            snd.no();
+            tell(it[2].off);
+            return;
+          }
+          snd.ok();
+          if (!o.keep) pop(scene);
+          it[1]();
+        } else if (b === 'C') {
+          snd.back();
+          pop(scene);
+          if (o.back) o.back();
+        }
+      },
+      turn(d) {
+        at = (at + d + items.length) % items.length;
+        snd.key();
+        tell(items[at][0]);
+      },
+      // Touch: tap an item to choose it. A tap beside the menu closes it, as C does.
+      tap(px, py) {
+        const { x, y, w, h } = place();
+        if (px < x - 3 || px > x + w + 3 || py < y - 3 || py > y + h + 3) return (scene.press('C'), true);
+        at = clamp(Math.floor((py - y - 4) / 14), 0, items.length - 1);
+        scene.press('B');
+        return true;
+      },
+      describe: () => 'Menu: ' + items[at][0] + '. A next, B choose, C back.',
+    };
+    return push(scene);
+  }
+
+  // Shorten a label that would run into the number beside it.
+  function fitLabel(str, width) {
+    if (txtW(str) <= width) return str;
+    let cut = String(str);
+    while (cut.length > 1 && txtW(cut + '..') > width) cut = cut.slice(0, -1);
+    return cut.trimEnd() + '..';
+  }
+  // A full-screen list with a title: shop shelves, the pantry, the collection.
+  // rows: { label, right, icon: sprite, frame, off, note }  o: { title, onPick(row, i), onBack, empty, foot(row) }
+  function list(rows, o) {
+    let at = 0,
+      first = 0;
+    const SHOW = 5;
+    const footOf = () => rows[at] && (o.foot ? o.foot(rows[at]) : rows[at].note);
+    const scene = {
+      kind: 'list',
+      rows,
+      axis: 'y',
+      stepPx: 16,
+      draw(c) {
+        put(c, 'menubg', 0, 0, 0);
+        c.fillStyle = NAVY;
+        c.fillRect(0, 0, W, 16);
+        txt(c, o.title, 5, 0, WHITE);
+        if (o.right) txt(c, o.right(), W - 4, 0, GOLD, { align: 'right' });
+        box(c, 2, 17, W - 4, SHOW * 16 + 6);
+        if (!rows.length) txt(c, o.empty || 'Nothing here yet', W / 2, 50, '#6a6f9a', { align: 'center' });
+        for (let i = first; i < Math.min(rows.length, first + SHOW); i++) {
+          const r = rows[i],
+            y = 20 + (i - first) * 16;
+          if (i === at) bar(c, 5, y, W - 10, 16);
+          let x = 8;
+          const s = typeof r.icon === 'function' ? r.icon() : r.icon;
+          if (s && s.src) {
+            const k = Math.max(s.w, s.h) > 16 ? 16 / Math.max(s.w, s.h) : 1,
+              f = clamp(r.frame || 0, 0, s.n - 1);
+            c.drawImage(
+              s.src,
+              (f % s.cols) * s.w,
+              Math.floor(f / s.cols) * s.h,
+              s.w,
+              s.h,
+              x + Math.round((16 - s.w * k) / 2),
+              y + Math.round((16 - s.h * k) / 2),
+              Math.round(s.w * k),
+              Math.round(s.h * k),
+            );
+            x += 18;
+          }
+          const rw = r.right !== undefined && r.right !== '' ? txtW(String(r.right)) + 5 : 0;
+          txt(c, fitLabel(r.label, W - 8 - x - rw), x, y, r.off ? '#8a8fb8' : NAVY);
+          if (rw) txt(c, String(r.right), W - 8, y, r.off ? '#8a8fb8' : '#b0306a', { align: 'right' });
+        }
+        if (first > 0) put(c, 'arrows', 0, W / 2 - 8, 10);
+        if (first + SHOW < rows.length) put(c, 'arrows', 1, W / 2 - 8, 15 + SHOW * 16);
+        const foot = footOf();
+        if (foot) {
+          box(c, 2, 104, W - 4, 22, 'box24');
+          txt(c, foot, W / 2, 107, NAVY, { align: 'center' });
+        }
+      },
+      move(d) {
+        if (!rows.length) return;
+        at = (at + d + rows.length) % rows.length;
+        first = clamp(first, Math.max(0, at - SHOW + 1), at);
+        snd.key();
+        tell(rows[at].label + (rows[at].right !== undefined ? ', ' + rows[at].right : ''));
+      },
+      press(b) {
+        if (b === 'A') scene.move(1);
+        else if (b === 'B') {
+          const r = rows[at];
+          if (!r) return;
+          if (r.off) {
+            snd.no();
+            tell(typeof r.off === 'string' ? r.off : 'Not available yet.');
+            return;
+          }
+          snd.ok();
+          o.onPick(r, at, scene);
+        } else if (b === 'C') {
+          snd.back();
+          pop(scene);
+          if (o.onBack) o.onBack();
+        }
+      },
+      turn: (d) => scene.move(d),
+      // Touch: tap a row to light it up, and tap it again (or the line under the list) to choose it.
+      // A tap on the title goes back.
+      tap(x, y) {
+        if (y < 16) return (scene.press('C'), true);
+        const i = first + Math.floor((y - 20) / 16);
+        if (y >= 20 && y < 20 + SHOW * 16 && i < rows.length) {
+          if (i === at) scene.press('B');
+          else scene.move(i - at);
+        } else if (y >= 104 && footOf()) scene.press('B');
+        return true;
+      },
+      set(newRows) {
+        rows = scene.rows = newRows;
+        at = clamp(at, 0, Math.max(0, rows.length - 1));
+        first = clamp(first, 0, Math.max(0, rows.length - SHOW));
+      },
+      describe: () => o.title + '. ' + (rows[at] ? rows[at].label : o.empty || 'Empty') + '. A next, B choose, C back.',
+    };
+    return push(scene);
+  }
+
+  // A text box across the bottom of the screen. Press A or B to go on.
+  function message(str, then, o = {}) {
+    const lines = A.wrapText(fw, str, W - 18);
+    let page = 0;
+    const pages = Math.ceil(lines.length / 3);
+    const scene = {
+      kind: 'message',
+      busy: !!o.busy,
+      draw(c) {
+        if (o.back) o.back(c);
+        box(c, 1, 72, W - 2, 55, 'box48');
+        lines.slice(page * 3, page * 3 + 3).forEach((ln, i) => txt(c, ln, 9, 77 + i * 14));
+        if (page < pages - 1 && tick2() % 2) put(c, 'tri', 0, W - 22, 110);
+      },
+      press(b) {
+        if (b === 'C' && o.optional) {
+          pop(scene);
+          return;
+        }
+        snd.key();
+        if (++page >= pages) {
+          pop(scene);
+          if (then) then();
+        } else tell(lines.slice(page * 3, page * 3 + 3).join(' '));
+      },
+      describe: () => lines.slice(page * 3, page * 3 + 3).join(' ') + ' Press B.',
+    };
+    tell(lines.slice(0, 3).join(' '));
+    return push(scene);
+  }
+  const ask = (str, yes, no, o = {}) =>
+    message(str, () => menu([[o.yes || 'Yes', yes], [o.no || 'No', no || (() => {})]], { back: no }), o); // prettier-ignore
+
+  /* ---------- The Tama on screen ---------- */
+  const pet = { x: 256, y: 290, tx: 256, ty: 290, dir: 1, wait: 0, act: '', until: 0, blinkAt: 2, hx: 32, htx: 32, hdir: 1, hwait: 2 };
+  const WALK = { x0: 40, x1: 472, y0: 250, y1: 330 }; // where Tamas walk on the 512 x 512 field picture
+  function mood() {
+    const t = S.tama;
+    if (!t) return 'none';
+    if (t.stage === 'egg' || t.stage === 'dead') return t.stage;
+    if (t.asleep) return 'sleep';
+    if (t.dying || t.ill) return 'sick';
+    if (t.squat) return 'squat';
+    if (t.call.hunger > 0 || t.call.happy > 0) return 'call';
+    if (pet.act && time < pet.until) return pet.act;
+    if (t.hunger <= 4 || t.happy <= 4) return 'sad';
+    return 'idle';
+  }
+  // Which body, eyes and mouth frame to show, and a mark above the head.
+  function pose(m) {
+    const k = tick2(),
+      blink = time > pet.blinkAt && time < pet.blinkAt + 0.16;
+    if (time > pet.blinkAt + 0.2) pet.blinkAt = time + rnd(2, 5);
+    switch (m) {
+      case 'sleep':
+        return { b: 14, e: -1, m: -1, mark: ['e_zzz', k % 4], dy: k % 4 === 0 ? 1 : 0 };
+      case 'sick':
+        return { b: 18 + (k % 2), e: 6, m: 2, mark: ['e_skull', k % 2] };
+      case 'squat':
+        return { b: 4, e: 4, m: 0, dx: k % 2 ? 1 : -1, mark: ['e_sweat', 0] };
+      case 'call':
+        return { b: k % 2 ? 0 : 4, e: 3, m: k % 2 ? 3 : 2, mark: k % 2 ? ['e_exclbig', 0] : null };
+      case 'sad':
+        return { b: 9, e: blink ? 7 : 4, m: 2, mark: k % 6 === 0 ? ['e_sweat', 0] : k % 6 === 3 ? ['e_scribble', k % 2] : null };
+      case 'joy':
+        return { b: k % 2 ? 3 : 10, e: 2, m: 1, mark: ['e_note', k % 2], dy: k % 2 ? -3 : 0 };
+      case 'eat':
+        return { b: 5, e: k % 2 ? 1 : 0, m: Math.floor(time * 6) % 2 ? 7 : 0 };
+      case 'no':
+        return { b: 9, e: 6, m: 2, dx: Math.floor(time * 8) % 2 ? 1 : -1, mark: ['e_anger', 0] };
+      case 'look':
+        return { b: 2, e: 0, m: 0, mark: k % 2 ? ['e_q', 0] : null };
+      case 'wave':
+        return { b: 8, e: 1, m: 1, mark: ['e_sun', k % 2] };
+      case 'dance':
+        return { b: [3, 10, 12, 1][k % 4], e: 2, m: 6, mark: ['e_note', k % 2], dx: k % 2 ? 2 : -2 };
+      case 'love':
+        return { b: 3, e: 11, m: 1, mark: ['e_heartbig', k % 2] };
+      default:
+        return { b: k % 2, e: blink ? 7 : 0, m: 0 };
+    }
+  }
+  // Now and then an idle Tama does something small.
+  function idleWhim(dt) {
+    if (mood() !== 'idle' || (pet.wait -= dt) > 0) return;
+    pet.wait = rnd(3, 8);
+    const t = S.tama;
+    pet.act = t.happy >= 15 && Math.random() < 0.5 ? 'joy' : pick(['look', 'wave', 'look', '']);
+    pet.until = time + (pet.act === 'joy' ? 2 : 1);
+  }
+  function act(name, secs) {
+    pet.act = name;
+    pet.until = time + secs;
+  }
+  function drawPet(c, x, y, o = {}) {
+    const t = S.tama;
+    if (!t || t.stage === 'dead') return;
+    if (t.stage === 'egg') {
+      const s = A.field.egg(fw, S.field),
+        wob = Math.floor(time * 4) % 6 === 0 ? 1 : 0;
+      if (o.small) A.draw(c, s, wob, x, y);
+      else if (s.src) c.drawImage(s.src, (wob % s.cols) * s.w, 0, s.w, s.h, x, y + (wob ? -1 : 0), 64, 64);
+      return;
+    }
+    const p = o.pose || pose(mood());
+    const size = o.small ? 32 : 64;
+    if (!o.noShadow) {
+      c.fillStyle = 'rgba(20,30,90,.18)';
+      c.fillRect(x + size * 0.22, y + size - 3, size * 0.56, 2);
+      c.fillRect(x + size * 0.3, y + size - 4, size * 0.4, 4);
+    }
+    // A Tama dyed by a Be Juice keeps its colour. Canvas filters are a recent addition in Safari; without them the dye is not shown.
+    const dyed = (t.hue || t.pastel) && 'filter' in c;
+    if (dyed) c.filter = (t.pastel ? 'saturate(55%) brightness(112%) ' : '') + (t.hue ? 'hue-rotate(' + t.hue + 'deg)' : '');
+    A.drawChar(c, fw, t.id, p, x + (p.dx || 0), y + (p.dy || 0), { small: o.small, flip: o.flip, eyesFrom: t.eyes });
+    if (dyed) c.filter = 'none';
+    if (p.mark && !o.noMark) {
+      const s = spr(p.mark[0]);
+      A.draw(c, s, p.mark[1], x + size - (o.small ? 8 : 16), y - (o.small ? 4 : 2) + (s.h > 16 ? -8 : 0));
+    }
+  }
+
+  /* ---------- The four views ---------- */
+  const lightNow = () => T.light(S.clock);
+  const planetStage = () => [0, 0, 1, 1, 2, 3, 4, 5, 6, 7, 8][clamp(S.planet.level, 0, 10)];
+  const gloomy = () => S.poops.filter((p) => p.dark && p.field === S.field).length >= 4 || (S.tama && (S.tama.ill || S.tama.dying));
+  // Guide graphics draw space live: drifting, twinkling stars and the planet turning (sim-art.js, live).
+  const ownSpace = () => spr('stars').lite;
+  function sky(c) {
+    if (ownSpace()) return A.live.space(c, S.field, time);
+    const s = spr('stars'),
+      dx = Math.floor(time * 3) % 128;
+    A.draw(c, s, 0, -dx, 0);
+    A.draw(c, s, 0, 128 - dx, 0);
+    const tw = spr('stars2');
+    if (tick2() % 3) A.draw(c, tw, 0, 0, 0);
+  }
+  function viewSpace(c) {
+    sky(c);
+    if (T.starNightAt(S.clock)) {
+      // One streak every eleven seconds or so, across the top of the sky from right to left.
+      const ph = (time % 11) / 1.3;
+      if (ph < 1) {
+        const sx = 134 - ph * 160,
+          sy = -2 + ph * 30 + (Math.floor(time / 11) % 3) * 5,
+          own = spr('shootstar');
+        if (!own.lite) A.draw(c, own, 0, Math.round(sx) - 8, Math.round(sy) - 20);
+        else c.fillStyle = 'rgba(255,255,255,.55)';
+        if (own.lite) {
+          for (let i = 1; i < 8; i++) c.fillRect(Math.round(sx + i * 4), Math.round(sy - i * 0.75), 3, 1);
+          c.fillStyle = '#fff6a8';
+          c.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 3, 3);
+          c.fillStyle = '#ffffff';
+          c.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+        }
+      }
+    }
+    const day = new Date(S.clock),
+      md = day.getMonth() * 100 + day.getDate();
+    if ((md === 1124 || md === 1125) && !spr('sleigh').lite) {
+      // Christmas Eve and Christmas Day: a sleigh crosses the sky now and then (the guide's calendar note). Device graphics only.
+      const ph = (time % 17) / 5;
+      if (ph < 1) {
+        const x = Math.round(140 - ph * 330),
+          y = 6 + Math.round(Math.sin(ph * 9) * 3);
+        A.draw(c, spr('reindeer'), tick2() % 2, x, y);
+        A.draw(c, spr('reindeer'), (tick2() + 1) % 2, x + 30, y + 1);
+        A.draw(c, spr('sleigh'), 0, x + 58, y);
+        A.draw(c, spr('santa'), 0, x + 92, y - 6);
+      }
+    } else if (md === 1 && lightNow() === 2) {
+      // New Year's night: fireworks.
+      const n = Math.floor(time / 1.6);
+      A.draw(c, spr('fireworks'), Math.floor((time % 1.6) * 2.6) % 4, (n * 53) % 70, 2 + ((n * 29) % 24));
+    }
+    const p = A.field.planet(fw, S.field, S.planet.level);
+    const sad = S.tama && S.tama.stage === 'dead';
+    const k = tick2();
+    const face = sad ? 4 : k % 9 === 0 ? 1 : zt || banner ? 3 : 0;
+    if (p.lite) A.live.planet(c, S.field, planetStage(), 64, 56 + Math.round(Math.sin(time * 1.4)), time, { sad });
+    else A.draw(c, sad && !spr('psad').lite ? spr('psad') : p, sad ? 0 : face, 32, 26 + (k % 2));
+    // Tama Stars, upper left: Tamas remembered.
+    S.stars.slice(-6).forEach((st, i) => put(c, 'e_star', 0, 3 + i * 11, 3 + ((k + i) % 4 === 0 ? 1 : 0)));
+    if (S.fuel >= 100) A.draw(c, spr('rocketsm'), k % 4, 92, 54);
+    label(c, S.planet.name || 'New planet', W / 2, 94, { align: 'center' });
+    label(c, 'Lv. ' + S.planet.level, W / 2, 108, { align: 'center', color: GOLD });
+  }
+  const camera = () => ({ x: clamp(Math.round(pet.x - 64), 0, 512 - 128), y: clamp(Math.round(pet.y - 92), 0, 512 - 128) });
+  const TOY_SPOTS = [[96, 262], [208, 300], [330, 258], [436, 304]]; // prettier-ignore
+  const wanderers = [];
+  function fieldMapVariant() {
+    const l = lightNow();
+    // The device keeps seven pictures of each field: clear, misty, bright, grey, sunset, night and dark night.
+    const t = S.tama,
+      dark = S.poops.filter((p) => p.dark && p.field === S.field).length,
+      grim = dark >= 6 || !!(t && (t.ill || t.dying));
+    if (l === 2) return gloomy() ? 6 : 5;
+    if (l === 1) return 4;
+    return grim ? 3 : gloomy() ? 1 : S.planet.level >= 6 ? 2 : 0;
+  }
+  // Guide graphics: small moving things over the painted scenes (sim-art.js, live.ambient).
+  function life(c, fid, view, layer, hz) {
+    A.live.ambient(c, fid, time, { view, layer, hz, tod: lightNow(), gloom: gloomy() });
+  }
+  function viewField(c, zoomOut = 0) {
+    const map = A.field.map(fw, S.field, fieldMapVariant()),
+      cam = camera();
+    if (!map.src) return; // the field picture is still arriving
+    if (zoomOut) c.drawImage(map.src, 0, 0, 512, 512, 0, 0, 128, 128);
+    else c.drawImage(map.src, cam.x, cam.y, 128, 128, 0, 0, 128, 128);
+    if (zoomOut) return;
+    if (map.lite) life(c, S.field, 'field', 'back');
+    const things = [];
+    (S.placed[S.field] || []).forEach((key, i) => {
+      const spot = TOY_SPOTS[i % 4];
+      things.push({ y: spot[1], draw: () => drawToy(c, key, spot[0] - 32 - cam.x, spot[1] - 56 - cam.y) });
+    });
+    S.poops
+      .filter((p) => p.field === S.field)
+      .forEach((p) => {
+        const x = WALK.x0 + p.x * (WALK.x1 - WALK.x0),
+          y = WALK.y0 + p.y * (WALK.y1 - WALK.y0);
+        things.push({ y, draw: () => A.draw(c, spr('poop', p.dark ? 1 : 0), tick2() % 4, x - 8 - cam.x, y - 14 - cam.y) });
+      });
+    wanderers.forEach((wd) =>
+      things.push({
+        y: wd.y,
+        draw: () =>
+          A.drawChar(c, fw, wd.id, { b: wd.rest ? 0 : tick2() % 2, e: 0, m: 0 }, wd.x - 16 - cam.x, wd.y - 30 - cam.y, { small: true, flip: wd.dir > 0, eyesFrom: wd.eyes }),
+      }),
+    );
+    if (S.tama && S.tama.stage !== 'dead') things.push({ y: pet.y, draw: () => drawPet(c, pet.x - 16 - cam.x, pet.y - 30 - cam.y, { small: true, flip: pet.dir > 0 }) });
+    things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
+    if (map.lite) life(c, S.field, 'field', 'front');
+  }
+  const toySprite = (key) => key.startsWith('lab:') ? tamaLab.craftSprite(key) : spr(key);
+  function drawToy(c, key, x, y) {
+    const s = toySprite(key);
+    A.draw(c, s, 0, x + (64 - s.w) / 2, y + (64 - s.h));
+  }
+  function walk(dt) {
+    const t = S.tama;
+    const moving = t && !['egg', 'dead'].includes(t.stage) && !t.asleep && !t.ill && !t.squat;
+    // The stroll at Tama level: a few steps, a pause, a few steps back. It stops for anything that needs attention.
+    if (moving && mood() === 'idle') {
+      const gap = pet.htx - pet.hx;
+      if (Math.abs(gap) < 1) {
+        if ((pet.hwait -= dt) <= 0) {
+          pet.htx = rnd(6, 58);
+          pet.hwait = rnd(1.5, 5);
+        }
+      } else {
+        pet.hdir = gap > 0 ? 1 : -1;
+        pet.hx += pet.hdir * Math.min(Math.abs(gap), 9 * dt);
+      }
+    } else if (!moving || mood() === 'call' || mood() === 'sick') pet.htx = pet.hx;
+    if (moving) {
+      const dx = pet.tx - pet.x,
+        dy = pet.ty - pet.y,
+        d = Math.hypot(dx, dy);
+      if (d < 2) {
+        if ((pet.rest = (pet.rest || 0) - dt) <= 0) {
+          const toys = (S.placed[S.field] || []).map((_, i) => TOY_SPOTS[i % 4]);
+          const goToy = toys.length && Math.random() < 0.4 ? pick(toys) : null;
+          pet.tx = goToy ? goToy[0] + rnd(-14, 14) : clamp(pet.x + rnd(-140, 140), WALK.x0, WALK.x1);
+          pet.ty = goToy ? goToy[1] + rnd(2, 10) : rnd(WALK.y0, WALK.y1);
+          pet.rest = rnd(1, 4);
+        }
+      } else {
+        const sp = 14 * dt;
+        pet.x += (dx / d) * Math.min(sp, d);
+        pet.y += (dy / d) * Math.min(sp, d);
+        if (Math.abs(dx) > 1) pet.dir = dx > 0 ? 1 : -1;
+      }
+    }
+    for (const wd of wanderers) {
+      const dx = wd.tx - wd.x,
+        dy = wd.ty - wd.y,
+        d = Math.hypot(dx, dy);
+      wd.rest = d < 2;
+      if (d < 2) {
+        if ((wd.wait -= dt) <= 0) {
+          wd.tx = clamp(wd.x + rnd(-110, 110), WALK.x0, WALK.x1);
+          wd.ty = rnd(WALK.y0, WALK.y1);
+          wd.wait = rnd(2, 7);
+        }
+      } else {
+        wd.x += (dx / d) * 10 * dt;
+        wd.y += (dy / d) * 10 * dt;
+        if (Math.abs(dx) > 1) wd.dir = dx > 0 ? 1 : -1;
+      }
+    }
+  }
+  function settleWanderers() {
+    wanderers.length = 0;
+    (S.released[S.field] || []).forEach((r, i) => {
+      const x = WALK.x0 + ((i * 131 + 60) % (WALK.x1 - WALK.x0)),
+        y = WALK.y0 + ((i * 47 + 20) % (WALK.y1 - WALK.y0));
+      wanderers.push({ id: r.id, eyes: r.eyes, x, y, tx: x, ty: y, dir: 1, wait: i, rest: true });
+    });
+  }
+  function viewTama(c, o = {}) {
+    const fid = (S.tama && S.tama.field) || S.field,
+      bg = A.field.bg(fw, fid, lightNow() * 2 + (o.wide ? 0 : 1)),
+      hz = Math.floor(128 * (o.wide ? 0.37 : 0.47)); // where the painted scene's horizon is (paintScene in sim-art.js)
+    A.draw(c, bg, 0, 0, 0);
+    if (bg.lite) life(c, fid, 'tama', 'back', hz);
+    // At Tama level the Tama strolls from side to side, as on the device.
+    if (!o.noPet) drawPet(c, Math.round(pet.hx), 42, { flip: pet.hdir > 0 && Math.abs(pet.htx - pet.hx) > 1 && mood() === 'idle' });
+    // In front of the Tama only in its own view: a minigame keeps its playing field clear.
+    if (bg.lite && !o.noPet) life(c, fid, 'tama', 'front', hz);
+  }
+  const drift = [];
+  for (let i = 0; i < 9; i++) drift.push({ x: (i * 53) % 128, y: (i * 37) % 128, f: i % 7, vx: ((i % 3) - 1) * 3 + 1, vy: ((i % 4) - 1.5) * 2 });
+  // The cells a Tama carries: field cells, food cells, rice balls, suns and care-mistake spirals.
+  function cellIcons() {
+    const t = S.tama,
+      out = [];
+    if (!t || ['egg', 'dead'].includes(t.stage)) return out;
+    if (t.stage === 'baby') for (const [fid, n] of Object.entries(t.cells)) for (let i = 0; i < Math.min(n, 4); i++) out.push(A.field.cell(fw, fid));
+    else if (ATLAS.fields[t.field]) out.push(A.field.cell(fw, t.field));
+    t.pts.forEach((p, i) => {
+      for (let k = 0; k < Math.min(6, Math.floor(p / T.TUNE.foodPoint)); k++) out.push(A.field.foodCell(fw, t.field, i));
+    });
+    for (let i = 0; i < t.rice; i++) out.push(spr('ic_rice'));
+    for (let i = 0; i < t.sun; i++) out.push(spr('ic_sun'));
+    for (let i = 0; i < t.mistakes; i++) out.push(spr('ic_spiral'));
+    return out;
+  }
+  function viewCell(c) {
+    const bg = spr('cellbg'),
+      t = S.tama,
+      own = bg.lite; // guide graphics: one big living cell, drawn live (sim-art.js)
+    if (own) A.live.cell(c, time, { ill: t && t.ill, ready: t && t.ready });
+    else {
+      const ox = Math.floor(time * 4) % 256,
+        oy = Math.floor(time * 2) % 256;
+      for (const [dx, dy] of [[0, 0], [256, 0], [0, 256], [256, 256]]) A.draw(c, bg, tick2() % 4 === 0 ? 1 : 0, dx - ox, dy - oy); // prettier-ignore
+      const org = spr('organelles');
+      drift.forEach((d) => A.draw(c, org, d.f, ((d.x + d.vx * time) % 160) - 16, ((d.y + d.vy * time + 320) % 160) - 16));
+    }
+    if (!t || ['egg', 'dead'].includes(t.stage)) return label(c, t && t.stage === 'egg' ? 'Not hatched yet' : 'No Tama', W / 2, 56, { align: 'center' });
+    const icons = cellIcons();
+    icons.forEach((s, i) => {
+      if (own) {
+        // Inside the big cell: a slow sunflower spiral, each in a soft bubble.
+        const [x, y] = A.live.cellSpot(i, icons.length, time);
+        A.live.cellBubble(c, x, y);
+        return A.draw(c, s, tick2() % 2, x - 8, y - 8);
+      }
+      // Cells drift about inside the Tama, each on its own slow loop.
+      const x = 12 + ((i * 47 + 9) % 100) + Math.round(Math.sin(time * 0.5 + i * 1.7) * 7),
+        y = 24 + ((i * 31 + 5) % 62) + Math.round(Math.cos(time * 0.4 + i * 2.3) * 6);
+      A.draw(c, s, tick2() % 2, x, y);
+    });
+    if (t.vitamin) put(c, 'vitamin', 0, 92, 4);
+    if (t.ill) put(c, 'germ', tick2() % 2, 48 + (tick2() % 2), 50);
+    if (t.ready) {
+      put(c, 'e_sparkle', Math.floor(time * 6) % 4, 56, 4);
+      label(c, touchy ? 'Tap or B: Evolve' : 'B: Evolve', W / 2, 108, { align: 'center', color: GOLD });
+    } else if (t.ill) label(c, touchy ? 'Tap, tap, tap!' : 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
+    label(c, charName(t.id), W / 2, 2, { align: 'center' });
+  }
+  function viewGalaxy(c) {
+    A.live.galaxy(c, S.field, S.fields, motionPreference.matches ? 0 : time);
+    label(c, HABITATS[S.field].short, W / 2, 105, { align: 'center' });
+  }
+  const drawLevel = (c, lv, o) => lv === -1 ? viewGalaxy(c) : [viewSpace, viewField, viewTama, viewCell][lv](c, o);
+
+  /* ---------- Zooming ---------- */
+  const maxZoom = () => 3;
+  function goZoom(to) {
+    to = clamp(to, minZoom(shell), maxZoom());
+    if (to === zoom || zt || top()) return;
+    zt = { from: zoom, to, t: 0 };
+    snd.zoom(to > zoom);
+    if (to === 1) settleWanderers();
+    banner = { text: levelName(to), t: 1.6 };
+    paintDial(to);
+    tell(levelName(to) + ' view. ' + levelHint(to));
+  }
+  function levelHint(lv) {
+    const t = S.tama,
+      a = touchy ? ' Tap the screen, or press A,' : ' Press A';
+    if (lv === -1) return HABITATS[S.field].name + ' · ' + S.fields.length + ' of 3 planets open.' + a + ' for Switch Planets and Galaxy Level.';
+    if (lv === 0) return (shell === 'neon' ? HABITATS[S.field].name + ', Galaxy level ' : 'Your planet, level ') + S.planet.level + '.' + (T.starNightAt(S.clock) ? ' Shooting stars tonight.' : '') + a + ' for the menu.';
+    if (lv === 1) {
+      const n = S.poops.filter((p) => p.field === S.field).length;
+      return HABITATS[S.field].name + (n ? '. ' + n + ' poop to clean.' : '.') + a + ' for the menu.';
+    }
+    if (lv === 2) return t ? status() + a + ' to feed, clean or play.' : 'No Tama here.';
+    return t && t.ready
+      ? 'Ready to evolve. Press B' + (touchy ? ' or tap the screen.' : '.')
+      : t && t.ill
+        ? 'A germ! Press any button' + (touchy ? ', or tap the screen,' : '') + ' again and again.'
+        : 'The cells your Tama has gathered. Press B for status.';
+  }
+  function status() {
+    const t = S.tama;
+    if (!t) return '';
+    if (t.stage === 'egg') return 'The egg is about to hatch.';
+    if (t.stage === 'dead') return 'Your Tama has become a star.';
+    const bits = [charName(t.id)];
+    if (t.asleep) bits.push('is asleep');
+    else if (t.ill) bits.push('is sick');
+    else if (t.call.hunger > 0) bits.push('is calling: Hunger is empty');
+    else if (t.call.happy > 0) bits.push('is calling: Happy is empty');
+    else bits.push('Hunger ' + t.hunger + ' of 20, Happy ' + t.happy + ' of 20');
+    return bits.join(' ') + '.';
+  }
+  function drawZoom(c) {
+    const p = zt.t,
+      inward = zt.to > zt.from,
+      e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    const draw = (lv, cv) => {
+      cv.c.clearRect(0, 0, W, H);
+      drawLevel(cv.c, lv, lv === 1 && (zt.from === 0 || zt.to === 0) ? 0 : undefined);
+    };
+    draw(zt.from, bufB);
+    draw(zt.to, bufC);
+    const scaled = (cv, s, alpha) => {
+      c.globalAlpha = alpha;
+      c.drawImage(cv.cv, (W - W * s) / 2, (H - H * s) / 2, W * s, H * s);
+      c.globalAlpha = 1;
+    };
+    c.imageSmoothingEnabled = false;
+    if (inward) {
+      scaled(bufB, 1 + e * 3, 1);
+      scaled(bufC, 0.25 + e * 0.75, clamp(e * 1.6 - 0.2, 0, 1));
+    } else {
+      scaled(bufC, 4 - e * 3, 1);
+      scaled(bufB, 1 - e * 0.75, clamp(1 - e * 1.6 + 0.2, 0, 1));
+    }
+    if (!motionPreference.matches && p > 0.15 && p < 0.85) put(c, 'burst', Math.floor(p * 12) % 4, 0, 0);
+  }
+
+  /* ---------- What the buttons do in each view ---------- */
+  function worldPress(b) {
+    const t = S.tama;
+    if (t && t.dying && T.awake(S)) return grim();
+    if (zoom === 3 && t && t.ill) return mash();
+    if (b === 'A') {
+      snd.key();
+      return zoom === -1 ? galaxyMenu() : [spaceMenu, fieldMenu, tamaMenu, cellMenu][zoom]();
+    }
+    if (b === 'B') {
+      if (zoom === 3 && t && t.ready) return doEvolveKid();
+      if (zoom === 3) return showStatus();
+      if (zoom === 2 && t && t.stage === 'dead') return afterDeath();
+      snd.key();
+      return showClock();
+    }
+    if (b === 'C') {
+      snd.back();
+      tell(levelName(zoom) + ' view. ' + levelHint(zoom));
+    }
+  }
+  const needTama = (run) => () => {
+    const t = S.tama;
+    if (!t || t.stage === 'dead') return message('There is no Tama to care for. Hold the dial for Lab mode and choose Help for a new egg.');
+    if (t.stage === 'egg') return message('The egg has not hatched yet.');
+    run(t);
+  };
+  function tamaMenu() {
+    const t = S.tama;
+    if (t && t.stage === 'dead') return afterDeath();
+    const items = [
+      ['Food', needTama(foodList)],
+      ['Snack', needTama(snackList)],
+      ['Clean', needTama(startBath)],
+      ['Play', needTama(playMenu)],
+    ];
+    const win = T.windowOf(S.clock).id;
+    if (t && t.asleep && !t.nap)
+      items.push(['Wake up', () => doWake(), win === 'morning' ? null : { off: 'Tamas can be woken from 6:00 AM. This one wakes by itself at 10:00 AM.' }]);
+    else if (t && !t.asleep && win === 'evening') items.push(['Sleep', () => doSleep()]);
+    menu(items);
+  }
+  function fieldMenu() {
+    const n = S.poops.filter((p) => p.field === S.field).length,
+      t = S.tama;
+    menu([
+      ['Clean Poop', startClean, n || (t && t.squat) ? null : { off: 'There is no poop on the field.' }],
+      [
+        'Egg Hunt',
+        huntMenu,
+        S.planet.level < 1
+          ? { off: 'Egg Hunt opens at planet level 1: raise your first Kid.' }
+          : T.canHunt(S)
+            ? null
+            : { off: 'The Shirotamas are resting. Egg Hunt is once a day, and again after each evolution.' },
+      ],
+      ['Outside Toys', toyMenu, S.planet.level < 2 ? { off: 'Outside toys open at planet level 2.' } : null],
+      ...(shell === 'neon' ? [] : [['Fields', fieldsMenu, S.fields.length < 2 ? { off: 'Another field opens at planet level 4.' } : null]]),
+    ]);
+  }
+  function spaceMenu() {
+    menu([
+      ...(shell === 'neon' ? [] : [['Planet Lv.', showLevel]]),
+      ['Travel', travelMenu, T.tripList(S).some((r) => r.open) ? null : { off: 'Space travel opens at a higher planet level.' }],
+      ['Connection', connectMenu],
+    ]);
+  }
+  function galaxyMenu() {
+    const stage = S.tama && S.tama.stage;
+    menu([
+      ['Switch Planets', fieldsMenu, stage === 'baby' || stage === 'kid' ? null : { off: 'Switch planets during Baby or Kid.' }],
+      ['Galaxy Level', showLevel],
+    ]);
+  }
+  function cellMenu() {
+    const t = S.tama,
+      items = [['Status', showStatus]];
+    if (t && t.ready) items.push(['Evolve', doEvolveKid]);
+    items.push(['Care history', showHistory]);
+    menu(items);
+  }
+
+  /* ---------- Clock, status and progress screens ---------- */
+  function clockText(ms) {
+    const d = new Date(ms),
+      h = d.getHours();
+    return [String(h % 12 || 12).padStart(2, ' ') + ':' + String(d.getMinutes()).padStart(2, '0'), h < 12 ? 0 : 1];
+  }
+  function panelScene(draw, o = {}) {
+    const scene = {
+      kind: 'panel',
+      draw,
+      press(b) {
+        snd.back();
+        if (o.next && b !== 'C') {
+          pop(scene);
+          return o.next();
+        }
+        pop(scene);
+      },
+      describe: o.describe || (() => 'Press any button to go back.'),
+    };
+    return push(scene);
+  }
+  function showClock() {
+    panelScene(
+      (c) => {
+        box(c, 14, 30, 100, 62, 'box64');
+        const [str, pm] = clockText(S.clock);
+        A.digits(c, fw, str, 50, 40, { align: 'center', adv: 11 });
+        put(c, 'ampm', pm, 82, 40);
+        const d = new Date(S.clock);
+        txt(c, d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), W / 2, 58, NAVY, { align: 'center' });
+        txt(c, T.windowOf(S.clock).title, W / 2, 72, '#b0306a', { align: 'center' });
+      },
+      { describe: () => 'The device clock: ' + new Date(S.clock).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ', ' + T.windowOf(S.clock).title + '.' },
+    );
+    tell(top().describe());
+  }
+  function gauge(c, y, name, v) {
+    txt(c, name, 8, y);
+    A.draw(c, spr('meter'), v, 0, y + 11);
+  }
+  function showStatus() {
+    const t = S.tama;
+    if (!t || ['egg', 'dead'].includes(t.stage)) return message(t && t.stage === 'egg' ? 'The egg has not hatched yet.' : 'There is no Tama to look at.');
+    const age = Math.floor((S.clock - t.born) / (1440 * T.MIN));
+    const stageName = { baby: 'Baby', kid: 'Kid', young: 'Young', adult: 'Adult', bb: 'Adult' }[t.stage];
+    panelScene(
+      (c) => {
+        put(c, 'menubg', 0, 0, 0);
+        box(c, 2, 2, W - 4, 124, 'box104');
+        txt(c, charName(t.id), W / 2, 6, NAVY, { align: 'center' });
+        txt(c, stageName + ' · ' + age + (age === 1 ? ' yr' : ' yrs') + ' · Gen ' + t.gen, W / 2, 20, '#b0306a', { align: 'center' });
+        gauge(c, 34, 'Hunger', t.hunger);
+        gauge(c, 68, 'Happy', t.happy);
+        const to = T.heading(S);
+        if (to) txt(c, '→ ' + charName(to), W / 2, 104, '#3a6a3a', { align: 'center' });
+      },
+      {
+        describe: () =>
+          charName(t.id) +
+          ', ' +
+          stageName +
+          ', ' +
+          age +
+          ' years. Hunger ' +
+          t.hunger +
+          ' of 20. Happy ' +
+          t.happy +
+          ' of 20.' +
+          (T.heading(S) ? ' Heading for ' + charName(T.heading(S)) + '.' : ''),
+      },
+    );
+    tell(top().describe());
+  }
+  function showHistory() {
+    const t = S.tama;
+    if (!t || ['egg', 'dead'].includes(t.stage)) return message('Nothing to show yet.');
+    const rows = [
+      ['ic_spiral', 'Mistakes', t.mistakes + ' / 6'],
+      ['ic_rice', 'Full Hunger', t.rice + ' / 6'],
+      ['ic_sun', 'Full Happy', t.sun + ' / 6'],
+      ['germ', 'Illnesses', t.sick + ' / ' + T.TUNE.sickDeath],
+    ];
+    panelScene(
+      (c) => {
+        put(c, 'menubg', 0, 0, 0);
+        box(c, 2, 8, W - 4, 112, 'box104');
+        txt(c, 'Care history', W / 2, 12, NAVY, { align: 'center' });
+        rows.forEach(([ic, name, v], i) => {
+          const s = spr(ic),
+            y = 32 + i * 20;
+          if (s.src) c.drawImage(s.src, 0, 0, s.w, s.h, 8, y, 16, 16);
+          txt(c, name, 28, y);
+          txt(c, v, W - 8, y, '#b0306a', { align: 'right' });
+        });
+      },
+      { describe: () => rows.map((r) => r[1] + ' ' + r[2]).join('. ') + '.' },
+    );
+    tell(top().describe());
+  }
+  function showLevel() {
+    const lv = S.planet.level,
+      next = PLANET_STEPS[lv + 1],
+      title = shell === 'neon' ? 'Galaxy Lv.' : 'Planet Lv.',
+      goal = shell === 'neon' ? 'Sim goal: ' : 'Next: ';
+    panelScene(
+      (c) => {
+        put(c, 'menubg2', 0, 0, 0);
+        txt(c, S.planet.name || 'Planet', W / 2, 4, WHITE, { align: 'center' });
+        txt(c, title + ' ' + lv, W / 2, 20, GOLD, { align: 'center' });
+        box(c, 2, 42, W - 4, 84, 'box72');
+        const lines = A.wrapText(fw, next ? goal + next[0] : 'Paradise! Your planet is fully grown.', W - 18);
+        lines.slice(0, 4).forEach((ln, i) => txt(c, ln, 9, 47 + i * 13));
+        txt(c, 'Fuel ' + S.fuel + '%  ' + S.planet.adults + ' adults', W / 2, 106, '#b0306a', { align: 'center' });
+      },
+      { describe: () => (shell === 'neon' ? 'Galaxy level ' : 'Planet level ') + lv + '. ' + (next ? goal + next[0] + '.' : 'Fully grown.') + ' Biofuel ' + S.fuel + ' percent.' },
+    );
+    tell(top().describe());
+  }
+
+  /* ---------- Feeding ---------- */
+  function pantry() {
+    const t = S.tama,
+      rows = [];
+    if (t.stage === 'baby') rows.push({ key: 'milk', label: 'Baby Milk', right: '∞', icon: () => spr('milk') });
+    rows.push({ key: 'pellets', label: T.fieldPellets(t.field), right: '∞', icon: () => A.food(fw, 'pellets') });
+    for (const [key, n] of Object.entries(S.food)) {
+      if (n <= 0) continue;
+      const info = T.foodInfo(S, key);
+      if (!info) continue;
+      const shop = T.SHOP_FOOD.some((r) => r[0] === key);
+      rows.push({ key, label: info.name, right: 'x' + n, icon: () => (shop || key === 'peach' ? spr(key) : A.food(fw, key)), info });
+    }
+    return rows;
+  }
+  function foodList() {
+    list(pantry(), {
+      title: 'Food',
+      foot: (r) => {
+        const info = r.info || T.foodInfo(S, r.key);
+        if (!info) return '';
+        if (info.cell >= 0 && info.field === S.tama.field) return '+' + info.points + ' ' + FOOD_CELLS[info.field][info.cell].cell;
+        return info.peach ? 'Removes 1 mistake' : 'Fills Hunger';
+      },
+      onPick(r, i, scene) {
+        const res = T.feed(S, r.key);
+        if (!res.ok) {
+          snd.no();
+          return tell(res.why === 'full' ? 'Hunger is already full.' : res.why === 'asleep' ? 'Your Tama is asleep.' : 'You have none left.');
+        }
+        clearScenes();
+        zoom = 2;
+        paintDial(2);
+        eatScene(r.icon, res.info.name, res.full ? 'Hunger is full!' : '', 'hunger');
+      },
+    });
+  }
+  function snackList() {
+    const rows = [];
+    const snacks = T.snacksFor(S);
+    for (const [key, name] of snacks) {
+      const n = key === 'jelly' ? -1 : S.snack[key] || 0;
+      if (n === 0) continue;
+      rows.push({ key, label: name, right: n < 0 ? '∞' : 'x' + n, icon: () => spr(key) });
+    }
+    list(rows, {
+      title: 'Snack',
+      foot: (r) => {
+        const row = snacks.find((x) => x[0] === r.key);
+        return '+' + row[3] + ' Happy';
+      },
+      onPick(r) {
+        const res = T.snack(S, r.key);
+        if (!res.ok) {
+          snd.no();
+          return tell(res.why === 'asleep' ? 'Your Tama is asleep.' : 'You have none left.');
+        }
+        clearScenes();
+        zoom = 2;
+        paintDial(2);
+        const after =
+          res.fx === 'vitamin'
+            ? 'A vitamin cell! It blocks one illness.'
+            : res.fx === 'love'
+              ? 'Love is in the air.'
+              : res.fx === 'nap'
+                ? 'Sleepy… a short nap.'
+                : res.fx.startsWith('hue')
+                  ? 'A new colour!'
+                  : res.full
+                    ? 'Happy is full!'
+                    : '';
+        eatScene(r.icon, res.row[1], after, 'happy', res.fx === 'dance' ? 'dance' : res.fx === 'love' ? 'love' : 'joy');
+      },
+    });
+  }
+  // The Tama eats: the food shrinks in three bites, then the gauge shows.
+  function eatScene(icon, name, after, gaugeKey, cheer = 'joy') {
+    let t0 = time,
+      bite = -1;
+    const scene = {
+      busy: true,
+      draw(c) {
+        viewTama(c, { noPet: true });
+        const el = time - t0;
+        const stage = Math.min(3, Math.floor(el / 0.7));
+        drawPet(c, 38, 42, { pose: stage < 3 ? pose('eat') : pose(cheer), noMark: stage < 3 });
+        const food = icon ? icon() : null;
+        if (stage < 3 && food && food.src) {
+          const lift = food.lite && !motionPreference.matches ? Math.sin(Math.PI * (el % 0.7) / 0.7) : 0;
+          A.draw(c, food, Math.min(food.n - 1, stage), Math.round(6 + (32 - food.w) / 2 + lift * 12), Math.round(62 + (32 - food.h) / 2 - lift * 5));
+          if (food.lite) glints(c, 46, 72, (el % 0.7) - 0.33, '#f3b56b');
+        }
+        if (stage !== bite) {
+          bite = stage;
+          stage < 3 ? snd.eat() : snd.good();
+        }
+        if (el > 2.6) {
+          box(c, 2, 94, W - 4, 32, 'box40');
+          A.draw(c, spr('meter'), S.tama[gaugeKey], 0, 98);
+        }
+        if (el > 4.2) {
+          pop(scene);
+          act(cheer, 2);
+          if (after) message(after);
+        }
+      },
+      press() {
+        if (time - t0 > 1) t0 = Math.min(t0, time - 4.2);
+      },
+      describe: () => charName(S.tama.id) + ' is eating ' + name + '.',
+    };
+    push(scene);
+    tell(charName(S.tama.id) + ' eats ' + name + '. ' + (gaugeKey === 'hunger' ? 'Hunger ' : 'Happy ') + S.tama[gaugeKey] + ' of 20.');
+  }
+
+  /* ---------- Bath ---------- */
+  // Scrub by pressing A and B in turn; then a rain cloud rinses the Tama.
+  function startBath() {
+    if (!T.awake(S)) return message('Your Tama is asleep.');
+    let scrubs = 0,
+      lastKey = '',
+      scrubAt = -1,
+      rinse = 0;
+    const NEED = 8;
+    const scene = {
+      busy: true,
+      pad: 'rub', // rub the screen from side to side: each side is a button
+      draw(c) {
+        viewTama(c, { noPet: true });
+        drawPet(c, 32, 42, { pose: { b: rinse ? 3 : 17, e: rinse ? 2 : -1, m: rinse ? 1 : -1 }, noMark: true });
+        if (!rinse) {
+          put(c, 'sponge', 0, 36 + (scrubs % 2) * 26, 50 + (scrubs % 3) * 6);
+          const drops = spr('e_drops');
+          for (let i = 0; i < scrubs; i++) {
+            const x = 30 + ((i * 23) % 60), y = 44 + ((i * 17) % 40);
+            if (!drops.lite) A.draw(c, drops, 0, x, y);
+            else {
+              const float = motionPreference.matches ? 0 : Math.round(Math.sin(time * 2 + i) * 2);
+              c.fillStyle = '#62bdd0';
+              c.fillRect(x + 1, y + float, 4, 6);
+              c.fillRect(x, y + 1 + float, 6, 4);
+              c.fillStyle = '#d4f8f7';
+              c.fillRect(x + 1, y + 1 + float, 4, 3);
+              c.fillStyle = WHITE;
+              c.fillRect(x + 1, y + 1 + float, 2, 1);
+            }
+          }
+          if (drops.lite) glints(c, 42 + (scrubs % 2) * 26, 48 + (scrubs % 3) * 6, time - scrubAt, '#72d1ce');
+          label(c, touchy ? 'Rub! or A B A B' : 'A B A B…', W / 2, 108, { align: 'center', color: GOLD });
+          bar(c, 24, 122, 80, 3, '#ffffff');
+          bar(c, 24, 122, Math.round((80 * scrubs) / NEED), 3, '#39c6c0');
+        } else {
+          const el = time - rinse;
+          put(c, 'cloud', 0, 32, 2);
+          if (el < 2.2) put(c, 'rain', Math.floor(time * 8) % 2, 0, 20);
+          else put(c, 'e_sparkle', Math.floor(time * 6) % 4, 84, 40);
+          if (el > 3.4) {
+            pop(scene);
+            T.bath(S);
+            act('joy', 2);
+            message('All clean!');
+          }
+        }
+      },
+      press(b) {
+        if (rinse) return;
+        if (b === 'C') return pop(scene);
+        if (b !== lastKey) {
+          lastKey = b;
+          scrubAt = time;
+          scrubs++;
+          snd.step(scrubs);
+          if (scrubs >= NEED) {
+            rinse = time;
+            snd.sweep();
+            tell('Rinse! A rain cloud arrives.');
+          }
+        }
+      },
+      describe: () => 'Bath time. Press A and B in turn to scrub' + (touchy ? ', or rub the screen from side to side.' : '.'),
+    };
+    push(scene);
+    tell(scene.describe());
+  }
+
+  /* ---------- Sleep ---------- */
+  function doSleep() {
+    if (T.sleepNow(S)) {
+      snd.good();
+      message('Good night! Your Tama sleeps until morning.');
+    }
+  }
+  function doWake() {
+    if (T.wakeNow(S)) {
+      snd.good();
+      act('joy', 2);
+      message('Good morning!');
+    } else snd.no();
+  }
+
+  /* ---------- Field: clean poop, toys, fields ---------- */
+  function startClean() {
+    const mess = S.poops.filter((p) => p.field === S.field).map((p) => ({ x: WALK.x0 + p.x * (WALK.x1 - WALK.x0), y: WALK.y0 + p.y * (WALK.y1 - WALK.y0), dark: p.dark }));
+    const res = T.cleanPoop(S);
+    let t0 = time,
+      phase = 0;
+    const scene = {
+      busy: true,
+      draw(c) {
+        const el = time - t0;
+        if (phase === 0) {
+          viewField(c);
+          const x = -64 + el * 90,
+            cam = camera();
+          // What was on the field is swept up as the Shirotama passes.
+          for (const p of mess) if (p.x - cam.x > x + 40) A.draw(c, spr('poop', p.dark ? 1 : 0), tick2() % 4, p.x - 8 - cam.x, p.y - 14 - cam.y);
+          A.draw(c, spr('cleaner'), Math.floor(time * 6) % 4, x, 52);
+          if (Math.floor(el * 5) !== scene.sw) {
+            scene.sw = Math.floor(el * 5);
+            snd.sweep();
+          }
+          if (x > 128) ((phase = 1), (t0 = time), snd.coin());
+        } else {
+          put(c, 'menubg', 0, 0, 0);
+          A.draw(c, spr('tank'), clamp(Math.floor(S.fuel / 26), 0, 3), 16, 6);
+          box(c, 2, 96, W - 4, 30, 'box40');
+          txt(c, res.quick ? 'Just in time!' : res.fresh ? '+' + res.fresh * 6 + '% biofuel' : 'Too dark for fuel', W / 2, 98, NAVY, { align: 'center' });
+          txt(c, 'Fuel ' + S.fuel + '%', W / 2, 111, '#b0306a', { align: 'center' });
+          if (el > 2.6) pop(scene);
+        }
+      },
+      press() {
+        if (phase === 1) pop(scene);
+      },
+      describe: () => 'A Shirotama sweeps the field.',
+    };
+    push(scene);
+    tell(
+      (res.quick ? 'Caught just in time! ' : '') +
+        'Cleaned ' +
+        res.n +
+        ' poop. ' +
+        (res.fresh ? 'Biofuel is now ' + S.fuel + ' percent.' : res.n ? 'Dark poop gives no fuel.' : ''),
+    );
+  }
+  const TOY_NAMES = () => Object.fromEntries(T.TOYS.map((r) => [r[0], r[1]]));
+  const toyName = (key) => (key.startsWith('lab:') ? key.split(':')[4] || 'My Lab toy' : TOY_NAMES()[key] || key);
+  function toyMenu() {
+    const placed = (S.placed[S.field] = S.placed[S.field] || []);
+    const rows = () => S.toys.map((key) => ({ key, label: toyName(key), right: placed.includes(key) ? 'out' : '', icon: () => toySprite(key) }));
+    list(rows(), {
+      title: 'Outside Toys',
+      empty: 'Buy toys in the Lab shop',
+      foot: (r) => (placed.includes(r.key) ? 'B: put away' : placed.length >= 4 ? 'Field is full (4)' : 'B: put out'),
+      onPick(r, i, scene) {
+        const at = placed.indexOf(r.key);
+        if (at >= 0) placed.splice(at, 1);
+        else if (placed.length < 4) placed.push(r.key);
+        else return snd.no();
+        scene.set(rows());
+        tell(toyName(r.key) + (at >= 0 ? ' put away.' : ' is out on the field.'));
+      },
+    });
+  }
+  function fieldsMenu() {
+    const order = modelsById[shell].fields;
+    menu(
+      order.map((fid, i) => [
+        HABITATS[fid].short + (fid === S.field ? ' ●' : ''),
+        () => {
+          if (fid === S.field) return;
+          if (!T.switchField(S, fid)) return message(shell === 'neon' ? 'Switch planets during Baby or Kid.' : 'A Young cannot change field.');
+          settleWanderers();
+          pet.x = pet.tx = 256;
+          banner = { text: HABITATS[fid].name, t: 2 };
+          snd.zoom(true);
+          tell('Now in ' + HABITATS[fid].name + '.');
+        },
+        S.fields.includes(fid) ? null : { off: (shell === 'neon' ? 'In this simulator, opens at Galaxy Level ' : 'Opens at planet level ') + (i === 1 ? 4 : 6) + '.' },
+      ]),
+    );
+  }
+
+  /* ---------- Egg Hunt ---------- */
+  function huntMenu() {
+    menu([
+      ['Volcano', () => startHunt('volcano', 0)],
+      ['Spring', () => startHunt('spring', 1)],
+    ]);
+  }
+  // Send the hunters off when the marker is in the middle: a better send-off brings back more eggs.
+  function startHunt(site, sceneIndex) {
+    let phase = 0,
+      t0 = time,
+      res = null,
+      skill = 0;
+    const scene = {
+      busy: true,
+      pad: 'B', // the whole screen is B, and it answers the moment a finger lands, for the timing
+      draw(c) {
+        const el = time - t0;
+        if (phase === 0) {
+          A.draw(c, A.field.hunt(fw, S.field, sceneIndex), 0, 0, 0);
+          const n = T.hunters(S);
+          for (let i = 0; i < n; i++) A.draw(c, spr('hunter'), (Math.floor(time * 4) + i) % 3, 8 + i * 28, 62 + (i % 2) * 6);
+          box(c, 8, 4, 112, 22, 'box24');
+          const m = (Math.sin(time * 3.2) + 1) / 2;
+          bar(c, 14, 12, 100, 6, '#d9e0f2');
+          bar(c, 54, 12, 20, 6, '#6ad24a');
+          bar(c, 13 + Math.round(m * 98), 10, 4, 10, '#e8456b');
+          label(c, touchy ? 'Tap or B: Go!' : 'B: Go!', W / 2, 110, { align: 'center', color: GOLD });
+        } else if (phase === 1) {
+          put(c, 'flockbg', 0, 0, 0);
+          A.draw(c, spr('flock'), Math.floor(time * 5) % 3, Math.round(128 - el * 110), 14);
+          put(c, 'dust', 0, Math.round(128 - el * 150), 30);
+          if (el > 2.1) {
+            phase = 2;
+            t0 = time;
+            res = T.hunt(S, site, skill);
+            snd.good();
+            tell(res ? res.n + ' eggs! ' + res.got.map((k) => T.foodInfo(S, k).name).join(', ') + (res.peach ? ', and a Golden Peach!' : '') + '.' : 'Nothing found.');
+          }
+        } else {
+          put(c, 'menubg', 0, 0, 0);
+          const egg = A.field.egg(fw, S.field);
+          (res ? res.got : []).forEach((key, i) => {
+            const x = 16 + (i % 3) * 34,
+              y = 4 + Math.floor(i / 3) * 30,
+              open = el > 0.5 + i * 0.22;
+            if (open) {
+              const f = A.food(fw, key);
+              A.draw(c, f, 0, x + (32 - f.w) / 2, y + (32 - f.h) / 2);
+              if (f.lite) glints(c, x + 16, y + 10, el - (0.5 + i * 0.22));
+            } else A.draw(c, egg, Math.floor(time * 6 + i) % 2, x, y);
+          });
+          box(c, 2, 98, W - 4, 28, 'box40');
+          txt(c, res ? res.n + ' eggs' + (res.n === 9 ? ' · Perfect!' : '') : 'No eggs', W / 2, 100, NAVY, { align: 'center' });
+          if (res && res.peach) txt(c, '+ Golden Peach', W / 2, 112, '#b0306a', { align: 'center' });
+        }
+      },
+      press(b) {
+        if (phase === 0 && b === 'B') {
+          skill = 1 - Math.min(1, Math.abs(Math.sin(time * 3.2)) * 1.6);
+          phase = 1;
+          t0 = time;
+          snd.zoom(false);
+        } else if (phase === 0 && b === 'C') pop(scene);
+        else if (phase === 2 && time - t0 > 1) pop(scene);
+      },
+      describe: () => 'Egg Hunt at the ' + site + '. Press B' + (touchy ? ', or tap the screen,' : '') + ' when the marker is in the green.',
+    };
+    push(scene);
+    tell(scene.describe());
+  }
+
+  /* ---------- Growing up ---------- */
+  function doEvolveKid() {
+    const from = S.tama.id;
+    if (!T.hatchKid(S)) return;
+    S.notes = S.notes.filter((n) => n.kind !== 'evolve');
+    zoom = 2;
+    paintDial(2);
+    evolveScene(from, S.tama.id);
+  }
+  function evolveScene(from, to) {
+    let t0 = time,
+      rang = false;
+    const scene = {
+      busy: true,
+      draw(c) {
+        const el = time - t0;
+        put(c, 'evobg', 0, 0, 0);
+        put(c, 'glow', 0, 0, 0);
+        const reveal = clamp((el - 1.55) / 0.85, 0, 1);
+        const calm = motionPreference.matches;
+        const guide = spr('evobg').lite;
+        const face = { b: el > 2.6 && !calm ? (tick2() % 2 ? 3 : 10) : 0, e: el > 2.6 ? 2 : 0, m: el > 2.6 ? 1 : 0 };
+        const paint = (id) => A.drawChar(c, fw, id, face, 32, 34, { eyesFrom: S.tama.eyes });
+        if (guide && !calm && reveal > 0 && reveal < 1) {
+          // A rising seam uncovers the new portrait. Only the revealed pixels of each form are painted.
+          const seam = Math.round(98 - 64 * reveal);
+          c.save();
+          c.beginPath(); c.rect(0, 0, W, seam); c.clip();
+          paint(from);
+          c.restore();
+          c.save();
+          c.beginPath(); c.rect(0, seam, W, H - seam); c.clip();
+          paint(to);
+          c.restore();
+          c.fillStyle = '#fff1a1';
+          c.fillRect(28, seam, 8, 1); c.fillRect(92, seam, 8, 1);
+          glints(c, 32, seam, el - 1.6); glints(c, 96, seam, el - 1.96);
+        } else if (guide || calm) paint(reveal >= 0.5 ? to : from);
+        else {
+          const flick = el < 2.4 ? Math.floor(el * (3 + el * 5)) % 2 : 1;
+          if (el > 1.9 && el < 2.6) put(c, 'flash', 0, 0, 0);
+          paint(flick && el > 0.8 ? to : from);
+        }
+        if (el > 2.6) {
+          if (!rang) ((rang = true), snd.evolve());
+          A.draw(c, spr('fireworks'), calm ? 2 : Math.floor(el * 5) % 4, 4, 2);
+          A.draw(c, spr('fireworks'), calm ? 2 : Math.floor(el * 5 + 2) % 4, 62, 8);
+          box(c, 2, 100, W - 4, 26, 'box24');
+          txt(c, charName(to), W / 2, 104, NAVY, { align: 'center' });
+        }
+        if (el > 6) pop(scene);
+      },
+      press() {
+        if (time - t0 > 3.2) pop(scene);
+      },
+      describe: () => charName(from) + ' evolved into ' + charName(to) + '!',
+    };
+    push(scene);
+    tell(scene.describe());
+  }
+  function hatchScene() {
+    let t0 = time;
+    const scene = {
+      busy: true,
+      draw(c) {
+        const el = time - t0;
+        viewTama(c, { noPet: true });
+        if (el < 1.6) {
+          const s = A.field.egg(fw, S.field);
+          const frame = motionPreference.matches ? 0 : Math.floor(el * 8) % Math.min(2, s.n);
+          const rock = motionPreference.matches ? 0 : Math.round(Math.sin(el * 12) * (el < 0.8 ? 1 : 3));
+          if (s.src) c.drawImage(s.src, frame * s.w, 0, s.w, s.h, 32 + rock, 42, 64, 64);
+        } else {
+          const flash = spr('flash');
+          if (flash.lite) {
+            glints(c, 40, 60, el - 1.6); glints(c, 89, 57, el - 1.7);
+          } else if (!motionPreference.matches && el < 2.1) A.draw(c, flash, 0, 0, 0);
+          drawPet(c, 32, 42, { pose: pose('joy') });
+        }
+        if (el > 1.6 && !scene.rang) ((scene.rang = true), snd.evolve());
+        if (el > 4) pop(scene);
+      },
+      press() {
+        if (time - t0 > 2) pop(scene);
+      },
+      describe: () => 'The egg hatched! Hello, ' + charName(S.tama.id) + '.',
+    };
+    push(scene);
+    tell(scene.describe());
+  }
+
+  /* ---------- Sickness and the Grim Gotchi ---------- */
+  let mashes = 0;
+  function mash() {
+    mashes++;
+    snd.step(mashes);
+    if (mashes >= T.TUNE.mash) {
+      mashes = 0;
+      T.cure(S);
+      snd.good();
+      message('The germ is gone. Your Tama feels better!');
+    } else say('Keep pressing! ' + (T.TUNE.mash - mashes) + ' more.');
+  }
+  // The Grim Gotchi comes for a Tama at death's door. Press any button again and again to chase it away.
+  function grim() {
+    if (top()) return;
+    let t0 = time,
+      hits = 0;
+    const scene = {
+      busy: true,
+      pad: 'B', // every finger that lands on the screen counts
+      draw(c) {
+        const el = time - t0;
+        viewTama(c);
+        c.fillStyle = 'rgba(10,10,50,.45)';
+        c.fillRect(0, 0, W, H);
+        const x = 96 - Math.min(40, el * 8) + hits * 3;
+        A.draw(c, spr('grim'), tick2() % 2, x, 30 + Math.round(Math.sin(time * 4) * 2));
+        label(c, touchy ? 'Tap, tap, tap!' : 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
+        if (el > 6) {
+          pop(scene);
+          T.die(S);
+          S.notes = S.notes.filter((n) => n.kind !== 'death'); // the farewell starts right here, not a second time from the news
+          deathScene();
+        }
+      },
+      press() {
+        hits++;
+        snd.step(hits);
+        if (hits >= T.TUNE.mash) {
+          pop(scene);
+          T.rescue(S);
+          snd.good();
+          message('The Grim Gotchi fled. Take good care of your Tama now.');
+        }
+      },
+      describe: () => 'The Grim Gotchi is here! Press any button' + (touchy ? ', or tap the screen,' : '') + ' again and again.',
+    };
+    push(scene);
+    snd.bad();
+    tell(scene.describe());
+  }
+  function deathScene() {
+    let t0 = time;
+    const star = S.stars[S.stars.length - 1];
+    const scene = {
+      busy: true,
+      draw(c) {
+        const el = time - t0;
+        put(c, 'nightsky', 0, 0, 0);
+        const y = 70 - Math.min(60, el * 12);
+        if (el < 5) {
+          A.drawChar(c, fw, star.id, { b: 0, e: 1, m: 1 }, 32, y, { alpha: clamp(1 - (el - 3) / 2, 0, 1) });
+          A.draw(c, spr('angel'), tick2() % 2, 14, y + 6);
+          A.draw(c, spr('angel'), tick2() % 2, 82, y + 6, true);
+        } else {
+          A.draw(c, spr('tamastar'), star.smile ? 2 : tick2() % 2, 48, 20);
+          box(c, 2, 70, W - 4, 56, 'box64');
+          txt(c, charName(star.id), W / 2, 74, NAVY, { align: 'center' });
+          txt(c, star.age + (star.age === 1 ? ' year' : ' years'), W / 2, 88, '#b0306a', { align: 'center' });
+          txt(c, star.cause, W / 2, 102, '#6a6f9a', { align: 'center' });
+        }
+      },
+      press() {
+        if (time - t0 > 5.5) {
+          pop(scene);
+          afterDeath();
+        }
+      },
+      describe: () => charName(star.id) + ' became a Tama Star, aged ' + star.age + '. Press B.',
+    };
+    clearScenes();
+    push(scene);
+    snd.star();
+    tell(scene.describe());
+  }
+  function afterDeath() {
+    if (S.tama && S.tama.stage !== 'dead') return; // an egg is already here
+    ask('Would you like a new egg? Your items and Gotchi Points are kept.', () => {
+      if (S.tama && S.tama.stage !== 'dead') return;
+      S.planet.gens++;
+      T.newEgg(S);
+      T.levelUp(S);
+      zoom = 2;
+      paintDial(2);
+      message('A new egg has arrived from the Tamagotchi Lab.');
+    });
+  }
+
+  /* ---------- Space: travel and connection ---------- */
+  function travelMenu() {
+    const rows = T.tripList(S).map((r) => ({
+      id: r.id,
+      label: r.name.replace(' Planet', ''),
+      right: S.trips.includes(r.id) ? '✓' : r.open ? '' : 'Lv' + r.level,
+      off: r.open ? '' : 'Opens at planet level ' + r.level + '.',
+    }));
+    list(rows, {
+      title: 'Travel',
+      right: () => 'Fuel ' + S.fuel + '%',
+      foot: () => (S.fuel >= 100 ? 'B: Blast off!' : 'Clean poop for fuel'),
+      onPick(r) {
+        if (S.fuel < 100) {
+          snd.no();
+          return tell('The rocket needs a full tank. Fresh poop cleaned at Field level becomes biofuel.');
+        }
+        clearScenes();
+        tripScene(r.id);
+      },
+    });
+  }
+  function tripScene(id) {
+    const index = ORIGINAL_TRIPS.indexOf(id);
+    const gift = T.travel(S, id);
+    let t0 = time;
+    const scene = {
+      busy: true,
+      draw(c) {
+        const el = time - t0;
+        if (el < 3) {
+          put(c, 'spacebg', 0, 0, 0);
+          A.draw(c, spr('speed'), Math.floor(time * 10) % 2, 0, 20);
+          A.draw(c, spr('rocketsm'), Math.floor(time * 8) % 4, 40, 40 - Math.round(Math.sin(el * 3) * 4));
+          if (index >= 0) A.draw(c, spr('t' + index), 0, 130 - el * 34, 6);
+        } else {
+          if (index >= 0) put(c, 'ts' + index, 0, 0, 0);
+          else put(c, 'nightsky', 0, 0, 0);
+          drawPet(c, 32, 50, { pose: pose('joy') });
+          box(c, 2, 98, W - 4, 28, 'box40');
+          txt(c, TRAVEL_PAIRS[id][0], W / 2, 100, NAVY, { align: 'center' });
+          txt(c, gift, W / 2, 112, '#b0306a', { align: 'center' });
+        }
+      },
+      press() {
+        if (time - t0 > 4) pop(scene);
+      },
+      describe: () => 'Travelled to ' + TRAVEL_PAIRS[id][0] + '. Souvenir: ' + gift + '.',
+    };
+    push(scene);
+    snd.bang();
+    tell(scene.describe());
+  }
+  function connectMenu() {
+    const others = MODELS.map((m) => T.game(m.id)).filter((o) => o && o.shell !== shell && o.tama && !['egg', 'dead'].includes(o.tama.stage));
+    if (!others.length) return message('No other shell is nearby. Raise a Tama in another shell’s simulator, then come back here to connect the two.');
+    menu(
+      others.map((o) => [
+        modelsById[o.shell].name,
+        () => {
+          if (!T.playdate(S, o)) return message(S.tama && S.tama.asleep ? 'Your Tama is asleep.' : 'There is no Tama here to go on a playdate yet.');
+          clearScenes();
+          playdateScene(o);
+        },
+      ]),
+    );
+  }
+  function playdateScene(o) {
+    let t0 = time;
+    const ofw = T.SHELLS[o.shell].fw;
+    const scene = {
+      busy: true,
+      draw(c) {
+        put(c, 'hearts', 0, 0, 0);
+        const k = tick2();
+        drawPet(c, 4, 40, { pose: { b: k % 2 ? 3 : 10, e: 2, m: 1 }, noMark: true });
+        // The visitor is drawn with its own shell's graphics.
+        A.drawChar(c, ofw, o.tama.id, { b: k % 2 ? 10 : 3, e: 2, m: 1 }, 60, 40, { flip: true, eyesFrom: o.tama.eyes });
+        put(c, 'e_heartbig', k % 2, 48, 24);
+        box(c, 2, 104, W - 4, 22, 'box24');
+        txt(c, 'Playdate!', W / 2, 107, NAVY, { align: 'center' });
+        if (time - t0 > 4) pop(scene);
+      },
+      press() {
+        if (time - t0 > 1.5) pop(scene);
+      },
+      describe: () => 'A playdate with ' + charName(o.tama.id) + ' from ' + modelsById[o.shell].name + '.',
+    };
+    push(scene);
+    snd.good();
+    const linked = new Set(S.tama.linked).size;
+    tell(scene.describe() + (S.tama.stage === 'young' ? ' Different shells met while Young: ' + linked + ' of 2.' : ''));
+  }
+
+  /* ---------- Play (Tama level) and the Lab's minigames are in sim-games.js ---------- */
+  const games = {};
+  function playMenu() {
+    if (!T.awake(S)) return message('Your Tama is asleep.');
+    const ids = T.playList(S).tama;
+    menu(ids.map((id) => [PLAY_GAMES[id][0], () => games[id](), games[id] ? null : { off: PLAY_GAMES[id][0] + ' is not in this simulator yet.' }]));
+  }
+
+  /* ---------- Lab mode (hold the dial) ---------- */
+  const LAB = [
+    ['lab2', 'Shop', () => shopMenu()],
+    ['lab3', 'Mini Games', () => labGames()],
+    ['lab1', 'Help', () => helpMenu()],
+    ['lab0', 'Information', () => infoMenu()],
+    ['lab4', 'Lab Log', () => labLog()],
+    ['lab5', 'Settings', () => settingsMenu()],
+  ];
+  function labMode() {
+    if (zt) return;
+    if (top() && top().kind === 'lab') return;
+    if (top() && top().busy) return snd.no();
+    clearScenes();
+    let at = 0;
+    const scene = {
+      kind: 'lab',
+      axis: 'x', // slide the row of rooms sideways
+      stepPx: 34,
+      // Touch: the arrows step, the picture opens.
+      tap(x) {
+        if (x < 36) scene.turn(-1);
+        else if (x > W - 36) scene.turn(1);
+        else scene.press('B');
+        return true;
+      },
+      draw(c) {
+        put(c, 'menubg2', 0, 0, 0);
+        txt(c, 'Tamagotchi Lab', W / 2, 3, WHITE, { align: 'center' });
+        txt(c, S.gp + ' G', W / 2, 19, GOLD, { align: 'center' });
+        A.draw(c, spr(LAB[at][0]), tick2() % 2 ? 1 : 0, 40, 46);
+        put(c, 'arrows', 2, 14, 62);
+        put(c, 'arrows', 3, 98, 62);
+        box(c, 14, 100, 100, 22, 'box24');
+        txt(c, LAB[at][1], W / 2, 103, NAVY, { align: 'center' });
+        for (let i = 0; i < LAB.length; i++) bar(c, 43 + i * 7, 96, 4, 3, i === at ? GOLD : '#7fd2f2');
+      },
+      press(b) {
+        if (b === 'A') scene.turn(1);
+        else if (b === 'B') {
+          snd.ok();
+          LAB[at][2]();
+        } else {
+          snd.back();
+          pop(scene);
+        }
+      },
+      turn(d) {
+        at = (at + d + LAB.length) % LAB.length;
+        snd.key();
+        tell(LAB[at][1]);
+      },
+      describe: () => 'Lab mode: ' + LAB[at][1] + '. A next, B open, C leave.',
+    };
+    push(scene);
+    snd.zoom(true);
+    tell('Lab mode. ' + S.gp + ' Gotchi Points. ' + scene.describe());
+  }
+  function shopMenu() {
+    const lv = S.planet.level,
+      sale = T.saleToday(S.clock);
+    if (lv < 1) return message('The Lab shop opens at planet level 1. Raise your first Kid.');
+    menu(
+      [
+        ['Food' + (sale === 'food' ? ' -50%' : ''), () => shopList('food', 'Food')],
+        ['Snacks' + (sale === 'food' ? ' -50%' : ''), () => shopList('snack', 'Snacks')],
+        ['Toys' + (sale === 'toys' ? ' -50%' : ''), () => shopList('toys', 'Toys'), lv < 2 ? { off: 'Outside toys open at planet level 2.' } : null],
+        ['Cooking', cookList, lv < 5 ? { off: 'Chef Shirotama cooks from planet level 5.' } : null],
+      ],
+      { keep: true },
+    );
+  }
+  function shopList(tab, title) {
+    const kind = tab === 'toys' ? 'toys' : 'food';
+    const rows = () =>
+      T.shopRows(S, tab).map((r) =>
+        Object.assign(r, {
+          label: r.name,
+          right: T.priceOf(S, r.price, kind) + 'G',
+          icon: () => tab === 'toys' ? toySprite(r.key) : tab === 'snack' || T.SHOP_FOOD.some((x) => x[0] === r.key) ? spr(r.key) : A.food(fw, r.key),
+          off: S.gp < T.priceOf(S, r.price, kind) ? 'Not enough Gotchi Points.' : '',
+        }),
+      );
+    list(rows(), {
+      title,
+      right: () => S.gp + 'G',
+      empty: 'Sold out',
+      foot: (r) =>
+        T.saleToday(S.clock) === kind ? '50% off today!' : tab === 'food' ? 'You have ' + (S.food[r.key] || 0) : tab === 'snack' ? 'You have ' + (S.snack[r.key] || 0) : '',
+      onPick(r, i, scene) {
+        if (!T.buy(S, r)) return snd.no();
+        snd.coin();
+        scene.set(rows());
+        tell('Bought ' + r.name + '. ' + S.gp + ' Gotchi Points left.');
+      },
+    });
+  }
+  function cookList() {
+    const rows = () =>
+      T.recipes(S).map((r) =>
+        Object.assign(r, {
+          label: r.name,
+          right: r.have + '/' + r.need,
+          icon: () => A.food(fw, r.key),
+          off: r.have < r.need ? 'Needs ' + r.need + ' ' + T.foodInfo(S, r.from).name + '.' : '',
+        }),
+      );
+    list(rows(), {
+      title: 'Chef Shirotama',
+      foot: (r) => r.need + ' x ' + T.foodInfo(S, r.from).name,
+      onPick(r, i, scene) {
+        if (!T.cook(S, r)) return snd.no();
+        scene.set(rows());
+        cookScene(r);
+      },
+    });
+  }
+  function cookScene(r) {
+    const t0 = time,
+      lines = A.wrapText(fw, r.name + ' is ready!', W - 18).slice(0, 2);
+    let rang = false;
+    const scene = {
+      busy: true,
+      draw(c) {
+        const el = time - t0;
+        put(c, 'menubg', 0, 0, 0);
+        A.draw(c, spr('chef'), Math.floor(el * 5) % 3, 32, 12 + (Math.floor(el * 5) % 2));
+        if (el > 1.5) {
+          if (!rang) ((rang = true), snd.good());
+          const f = A.food(fw, r.key);
+          if (f.src) A.draw(c, f, 0, 88 + (32 - f.w) / 2, 52 + (32 - f.h) / 2);
+          put(c, 'e_sparkle', Math.floor(time * 6) % 4, 110, 46);
+          box(c, 2, 126 - 6 - lines.length * 13, W - 4, lines.length * 13 + 6, 'box40');
+          lines.forEach((ln, i) => txt(c, ln, W / 2, 126 - 4 - (lines.length - i) * 13, NAVY, { align: 'center' }));
+        } else label(c, 'Cooking...', W / 2, 106, { align: 'center', color: GOLD });
+        if (el > 3.8) pop(scene);
+      },
+      press() {
+        if (time - t0 > 1.8) pop(scene);
+      },
+      describe: () => 'Chef Shirotama cooked ' + r.name + '.',
+    };
+    push(scene);
+    snd.sweep();
+    tell(scene.describe());
+  }
+  function helpMenu() {
+    const t = S.tama,
+      lv = S.planet.level,
+      adult = t && ['adult', 'bb'].includes(t.stage);
+    menu(
+      [
+        [
+          'New Egg',
+          newEggFlow,
+          !t || t.stage === 'dead'
+            ? null
+            : lv < 3
+              ? { off: 'New Egg opens at planet level 3: raise your first adult.' }
+              : adult
+                ? null
+                : { off: 'Only an adult can move out to the field.' },
+        ],
+        ['Breed', breedFlow, lv < 3 ? { off: 'Breed opens at planet level 3.' } : t && t.stage === 'adult' ? null : { off: 'Only an adult can breed. Bbmarutchi cannot.' }],
+        [
+          'How to play',
+          () =>
+            message(
+              (shell === 'neon' ? 'Turn the dial to zoom: Galaxy, Space, Field, Tama, Cell. ' : 'Turn the dial to zoom: Space, Field, Tama, Cell. ') + 'A opens the menu, B chooses, C goes back. ' +
+                'The screen works by touch too: tap it for the menu and tap to choose, swipe or pinch it to zoom, hold it for Lab mode. ' +
+                'Feed and play at Tama view. Clean poop and hunt eggs at Field view. Check cells and treat illness at Cell view.',
+            ),
+        ],
+      ],
+      { keep: true },
+    );
+  }
+  function newEggFlow() {
+    const t = S.tama;
+    if (!t || t.stage === 'dead') return afterDeath();
+    ask(charName(t.id) + ' will move out to live in ' + HABITATS[t.field].name + ', and a new egg will come. Go ahead?', () => {
+      T.nextEgg(S);
+      clearScenes();
+      settleWanderers();
+      zoom = 2;
+      paintDial(2);
+      message('A new egg has arrived from the Tamagotchi Lab.');
+    });
+  }
+  function breedFlow() {
+    const here = S.released[S.tama.field] || [];
+    if (!here.length) return message('No other adult lives in this field yet. Release an adult first with New Egg, then raise another.');
+    menu(
+      here.map((r) => [
+        charName(r.id),
+        () => {
+          const res = T.breed(S, r);
+          clearScenes();
+          if (!res.ok) {
+            snd.bad();
+            return message('They did not get along this time. Full Hunger and Happy gauges help, and Love-Love Ice Cream always works.');
+          }
+          settleWanderers();
+          zoom = 2;
+          paintDial(2);
+          snd.evolve();
+          message('A new egg! It carries the eyes of ' + charName(res.genes.eyes) + '.');
+        },
+      ]),
+    );
+  }
+  function infoMenu() {
+    menu(
+      [
+        ['User info', showUser],
+        ['Missions', missionList],
+      ],
+      { keep: true },
+    );
+  }
+  function showUser() {
+    const days = Math.max(1, Math.ceil((Date.now() - (S.made || S.seen)) / 864e5));
+    panelScene(
+      (c) => {
+        put(c, 'menubg', 0, 0, 0);
+        box(c, 2, 4, W - 4, 120, 'box104');
+        txt(c, S.planet.name || 'Planet', W / 2, 8, NAVY, { align: 'center' });
+        [
+          [shell === 'neon' ? 'Galaxy Lv.' : 'Planet Lv.', S.planet.level],
+          ['Points', S.gp + 'G'],
+          ['Generation', S.planet.gens],
+          ['Adults', S.planet.adults],
+          ['Kinds seen', S.log.length],
+          ['Missions', Object.keys(S.done).length + '/22'],
+        ].forEach(([k, v], i) => {
+          txt(c, k, 9, 26 + i * 15);
+          txt(c, String(v), W - 9, 26 + i * 15, '#b0306a', { align: 'right' });
+        });
+      },
+      {
+        describe: () =>
+          'Planet level ' + S.planet.level + ', ' + S.gp + ' Gotchi Points, generation ' + S.planet.gens + ', ' + S.planet.adults + ' adults raised, day ' + days + '.',
+      },
+    );
+    tell(top().describe());
+  }
+  // Short names, so a mission and its count fit on one line of the screen. B shows the mission in full.
+  const MISSION_SHORT = {
+    'fed-food': 'Food fed',
+    'fed-snacks': 'Snacks fed',
+    cleaned: 'Baths',
+    play: 'Perfect Play',
+    'clean-poop': 'Clean Poop',
+    'poop-collected': 'Poop to fuel',
+    'poop-efficient': 'Quick clean',
+    planets: 'Planets',
+    sleep: 'Put to bed',
+    wake: 'Woken up',
+    connection: 'Connections',
+    gifts: 'Gifts sent',
+    minigame: 'Perfect games',
+    points: 'Points',
+    breed: 'Breeds',
+    'egg-hunt': 'Perfect hunts',
+    'hunt-food': 'Hunt foods',
+    chef: 'Chef meals',
+    colors: 'Colours',
+  };
+  function missionList() {
+    const rows = MISSIONS.map((m) => {
+      const goal = Number(m[2].replace(/,/g, '')),
+        place = HABITATS[modelsById[shell].fields[m[4] || 0]].short,
+        done = !!S.done[m[0]];
+      return {
+        label: (done ? '★' : '') + (m[0].startsWith('field-') ? place + ' kinds' : MISSION_SHORT[m[0]] || m[1]),
+        right: Math.min(T.missionValue(S, m), goal) + '/' + goal,
+        full: m[1].replace('{field}', place) + ': ' + m[2] + '. ' + m[3],
+        done,
+      };
+    });
+    list(rows, {
+      title: 'Missions',
+      right: () => Object.keys(S.done).length + '/' + MISSIONS.length,
+      foot: (r) => (r.done ? 'Done! +1,000G' : 'Reward 1,000G'),
+      onPick: (r) => message(r.full + (r.done ? ' Done!' : ' Reward: 1,000 Gotchi Points.'), null, { optional: true }),
+    });
+  }
+  function labLog() {
+    const all = [];
+    modelsById[shell].fields.forEach((fid) => {
+      const f = ATLAS.fields[fid];
+      all.push(f.kid);
+      f.branches.forEach((b) => all.push(b.id, ...b.adults));
+    });
+    const ids = [ATLAS.baby, ...new Set(all)];
+    const rows = ids.map((id) => ({
+      id,
+      label: S.log.includes(id) ? charName(id) : '? ? ?',
+      right: S.log.includes(id) ? '●' : '',
+      off: S.log.includes(id) ? '' : 'Not found yet.',
+    }));
+    list(rows, {
+      title: 'Lab Log',
+      right: () => S.log.length + '/' + ids.length,
+      foot: (r) => (S.log.includes(r.id) ? 'B: look closer' : 'Not found yet'),
+      onPick(r) {
+        panelScene((c) => {
+          put(c, 'cellbg', 0, 0, 0);
+          A.drawChar(c, fw, r.id, { b: tick2() % 2, e: 0, m: 0 }, 32, 34);
+          label(c, charName(r.id), W / 2, 6, { align: 'center' });
+        });
+        tell(charName(r.id) + '.');
+      },
+    });
+  }
+  const SPEEDS = [[1, 'Real time'], [10, '×10'], [60, '×60'], [300, '×300']]; // prettier-ignore
+  function settingsMenu(at = 0) {
+    const set = T.store.set;
+    const speedName = () => (SPEEDS.find((r) => r[0] === set.speed) || SPEEDS[0])[1];
+    menu(
+      [
+        ['Time: ' + speedName(), () => {
+          const i = SPEEDS.findIndex((r) => r[0] === set.speed);
+          setSpeed(SPEEDS[(i + 1) % SPEEDS.length][0]);
+          pop();
+          settingsMenu(0);
+        }],
+        ['Sitter: ' + (set.sitter ? 'On' : 'Off'), () => {
+          set.sitter = !set.sitter;
+          T.save();
+          pop();
+          settingsMenu(1);
+          tell(set.sitter ? 'The Tama Sitter cares for your Tama while this page is closed.' : 'Your Tama keeps living, hungry and all, while this page is closed.');
+        }],
+        ['Sound: ' + (arcade.sound ? 'On' : 'Off'), () => {
+          arcadeClick({ dataset: { action: 'arc-sound' } });
+          pop();
+          settingsMenu(2);
+        }],
+        ['Reset shell', () => ask('Erase this shell’s planet and Tama and start again?', () => {
+          T.wipe(shell);
+          restart();
+        })],
+      ],
+      { keep: true, at },
+    ); // prettier-ignore
+  }
+  function setSpeed(v) {
+    T.store.set.speed = v;
+    T.save();
+    if (root) root.querySelectorAll('[data-ts-speed]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.tsSpeed) === v)));
+    tell('Time: ' + (SPEEDS.find((r) => r[0] === v) || SPEEDS[0])[1] + '.');
+  }
+
+  /* ---------- First start: name the planet, the Egg Bang, the first egg ---------- */
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  function boot() {
+    clearScenes();
+    let phase = 0,
+      t0 = time,
+      name = '',
+      at = 0;
+    const scene = {
+      busy: true,
+      // Touch, while naming the planet: slide the row of letters, tap one to write it.
+      get axis() {
+        return phase === 1 ? 'x' : '';
+      },
+      stepPx: 17,
+      tap(x, y) {
+        if (phase !== 1) return false;
+        if (y >= 72 && y < 98) {
+          const n = LETTERS.length + 1;
+          at = (at + clamp(Math.round((x - 64) / 17), -3, 3) + n) % n;
+          scene.press('B');
+        }
+        return true;
+      },
+      draw(c) {
+        const el = time - t0;
+        if (phase === 0) {
+          if (spr('title').lite) {
+            // Guide graphics: the shell's own planet turning in its sky, and the shell's name.
+            A.live.space(c, S.field, time);
+            A.live.planet(c, S.field, 3, 64, 54 + Math.round(Math.sin(time * 1.4)), time);
+            label(c, modelsById[shell].name, W / 2, 6, { align: 'center' });
+          } else put(c, 'title', 0, 0, 0);
+          if (tick2() % 2) label(c, touchy ? 'Tap or press B' : 'Press B', W / 2, 108, { align: 'center', color: GOLD });
+        } else if (phase === 1) {
+          put(c, 'menubg2', 0, 0, 0);
+          txt(c, 'NAME YOUR', W / 2, 3, WHITE, { align: 'center' });
+          txt(c, 'PLANET', W / 2, 17, WHITE, { align: 'center' });
+          box(c, 8, 44, 112, 24, 'box24');
+          txt(c, name + (tick2() % 2 && name.length < 8 ? '_' : ''), W / 2, 48, NAVY, { align: 'center' });
+          const n = LETTERS.length + 1;
+          bar(c, 55, 78, 18, 16);
+          for (let i = -3; i <= 3; i++) {
+            const k = (at + i + n * 2) % n;
+            txt(c, k === LETTERS.length ? 'OK' : LETTERS[k], 64 + i * 17, 79, i === 0 ? NAVY : '#5a62a8', { align: 'center' });
+          }
+          txt(c, touchy ? 'Slide, tap a letter' : 'A:next  B:pick', W / 2, 100, '#3a3f8a', { align: 'center' });
+          txt(c, 'C:undo', W / 2, 113, '#3a3f8a', { align: 'center' });
+        } else if (phase === 2) {
+          sky(c);
+          A.draw(c, spr('eggbang'), 0, 32, 28 + (tick2() % 2));
+          if (tick2() % 2) label(c, touchy ? 'TAP or PUSH ZOOM' : 'PUSH ZOOM', W / 2, 104, { align: 'center', color: GOLD });
+        } else if (phase === 3) {
+          if (ownSpace()) sky(c);
+          else put(c, 'spacebg', 0, 0, 0);
+          const f = Math.min(6, Math.floor(el * 4));
+          if (f < 6) A.draw(c, spr('eggbang'), f, 32 + (f % 2 ? 1 : -1), 28);
+          else {
+            put(c, 'flash', 0, 0, 0);
+            A.draw(c, spr('shards'), Math.min(3, Math.floor((el - 1.5) * 6)), 0, 0);
+            A.draw(c, A.field.planet(fw, S.field, 0), 3, 32, 30);
+          }
+          if (el > 3.4) {
+            phase = 4;
+            t0 = time;
+          }
+        } else {
+          viewSpace(c);
+          box(c, 1, 72, W - 2, 55, 'box48');
+          A.wrapText(fw, 'Planet ' + S.planet.name + ' is born! The Lab sent an egg.', W - 18).forEach((ln, i) => txt(c, ln, 9, 77 + i * 14));
+        }
+      },
+      press(b) {
+        if (phase === 0 && b !== 'C') {
+          phase = 1;
+          snd.ok();
+          tell(
+            'Name your planet. A moves through the letters, B picks one, C removes one' +
+              (touchy ? '; or slide the letters on the screen and tap one' : '') +
+              '. Choose OK when done.',
+          );
+        } else if (phase === 1) {
+          const n = LETTERS.length + 1;
+          if (b === 'A') scene.turn(1);
+          else if (b === 'C') {
+            name = name.slice(0, -1);
+            snd.back();
+            tell(name || 'Empty.');
+          } else if (at === LETTERS.length || name.length >= 8) {
+            if (!name) name = modelsById[shell].name.split(' ')[1].toUpperCase();
+            S.planet.name = name;
+            S.boot = 1;
+            S.made = Date.now();
+            phase = 2;
+            snd.ok();
+            tell('Planet ' + name + '. Push the zoom dial, or B, for the Egg Bang.');
+            at = at % n;
+          } else {
+            name += LETTERS[at];
+            snd.key();
+            tell(name);
+            if (name.length >= 8) at = LETTERS.length;
+          }
+        } else if (phase === 2 && b === 'B') {
+          phase = 3;
+          t0 = time;
+          snd.bang();
+          tell('Egg Bang! A planet is born.');
+        } else if (phase === 4) {
+          T.newEgg(S);
+          S.boot = 2;
+          T.save();
+          pop(scene);
+          zoom = 2;
+          paintDial(2);
+          tell('Tama view. The egg will hatch in a moment.');
+        }
+      },
+      turn(d) {
+        if (phase !== 1) return;
+        const n = LETTERS.length + 1;
+        at = (at + d + n) % n;
+        snd.key();
+        tell(at === LETTERS.length ? 'OK' : LETTERS[at]);
+      },
+      describe: () => ['Press B to begin.', 'Name your planet.', 'Push the zoom dial for the Egg Bang.', 'Egg Bang!', 'Press B.'][phase],
+    };
+    push(scene);
+    tell('Tamagotchi Paradise simulator, ' + modelsById[shell].name + '. Press B to begin.');
+  }
+  function restart() {
+    clearScenes();
+    queue = [];
+    S = T.start(shell);
+    zoom = 2;
+    zwant = null;
+    paintDial(2);
+    boot();
+  }
+
+  /* ---------- News from the rules (sim-core notes) ---------- */
+  function readNotes() {
+    if (!S.notes.length) return;
+    const notes = S.notes;
+    S.notes = [];
+    for (const n of notes) {
+      if (n.kind === 'hatch') {
+        queue.push(() => hatchScene());
+        // The first Tama ever hatched in this browser comes with a word on the controls.
+        if (T.store.set.hint) {
+          T.store.set.hint = false;
+          queue.push(() =>
+            message(
+              'This is Tama view. ' + (touchy ? 'Tap the screen or press A' : 'Press A') + ' to feed, clean or play. ' +
+                (touchy ? 'Swipe or turn the dial' : 'Turn the dial') + ' to zoom out to ' +
+                (shell === 'neon' ? 'Field, Space and Galaxy' : 'Field and Space') + ', or in to Cell.',
+              null,
+              { optional: true },
+            ),
+          );
+        }
+      } else if (n.kind === 'evolve') queue.push(() => evolveScene(n.from, n.to));
+      else if (n.kind === 'call') {
+        snd.call();
+        tell(charName(S.tama.id) + ' is calling! ' + (n.what === 'hunger' ? 'Hunger' : 'Happy') + ' is empty.');
+      } else if (n.kind === 'sick') {
+        snd.bad();
+        tell(charName(S.tama.id) + ' is sick. Zoom in to Cell view and press any button to fight the germ.');
+      } else if (n.kind === 'ready') {
+        snd.good();
+        tell('Four matching field cells! Zoom in to Cell view and press B to evolve.');
+      } else if (n.kind === 'poop') snd.back();
+      else if (n.kind === 'squat') {
+        snd.step(3);
+        say(charName(S.tama.id) + ' is about to poop. Clean Poop at Field view right now catches it in time.');
+      } else if (n.kind === 'mistake') say('A care mistake was marked in the cells.');
+      else if (n.kind === 'vitamin') tell('The vitamin cell blocked an illness.');
+      else if (n.kind === 'level')
+        queue.push(() => {
+          snd.evolve();
+          const unlocks = (PLANET_STEPS[n.level] || [null, []])[1];
+          message('Planet level ' + n.level + '!' + (unlocks.length ? ' New: ' + unlocks.join('. ') + '.' : ''));
+        });
+      else if (n.kind === 'mission')
+        queue.push(() => {
+          snd.coin();
+          message('Mission complete: ' + n.title + '. +1,000 Gotchi Points!');
+        });
+      else if (n.kind === 'death') queue.push(() => deathScene());
+      else if (n.kind === 'away') {
+        const h = Math.round(n.mins / 60);
+        queue.push(() =>
+          message(
+            'You were away for ' +
+              (h >= 48 ? Math.round(h / 24) + ' days' : h >= 1 ? h + (h === 1 ? ' hour' : ' hours') : n.mins + ' minutes') +
+              '. ' +
+              (n.sitter ? 'The Tama Sitter kept your Tama fed and happy.' : 'Your Tama kept living while you were gone.'),
+            null,
+            { optional: true },
+          ),
+        );
+      }
+    }
+  }
+
+  /* ---------- Loop ---------- */
+  function update(dt) {
+    time += dt;
+    const t = top();
+    if (zt) {
+      zt.t += dt / (motionPreference.matches ? 0.01 : 0.55);
+      if (zt.t >= 1) {
+        zoom = zt.to;
+        zt = null;
+        // The dial was turned on while the screen zoomed: carry on to where it points now.
+        if (zwant !== null) {
+          const to = zwant;
+          zwant = null;
+          goZoom(to);
+        }
+      }
+    }
+    if (banner && (banner.t -= dt) <= 0) banner = null;
+    // The Tama's clock runs unless an animation or a minigame is on screen.
+    if (S.boot >= 2 && !(t && t.busy)) {
+      simAcc += (dt * T.store.set.speed) / 60;
+      let n = 0;
+      while (simAcc >= 1 && n++ < 400) {
+        T.minute(S, false);
+        simAcc -= 1;
+      }
+      if (simAcc > 400) simAcc = 0;
+      S.seen = Date.now();
+      readNotes();
+    }
+    if (t && t.update) t.update(dt);
+    if (!t && !zt) {
+      if (queue.length) queue.shift()();
+      else if (S.tama && S.tama.dying && T.awake(S)) grim();
+    }
+    if (S.boot >= 2) {
+      walk(dt);
+      idleWhim(dt);
+    }
+    if ((saveIn -= dt) <= 0) {
+      saveIn = 4;
+      T.save();
+    }
+  }
+  function render() {
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#10202a'; // the dark of an unlit screen, while a picture is still arriving
+    g.fillRect(0, 0, W, H);
+    const cover = stack.some((s) => s.kind === 'list' || s.kind === 'lab' || s.kind === 'panel' || s.busy);
+    if (!cover) {
+      if (zt) drawZoom(g);
+      else drawLevel(g, zoom);
+      if (banner && !zt) {
+        const w = txtW(banner.text) + 14;
+        box(g, (W - w) / 2, 4, w, 20, 'box24');
+        txt(g, banner.text, W / 2, 6, NAVY, { align: 'center' });
+      }
+      // The attention mark: shown in every view while the Tama is calling.
+      const t = S.tama;
+      if (t && S.boot >= 2 && zoom !== 2 && !zt && (t.call.hunger > 0 || t.call.happy > 0 || t.ill || t.ready) && tick2() % 2) put(g, 'e_exclbig', 0, W - 30, 2);
+    }
+    // Scenes draw from the lowest that fills the screen upwards.
+    let from = 0;
+    for (let i = stack.length - 1; i >= 0; i--)
+      if (stack[i].kind === 'list' || stack[i].kind === 'lab' || stack[i].kind === 'panel' || stack[i].busy) {
+        from = i;
+        break;
+      }
+    for (let i = from; i < stack.length; i++) stack[i].draw(g);
+    vg.imageSmoothingEnabled = false;
+    vg.drawImage(buf.cv, 0, 0, view.width, view.height);
+  }
+  function tick(now) {
+    if (!root) return;
+    if (!root.isConnected) return unmount();
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    raf = requestAnimationFrame(tick);
+    // One bad frame must not freeze the device: the next frame is already booked, and the error still reaches the console.
+    if (!document.hidden) {
+      update(dt);
+      render();
+    }
+  }
+
+  /* ---------- Buttons, dial and keys ---------- */
+  function press(b) {
+    if (!S || zt) return;
+    unCoach();
+    const t = top();
+    if (t) {
+      if (t.press) t.press(b);
+    } else worldPress(b);
+  }
+  function turn(d) {
+    if (!S) return;
+    const t = top();
+    if (zt) {
+      // Turned again while the screen is still zooming: the next zoom carries on from where this one is going.
+      if (!t && S.boot >= 2) {
+        zwant = clamp((zwant ?? zt.to) + d, minZoom(shell), maxZoom());
+        paintDial(zwant);
+      }
+      return;
+    }
+    if (t) {
+      if (t.turn) t.turn(d);
+      return;
+    }
+    if (S.boot < 2) return;
+    goZoom(zoom + d);
+  }
+  function describe() {
+    const t = top();
+    if (t && t.describe) say(t.describe());
+    else if (!t && S && S.boot >= 2) say(levelName(zoom) + ' view. ' + levelHint(zoom));
+  }
+  // A little buzz under the finger, where the phone can (not on iPhone).
+  function buzz() {
+    try {
+      if (navigator.vibrate) navigator.vibrate(8);
+    } catch {
+      /* no haptics */
+    }
+  }
+
+  /* ---------- The zoom dial ---------- */
+  // Turn it round with a finger, as on the device, or slide a finger straight across it (to the right or up
+  // turns it on). − and + beside it turn it one step, and keep turning while held. A short press of the dial is
+  // B, as on the device; holding it opens Lab mode. Its pointer stands at the current zoom mark, from Galaxy or Space round
+  // to Cell, and the level's name is written in the middle.
+  const SPIN = Math.PI / 4; // the gap between two marks
+  function paintDial(lv) {
+    if (!root) return;
+    const dial = root.querySelector('.ts-dial');
+    if (!dial) return;
+    dial.style.setProperty('--turn', (shell === 'neon' ? -45 : -67.5) + 45 * lv + 'deg');
+    dial.setAttribute('aria-valuenow', String(lv - minZoom(shell) + 1));
+    dial.setAttribute('aria-valuetext', levelName(lv));
+    const where = dial.querySelector('.ts-where');
+    if (where) where.textContent = levelName(lv);
+    root.querySelectorAll('[data-ts-level]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.tsLevel) === lv)));
+  }
+  let dialDrag = null,
+    holdTimer = 0,
+    stepTimer = 0;
+  function dialDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType === 'touch') touchy = true;
+    const el = e.currentTarget,
+      r = el.getBoundingClientRect(),
+      cx = r.left + r.width / 2,
+      cy = r.top + r.height / 2;
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      /* capture is a nicety */
+    }
+    dialDrag = { el, id: e.pointerId, cx, cy, r: r.width / 2, x0: e.clientX, y0: e.clientY, a: Math.atan2(e.clientY - cy, e.clientX - cx), sum: 0, lin: 0, mode: '', axis: '', held: false }; // prettier-ignore
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      if (dialDrag && !dialDrag.mode) {
+        dialDrag.held = true;
+        buzz();
+        labMode();
+      }
+    }, 600);
+    e.preventDefault();
+  }
+  function dialMove(e) {
+    const d = dialDrag;
+    if (!d || e.pointerId !== d.id || d.held) return;
+    const dx = e.clientX - d.x0,
+      dy = e.clientY - d.y0;
+    if (!d.mode) {
+      if (Math.hypot(dx, dy) < 8) return;
+      clearTimeout(holdTimer);
+      // Round the dial, or straight across it? A finger that starts away from the middle and sets off
+      // along the rim is turning it; any other drag slides.
+      const rx = d.x0 - d.cx,
+        ry = d.y0 - d.cy,
+        rr = Math.hypot(rx, ry),
+        out = rr > 1 ? Math.abs(dx * rx + dy * ry) / (rr * Math.hypot(dx, dy)) : 1;
+      d.mode = rr > d.r * 0.3 && out < 0.7 ? 'spin' : 'slide';
+      d.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      d.el.classList.add('is-turning');
+    }
+    if (d.mode === 'spin') {
+      const a = Math.atan2(e.clientY - d.cy, e.clientX - d.cx);
+      let da = a - d.a;
+      if (da > Math.PI) da -= Math.PI * 2;
+      if (da < -Math.PI) da += Math.PI * 2;
+      d.a = a;
+      d.sum += da;
+      while (d.sum >= SPIN) ((d.sum -= SPIN), turn(1));
+      while (d.sum <= -SPIN) ((d.sum += SPIN), turn(-1));
+      // The knob leans after the finger between two marks.
+      d.el.style.setProperty('--spin', clamp((d.sum * 180) / Math.PI, -20, 20).toFixed(1) + 'deg');
+    } else {
+      const along = d.axis === 'x' ? dx : -dy,
+        want = Math.trunc(along / 26);
+      while (d.lin < want) (d.lin++, turn(1));
+      while (d.lin > want) (d.lin--, turn(-1));
+    }
+  }
+  function dialUp(e) {
+    const d = dialDrag;
+    if (!d || e.pointerId !== d.id) return;
+    clearTimeout(holdTimer);
+    dialDrag = null;
+    d.el.classList.remove('is-turning');
+    d.el.style.removeProperty('--spin');
+    // A short press of the dial is the same as B, as on the device.
+    if (e.type === 'pointerup' && !d.mode && !d.held) press('B');
+  }
+  // − and + : one step, then more while the button is held.
+  function stepStart(d) {
+    clearTimeout(stepTimer);
+    turn(d);
+    const again = (wait) =>
+      (stepTimer = setTimeout(() => {
+        turn(d);
+        again(200);
+      }, wait));
+    again(480);
+  }
+  const stepStop = () => clearTimeout(stepTimer);
+
+  /* ---------- Touch on the screen ---------- */
+  // What a finger on the screen does (sim-touch.js reads the gestures and asks the scene on top):
+  //   in a view          tap: A, that view's menu (at Cell view, with a Tama ready to evolve: B) · hold: Lab mode
+  //                      swipe sideways or pinch: zoom (a finger moving left, or two fingers spreading, zooms in)
+  //   in a menu or list  tap an item · drag up and down to move through it · tap beside a menu, or swipe right: C
+  //   anywhere else      tap: B · swipe right: C, or swipe down where sideways drags move through pictures
+  const touch = simTouch.scenes({
+    W,
+    H,
+    top,
+    press,
+    turn,
+    held,
+    buzz,
+    landed: () => unCoach(),
+    world: {
+      // A germ at Cell view: every finger counts, from the moment it lands.
+      pad() {
+        const tm = S && S.tama;
+        return !zt && S && S.boot >= 2 && zoom === 3 && tm && tm.ill ? 'B' : '';
+      },
+      tap() {
+        const tm = S && S.tama;
+        if (S) press(zoom === 3 && tm && tm.ready ? 'B' : 'A');
+      },
+      hold() {
+        if (!S || zt || S.boot < 2) return false;
+        buzz();
+        labMode();
+        return true;
+      },
+      swipe(axis, n) {
+        if (axis === 'x' && S && S.boot >= 2) turn(-n);
+      },
+      zoomable: () => !!S && S.boot >= 2,
+      pinch: (n) => turn(n),
+    },
+  });
+  const fingers = touch.fingers;
+  // The first time a simulator opens on a touch screen, a card over the screen says what touch does. Once per browser.
+  function coach() {
+    const el = root && root.querySelector('.ts-coach');
+    if (el && touchy && T.store.set.tip !== false) el.hidden = false;
+  }
+  function unCoach() {
+    const el = root && root.querySelector('.ts-coach');
+    if (!el || el.hidden) return;
+    el.hidden = true;
+    T.store.set.tip = false;
+    T.save();
+  }
+  function onKey(e) {
+    if (!root || e.altKey || e.ctrlKey || e.metaKey) return;
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'select' || tag === 'textarea' || e.target.closest('summary, .ts-pack')) return;
+    const k = e.key.toLowerCase();
+    let used = true;
+    if (k === 'a' || k === 'b' || k === 'c') {
+      // A held key repeats; a held button does not. Count the first press only.
+      if (!e.repeat) press(k.toUpperCase());
+      held[k.toUpperCase()] = true;
+    } else if (k === 'enter' && !e.target.closest('button, a')) press('B');
+    else if (k === 'backspace') press('C');
+    else if (k === 'arrowup' || k === 'arrowright' || k === '+' || k === '=') turn(1);
+    else if (k === 'arrowdown' || k === 'arrowleft' || k === '-') turn(-1);
+    else if (k === 'l') labMode();
+    else used = false;
+    if (used) e.preventDefault();
+  }
+
+  /* ---------- The simulator inside the site's sheet ---------- */
+  const LOOKS = {
+    pink: ['#f8aec8', '#f58bb0', '#ffd45c', '#7fd0f0'],
+    blue: ['#8ccdf6', '#5fb2ea', '#ffd45c', '#f8a8c6'],
+    purple: ['#c3aef4', '#a48be6', '#ffd45c', '#86e2cf'],
+    jade: ['#8bdcbc', '#58c29a', '#f2c14e', '#e8705f'],
+    orange: ['#ffbfd0', '#ff9db6', '#ff9a3c', '#ffb65c'],
+    white: ['#f6f9fd', '#dce8f4', '#58aaea', '#8cc9f2', '#3a6fb0'],
+    neon: ['#33377e', '#22255c', '#cdf24a', '#a8e83a'],
+  };
+  const keyBtn = (b, name) =>
+    '<button type="button" class="ts-key" data-ts="' + b + '" aria-label="' + b + ' button: ' + name + '"><span aria-hidden="true">' + b + '</span></button>';
+  // The card over the screen that says what touch does (see coach()). rows: [[gesture, what it does], …]
+  const coachCard = (rows) =>
+    '<div class="ts-coach" hidden><div class="ts-coach-card"><b>The screen works by touch, too</b><ul>' +
+    rows.map(([k, v]) => '<li><b>' + k + '</b> ' + v + '</li>').join('') +
+    '</ul><button type="button" class="ts-coach-ok">Got it</button></div></div>';
+  function body(id) {
+    const m = modelsById[id],
+      look = LOOKS[id];
+    return (
+      '<div class="arc ts" data-game="sim-' +
+      id +
+      '" style="--ts-a:' +
+      look[0] +
+      ';--ts-b:' +
+      look[1] +
+      ';--ts-key:' +
+      look[2] +
+      ';--ts-dial:' +
+      look[3] +
+      (look[4] ? ';--ts-ink:' + look[4] : '') +
+      '">' +
+      '<div class="ts-device lit">' +
+      '<div class="ts-head"><span class="ts-name">' +
+      esc(m.name) +
+      '</span>' +
+      '<div class="ts-wheel">' +
+      '<button type="button" class="ts-step" data-ts-step="-1" aria-label="Dial back: zoom out, or up a list"><span aria-hidden="true">−</span></button>' +
+      '<div class="ts-dial" role="slider" tabindex="0" aria-label="Zoom dial. Turn it or slide across it to zoom, press it for B, hold it for Lab mode." aria-valuemin="1" aria-valuemax="' + (4 - minZoom(id)) + '" aria-valuenow="' + (3 - minZoom(id)) + '" aria-valuetext="Tama">' +
+      '<i></i><span class="ts-where" aria-hidden="true">Tama</span></div>' +
+      '<button type="button" class="ts-step" data-ts-step="1" aria-label="Dial forward: zoom in, or down a list"><span aria-hidden="true">+</span></button>' +
+      '</div></div>' +
+      '<div class="ts-bezel"><canvas class="ts-screen" width="128" height="128" aria-hidden="true"></canvas>' +
+      coachCard([
+        ['Tap', 'for the menu, then tap an item'],
+        ['Swipe or pinch', 'to zoom in and out'],
+        ['Hold', 'for Lab mode'],
+        ['In games', 'tap, hold or slide where you play'],
+      ]) +
+      '</div>' +
+      '<div class="ts-keys">' +
+      keyBtn('A', 'menu, or next') +
+      keyBtn('B', 'choose') +
+      keyBtn('C', 'back') +
+      '</div>' +
+      '</div>' +
+      '<p class="ts-say arc-status" role="status"></p>' +
+      '<div class="ts-zoom" role="group" aria-label="Zoom level">' +
+      (id === 'neon' ? '<button type="button" data-ts-level="-1" aria-pressed="false">Galaxy</button>' : '') +
+      LEVELS.map((n, i) => '<button type="button" data-ts-level="' + i + '" aria-pressed="false">' + n + '</button>').join('') +
+      '<button type="button" class="ts-lab" data-ts="lab">Lab</button></div>' +
+      '<div class="ts-tools"><span class="ts-speed" role="group" aria-label="Time speed">' +
+      SPEEDS.map(([v, n]) => '<button type="button" data-ts-speed="' + v + '" aria-pressed="' + (T.store.set.speed === v) + '">' + n + '</button>').join('') +
+      '</span>' +
+      soundButton() +
+      '</div>' +
+      simHub.packPanel(T.SHELLS[id].fw) +
+      more(
+        'About this simulator',
+        facts([
+          ['growth', 'Growth follows the guide’s charts: <b>field → food → care</b>.'],
+          ['clock', '<b>15 minutes</b> per Baby cell, about <b>26 hours</b> as a Kid and <b>24</b> as a Young, at real-time speed.'],
+          ['moon', 'Sleeps at <b>10 PM</b>, wakes at <b>10 AM</b>. While this page is closed, a Tama Sitter looks after it (Lab › Settings).'],
+          ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>swipe or pinch</b> it to zoom, <b>hold</b> it for Lab mode. In games, tap, hold or slide where you play.'],
+          ...(id === 'neon' ? [['planet', 'Zoom out past Space to <b>Tama Galaxy</b>. Switch planets during Baby or Kid. Galaxy progression and travel unlock levels here are simulator estimates.']] : []),
+          ['info', 'Hunger and Happy use community-reported rates where available. Other drain speeds, poop timing, and snack and toy prices are estimates.'],
+        ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
+      ) +
+      '</div>'
+    );
+  }
+  function on(target, type, fn, opts) {
+    target.addEventListener(type, fn, opts);
+    offs.push(() => target.removeEventListener(type, fn, opts));
+  }
+  function fit() {
+    if (!stageEl) return;
+    // The room the screen may take. Usually the sheet's width, and its tallest height less 330px for the
+    // dial, the three buttons and the lines below the device; fold.css lays short and sideways screens
+    // out differently, and simHub.room() follows it.
+    const [wide, tall] = simHub.room(root, 330);
+    const s = clamp(Math.min(wide / W, tall / H), 1.5, 3.5);
+    const px = Math.floor(W * s);
+    stageEl.style.width = px + 'px';
+    stageEl.style.height = px + 'px';
+    const dpr = Math.min(window.devicePixelRatio || 1, 3),
+      pw = Math.round(px * dpr);
+    if (view.width !== pw) view.width = view.height = pw;
+  }
+  function mount(el, id) {
+    unmount();
+    root = el;
+    shell = id;
+    fw = T.SHELLS[id].fw;
+    model = modelsById[id];
+    view = el.querySelector('.ts-screen');
+    stageEl = el.querySelector('.ts-bezel');
+    sayEl = el.querySelector('.ts-say');
+    vg = view.getContext('2d');
+    S = T.game(id) || T.start(id);
+    time = 0;
+    simAcc = 0;
+    zt = null;
+    zwant = null;
+    fingers.clear();
+    queue = [];
+    clearScenes();
+    banner = null;
+    T.wakeUp(S);
+    S.notes = S.notes.filter((n) => n.kind === 'away' || n.kind === 'evolve' || n.kind === 'death' || n.kind === 'level');
+    zoom = 2;
+    pet.x = pet.tx = 256;
+    pet.y = pet.ty = 290;
+    settleWanderers();
+    const gifts = T.collectGifts(S);
+    on(document, 'keydown', onKey);
+    on(document, 'keyup', (e) => {
+      const k = (e.key || '').toUpperCase();
+      if (k in held) held[k] = false;
+    });
+    // A button answers the moment it goes down, as on the device. The click that follows the finger lifting is
+    // not counted again; a click with no touch before it (Enter or Space on a focused button) still works.
+    let touched = -1e9;
+    // A finger lifted: let go of the buttons, except those that fingers on the screen still hold.
+    const letGo = () => {
+      if (held.A || held.B || held.C) touched = performance.now();
+      held.A = held.B = held.C = false;
+      touch.rehold();
+      stepStop();
+    };
+    on(window, 'blur', () => {
+      fingers.clear();
+      letGo();
+    });
+    on(el, 'pointerdown', (e) => {
+      if (e.pointerType === 'touch') touchy = true;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const b = e.target.closest('.ts-key, [data-ts-step]');
+      if (!b) return;
+      touched = performance.now();
+      buzz();
+      if (b.dataset.tsStep) return stepStart(Number(b.dataset.tsStep));
+      held[b.dataset.ts] = true;
+      press(b.dataset.ts);
+    });
+    on(el, 'pointerup', letGo);
+    on(el, 'pointercancel', letGo);
+    on(el, 'pointerleave', letGo);
+    on(window, 'resize', fit);
+    // Coming back to a tab that was in the background: catch up as if the simulator had been reopened.
+    on(document, 'visibilitychange', () => {
+      if (document.hidden) return keep();
+      if (S && S.boot >= 2 && Date.now() - S.seen > 90000) {
+        T.wakeUp(S);
+        S.notes = S.notes.filter((n) => ['away', 'evolve', 'death', 'level'].includes(n.kind));
+      }
+      last = performance.now();
+    });
+    on(window, 'pagehide', keep);
+    const dial = el.querySelector('.ts-dial');
+    on(dial, 'pointerdown', dialDown);
+    on(dial, 'pointermove', dialMove);
+    on(dial, 'pointerup', dialUp);
+    on(dial, 'pointercancel', dialUp);
+    on(dial, 'contextmenu', (e) => e.preventDefault());
+    on(dial, 'wheel', (e) => {
+      e.preventDefault();
+      turn(e.deltaY > 0 ? -1 : 1);
+    }, { passive: false }); // prettier-ignore
+    // The screen answers touch (and a mouse), as well as the buttons.
+    offs.push(simTouch.attach(view, touch));
+    on(el, 'click', (e) => {
+      if (e.target.closest('.ts-coach')) return unCoach();
+      const b = e.target.closest('[data-ts], [data-ts-level], [data-ts-speed], [data-ts-step]');
+      if (!b) return;
+      if (b.dataset.tsStep) {
+        if (e.detail !== 0 && performance.now() - touched < 600) return; // already turned when it went down
+        return turn(Number(b.dataset.tsStep));
+      }
+      if (b.dataset.tsLevel !== undefined) {
+        if (top() || S.boot < 2) return snd.no();
+        return goZoom(Number(b.dataset.tsLevel));
+      }
+      if (b.dataset.tsSpeed !== undefined) return setSpeed(Number(b.dataset.tsSpeed));
+      if (b.dataset.ts === 'lab') return S.boot >= 2 ? labMode() : snd.no();
+      if ('ABC'.includes(b.dataset.ts)) {
+        if (e.detail !== 0 && performance.now() - touched < 600) return; // already answered when it went down
+        buzz();
+        press(b.dataset.ts);
+      }
+    });
+    if (window.ResizeObserver) {
+      sizeWatch = new ResizeObserver(fit);
+      sizeWatch.observe(sheetBody.querySelector('.sheet-top'));
+    }
+    offs.push(A.onChange(() => tell(A.has(fw) ? 'Device graphics loaded.' : 'Guide graphics.')));
+    fit();
+    paintDial(2);
+    if (S.boot < 2) boot();
+    else {
+      readNotes();
+      if (gifts.length) queue.push(() => message('My Lab download: ' + gifts.map((x) => x.name).join(', ') + '. New toys are in the Lab shop. Owned toys use the new design.'));
+      describe();
+    }
+    coach();
+    last = performance.now();
+    render();
+    raf = requestAnimationFrame(tick);
+  }
+  // Keep the game as it stands (the page is being hidden or closed).
+  function keep() {
+    if (!S) return;
+    S.seen = Date.now();
+    T.save();
+  }
+  function unmount() {
+    if (!root) return;
+    cancelAnimationFrame(raf);
+    raf = 0;
+    clearTimeout(holdTimer);
+    stepStop();
+    offs.forEach((off) => off());
+    offs = [];
+    fingers.clear();
+    dialDrag = null;
+    if (sizeWatch) sizeWatch.disconnect();
+    sizeWatch = null;
+    if (S) {
+      S.seen = Date.now();
+      T.save();
+    }
+    root = view = vg = stageEl = sayEl = null;
+    held.A = held.B = held.C = false;
+    clearScenes();
+    if (typeof refreshFunTiles === 'function') refreshFunTiles();
+  }
+  function open(id) {
+    if (!T.SHELLS[id]) return;
+    showSheet(modelsById[id].name + ' simulator', body(id));
+    mount(sheetBody.querySelector('.ts'), id);
+  }
+  document.getElementById('sheet').addEventListener('close', () => {
+    if (root && (!sheet.open || !root.isConnected)) unmount();
+  });
+
+  return {
+    open,
+    games,
+    // What sim-games.js needs to add a minigame.
+    kit: {
+      get S() { return S; }, get fw() { return fw; }, get time() { return time; }, get shell() { return shell; },
+      W, H, NAVY, WHITE, GOLD, T, A, spr, put, txt, txtW, box, bar, label, push, pop, message, menu, list, snd, tell, say, clamp, rnd, pick, tick2,
+      get reducedMotion() { return motionPreference.matches; }, glints, drawPet, pose, viewTama, charName, act, clearScenes, labMode, held, lightNow, panelScene, ask, coachCard, buzz,
+      get touchy() { return touchy; }, set touchy(v) { touchy = !!v; },
+    }, // prettier-ignore
+    labGamesHook: null,
+    // For tools/check-sim.py.
+    debug: {
+      get open() { return !!root; }, get S() { return S; }, get zoom() { return zoom; }, get top() { return top(); }, get stack() { return stack; }, get queue() { return queue; },
+      get time() { return time; }, get held() { return held; }, get touchy() { return touchy; }, press, turn, labMode, goZoom,
+      step(dt) { update(dt); if (root) render(); },
+    }, // prettier-ignore
+  };
+  function labGames() {
+    if (tamaSim.labGamesHook) tamaSim.labGamesHook();
+    else message('The minigames are still loading.');
+  }
+})();
