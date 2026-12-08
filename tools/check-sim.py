@@ -58,7 +58,97 @@ window.__sim = {
       D.step(1 / 30); t += 1 / 30; n++;
     }
     const ended = !D.stack.length; this.clear();
+    // The robot's last dial turn can start a zoom as the game closes, and the device ignores buttons while it
+    // zooms. Let it finish, so the next game's first press counts (a GitHub run once failed on this).
+    this.run(0.7); this.clear();
     return ended ? '' : id + ' did not end in ' + limit + ' s';
+  },
+  // The keys a Baby is offered in the Food menu, opened with the buttons from Tama view.
+  babyMenu() {
+    const D = tamaSim.debug; this.clear(); this.noon();
+    D.goZoom(2); this.run(1.2); this.clear();
+    D.press('A'); D.press('B');
+    const rows = D.top && D.top.kind === 'list' ? D.top.rows.map((r) => r.key) : ['no Food list'];
+    this.clear(); return rows;
+  },
+  // Raise a Kid where the planet is, send the Shirotamas to each site from the Field menu, check that the list said
+  // which food cells the site finds, then feed the Kid one find from the Food menu: its food cell must fill.
+  huntChain() {
+    const D = tamaSim.debug, S = D.S, T = TSIM, out = [];
+    this.clear(); this.noon();
+    const t = T.newEgg(S); t.stage = 'baby'; t.cells = { [S.field]: 4 }; t.ready = S.field; T.hatchKid(S);
+    if (S.tama.stage !== 'kid') return ['no Kid'];
+    S.planet.level = Math.max(1, S.planet.level);
+    T.HUNT_SITES.forEach((site, row) => {
+      S.huntFree = 1; S.food = {}; S.tama.hunger = 5; S.tama.pts = [0, 0, 0];
+      D.goZoom(1); this.run(1.2); this.clear();
+      D.press('A'); D.press('A'); D.press('B');
+      const list = D.top;
+      if (!list || list.kind !== 'list' || list.rows.length !== 2) return out.push(site + ': no Egg Hunt list');
+      for (let k = 0; k < row; k++) D.press('A');
+      const note = list.rows[row].note;
+      D.press('B'); this.run(0.5); D.press('B'); this.run(3); D.press('B'); this.run(0.2); this.clear();
+      // A perfect hunt on Orange Tropics or White Glacier can add a Golden Peach. It belongs to no food cell.
+      if (S.food.peach && T.SHELLS[S.shell].family !== 'late') out.push(site + ': a Golden Peach turned up on ' + S.shell);
+      const finds = Object.keys(S.food).filter((k) => k !== 'peach');
+      if (!finds.length) return out.push(site + ': the hunt found no food');
+      for (const k of finds) {
+        const info = T.foodInfo(S, k), cell = FOOD_CELLS[info.field][info.cell].cell.replace(/^(Tropical|Frozen) /, '').split(' / ')[0];
+        if (info.field !== S.tama.field || !note.includes(cell.slice(0, 4))) out.push(site + ': found ' + info.name + ', not on the list "' + note + '"');
+      }
+      D.goZoom(2); this.run(1.2); this.clear();
+      D.press('A'); D.press('B');
+      const food = D.top, at = food && food.rows ? food.rows.findIndex((r) => r.key === finds[0]) : -1;
+      if (at < 0) return out.push(site + ': a find was missing from the Food menu');
+      for (let k = 0; k < at; k++) D.press('A');
+      D.press('B'); this.run(3); this.clear();
+      const info = T.foodInfo(S, finds[0]);
+      if (S.tama.pts[info.cell] !== info.points) out.push(site + ': feeding ' + info.name + ' gave ' + S.tama.pts + ', expected ' + info.points + ' in cell ' + info.cell);
+    });
+    return out;
+  },
+  // Every picture drawn in one frame, as [sprite, frame, x, y]. Text is drawn apart and is not listed.
+  drawn() {
+    const A = simArt, real = A.draw, out = [];
+    A.draw = function (c, s, f, x, y) { out.push([s, f, x, y]); return real.apply(this, arguments); };
+    try { tamaSim.debug.step(1 / 30); } finally { A.draw = real; }
+    return out;
+  },
+  // Cell view over three seconds: the frames of the device's cell picture, how many of the Tama's field cells show,
+  // and the box that all the small cells stay in.
+  cellView(fw) {
+    const S = tamaSim.debug.S, A = simArt, bg = A.role(fw, 'cellbg'), field = A.field.cell(fw, S.tama.field);
+    const frames = new Set(), xs = [], ys = []; let fieldCells = -1, small = 0;
+    for (let k = 0; k < 90; k++) {
+      const calls = this.drawn();
+      for (const [s, f, x, y] of calls) {
+        if (s === bg) frames.add(f);
+        else if (s.w === 16 && s.h === 16) { xs.push(x); ys.push(y); if (!k) small++; }
+      }
+      if (!k) fieldCells = calls.filter(([s]) => s === field).length;
+    }
+    return { frames: [...frames], fieldCells, small, x: [Math.min(...xs), Math.max(...xs)], y: [Math.min(...ys), Math.max(...ys)] };
+  },
+  // The box the Tama's picture covers while it walks for `secs` seconds at the zoom level petPrep chose:
+  // [left, top, right, bottom]. A happy Tama with nowhere else to be strolls the whole time, and no other Tama is
+  // released into the field. Call petPrep first and give a sprite pack's pictures a moment to arrive.
+  petPrep(lv) {
+    const D = tamaSim.debug, S = D.S;
+    this.clear(); this.noon(); S.released = {};
+    Object.assign(S.tama, { hunger: 20, happy: 20, ill: 0, squat: 0, poopAt: S.clock + 864e5, call: { hunger: 0, happy: 0 } });
+    D.goZoom(lv); this.run(1.2); this.clear();
+  },
+  petBox(secs) {
+    const S = tamaSim.debug.S, A = simArt, real = A.drawChar, box = [999, 999, -999, -999];
+    A.drawChar = function (c, fw, id, p, x, y, o) {
+      if (id === S.tama.id) {
+        const size = o && o.small ? 32 : 64;
+        box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + size); box[3] = Math.max(box[3], y + size);
+      }
+      return real.apply(this, arguments);
+    };
+    try { this.run(secs); } finally { A.drawChar = real; }
+    return box;
   },
   // Raise the Tama with care, a minute at a time, as tools/check-sim-rules.mjs does.
   raise() {
@@ -84,6 +174,36 @@ def bad(*line):
     global problems
     problems += 1
     print("PROBLEM", *line)
+
+# A Kid with two food cells' worth of points, two rice balls, a sun and a spiral, in Cell view for three seconds.
+# Pictures from a pack arrive a moment after they are asked for, so the check waits before it looks.
+def check_kid_cells(page, shell, label, still_frame=False):
+    page.evaluate("""() => {
+      const S = tamaSim.debug.S; __sim.noon();
+      Object.assign(TSIM.newEgg(S), { stage: 'baby', cells: { [S.field]: 4 }, ready: S.field }); TSIM.hatchKid(S);
+      Object.assign(S.tama, { pts: [10, 5, 0], rice: 2, sun: 1, mistakes: 1, ill: 0, vitamin: false });
+      tamaSim.debug.goZoom(3); __sim.run(1.2); __sim.clear();
+    }""")
+    page.wait_for_timeout(500)
+    cells = page.evaluate("__sim.cellView(TSIM.SHELLS[tamaSim.debug.S.shell].fw)")
+    if cells["fieldCells"] != 4 or cells["small"] != 4 + 3 + 2 + 1 + 1: bad(label, "a Kid's Cell view should show its four field cells and the rest:", cells)
+    if cells["x"][0] < 0 or cells["x"][1] > 112 or cells["y"][0] < 14 or cells["y"][1] > 96: bad(label, "cells left the Cell view:", cells)
+    if still_frame and cells["frames"] != [0]: bad(label, "the device's cell picture changed frames:", cells["frames"])
+    page.evaluate("__sim.clear()")
+
+# Stand-in pictures for the device-graphics check: every sprite a simulator asks the site for is a plain block,
+# one colour on its left half and another on its right, so the two frames of a wide sprite differ. No Bandai art.
+STAND_INS = {}
+def stand_in(route):
+    import hashlib, struct, zlib
+    key = route.request.url.split("/art/sim/", 1)[1]
+    if key not in STAND_INS:
+        h = hashlib.sha256(key.encode()).digest()
+        row = b"\x00" + (bytes(h[0:3]) + b"\xff") * 256 + (bytes(h[3:6]) + b"\xff") * 256
+        chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        STAND_INS[key] = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 512, 256, 8, 6, 0, 0, 0))
+                          + chunk(b"IDAT", zlib.compress(row * 256, 1)) + chunk(b"IEND", b""))
+    route.fulfill(status=200, content_type="image/png", body=STAND_INS[key])
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -156,6 +276,13 @@ with sync_playwright() as p:
         before = ev("tamaSim.debug.S.tama.hunger")
         ev("(tamaSim.debug.S.tama.hunger = 3, tamaSim.debug.press('A'), tamaSim.debug.press('B'), tamaSim.debug.press('B'), __sim.run(6), __sim.clear())")
         if ev("tamaSim.debug.S.tama.hunger") <= 3: bad(shell, "feeding did not fill Hunger", before)
+        # A Baby is offered its milk and nothing else, even with food in the bag.
+        menu = ev("(tamaSim.debug.S.food = Object.assign({ f_sandwich: 2 }, tamaSim.debug.S.food), __sim.babyMenu())")
+        if menu != ["milk"]: bad(shell, "a Baby's Food menu should hold milk alone:", menu)
+        # From Kid on, the Cell view shows four field cells of the field the Tama grew up in, all inside the screen.
+        check_kid_cells(page, shell, shell)
+        # An Egg Hunt from the Field menu fills the bag with food the list promised, and a Kid fed a find gains its points.
+        for line in ev("__sim.huntChain()"): bad(shell, line)
         ev("(tamaSim.debug.labMode(), __sim.run(0.3))")
         if ev("tamaSim.debug.top && tamaSim.debug.top.kind") != "lab": bad(shell, "Lab mode did not open")
         ev("__sim.clear()")
@@ -246,6 +373,59 @@ with sync_playwright() as p:
         page.wait_for_timeout(150)
         if ev("tamaSim.debug.open"): bad(shell, "simulator still running after the sheet closed")
         print(shell, "ok:", len(games["tama"]), "Tama Play games,", len(games["lab"]), "Lab games,", grown)
+
+    # Device graphics: the same simulators drawing from a sprite pack, as they do for a visitor who loaded one,
+    # with stand-in pictures served by the test. On the outer screen of an iPhone Duo.
+    if THEME == "light":
+        dev = browser.new_context(viewport={"width": 382, "height": 580}, has_touch=True, service_workers="block")
+        dev.add_init_script(HELP)
+        dev.route("**/art/sim/index.json", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                        body='{"water":true,"jade":true,"tropical":true,"neon":true,"mylab":true}'))
+        dev.route("**/art/sim/**/*.png", stand_in)
+        dpage = dev.new_page()
+        derrors = []
+        dpage.on("pageerror", lambda e: derrors.append("script error " + str(e)[:200]))
+        for shell in ("white", "jade", "neon"):
+            label = shell + " with a sprite pack"
+            dpage.goto(URL + "#growth")
+            dpage.wait_for_timeout(200)
+            dpage.goto(URL + "#fun/sim-" + shell)
+            dpage.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open", timeout=15000)
+            dv = dpage.evaluate
+            if not dv("simArt.has(TSIM.SHELLS['%s'].fw)" % shell): bad(label, "the stand-in pack was not used"); continue
+            for sel in ["B", "B", "B", "B"]: dpage.locator('.ts-key[data-ts="%s"]' % sel).click()
+            dv("tamaSim.debug.turn(-1)")
+            dpage.locator('.ts-key[data-ts="B"]').click()
+            dpage.locator('.ts-key[data-ts="B"]').click()
+            dv("__sim.run(4)")
+            dpage.locator('.ts-key[data-ts="B"]').click()
+            dv("(__sim.noon(), TSIM.advance(tamaSim.debug.S, 3, false), __sim.run(5), __sim.clear())")
+            if dv("tamaSim.debug.S.tama.stage") != "baby": bad(label, "egg did not hatch"); continue
+            menu = dv("(tamaSim.debug.S.food = { f_sandwich: 2 }, __sim.babyMenu())")
+            if menu != ["milk"]: bad(label, "a Baby's Food menu should hold milk alone:", menu)
+            # A Baby with two field cells and a rice ball: the picture behind them keeps one frame.
+            dv("(Object.assign(tamaSim.debug.S.tama, { cells: { [tamaSim.debug.S.field]: 2 }, rice: 1 }), tamaSim.debug.goZoom(3), __sim.run(1.2), __sim.clear())")
+            dpage.wait_for_timeout(500)
+            baby = dv("__sim.cellView(TSIM.SHELLS[tamaSim.debug.S.shell].fw)")
+            if baby["frames"] != [0]: bad(label, "the device's cell picture changed frames:", baby["frames"])
+            if baby["small"] != 3 or baby["x"][0] < 0 or baby["x"][1] > 112 or baby["y"][0] < 14 or baby["y"][1] > 96: bad(label, "a Baby's cells:", baby)
+            check_kid_cells(dpage, shell, label, still_frame=True)
+            for line in dv("__sim.huntChain()"): bad(label, line)
+            # A Kid strolling in the Field view and the Tama view stays on the screen.
+            for lv in (1, 2):
+                dv("__sim.petPrep(%d)" % lv)
+                dpage.wait_for_timeout(600)
+                box = dv("__sim.petBox(40)")
+                if box[0] < 0 or box[1] < 0 or box[2] > 128 or box[3] > 128 or box[2] < 0: bad(label, "the Tama left the screen at zoom", lv, box)
+            # The four views draw for a few seconds each.
+            for lv in ((-1, 0, 1, 2, 3) if shell == "neon" else (0, 1, 2, 3)):
+                dv("(tamaSim.debug.goZoom(%d), __sim.run(3))" % lv)
+            dpage.wait_for_timeout(300)
+            if dv("__sim.painted('.ts-screen')") < 4: bad(label, "screen not painted")
+            if derrors: bad(label, derrors[:4]); derrors.clear()
+            dpage.keyboard.press("Escape")
+            print(label, "ok")
+        dev.close()
 
     # My Lab.
     page.goto(URL + "#growth")

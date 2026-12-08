@@ -32,7 +32,7 @@ The owner reads on an iPhone. Keep the reply short and plain. Say what someone c
 
 ## 4. Set up and find the code
 
-Use a recent Git with SHA-256 repository support. For a new checkout, `git clone https://github.com/Eran-Barak/tama-atlas` and run `git rev-parse --show-object-format` inside it. The expected result is `sha256`. An existing shell checkout or a GitHub integration that supports this format can work when another environment cannot provision it. Keep the repository’s identity and history. The existing Actions workflows fetch with Git directly.
+Use a recent Git with SHA-256 repository support. For a new checkout, `git clone https://github.com/Eran-Barak/tama-atlas` and run `git rev-parse --show-object-format` inside it. The expected result is `sha256`. An existing shell checkout or a GitHub integration that supports this format can work when another environment cannot provision it. Keep the repository’s identity and history. The existing Actions workflows fetch with Git directly: `actions/checkout` cannot fetch a SHA-256 repository, so a new workflow clones with `git clone` the same way.
 
 The site is plain HTML, CSS and classic JavaScript in `dist/`. Its local server uses Node 22.13+ and built-in SQLite. Install Python Playwright and Chromium for the browser suite with `python3 -m pip install playwright` followed by `python3 -m playwright install chromium`. Bare Linux machines may need `--with-deps`. Normal site work requires no npm install. Regenerating original image assets with `tools/make-art.mjs` also requires the Node Playwright package.
 

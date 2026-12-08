@@ -237,11 +237,14 @@ const tamaSim = (() => {
     return cut.trimEnd() + '..';
   }
   // A full-screen list with a title: shop shelves, the pantry, the collection.
-  // rows: { label, right, icon: sprite, frame, off, note }  o: { title, onPick(row, i), onBack, empty, foot(row) }
+  // rows: { label, right, icon: sprite, frame, off, note }  o: { title, onPick(row, i), onBack, empty, foot(row), footLines }
+  // footLines: 2 gives the line under the list two lines (split the foot's text with \n); the list then shows three rows.
   function list(rows, o) {
     let at = 0,
       first = 0;
-    const SHOW = 5;
+    const two = o.footLines === 2,
+      SHOW = two ? 3 : 5,
+      FOOT = two ? 84 : 104; // where the foot's box starts
     const footOf = () => rows[at] && (o.foot ? o.foot(rows[at]) : rows[at].note);
     const scene = {
       kind: 'list',
@@ -285,7 +288,10 @@ const tamaSim = (() => {
         if (first > 0) put(c, 'arrows', 0, W / 2 - 8, 10);
         if (first + SHOW < rows.length) put(c, 'arrows', 1, W / 2 - 8, 15 + SHOW * 16);
         const foot = footOf();
-        if (foot) {
+        if (foot && two) {
+          box(c, 2, FOOT, W - 4, 42, 'box40');
+          foot.split('\n').slice(0, 2).forEach((line, k) => txt(c, fitLabel(line, W - 14), W / 2, FOOT + 4 + k * 17, NAVY, { align: 'center' }));
+        } else if (foot) {
           box(c, 2, 104, W - 4, 22, 'box24');
           txt(c, foot, W / 2, 107, NAVY, { align: 'center' });
         }
@@ -295,7 +301,7 @@ const tamaSim = (() => {
         at = (at + d + rows.length) % rows.length;
         first = clamp(first, Math.max(0, at - SHOW + 1), at);
         snd.key();
-        tell(rows[at].label + (rows[at].right !== undefined ? ', ' + rows[at].right : ''));
+        tell(rows[at].label + (rows[at].right !== undefined ? ', ' + rows[at].right : '') + (rows[at].say ? '. ' + rows[at].say : ''));
       },
       press(b) {
         if (b === 'A') scene.move(1);
@@ -324,7 +330,7 @@ const tamaSim = (() => {
         if (y >= 20 && y < 20 + SHOW * 16 && i < rows.length) {
           if (i === at) scene.press('B');
           else scene.move(i - at);
-        } else if (y >= 104 && footOf()) scene.press('B');
+        } else if (y >= FOOT && footOf()) scene.press('B');
         return true;
       },
       set(newRows) {
@@ -649,34 +655,65 @@ const tamaSim = (() => {
     // In front of the Tama only in its own view: a minigame keeps its playing field clear.
     if (bg.lite && !o.noPet) life(c, fid, 'tama', 'front', hz);
   }
-  const drift = [];
-  for (let i = 0; i < 9; i++) drift.push({ x: (i * 53) % 128, y: (i * 37) % 128, f: i % 7, vx: ((i % 3) - 1) * 3 + 1, vy: ((i % 4) - 1.5) * 2 });
+  // Device graphics: four organelles that float slowly over the cell picture, each near its own corner of the screen.
+  const drift = [[8, 22, 0], [86, 20, 3], [6, 66, 5], [88, 68, 1]].map(([x, y, f], i) => ({ x, y, f, ph: i * 1.9 }));
   // The cells a Tama carries: field cells, food cells, rice balls, suns and care-mistake spirals.
+  // A Baby shows the field cells gathered so far. From Kid on, the Tama shows four cells of the field it grew up in:
+  // the four matching cells that made it evolve (the owner's device; TamaVault: "Four matching cells evolve your
+  // Baby into that field's Kid"). Bbmarutchi never found four, so it keeps the cells it had as a Baby.
+  // Rice balls and suns count to six on the device; spirals are shown up to six as well, so every cell fits.
   function cellIcons() {
     const t = S.tama,
       out = [];
     if (!t || ['egg', 'dead'].includes(t.stage)) return out;
-    if (t.stage === 'baby') for (const [fid, n] of Object.entries(t.cells)) for (let i = 0; i < Math.min(n, 4); i++) out.push(A.field.cell(fw, fid));
-    else if (ATLAS.fields[t.field]) out.push(A.field.cell(fw, t.field));
+    if (t.stage === 'baby' || t.stage === 'bb') for (const [fid, n] of Object.entries(t.cells)) for (let i = 0; i < Math.min(n, 4); i++) out.push(A.field.cell(fw, fid));
+    else if (ATLAS.fields[t.field]) for (let i = 0; i < 4; i++) out.push(A.field.cell(fw, t.field));
     t.pts.forEach((p, i) => {
       for (let k = 0; k < Math.min(6, Math.floor(p / T.TUNE.foodPoint)); k++) out.push(A.field.foodCell(fw, t.field, i));
     });
-    for (let i = 0; i < t.rice; i++) out.push(spr('ic_rice'));
-    for (let i = 0; i < t.sun; i++) out.push(spr('ic_sun'));
-    for (let i = 0; i < t.mistakes; i++) out.push(spr('ic_spiral'));
+    for (let i = 0; i < Math.min(6, t.rice); i++) out.push(spr('ic_rice'));
+    for (let i = 0; i < Math.min(6, t.sun); i++) out.push(spr('ic_sun'));
+    for (let i = 0; i < Math.min(6, t.mistakes); i++) out.push(spr('ic_spiral'));
     return out;
+  }
+  // Device graphics: where the i-th of n cells floats. The cells share the screen between the name at the top and the
+  // line at the bottom in an even grid, as large as n allows (four field cells make a 2 x 2 square), and each sways
+  // gently inside its own square, so none can drift off the screen or under a word. Returns the centre.
+  const CELL_AREA = { x: 4, y: 17, w: 120, h: 86 };
+  function cellSlot(i, n, t) {
+    let cols = 1,
+      size = 0;
+    for (let k = 1; k <= Math.min(n, 8); k++) {
+      const s = Math.min(CELL_AREA.w / k, CELL_AREA.h / Math.ceil(n / k));
+      if (s > size) ((size = s), (cols = k));
+    }
+    const rows = Math.ceil(n / cols),
+      row = Math.floor(i / cols),
+      inRow = row < rows - 1 ? cols : n - cols * (rows - 1),
+      x = CELL_AREA.x + (CELL_AREA.w - inRow * size) / 2 + ((i % cols) + 0.5) * size,
+      y = CELL_AREA.y + (CELL_AREA.h - rows * size) / 2 + (row + 0.5) * size,
+      room = clamp((size - 16) / 2, 0, 6);
+    // A fixed nudge for each cell so the grid does not look ruled, then a slow sway: never more than the room around it.
+    const nx = Math.sin(i * 12.9898) * room * 0.45,
+      ny = Math.cos(i * 78.233) * room * 0.45;
+    return [Math.round(x + nx + Math.sin(t * 0.8 + i * 1.7) * room * 0.55), Math.round(y + ny + Math.cos(t * 0.6 + i * 2.3) * room * 0.55)];
   }
   function viewCell(c) {
     const bg = spr('cellbg'),
       t = S.tama,
-      own = bg.lite; // guide graphics: one big living cell, drawn live (sim-art.js)
+      own = bg.lite, // guide graphics: one big living cell, drawn live (sim-art.js)
+      still = motionPreference.matches ? 0 : time;
     if (own) A.live.cell(c, time, { ill: t && t.ill, ready: t && t.ready });
     else {
-      const ox = Math.floor(time * 4) % 256,
-        oy = Math.floor(time * 2) % 256;
-      for (const [dx, dy] of [[0, 0], [256, 0], [0, 256], [256, 256]]) A.draw(c, bg, tick2() % 4 === 0 ? 1 : 0, dx - ox, dy - oy); // prettier-ignore
+      // The device's cell picture is 256 pixels square with two frames drawn at different sizes. Showing them in turn
+      // made the view jump between a near and a far look, so the first frame stays, and drifts slowly.
+      const ox = Math.floor(still * 2) % 256,
+        oy = Math.floor(still) % 256;
+      for (const [dx, dy] of [[0, 0], [256, 0], [0, 256], [256, 256]]) A.draw(c, bg, 0, dx - ox, dy - oy); // prettier-ignore
       const org = spr('organelles');
-      drift.forEach((d) => A.draw(c, org, d.f, ((d.x + d.vx * time) % 160) - 16, ((d.y + d.vy * time + 320) % 160) - 16));
+      drift.forEach((d) =>
+        A.draw(c, org, d.f, Math.round(d.x + Math.sin(still * 0.25 + d.ph) * 6), Math.round(d.y + Math.cos(still * 0.2 + d.ph) * 5)),
+      );
     }
     if (!t || ['egg', 'dead'].includes(t.stage)) return label(c, t && t.stage === 'egg' ? 'Not hatched yet' : 'No Tama', W / 2, 56, { align: 'center' });
     const icons = cellIcons();
@@ -687,10 +724,8 @@ const tamaSim = (() => {
         A.live.cellBubble(c, x, y);
         return A.draw(c, s, tick2() % 2, x - 8, y - 8);
       }
-      // Cells drift about inside the Tama, each on its own slow loop.
-      const x = 12 + ((i * 47 + 9) % 100) + Math.round(Math.sin(time * 0.5 + i * 1.7) * 7),
-        y = 24 + ((i * 31 + 5) % 62) + Math.round(Math.cos(time * 0.4 + i * 2.3) * 6);
-      A.draw(c, s, tick2() % 2, x, y);
+      const [x, y] = cellSlot(i, icons.length, still);
+      A.draw(c, s, tick2() % 2, x - 8, y - 8);
     });
     if (t.vitamin) put(c, 'vitamin', 0, 92, 4);
     if (t.ill) put(c, 'germ', tick2() % 2, 48 + (tick2() % 2), 50);
@@ -979,7 +1014,8 @@ const tamaSim = (() => {
   function pantry() {
     const t = S.tama,
       rows = [];
-    if (t.stage === 'baby') rows.push({ key: 'milk', label: 'Baby Milk', right: '∞', icon: () => spr('milk') });
+    // A Baby has its bottle and nothing else; the bag waits until it is a Kid (T.feed holds the same rule).
+    if (t.stage === 'baby') return [{ key: 'milk', label: 'Baby Milk', right: '∞', icon: () => spr('milk') }];
     rows.push({ key: 'pellets', label: T.fieldPellets(t.field), right: '∞', icon: () => A.food(fw, 'pellets') });
     for (const [key, n] of Object.entries(S.food)) {
       if (n <= 0) continue;
@@ -996,14 +1032,21 @@ const tamaSim = (() => {
       foot: (r) => {
         const info = r.info || T.foodInfo(S, r.key);
         if (!info) return '';
-        if (info.cell >= 0 && info.field === S.tama.field) return '+' + info.points + ' ' + FOOD_CELLS[info.field][info.cell].cell;
+        // Food points count only while the Tama is a Kid: they fill the food cells that choose its Young (T.feed).
+        if (info.cell >= 0 && info.field === S.tama.field && S.tama.stage === 'kid') return '+' + info.points + ' ' + FOOD_CELLS[info.field][info.cell].cell;
         return info.peach ? 'Removes 1 mistake' : 'Fills Hunger';
       },
       onPick(r, i, scene) {
         const res = T.feed(S, r.key);
         if (!res.ok) {
           snd.no();
-          return tell(res.why === 'full' ? 'Hunger is already full.' : res.why === 'asleep' ? 'Your Tama is asleep.' : 'You have none left.');
+          const why = {
+            full: 'Hunger is already full.',
+            asleep: 'Your Tama is asleep.',
+            baby: 'A Baby drinks only milk.',
+            grown: 'Baby Milk is for Babies.',
+          };
+          return tell(why[res.why] || 'You have none left.');
         }
         clearScenes();
         zoom = 2;
@@ -1260,11 +1303,41 @@ const tamaSim = (() => {
   }
 
   /* ---------- Egg Hunt ---------- */
+  // The two sites find eggs for different food cells of the field (the guide's food data: the `hunt` of each
+  // ingredient), so the list says which. A Kid's food cells choose its Young, so a player can hunt for the food
+  // that leads where they want to go, then feed it from the Food menu.
+  const shortCell = (name) => name.replace(/^(Tropical|Frozen) /, '').split(' / ')[0];
+  // Under the list, one line for each food cell the site finds, so two long names ("Bamboo Grass", "Pomegranate")
+  // both show whole.
+  const huntNote = (finds) => (finds.length ? finds.map(shortCell).join('\n') : 'Eggs');
+  function huntFinds(site) {
+    const cells = FOOD_CELLS[S.field] || [],
+      found = new Set(T.huntPool(S, site).map((it) => cells.findIndex((cell) => cell.items.includes(it))));
+    return [...found].filter((k) => k >= 0).sort().map((k) => cells[k].cell);
+  }
   function huntMenu() {
-    menu([
-      ['Volcano', () => startHunt('volcano', 0)],
-      ['Spring', () => startHunt('spring', 1)],
-    ]);
+    const rows = T.HUNT_SITES.map((site, i) => {
+      const pool = T.huntPool(S, site),
+        finds = huntFinds(site);
+      return {
+        key: site,
+        label: site[0].toUpperCase() + site.slice(1),
+        icon: () => (pool.length ? A.food(fw, String(pool[0].id)) : A.field.egg(fw, S.field)),
+        note: huntNote(finds),
+        say: finds.length ? 'Its eggs hold ' + finds.join(' and ') + ' food.' : '',
+        scene: i,
+      };
+    });
+    list(rows, {
+      title: 'Egg Hunt',
+      foot: (r) => r.note,
+      footLines: 2,
+      onPick(r, i, scene) {
+        pop(scene);
+        startHunt(r.key, r.scene);
+      },
+    });
+    tell('Egg Hunt. ' + rows.map((r) => r.label + ': ' + r.say).join(' ') + ' A next, B choose, C back.');
   }
   // Send the hunters off when the marker is in the middle: a better send-off brings back more eggs.
   function startHunt(site, sceneIndex) {
@@ -2515,7 +2588,10 @@ const tamaSim = (() => {
       look[2] +
       ';--ts-dial:' +
       look[3] +
-      (look[4] ? ';--ts-ink:' + look[4] : '') +
+      // The name's ink is set here for every shell: the device keeps its colours in dark mode, but an ink left to the
+      // stylesheet was darkened with the page and turned pale grey on the light shells.
+      ';--ts-ink:' +
+      (look[4] || '#223648') +
       '">' +
       '<div class="ts-device lit">' +
       '<div class="ts-head"><span class="ts-name">' +

@@ -330,9 +330,11 @@ dialog:has(.ts-wait) {
   }
   .ts {
     /* What the sheet needs besides the screen, read by simHub.room() (sim-hub.js): the title bar, the
-       device's top row and buttons, the row of zoom buttons and the line under them. */
-    --ts-reserve: 264px;
-    gap: 6px;
+       device's top row and buttons, the row of zoom buttons and the line under them, which takes two lines
+       here. With 264px and wider gaps, the second line ended under the edge of the sheet on the iPhone Duo's
+       outer screen (382 x 580). */
+    --ts-reserve: 266px;
+    gap: 4px;
   }
   .ts.ts-wide {
     --ts-reserve: 196px;
@@ -341,7 +343,7 @@ dialog:has(.ts-wait) {
   .ts-device {
     --dial: 54px;
     --step: 36px;
-    padding: 2px 16px 8px;
+    padding: 2px 16px 6px;
   }
   .ts-head {
     min-height: 44px;
@@ -349,7 +351,11 @@ dialog:has(.ts-wait) {
   }
   .ts-keys {
     gap: 22px;
-    padding-top: 5px;
+    padding-top: 3px;
+  }
+  /* Neon's six zoom buttons, Galaxy to Lab, fit one row like the other shells' five. */
+  .ts-zoom:has(> :nth-child(6)) button {
+    padding-inline: 8px;
   }
   .ts-key {
     width: 50px;
