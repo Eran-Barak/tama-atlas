@@ -4,7 +4,9 @@
 
 [PR #10](https://github.com/Eran-Barak/tama-atlas/pull/10) shipped the new handoff and version recovery tools. Its deployment passed all 41 live checks for the existing visitor version, `tama-atlas-6ff187559619`. The first backup saved the current main revision (`319a3a0`), then stopped when GitHub denied native tags for older revisions. [Deployment and live check](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839817) · [First backup run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839180)
 
-The repair keeps each exact file tree on the `recovery-store` branch under its existing version ID. The accompanying record contains only the format version, source commit SHA and original root tree SHA. Confirm the selected version in a successful backup run before using it. Restoring prepares the visitor files in `dist/` on a review branch. Publishing requires a green pull request and a merge. [Backup and restore instructions](RECOVERY.md)
+Backups first try to tag the original commit. When GitHub refuses a historical tag, the repair saves the exact file tree on the `recovery-store` branch under the same version ID. The accompanying record contains only the format version, source commit SHA and original root tree SHA. Confirm the selected version in a successful backup run before using it. Restoring prepares the visitor files in `dist/` on a review branch. Publishing requires a green pull request and a merge. [Backup and restore instructions](RECOVERY.md)
+
+GitHub blocked the original PR backup trigger in this public repository. The replacement runs when the normal **Check a pull request** workflow starts. For a same-repository PR into `main`, it saves the proposed commit and the recorded main base. Working-branch pushes separately preserve their previous and new commits.
 
 The [current handoff](HANDOFF.md) records the live visitor release and open work. The [working rules](AGENTS.md) cover testing and publication, and the [gameplay record](HANDOFF-gameplay.md) gives visitor routes to repeat.
 
