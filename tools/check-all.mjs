@@ -153,6 +153,15 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 const ownLines = (out) => out.trimEnd().split('\n').filter((line) => !line.startsWith('::'));
 const lastLine = (out) => ownLines(out).pop() || '';
 const tail = (out, lines) => ownLines(out).slice(-lines).join('\n');
+// Why a check failed, short enough to read on a phone in the run's notes: its PROBLEM lines, or else the error a
+// script stopped on (the last line naming an error, and the line after it, without the traceback), or else its end.
+const reason = (out) => {
+  const lines = ownLines(out),
+    problems = lines.filter((line) => line.startsWith('PROBLEM'));
+  if (problems.length) return [...problems.slice(0, 8), ...(problems.length > 8 ? ['… and ' + (problems.length - 8) + ' more'] : []), lastLine(out)].join('\n');
+  const at = lines.findLastIndex((line) => /\b\w*(Error|Exception)\b[:\s]/.test(line) && !/^\s*File "/.test(line));
+  return at >= 0 ? lines.slice(at, at + 2).map((line) => line.trim().slice(0, 300)).join('\n') : tail(out, 12);
+};
 const passes = (check, result) => result.code === 0 && lastLine(result.out).includes(check.name.startsWith('ufo') ? 'giveaways 0' : 'problems: 0');
 const note = (level, title, text) => {
   // On GitHub these become the notes shown on the pull request, which is where the owner and the next assistant read them.
@@ -234,7 +243,7 @@ for (const check of chosen) {
   if (!ok) {
     failed.push(check.name);
     console.log(tail(result.out, 40).replace(/^/gm, '    | '));
-    note('error', 'Check failed (' + check.name + ')', tail(result.out, 25));
+    note('error', 'Check failed (' + check.name + ')', reason(result.out));
   }
 }
 stopServer();
