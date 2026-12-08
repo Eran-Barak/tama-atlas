@@ -27,4 +27,7 @@ The committed JSON files let the builder reuse earlier matching work. Revisit th
 | `pixhash.py` | Saves pixel fingerprints in `pixhash.json`. |
 | `align.py` | Matches sprite numbers between collections. The builder calls it directly. A standalone run writes `align_water.json`. |
 | `chars1.py`, `chars2.py`, `chars4.py` | Find the body, eyes and mouth sprites for each character in large and small form. Matches are stored in `chars_<collection>.json`. |
-| `chars3.py` | Saves the eyes’ and mouth’s positions by frame in `charmap_<collection>.json`. |
+| `chars3.py` | Saves the eyes’ and mouth’s positions by frame in `charmap_<collection>.json`. Run `python3 -I tools/sim-data/chars3.py <collection>` after changing that collection’s `chars_` file. |
+| `ground.py` | Draws `GROUND` in `dist/sim.js`, the open ground Tamas walk on in each device field picture, over a local pack: `python3 -I tools/sim-data/ground.py /some/folder/outside/the/repository`. |
+
+A row with `"via": "jade"` in `chars_<collection>.json` was identified by its six parts having the same shapes, frame for frame, as the named Jade Forest character; its colours differ a little. The rules check (`tools/check-sim-rules.mjs`) requires sprites for every character a shell can raise and every adult My Lab can meet.
