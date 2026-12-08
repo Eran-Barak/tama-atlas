@@ -94,19 +94,31 @@ export async function planBackup(api, eventName, event, workflowSha) {
         for (const sha of range.edits) if (sha !== after) add(sha, main ? 'Intermediate main version' : 'Intermediate working version');
       }
     }
-  } else if (eventName === 'pull_request_target') {
-    const pr = event.pull_request;
-    if (!pr || !event.repository?.id || pr.head.repo?.id !== event.repository.id ||
-        pr.base.repo?.id !== event.repository.id || pr.base.ref !== 'main' ||
-        !['opened', 'reopened', 'synchronize'].includes(event.action)) return null;
-    prefix = 'draft-recovery';
-    if (event.action === 'synchronize') {
-      add(event.before, 'Before the edit');
-      if (event.after !== pr.head.sha) throw new Error('The pull request event has inconsistent head IDs.');
-    } else {
-      add(pr.base.sha, 'Main at PR opening');
+  } else if (eventName === 'workflow_run') {
+    const run = event.workflow_run;
+    const repoId = event.repository?.id;
+    if (!repoId || event.repository.full_name !== 'Eran-Barak/tama-atlas' || event.action !== 'in_progress' ||
+        run?.name !== 'Check a pull request' || run.path !== '.github/workflows/check-pr.yml' ||
+        run.event !== 'pull_request' || run.head_repository?.id !== repoId || !run.head_branch) return null;
+    const candidate = fullSha(run.head_sha);
+    const isCandidate = pr => pr?.head?.repo?.id === repoId && pr.base?.repo?.id === repoId &&
+      pr.head.ref === run.head_branch && pr.head.sha === candidate && pr.base.ref === 'main' &&
+      shaPattern.test(pr.base.sha) && !zeroId.test(pr.base.sha);
+    // Prefer the immutable event, even if the branch moved while this workflow was queued.
+    let pr = run.pull_requests?.find(isCandidate);
+    let baseLabel = 'Main for PR checks';
+    if (!run.pull_requests?.length) {
+      baseLabel = 'Main at PR lookup';
+      for (let page = 1; ; page++) {
+        const associated = await missingAsNull(api, `commits/${candidate}/pulls?per_page=100&page=${page}`);
+        pr = associated?.find(isCandidate);
+        if (pr || !associated || associated.length < 100) break;
+      }
     }
-    add(pr.head.sha, 'Proposed version');
+    if (!pr) return { skipped: 'GitHub could not confirm a same-repository pull request to main at the exact commit checked. No PR checkpoint was created. Branch pushes have their own backups.' };
+    prefix = 'draft-recovery';
+    add(pr.base.sha, baseLabel);
+    add(candidate, 'Proposed version');
   } else if (eventName === 'workflow_dispatch') {
     if (event.ref !== 'refs/heads/main' && event.ref !== 'main') return null;
     const main = fullSha(workflowSha);
@@ -281,6 +293,7 @@ export async function saveTag(api, prefix, sha, archive) {
 
 // Leave an auditable result for every requested checkpoint, even if an unrelated tag already conflicts.
 export async function savePlan(api, plan, origin, archive) {
+  if (plan.skipped) return { summary: '## Recovery points\n\n' + plan.skipped + '\n', failed: [] };
   const rows = ['## Recovery points', '', '| Version | Browse | Copy |', '| --- | --- | --- |'];
   const failed = [...(plan.errors || [])];
   const verified = [];
