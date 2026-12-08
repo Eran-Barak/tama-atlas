@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Prepare a review branch or verify a proposed restore against its saved guide."""
+"""Prepare a review branch, verify a proposed restore against its saved guide, or set out the checks it is held to."""
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -105,11 +106,15 @@ def parents(commit):
     return [line[7:].decode("ascii") for line in lines if line.startswith(b"parent ")]
 
 
-def verify(branch):
+def restore_branch(branch):
     match = re.fullmatch(rf"restore-guide/({TAG})/({SHA})", branch)
     if not match:
         raise ValueError("The restore branch name does not identify a saved version and a base.")
-    tag, base = match[1], match[4]
+    return match[1], match[4]
+
+
+def verify(branch):
+    tag, base = restore_branch(branch)
     merge_parents = parents("HEAD")
     if len(merge_parents) != 2 or merge_parents[0] != base:
         raise ValueError("Main changed. Run Restore a guide version again from current main.")
@@ -122,6 +127,32 @@ def verify(branch):
     if value("write-tree") != value("rev-parse", "HEAD^{tree}"):
         raise ValueError("Today’s build changes the saved guide. Choose another version or review a compatibility update.")
     print("The merge restores the complete saved guide, reproduces its build and preserves the rest of its base.")
+
+
+def tests(branch):
+    # Today's checks describe today's guide, so a guide saved before a feature fails the checks added with it
+    # (December 8, 2026: today's rules check stopped at a missing sendGift on the guide saved after PR 3). A saved
+    # main-branch version is held to the checks main ran when it was saved: its whole tools/ folder replaces
+    # today's in this test copy. A draft keeps today's checks, because its own were never reviewed on main and
+    # could have been weakened along with its guide. Only the backup workflow writes recovery/ keys, for main
+    # revisions; a hand-made recovery/ tag would bring its own checks too. Nothing here changes the branch or main.
+    tag, _ = restore_branch(branch)
+    if not tag.startswith("recovery/"):
+        print("This restore brings back a draft, so today's checks run on it.")
+        return
+    _, saved_tree, _ = saved_version(tag)
+    listing = subprocess.run(["git", "ls-tree", "-r", "-z", f"{saved_tree}:tools"], capture_output=True)
+    files = [row.split(b"\t", 1) for row in listing.stdout.split(b"\0") if row] if not listing.returncode else []
+    if not any(name == b"check-all.mjs" for _, name in files):
+        print("The saved version has no tools/check-all.mjs, so today's checks run on it.")
+        return
+    if any(not meta.startswith((b"100644 blob ", b"100755 blob ")) for meta, _ in files):
+        raise ValueError("The saved checks contain a symbolic link or submodule. They need a separate review.")
+    git("rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", "tools")
+    shutil.rmtree("tools", ignore_errors=True)
+    git("checkout", saved_tree, "--", "tools")
+    print(f"::notice title=Checks saved with the restored guide::These checks are the ones main ran when {tag} "
+          f"was saved ({len(files)} files in tools/). Today's checks expect features that guide never had.")
 
 
 def prepare(version):
@@ -156,7 +187,9 @@ def prepare(version):
         if remote("refs/heads/main") != base:
             raise ValueError("Main advanced while creating the branch. Prepare a new restore from main.")
         title = f"Restore the guide to {saved[:12]}"
-        body = (f"Restore the tracked dist/ files from {tag}. The comparison base is {base}. "
+        held = ("The checks are the ones main ran when this version was saved."
+                if tag.startswith("recovery/") else "A draft is held to today's checks.")
+        body = (f"Restore the tracked dist/ files from {tag}. The comparison base is {base}. {held} "
                 "Review the account client and offline behavior against the current Worker. "
                 "Wait for Safe to merge? before publishing.")
         query = urlencode({"quick_pull": "1", "title": title, "body": body})
@@ -175,6 +208,6 @@ def prepare(version):
 if __name__ == "__main__":
     try:
         task, arg = sys.argv[1:]
-        {"prepare": prepare, "verify": verify}[task](arg)
+        {"prepare": prepare, "verify": verify, "tests": tests}[task](arg)
     except (ValueError, KeyError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

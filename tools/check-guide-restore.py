@@ -39,12 +39,17 @@ def merged(cwd, base, branch):
     git(cwd, "merge", "--quiet", "--no-ff", "-m", "Preview pull request", branch)
 
 
+def held_checks(cwd):
+    # The check scripts in the test copy, apart from the builder, which every version here shares.
+    return {path.name: path.read_text() for path in sorted((cwd / "tools").iterdir()) if path.name != "build-offline.mjs"}
+
+
 def trees(cwd, entries):
     return command(cwd, "git", "mktree",
                    stdin="".join(f"040000 tree {oid}\t{name}\n" for name, oid in entries.items()))
 
 
-def test_store(root, origin, source, saved, candidate, base):
+def test_store(root, origin, source, saved, candidate, base, early):
     # Assemble a real Git archive without linking the source commits as parents.
     old_tree = git(source, "rev-parse", saved + "^{tree}")
     current_tree = git(source, "rev-parse", base + "^{tree}")
@@ -95,6 +100,9 @@ def test_store(root, origin, source, saved, candidate, base):
     git(root, "clone", "--quiet", "--no-tags", "--branch", "main", origin.as_uri(), str(preview))
     merged(preview, base, "origin/" + restored)
     restore(preview, "verify", restored)
+    # A main-branch version kept only in the store brings its own checks too.
+    restore(preview, "tests", f"restore-guide/recovery/{candidate}/{base}")
+    assert held_checks(preview) == early, held_checks(preview)
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -114,6 +122,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (source / "tools" / "build-offline.mjs").write_text(
         "import { existsSync, writeFileSync } from 'node:fs';"
         "if (existsSync('dist/needs-new-cache')) writeFileSync('dist/generated.js', 'different');")
+    (source / "tools" / "check-all.mjs").write_text("saved checks")
+    (source / "tools" / "early-check.py").write_text("a check removed later")
     saved = commit(source, "Early guide")
     git(source, "tag", "recovery/" + saved)
     (dist / "index.html").write_text("candidate")
@@ -124,7 +134,12 @@ with tempfile.TemporaryDirectory() as tmp:
     (dist / "index.html").write_text("current guide")
     (source / "worker.js").write_text("current Worker")
     (source / "AGENTS.md").write_text("current rules")
+    (source / "tools" / "check-all.mjs").write_text("today's checks")
+    (source / "tools" / "early-check.py").unlink()
+    (source / "tools" / "later-check.py").write_text("a check for a later feature")
     base = commit(source, "Current release")
+    early = {"check-all.mjs": "saved checks", "early-check.py": "a check removed later"}
+    today = held_checks(source)
     git(source, "tag", "recovery/" + base)
     git(source, "push", "--quiet", "--tags", "origin", "main")
     # Match the workflow's no-tags, shallow clone. Recovery must fetch an older tag itself.
@@ -144,6 +159,7 @@ with tempfile.TemporaryDirectory() as tmp:
         report = restore(runner, "prepare", tag)
         assert f"compare/main...{branch}?quick_pull=1" in report
         assert ("Proposed version" in report) == (kind == "draft-recovery")
+        assert ("main+ran+when+this+version+was+saved" in report) == (kind == "recovery")
         head = git(origin, "rev-parse", branch)
         assert git(origin, "rev-parse", branch + ":dist") == git(origin, "rev-parse", target + ":dist")
         assert git(origin, "rev-parse", branch + "^") == base
@@ -155,6 +171,11 @@ with tempfile.TemporaryDirectory() as tmp:
         git(source, "fetch", "--quiet", "origin", f"refs/heads/{branch}:refs/heads/{branch}")
         merged(source, base, branch)
         restore(source, "verify", branch)
+        # A main-branch guide is tested with the checks saved with it, a draft with today's.
+        restore(source, "tests", branch)
+        assert held_checks(source) == (early if kind == "recovery" else today), held_checks(source)
+        assert all(line[3:].startswith("tools/") for line in git(source, "status", "--porcelain").splitlines())
+        git(source, "reset", "--quiet", "--hard")
         if kind == "recovery":
             # An amendment outside dist, an inexact target and a moved merge base must each fail the gate.
             for path in ("worker.js", "dist/index.html"):
@@ -188,8 +209,27 @@ with tempfile.TemporaryDirectory() as tmp:
     git(source, "fetch", "--quiet", "origin", f"refs/heads/{branch}:refs/heads/{branch}")
     merged(source, base, branch)
     restore(source, "verify", branch, ok=False)
-    test_store(root, origin, source, saved, candidate, base)
+    # A main-branch version saved before tools/check-all.mjs existed keeps today's checks. Saved checks with a
+    # symbolic link are refused.
+    git(source, "checkout", "--quiet", "--detach", base)
+    (source / "tools" / "check-all.mjs").unlink()
+    unchecked = commit(source, "A version without the check runner")
+    git(source, "checkout", "--quiet", "--detach", base)
+    (source / "tools" / "linked-check.py").symlink_to("check-all.mjs")
+    linked_checks = commit(source, "Checks with a symbolic link")
+    for target in (unchecked, linked_checks):
+        git(source, "tag", "recovery/" + target, target)
+        git(source, "push", "--quiet", "origin", "refs/tags/recovery/" + target)
+    git(source, "checkout", "--quiet", "--detach", base)
+    assert "today's checks run" in restore(source, "tests", f"restore-guide/recovery/{unchecked}/{base}")
+    refused = subprocess.run([sys.executable, str(SCRIPT), "tests", f"restore-guide/recovery/{linked_checks}/{base}"],
+                             cwd=source, env=run_env, capture_output=True, text=True)
+    assert refused.returncode and "symbolic link" in refused.stderr, refused.stderr
+    restore(source, "tests", "restore-guide/recovery/" + saved, ok=False)
+    assert held_checks(source) == today
+    test_store(root, origin, source, saved, candidate, base, early)
     git(source, "push", "--quiet", "origin", f"{later}:refs/heads/main")
     restore(runner, "prepare", saved, ok=False)
-print("Direct tags, archived and disconnected versions, exact trees, preserved history, retries and stale restores passed.")
+print("Direct tags, archived and disconnected versions, exact trees, preserved history, retries, stale restores "
+      "and the checks saved with each version passed.")
 print("problems: 0")
