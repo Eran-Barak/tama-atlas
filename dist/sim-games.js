@@ -115,7 +115,9 @@
         const el = now() - t0,
           shown = Math.min(rank, Math.floor(el / 0.45));
         put(c, 'resultbg0', 0, 0, 0);
-        A.draw(c, spr('rank'), shown, 32, 8);
+        const stars = spr('rank');
+        A.draw(c, stars, shown, 32, 8);
+        if (stars.lite && shown) K.glints(c, 44 + (shown - 1) * 20, 16, el - shown * 0.45);
         if (shown > rung) ((rung = shown), snd.step(shown * 3));
         if (rank === 3 && el > 1.6) put(c, 'cheerstars', 0, 0, 30 + (tick2() % 2));
         else if (rank > 0) K.drawPet(c, 48, 42, { small: true, pose: K.pose('joy'), noShadow: true });
@@ -670,6 +672,8 @@
       found = 0,
       hurt = -9,
       goalOut = false,
+      treasure = false,
+      collectedAt = -1,
       over = 0;
     const past = [];
     const scene = {
@@ -678,7 +682,7 @@
         if (over) {
           if (now() - over > 1.4) {
             pop(scene);
-            if (walking) tamaResult('Walking', lives > 0 ? 'Treasure!' : 'Turned back', lives > 0 ? 4 + lives * 2 : 1, lives === 3, lives > 0);
+            if (walking) tamaResult('Walking', treasure ? 'Treasure!' : 'Turned back', treasure ? 4 + lives * 2 : 1, treasure && lives === 3, treasure);
             else tamaResult('Shirotamas', found + ' found', Math.min(10, found), found >= 10, found >= 4);
           }
           return;
@@ -705,9 +709,11 @@
           if (o.k === 'shiro') {
             o.gone = true;
             found++;
+            collectedAt = now();
             snd.coin();
             tell(found + ' found.');
           } else if (o.k === 'goal') {
+            treasure = true;
             over = now();
             snd.evolve();
           } else if (now() - hurt > 1.2) {
@@ -720,7 +726,7 @@
           }
         }
         things = things.filter((o) => !o.gone && o.y < 160);
-        if (!walking && dist >= LEN) over = now();
+        if (!over && dist >= LEN) over = now();
       },
       draw(c) {
         const off = Math.floor(dist) % 128,
@@ -738,9 +744,9 @@
           ghost = A.field.walk(K.fw, fid, 2);
         const drawn = things.slice().sort((p, q) => p.y - q.y);
         const tama = () => {
-          const blink = now() - hurt < 1.2 && Math.floor(now() * 10) % 2;
+          const blink = !K.reducedMotion && now() - hurt < 1.2 && Math.floor(now() * 10) % 2;
           for (let i = Math.min(found, 4); i >= 1; i--) A.draw(c, shiro, anim(shiro, 6), (past[i * 9] || x) - 16, PY - 16 + i * 13);
-          const won = over && (!walking || lives > 0);
+          const won = over && (!walking || treasure);
           if (!blink)
             K.drawPet(c, x - 16, PY - 26, {
               small: true,
@@ -757,6 +763,7 @@
           else A.draw(c, A.field.walk(K.fw, fid, 3), 0, o.x - 16, o.y - 18);
         }
         if (!done) tama();
+        if (shiro.lite) K.glints(c, x, PY - 23, now() - collectedAt);
         if (walking) hearts(c, lives, 3, 2, 2);
         else scoreBox(c, found);
         const gone = clamp(dist / LEN, 0, 1);
@@ -817,6 +824,7 @@
           const f = i === cheer && now() - cheerAt < 1 ? 3 : i === cry ? (Math.floor(now() * 5) % 2 ? 2 : 4) : (tick2() + i) % 5 === 0 ? 1 : 0;
           A.draw(c, spr('m_baby', i), f, XS[i % 3], YS[Math.floor(i / 3)]);
         }
+        if (cheer >= 0 && spr('m_bottle').lite) K.glints(c, XS[cheer % 3] + 19, YS[Math.floor(cheer / 3)] + 7, now() - cheerAt, '#fc99ad');
         A.draw(c, spr('m_bottle'), now() - cheerAt < 0.5 ? 1 : 0, XS[at % 3] + 28, YS[Math.floor(at / 3)] + 26 + (tick2() % 2));
         scoreBox(c, g.score);
         scoreBox(c, Math.max(0, Math.ceil(g.left)), W - 34);
@@ -998,11 +1006,18 @@
       },
       draw(c, el) {
         put(c, cfg.bg, 0, 0, 0);
-        const peek = PEEK && (!g.t0 || el < PEEK);
+        const peek = PEEK && (!g.t0 || el < PEEK), guide = spr(cfg.bg).lite;
         for (let i = 0; i < 15; i++) {
           const x = cfg.x0 + (i % 5) * 25,
             y = cfg.y0 + Math.floor(i / 5) * cfg.dy;
           cfg.cell(c, x, y, peek || found.has(i) || open.includes(i) ? deck[i] : null);
+          if (guide && found.has(i)) {
+            // Only a completed pair gets the small check.
+            c.fillStyle = '#126358';
+            c.fillRect(x + 19, y + 4, 2, 2);
+            c.fillRect(x + 21, y + 5, 1, 2);
+            c.fillRect(x + 22, y + 3, 2, 2);
+          }
         }
         cfg.helper(c, lock ? 2 : open.length ? 1 : 0);
         if (!peek) cfg.cursor(c, cfg.x0 + (at % 5) * 25, cfg.y0 + Math.floor(at / 5) * cfg.dy);
@@ -1128,6 +1143,7 @@
         for (const o of things) cfg.piece(c, o.kind, o.x - 16, ROWS[o.row] - 16 + Math.round(Math.sin(o.x / 9) * 3));
         const s = spr(cfg.catcher);
         A.draw(c, s, now() - got < 0.3 ? s.n - 1 : anim(s, 5) % Math.max(1, s.n - 1), 86, y - 18);
+        if (s.lite) K.glints(c, 91, y - 10, now() - got);
         scoreBox(c, g.score);
       },
       press(b) {
@@ -1284,7 +1300,7 @@
       },
       draw(c) {
         put(c, 'spacebg', 0, 0, 0);
-        if (now() - warn < 1.6 && Math.floor(now() * 6) % 2) put(c, 'warning', 0, 0, 0);
+        if (now() - warn < 1.6 && (K.reducedMotion || Math.floor(now() * 4) % 2)) put(c, 'warning', 0, 0, 0);
         A.draw(c, spr('c_planet'), lives < 2 ? 3 : now() - punch.t < 0.3 ? 1 : 0, 32, 88);
         for (const r of rocks) {
           const s = spr(r.fast ? 'bigmeteor' : 'meteor'),
@@ -1307,7 +1323,7 @@
         const lane = 'ABC'.indexOf(b);
         if (lane < 0) return;
         punch = { lane, t: now() };
-        const r = rocks.filter((q) => q.lane === lane && q.p > 0.66).sort((p, q) => q.p - p.p)[0];
+        const r = rocks.filter((q) => !q.gone && q.lane === lane && q.p > 0.66).sort((p, q) => q.p - p.p)[0];
         if (r) {
           r.gone = true;
           g.score++;
@@ -1365,7 +1381,7 @@
       },
       draw(c, el) {
         const bg = spr('cl_bg'),
-          off = Math.floor(el * 22) % 512;
+          off = K.reducedMotion ? 0 : Math.floor(el * 22) % 512;
         A.draw(c, bg, 0, 0, 0);
         A.draw(c, bg, 1, 0, 0);
         // The near mountains are four pictures side by side, drifting past.
@@ -1375,7 +1391,7 @@
           if (x > -128 && x < 128) A.draw(c, bg, 2 + ((4 - i) % 4), x, 0);
         }
         for (const o of things) put(c, o.kite ? 'cl_kite' : 'coin', 0, o.x - 16, o.y - 16);
-        const shake = now() - bump < 0.4 ? Math.round(Math.sin(now() * 40) * 2) : 0,
+        const shake = !K.reducedMotion && now() - bump < 0.4 ? Math.round(Math.sin(now() * 40) * 2) : 0,
           cl = spr('ridecloud'),
           monk = spr('cl_monk');
         A.draw(c, cl, anim(cl, 4), 60 + shake, y - 20);
@@ -1475,10 +1491,7 @@
       pad: 'A', // every finger that lands counts
       update(dt, el) {
         power = Math.max(0, power - 10 * sp * dt);
-        best = Math.max(best, power);
-        g.score = Math.round(best);
-        if (power >= 100) ((g.score = 100), (g.over = true), snd.evolve());
-        else if (el > LIMIT) g.over = true;
+        if (el > LIMIT) g.over = true;
       },
       draw(c) {
         put(c, 'es_bg', 0, 0, 0);
@@ -1491,15 +1504,21 @@
         A.draw(c, pl, power > 60 ? 3 : 2, 36 + Math.round(pull * 10) + (Math.floor(now() * 12) % 2), 50 - Math.round(power / 6));
         put(c, 'es_gauge', 0, 0, 6);
         put(c, 'es_mark', 0, 22 + Math.round(power * 0.78), 0);
-        if (Math.floor(now() * 4) % 2) label(c, K.touchy ? 'Tap fast!' : 'Tap A!', W / 2, 110, { align: 'center', color: GOLD });
+        if (K.reducedMotion || Math.floor(now() * 4) % 2) label(c, K.touchy ? 'Tap fast!' : 'Tap A!', W / 2, 110, { align: 'center', color: GOLD });
       },
       pose() {
         power = 45;
       },
       press(b) {
         if (b !== 'A') return;
+        if (g.over) return;
         power = Math.min(100, power + 4.4);
-        snd.step(Math.floor(power / 9));
+        best = Math.max(best, power);
+        g.score = Math.round(best);
+        if (power === 100) {
+          g.over = true;
+          snd.evolve();
+        } else snd.step(Math.floor(power / 9));
       },
     };
     return g;
@@ -1563,7 +1582,9 @@
         rack.forEach((cell, i) => A.draw(c, donut, cell.f, CX(i % 5) - 3, -2 + Math.floor(i / 5) * 24));
         put(c, 'do_kuchi', 0, CX(kuchi.at % 5) + 12, 16 + Math.floor(kuchi.at / 5) * 24 + (Math.floor(now() * 8) % 2));
         for (const d of falling) A.draw(c, donut, 1, CX(d.col) - 3, d.y - 16);
-        A.draw(c, spr('do_cup'), now() - got < 0.3 ? 1 : 0, Math.round(x) - 3, 96);
+        const cup = spr('do_cup');
+        A.draw(c, cup, now() - got < 0.3 ? 1 : 0, Math.round(x) - 3, 96);
+        if (cup.lite) K.glints(c, x + 12, 97, now() - got, '#fea978');
         scoreBox(c, g.score, 2, H - 26);
       },
       press(b) {
@@ -1627,7 +1648,9 @@
         const sh = spr('co_shiro');
         A.draw(c, sh, now() - got < 0.4 ? 1 + (Math.floor(now() * 10) % 3) : anim(sh, 2) % 2 ? 6 : 0, 72, 36);
         for (const n of notes) A.draw(c, spr('co_note', 2 - n.lane), Math.floor(now() * 4) % 2, LX[n.lane] - 8, n.y - 8);
-        put(c, 'co_violin', 0, LX[lane] - 16, 94 - (now() - got < 0.15 ? 2 : 0));
+        const violin = spr('co_violin');
+        A.draw(c, violin, 0, LX[lane] - 16, 94 - (!K.reducedMotion && now() - got < 0.15 ? 2 : 0));
+        if (violin.lite) K.glints(c, LX[lane], 97, now() - got, '#dca6fa');
         scoreBox(c, g.score, W - 34);
       },
       press(b) {

@@ -168,6 +168,11 @@ dialog:has(.ts-wait) .sheet-top h2 {
   mask: radial-gradient(closest-side, #0000 calc(100% - 7px), #000 calc(100% - 6px));
   pointer-events: none;
 }
+/* An extra stop outside Space on the Neon dial. */
+.ts[data-game="sim-neon"] .ts-dial::before {
+  background: conic-gradient(from -92.5deg, #00000059 0 5deg, #0000 0 45deg, #00000059 0 50deg,
+    #0000 0 90deg, #00000059 0 95deg, #0000 0 135deg, #00000059 0 140deg, #0000 0 180deg, #00000059 0 185deg, #0000 0);
+}
 /* The grip, which turns, and its pointer, which stands on the marks. */
 .ts-dial i {
   position: absolute;

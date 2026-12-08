@@ -29,8 +29,10 @@ dialog:has(.za) .sheet-top h2 {
   border-radius: 12px;
   background: #173f3d;
   box-shadow:
-    0 0 0 5px #173f3d,
-    0 0 0 6px #0c2625;
+    0 0 0 2px #102e30,
+    0 -1px 0 4px #528485,
+    0 1px 0 4px #284d50,
+    0 0 0 6px #173f3d;
   overflow: hidden;
   touch-action: none;
   -webkit-user-select: none;
