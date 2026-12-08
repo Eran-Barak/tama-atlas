@@ -2,7 +2,7 @@
 
 This is the starting point for anyone who picks up this project: Gemini, GitHub Copilot, Claude, another AI assistant, or a person. It is complete enough to work from. `HANDOFF.md` has the detail behind each point (section numbers are given), and `CHANGES.md` lists everything built so far. Read this whole file before you act.
 
-State as of December 7, 2026, afternoon US Eastern (all times in these files are US Eastern). Everything described here is live on <https://tamaatlas.com> and passing its checks.
+State as of December 7, 2026, night US Eastern (all times in these files are US Eastern). Everything described here is live on <https://tamaatlas.com> and passing its checks.
 
 ## 1. The project
 
@@ -12,7 +12,7 @@ State as of December 7, 2026, afternoon US Eastern (all times in these files are
   - a Fun zone of small games, seven shell simulators plus My Lab, and the Zoom Arcade (four action games on one pixel screen).
 - **How it is built.** A static site: plain HTML, CSS and JavaScript in `dist/`. There is no framework, no npm packages and no build step beyond one script. A small Cloudflare Worker in `worker/` answers `/api/*`, which covers device sync and optional accounts.
 - **Where the code is.** GitHub `Eran-Barak/tama-atlas` (public), branch `main`.
-- **Publishing.** Every push to `main` publishes the site within about a minute. The GitHub Actions workflow "Deploy to Cloudflare" (`.github/workflows/deploy.yml`) runs two jobs: `deploy`, then `live-check`. Pull requests and other branches publish nothing.
+- **Publishing.** Every push to `main` publishes the site within about a minute. The GitHub Actions workflow "Deploy to Cloudflare" (`.github/workflows/deploy.yml`) runs two jobs: `deploy`, then `live-check`. Pull requests and other branches publish nothing. A pull request is tested on GitHub by "Check a pull request" (`.github/workflows/check-pr.yml`) and goes live when it is merged.
 - **History.** Earlier rounds were done by Claude sessions. `HANDOFF.md` section 13 and the commit messages say what each round did.
 
 ## 2. The owner and how to work with them
@@ -28,6 +28,7 @@ How that works in practice:
 - **Publish, don't hand over drafts.** Finished work goes live. Test it, publish it, check the live result, then report in a few plain sentences. One picture of the result is welcome. Leave out file names, code and jargon.
 - **Don't wait for approval of a plan.** When a request is clear, carry it out from start to finish. Ask first only about the things in section 3 that need the owner's yes, or when a request is genuinely ambiguous.
 - **Know what they value:** accuracy with sources, fun and interactive features, a Fun zone that is easy to find, less text and more icons. `HANDOFF.md` section 7 has the design rules that came from this.
+- **No source, no fact.** A fact goes into the guide only when you have opened a source, in this session, that says it. Keep the link and the sentence. A number that sounds right is not a source, and neither is another assistant. "Not published anywhere I could find" is a good answer. `HANDOFF.md` section 11 lists what nobody has found and what was checked and found untrue; don't add those.
 - **Take bug reports literally.** The owner tests on real phones (an iPhone; an iPhone Duo folding phone) and reports what they see. Reproduce the report at that screen size before fixing it.
 
 ## 3. Rules that must hold
@@ -62,9 +63,10 @@ What that means day to day:
 
 ## 4. Set up
 
-- **Git.** A recent Git (2.42 or newer is safe). **This repository uses Git's SHA-256 object format.** A plain `git clone https://github.com/Eran-Barak/tama-atlas` works; `actions/checkout` does not, which is why `deploy.yml` clones by hand (keep it that way). If your tool cannot fetch the repository, tell the owner. Don't convert, recreate or force-push the repository to get round it.
+- **Git.** A recent Git (2.42 or newer is safe). **This repository uses Git's SHA-256 object format.** A plain `git clone https://github.com/Eran-Barak/tama-atlas` works; `actions/checkout` does not, which is why the workflows clone by hand (keep it that way). If your tool cannot fetch the repository, tell the owner. Don't convert, recreate or force-push the repository to get round it.
+  - GitHub has supported this format only since December 3, 2026, and many tools have not caught up. Known not to open the repository: `actions/checkout` and Cloudflare's Git builds (Dec 4), and Codex Cloud's environment setup (Dec 6: "Environment provisioning failed during authorization"). A Git on your own machine is not affected. Section 8 says where the question of moving to SHA-1 stands.
 - **Node.js 22.13 or newer.** The test server uses Node's built-in SQLite. The site and its tools need no `npm install`. The one exception is `tools/make-art.mjs`, which redraws the site's own mark and icons and needs the npm package `playwright`.
-- **Python 3 with Playwright and Chromium**, for the browser checks: `pip install playwright`, then `python -m playwright install chromium`.
+- **Python 3 with Playwright and Chromium**, for the browser checks: `pip install playwright`, then `python -m playwright install chromium` (add `--with-deps` on a bare Linux machine). The browser comes from `cdn.playwright.dev`, so a sandbox with restricted internet has to allow that host.
 - **The test copy.** Run `node tools/dev-server.mjs` (port 8766) to get <http://localhost:8766> with `/api/*` running locally.
   - Device sync and accounts are kept in memory (Node's built-in SQLite), and no email is sent.
   - `/__test/mail` shows the last email that would have gone out.
@@ -79,16 +81,21 @@ What that means day to day:
 
 1. Edit files in `dist/` (the site) or `worker/` (the server).
 2. Run `node tools/build-offline.mjs`. It regenerates `dist/dark.css` (never edit that by hand) and stamps a new version into `dist/sw.js`, so returning visitors get the update. It prints that version, for example `tama-atlas-c736cf529676`. When anything changed it also writes today's date into the footer ("Updated …") and `sitemap.xml`.
-3. With the test server running, run the checks that cover your change (table below). Each must end `problems: 0`; the UFO checks end `giveaways 0` instead.
-   - Run them one at a time, not side by side.
-   - Before a large publish, run all of them (about 25 minutes).
-4. Commit and push to `main`, or merge your pull request into `main`.
-5. Find the "Deploy to Cloudflare" run for that commit (the Actions tab, or `gh run list --limit 3`).
+3. Run the checks. Each must end `problems: 0`; the UFO checks end `giveaways 0` instead.
+   - **All in one command:** `node tools/check-all.mjs`. It starts and stops the test copy itself, runs every check in order and ends `ALL CHECKS PASSED` or names the ones that failed. About 25 minutes. `node tools/check-all.mjs quick games` runs only the named groups, and `--list` shows the groups.
+   - **By hand:** with the test server running, the checks that cover your change (table below). Run them one at a time, not side by side.
+   - Before a large publish, run all of them.
+4. Commit and push to `main`. Or open a pull request against `main`: "Check a pull request" then runs every check on GitHub, on the site as it would be after merging (about ten minutes).
+   - Merge only when its last job, "Safe to merge?", is green. Its notes name any check that failed and show the check's last lines.
+   - Merging is what publishes. If `main` has moved since the check ran, update the branch and let the check run again first.
+5. Find the "Deploy to Cloudflare" run for that commit (the Actions tab, or `gh run list --limit 3`). Without `gh`, the results are public at `https://api.github.com/repos/Eran-Barak/tama-atlas/commits/main/check-runs`.
    - Both jobs, `deploy` and `live-check`, must succeed.
    - Read the `live-check` notice (`gh run view <run id> --json jobs`, then `gh api repos/Eran-Barak/tama-atlas/check-runs/<job id>/annotations`). A healthy one starts "41 checks passed on https://tamaatlas.com. It serves tama-atlas-…" and names the version from step 2.
    - In the `deploy` job, a line saying the token is invalid "as an account token" is expected. The line that matters says `"success":true,"status":"active"`.
    - If `live-check` fails while `deploy` succeeds, the site **is** published and something on it does not work. The notice lists what failed.
 6. Tell the owner, briefly, what changed for visitors.
+
+To undo a publish, revert the commit and push, or use the Revert button on the merged pull request and merge that. The earlier version goes live again, under its earlier version name.
 
 | Check | Takes | Run it after a change to |
 | --- | --- | --- |
@@ -106,6 +113,8 @@ What that means day to day:
 | `python3 tools/check-touch.py light`, then `dark` | 40 s each | touch, the dial, screen handlers in `sim-touch.js`, `sim.js`, `sim-lab.js`, `zoom.js` |
 
 Some checks take random paths (`check-site.py` picks random trivia questions, `check-sim-random.py` random states). If one fails once, run it again and read both outputs before deciding. A failure that only shows up sometimes is still a real fault. Every check runs in Chromium; nothing here replaces the owner's look in Safari on a real iPhone.
+
+A new check script has to be added to the `CHECKS` list in `tools/check-all.mjs`, or pull requests will not run it.
 
 ## 6. How the site is put together
 
@@ -145,13 +154,20 @@ Some checks take random paths (`check-site.py` picks random trivia questions, `c
 
 ## 8. Where things stand
 
+As of the night of December 7 (`HANDOFF.md` section 10, item 000):
+
+- **No other assistant has changed anything.** The owner tried this handoff with Gemini and Copilot that afternoon. A review that night found the site, the code and the server exactly as the last Claude round left them. What is left of that try is two GitHub issues, neither acted on.
+- **Shop codes: decided.** Issue 1 is the owner's decision, in their words: keep the community shop-code list off the site and keep the Shop tab hidden. It is settled (see the list at the end of this section). Two small things are left in the code, and they are in the first task in `CHATGPT.md`, which any assistant may do.
+- **Issue 2 is not a to-do list.** Another assistant drafted it as "fact updates". Much of it has no source. `HANDOFF.md` section 11 has the check, line by line: three facts in it are true and missing from the guide (they are in the same first task), and the rest stays out.
+- **The repository's format.** SHA-256 keeps some tools out (section 4). The owner has been offered a move to SHA-1, which only they can start, and has not answered yet.
+
 Waiting on the owner (`HANDOFF.md` section 10):
 
-- **Shop codes.** The owner asked for the community's shop-code list. Bandai's own news posts ask people not to share shop codes, so it has not been added, and the owner was asked whether to go ahead. The Shop tab stays hidden while the list is empty; act on their answer (item 1).
 - **A look on a real phone.** The owner was asked to try the latest version in Safari on their iPhone and iPhone Duo: two-page layouts when unfolded, touch on the simulators and the arcade, the bigger dial and the new pictures. No report yet. Fix whatever they find first (items 0c and 2).
 
 Recent rounds, newest first:
 
+- Dec 7, night: a review after Gemini and Copilot, a fact-check of issue 2, one command for every check, checks on every pull request, and `CHATGPT.md`. The site itself did not change.
 - Dec 7: search that forgives spelling, bigger tap targets on phones, a self-updating "Updated" date.
 - Dec 7: richer pictures in the simulators and the Zoom Arcade.
 - Dec 7: touch controls for every simulator and the arcade, and a bigger zoom dial.
@@ -169,6 +185,7 @@ Known limits:
 Settled, so don't do these:
 
 - Carrying the device graphics on the site (item 0).
+- Listing shop codes (item 1): the owner decided on Dec 7 to keep them off. Bandai asks players not to share them.
 - Anti-spoofing DNS records (item 6): the domain now sends and receives mail.
 
 ## 9. Reporting back
@@ -184,6 +201,23 @@ Settled, so don't do these:
   - Copilot Chat on github.com reads `.github/copilot-instructions.md`, a short version of this file. The cloud agent, VS Code and the Copilot CLI read this file as well.
   - `.github/workflows/copilot-setup-steps.yml` gives the cloud agent Node 22 and Python Playwright with Chromium, so it can run the checks.
   - When Copilot works through a pull request, the site is published when the pull request is merged into `main`. After merging, check the deploy run as in section 5, step 5.
+  - An issue reaches Copilot only when Copilot itself is the assignee. An issue assigned to the owner starts nothing.
+- **ChatGPT and Codex.** Codex reads this file by itself. `CHATGPT.md` is the rest of the handoff for ChatGPT in any form: getting the repository, how work reaches the site through pull requests, the bar for facts, a first task whose answers are known, and larger tasks after it. Read it after this file.
 - **Gemini.** Gemini CLI reads `GEMINI.md`, which pulls in this file. For a Gemini tool that does not read the repository by itself, give it this file and `HANDOFF.md`.
 - **Claude.** `CLAUDE.md` pulls in this file.
 - **Style.** Match the code as it is: two-space indents, single quotes, semicolons, lines up to about 160 characters. Write comments and documents in plain English that says why, as the existing ones do.
+
+## Code Review Rules
+
+For an assistant that reviews a pull request here (Codex's `@codex review` reads a section with this name). These matter more than style. Flag:
+
+- A fact added to the guide with no source given in the pull request, or one that `HANDOFF.md` section 11 lists as unfounded.
+- A browser-storage key starting with `paradise-` renamed or dropped, or any change to the password stretching in `dist/account.js` or the hashing in `worker/account.js`.
+- Anything that saves or syncs progress without going through `using()` and `live()` in `dist/account.js`.
+- A new picture that is neither the site's own drawing nor one of Bandai's credited pictures, and any shop code.
+- A token, a password, anyone's personal email address, or a row from the accounts database, anywhere.
+- A change to `wrangler.toml` or `worker/schema.sql` that the owner has not said yes to.
+- A workflow change that weakens the checks, prints a secret or brings in `actions/checkout`.
+- `dist/` changed without `node tools/build-offline.mjs` having been run, or `dist/dark.css` edited by hand.
+- A new check script that is missing from `tools/check-all.mjs`.
+- Work that leaves `HANDOFF.md` and `CHANGES.md` as they were.
