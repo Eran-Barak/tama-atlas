@@ -31,23 +31,25 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // [name, group, program, script, arguments]. "PORT" becomes the test copy's port. Keep this order: quick ones first.
 const CHECKS = [
   ['codes', 'quick', 'node', 'check-codes.mjs'],
+  ['version-backups', 'quick', 'node', 'check-version-backups.mjs'],
+  ['guide-restore', 'quick', 'python', 'check-guide-restore.py'],
   ['sim-rules', 'quick', 'node', 'check-sim-rules.mjs'],
   ['account-rules', 'quick', 'node', 'check-account.mjs'],
-  ['account', 'accounts', 'python', 'check-account.py', 'PORT'],
+  ['account', 'accounts', 'browser', 'check-account.py', 'PORT'],
   ['live-local', 'accounts', 'node', 'check-live.mjs', 'http://localhost:PORT'],
-  ['zoom-light', 'games', 'python', 'check-zoom.py', 'light', 'PORT'],
-  ['zoom-dark', 'games', 'python', 'check-zoom.py', 'dark', 'PORT'],
-  ['sim-light', 'games', 'python', 'check-sim.py', 'light', 'PORT'],
-  ['sim-dark', 'games', 'python', 'check-sim.py', 'dark', 'PORT'],
-  ['sim-random', 'games', 'python', 'check-sim-random.py', '6', '1', 'PORT'],
-  ['touch-light', 'games', 'python', 'check-touch.py', 'light', 'PORT'],
-  ['touch-dark', 'games', 'python', 'check-touch.py', 'dark', 'PORT'],
-  ['ufo-touch', 'ufo', 'python', 'check-ufo.py', 'touch', 'light', 'PORT'],
-  ['ufo-mouse', 'ufo', 'python', 'check-ufo.py', 'mouse', 'dark', 'PORT'],
-  ['ufo-keys', 'ufo', 'python', 'check-ufo.py', 'keys', 'light', 'PORT'],
-  ['site', 'site', 'python', 'check-site.py', 'PORT'],
-  ['fold-light', 'fold', 'python', 'check-fold.py', 'light', 'PORT'],
-  ['fold-dark', 'fold', 'python', 'check-fold.py', 'dark', 'PORT'],
+  ['zoom-light', 'games', 'browser', 'check-zoom.py', 'light', 'PORT'],
+  ['zoom-dark', 'games', 'browser', 'check-zoom.py', 'dark', 'PORT'],
+  ['sim-light', 'games', 'browser', 'check-sim.py', 'light', 'PORT'],
+  ['sim-dark', 'games', 'browser', 'check-sim.py', 'dark', 'PORT'],
+  ['sim-random', 'games', 'browser', 'check-sim-random.py', '6', '1', 'PORT'],
+  ['touch-light', 'games', 'browser', 'check-touch.py', 'light', 'PORT'],
+  ['touch-dark', 'games', 'browser', 'check-touch.py', 'dark', 'PORT'],
+  ['ufo-touch', 'ufo', 'browser', 'check-ufo.py', 'touch', 'light', 'PORT'],
+  ['ufo-mouse', 'ufo', 'browser', 'check-ufo.py', 'mouse', 'dark', 'PORT'],
+  ['ufo-keys', 'ufo', 'browser', 'check-ufo.py', 'keys', 'light', 'PORT'],
+  ['site', 'site', 'browser', 'check-site.py', 'PORT'],
+  ['fold-light', 'fold', 'browser', 'check-fold.py', 'light', 'PORT'],
+  ['fold-dark', 'fold', 'browser', 'check-fold.py', 'dark', 'PORT'],
 ].map(([name, group, program, script, ...rest]) => ({ name, group, program, script, rest }));
 const GROUPS = [...new Set(CHECKS.map((check) => check.group))];
 // These two sign up accounts, and the test copy allows six sign-ups an hour, so its accounts are emptied first.
@@ -160,20 +162,27 @@ const logs = join(tmpdir(), 'tama-atlas-checks');
 mkdirSync(logs, { recursive: true });
 
 // ---- Before the checks: what they need, and a fresh build ----
-const needsPython = chosen.some((check) => check.program === 'python');
+const needsPython = chosen.some((check) => check.program !== 'node');
+const needsChromium = chosen.some((check) => check.program === 'browser');
 const needsServer = chosen.some((check) => check.rest.some((word) => word.includes('PORT')));
 let python = null;
 if (needsPython) {
   python = ['python3', 'python'].find((name) => spawnSync(name, ['--version']).status === 0);
+  if (!python) {
+    console.error('Python 3 is required for the selected checks.');
+    process.exit(2);
+  }
+}
+if (needsChromium) {
   const browser = 'from playwright.sync_api import sync_playwright as s\np = s().start()\np.chromium.launch().close()\np.stop()';
-  const ready = python ? spawnSync(python, ['-c', browser], { encoding: 'utf8' }) : null;
-  if (!ready || ready.status !== 0) {
+  const ready = spawnSync(python, ['-c', browser], { encoding: 'utf8' });
+  if (ready.status !== 0) {
     console.error(
-      (python ? 'Python Playwright could not start Chromium.' : 'Python 3 was not found.') +
+      'Python Playwright could not start Chromium.' +
         ' The browser checks need both:\n  pip install playwright\n  python -m playwright install chromium' +
         '   (add --with-deps on a bare Linux machine)\nThe checks that need no browser still run: node tools/check-all.mjs quick',
     );
-    if (ready && ready.stderr) console.error(tail(ready.stderr, 6));
+    if (ready.stderr) console.error(tail(ready.stderr, 6));
     note('error', 'The browser checks could not start', 'Python Playwright with Chromium is missing on this machine (AGENTS.md, section 4).');
     process.exit(2);
   }
@@ -217,11 +226,11 @@ for (const check of chosen) {
   }
   if (SIGNS_UP.includes(check.name)) await fetch('http://localhost:' + port + '/__test/reset').catch(() => {});
   const from = Date.now();
-  const program = check.program === 'python' ? python : process.execPath;
+  const program = check.program === 'node' ? process.execPath : python;
   const result = await run(program, [join('tools', check.script), ...check.rest.map((word) => word.replace('PORT', port))]);
   writeFileSync(join(logs, check.name + '.log'), result.out);
   const ok = passes(check, result);
-  console.log(check.name.padEnd(14) + (ok ? 'ok   ' : 'FAIL ') + (' ' + Math.round((Date.now() - from) / 1000) + ' s').padEnd(8) + lastLine(result.out).slice(0, 110));
+  console.log(check.name.padEnd(16) + (ok ? 'ok   ' : 'FAIL ') + (' ' + Math.round((Date.now() - from) / 1000) + ' s').padEnd(8) + lastLine(result.out).slice(0, 110));
   if (!ok) {
     failed.push(check.name);
     console.log(tail(result.out, 40).replace(/^/gm, '    | '));

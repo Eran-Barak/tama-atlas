@@ -1,31 +1,30 @@
-# Simulator manifest tools
+# Simulator sprite manifest
 
-These scripts build `dist/sim-data.js`, the list that tells the shell simulators which sprite of a
-visitor's sprite pack plays which part (a character's body, eyes and mouth, a menu panel, a game's
-background). The manifest holds numbers only: sprite ids, sizes and offsets. No artwork is stored here
-or written anywhere by these scripts.
+The seven handheld simulators and My Lab work with the original guide graphics in [sim-art.js](../../dist/sim-art.js). Visitors can also load their own Paradise Sprite Browser ZIP from the simulator’s **Graphics** panel. In that mode, [sim-data.js](../../dist/sim-data.js) maps the names of screen parts to sprite IDs, frames and offsets in their pack. The manifest contains metadata. The pictures stay in the visitor’s browser and are excluded from backups and account sync. The [bundled pack index](../../dist/art/sim/index.json) is empty.
 
-They need the unzipped **Paradise Sprite Browser** (credit: catalystwyrm), which is not part of this
-repository. Point `PARADISE_SPRITES` at its folder (the one that holds `catalog.js` and `extracted/`).
-Python needs Pillow and NumPy.
+For a routine simulator change, use the committed manifest. The field and planet thumbnails on Growth, Foods and Compare come from the guide’s own landscape renderer. To refresh just that sheet, run `node tools/make-art.mjs --habitats` from the repository root with Node Playwright and Chromium available. The release steps and artwork rules are in [AGENTS.md](../../AGENTS.md). Recent simulator and guide changes are in [the gameplay handoff](../../HANDOFF-gameplay.md).
 
-    export PARADISE_SPRITES=/path/to/Paradise-Sprite-Browser
-    node tools/sim-data/catalog.mjs "$PARADISE_SPRITES"   # catalog.json (not kept in the repository)
-    python3 -I tools/sim-data/build_simdata.py              # writes dist/sim-data.js
+## Change a sprite mapping
 
-That is all a normal change needs: naming one more sprite means adding it to `ROLES_W` (ids in the
-Water / Original collection; they carry over to the later collections by matching pixels), or to
-`ROLES_J`, `ROLES_T`, `ROLES_N` and `LAB` for parts that only exist in a later collection, then running
-the last line again. After changing the manifest, a visitor's stored pack lacks the new parts until they
-load the zip again; the simulators say so and use painted stand-ins meanwhile.
+Work from a local, unzipped **Paradise Sprite Browser** by catalystwyrm. Set `PARADISE_SPRITES` to the directory containing `catalog.js` and `extracted/`. The metadata tools use Node, Python, Pillow and NumPy. Run these commands from the repository root.
 
-The other files were run once and their results are kept beside them, because they take a long time:
+```sh
+export PARADISE_SPRITES=/path/to/Paradise-Sprite-Browser
+node tools/sim-data/catalog.mjs "$PARADISE_SPRITES"
+```
 
-| File | What it worked out | Result |
-| --- | --- | --- |
-| `pixhash.py` | a fingerprint of every sprite's pixels | `pixhash.json` |
-| `align.py` | which sprite in one collection is the same picture in another | used live by `build_simdata.py` |
-| `chars1.py`, `chars2.py`, `chars4.py` | which six sprites make up each character in the guide, by matching the guide's portraits | `chars_<collection>.json` |
-| `chars3.py` | where the eyes and mouth sit on every body frame | `charmap_<collection>.json` |
+1. The catalog command reads the pack’s data and writes `tools/sim-data/catalog.json` locally.
+2. For a new role, edit `ROLES_W` for an original-collection part, or `ROLES_J`, `ROLES_T`, `ROLES_N` or `LAB` for a later collection. The builder matches original roles across collections using the saved fingerprints, sprite geometry and order.
+3. Run `python3 -I tools/sim-data/build_simdata.py` after editing the roles. It rewrites the published manifest and a local intermediate in `tools/sim-data/out/`. Git ignores the intermediate and the catalog. Keep the original pack and extracted pictures outside the repository.
+4. Run `node tools/check-all.mjs quick games`. With an existing personal pack, a missing new part uses a guide drawing and the Graphics panel offers to load the ZIP again.
 
-Run them again only if a new firmware collection is added to the sprite browser.
+## Reference data
+
+The committed JSON files let the builder reuse earlier matching work. Revisit them when the source collection changes.
+
+| Tool | Data it produces or uses |
+| --- | --- |
+| `pixhash.py` | Saves pixel fingerprints in `pixhash.json`. |
+| `align.py` | Matches sprite numbers between collections. The builder calls it directly. A standalone run writes `align_water.json`. |
+| `chars1.py`, `chars2.py`, `chars4.py` | Find the body, eyes and mouth sprites for each character in large and small form. Matches are stored in `chars_<collection>.json`. |
+| `chars3.py` | Saves the eyes’ and mouth’s positions by frame in `charmap_<collection>.json`. |

@@ -1,6 +1,27 @@
 # Gameplay and guide update
 
-This note updates the simulator, Zoom Arcade and research sections of the original handoff. The first task is recorded separately in `HANDOFF-first-task.md`.
+Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
+
+## Releases covered
+
+| Visitor change | Release record |
+| --- | --- |
+| Illustrated habitat choices, growth routes, food planner, My Tama and search | [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9) merged as `13b824d`. All 18 checks passed, followed by 41 live checks for `tama-atlas-6ff187559619`. [PR checks](https://github.com/Eran-Barak/tama-atlas/actions/runs/48081639872) · [Deploy and live check](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018) |
+| Phone controls, My Lab activities, game practice and guide navigation | [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) merged as `bd6e277`. The live check confirmed `tama-atlas-00b63fa5ab28`. [Deploy and live check](https://github.com/Eran-Barak/tama-atlas/actions/runs/48073722924) |
+| Neon Galaxy, guide graphics and the two fold/replay fixes | [Gameplay, PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) · [WebKit folding, PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) · [Arcade replay, PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) |
+
+## How to recheck the illustrated guide
+
+| Start here | What to try |
+| --- | --- |
+| [Compare models](https://tamaatlas.com/#compare) | Choose **All at a glance**, then open Neon’s New Tamagotchi habitat. The chart should select Neon and the same planet. Try it folded and unfolded. |
+| [Jade Forest food planner](https://tamaatlas.com/#foods/jade/forest/0) | Add Warm Buns (+4), fold or rotate, then add Peking Meat (+1). The picture should show both servings and a full cell. Undo should return the same plan to four points. |
+| [Pink Land growth](https://tamaatlas.com/#growth/pink/land/0/guided) | Find Chodracotchi. Each of its three Young portraits on the chart should open that Young’s feeding route. Open the character’s source details to read why the published charts differ. |
+| [My Tama](https://tamaatlas.com/#tama) | In a fresh browser profile, start a Blue Water run with Irukatchi as the goal. Its food link should open the Water planner with Irukatchi still selected. An unidentified Young should keep an unknown portrait until the player records its form. |
+
+The committed [site check](tools/check-site.py) compares each shell secret’s displayed Young with the guide data, checks all 21 shell and habitat links in both comparison layouts, and follows the Blue Water goal into Foods. [Folding](tools/check-fold.py), [touch](tools/check-touch.py) and the other browser checks run in Chromium on GitHub. The 41 production checks primarily exercise deployment, accounts and sync. Gameplay verification also requires a walkthrough of the changed controls or route.
+
+For PR #9, separate release walkthroughs covered 336 standard adult-to-food placements across 21 shell and habitat combinations, all 36 food branches, and the final guide in WebKit at 382 × 580 and 951 × 585. They used emulated screens and temporary visitor data. The broader counts describe that release review. Physical iPhone Safari, real hinges and play on a Tamagotchi device still require hands-on checks.
 
 ## Zoom Arcade and shell simulators
 
@@ -16,7 +37,7 @@ Golden Peaches in the simulator require a perfect Egg Hunt on Orange Tropics or 
 
 The guide carries the active shell and target into food and character routes. The tracker offers secret results only for the eligible Young. The route review covered 336 standard adult routes across 21 shell and habitat combinations, 63 food categories, 210 ingredient entries and 22 My Lab gene outcomes. Source disagreements and undocumented timings remain identified in the guide.
 
-The existing simulator, touch, game, folding-screen and page checks cover the public entry points. The new checks exercise an interrupted simulator load, Galaxy on an existing Neon save, stage restrictions and game completion. Real-device timing and graphics remain best checked in Safari on a phone.
+The existing simulator, touch, game, folding-screen and page checks cover the public entry points. The committed checks exercise an interrupted simulator load, Galaxy on an existing Neon save, stage restrictions and game completion. Real-device timing and graphics remain best checked in Safari on a phone.
 
 ## WebKit fold and replay check
 
