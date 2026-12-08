@@ -155,7 +155,7 @@
 
 ## Fixes
 
-- **Folding back to a phone screen.** Shell simulators and My Lab keep their canvas inside the dialog while the layout changes. The Arcade keeps the current game frame visible during its resize.
+- **Folding back to a phone screen.** Shell simulators and My Lab keep their canvas inside the dialog while the layout changes. The Arcade keeps the current game frame visible during its resize, including after replay, and touch targets follow the visible controls.
 
 - In dark mode, Flags practice showed the white flag as black. Fixed with the dark-mode rebuild.
 - UFO shuffle lit up one UFO before the pick: a UFO's blue rim turned lighter when it was under the pointer, when it had been tapped last, or when the game put the keyboard focus on it. It looked like a giveaway. The ships now have no hover or focus colours, and the game focuses the scene instead of a ship.
