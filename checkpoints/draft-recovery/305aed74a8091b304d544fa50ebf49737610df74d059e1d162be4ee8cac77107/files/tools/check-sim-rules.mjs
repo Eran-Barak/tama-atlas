@@ -1,0 +1,215 @@
+// Rules check for the shell simulators. No browser needed:
+//
+//     node tools/check-sim-rules.mjs
+//
+// Loads the guide's data and dist/sim-core.js, then raises a Tama on every shell several ways,
+// one simulated minute at a time. It checks that:
+//
+//   - a Kid fed mostly one food cell becomes that cell's Young family, and mixed food the fourth one;
+//   - a Young with no care mistakes and five full refills of each gauge becomes the family's best adult,
+//     and the same Tama neglected ends as a Tama Star;
+//   - the planet level rises as the guide's Planet Level table says (Kid 1, Young 2, first adult 3);
+//   - a full life takes about 51 hours of game time (Baby 3.5 h awake, Kid 26 h, Young 24 h).
+//
+// Ends with "problems: 0" when all is well.
+import fs from 'node:fs';
+const dist = new URL('../dist/', import.meta.url);
+const read = (f) => fs.readFileSync(new URL(f, dist), 'utf8');
+let src = ['meta.js', 'data.js', 'food-data.js', 'play-data.js', 'sim-data.js'].map(read).join('\n;');
+src += ';const modelsById=Object.fromEntries(MODELS.map(m=>[m.id,m]));';
+src += read('app.js').match(/function predictedTier[\s\S]*?\n}/)[0] + ';';
+src += read('journey.js').match(/const MISSIONS = \[[\s\S]*?\n\];/)[0] + ';' + read('journey.js').match(/const PLANET_STEPS = \[[\s\S]*?\n\];/)[0];
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+src += ';' + read('sim-core.js') + ';globalThis.T=TSIM;globalThis.FC=FOOD_CELLS;globalThis.AT=ATLAS;globalThis.M=MODELS;';
+(0, eval)(src);
+
+const ten = new Date();
+ten.setHours(10, 0, 0, 0);
+function raise(shell, care, cell) {
+  const s = T.start(shell);
+  s.boot = 2;
+  s.clock = ten.getTime();
+  T.newEgg(s);
+  let guard = 0;
+  while (!['adult', 'bb', 'dead'].includes(s.tama.stage) && guard++ < 12000) {
+    T.advance(s, 1, false);
+    const t = s.tama;
+    if (care === 'none' || !T.awake(s)) continue;
+    if (t.stage === 'baby' && t.ready) T.hatchKid(s);
+    // A careful owner tops both gauges up whenever they are not full.
+    if (t.hunger < 20) {
+      if (t.stage === 'kid' && cell < 3) {
+        const it = FC[t.field][cell].items[0];
+        s.food[it.id] = 9;
+        while (t.hunger < 20) T.feed(s, String(it.id));
+      } else while (t.hunger < 20) T.feed(s, t.stage === 'baby' ? 'milk' : 'pellets');
+    }
+    if (t.happy < 20) T.played(s, 10, true);
+    if (t.ill) T.cure(s);
+    T.cleanPoop(s);
+  }
+  return s;
+}
+let problems = 0;
+const fail = (line) => {
+  problems++;
+  console.log('PROBLEM', line);
+};
+// Three sends before the recipient opens its shell: the last colour wins, even when it was also the first.
+{
+  const red = { key: 'lab:main:101:1:Red Fountain:t', name: 'Red Fountain' };
+  const pink = { key: 'lab:main:101:2:Pink Fountain:t', name: 'Pink Fountain' };
+  const slide = { key: 'lab:main:102:1:Red Slide:t', name: 'Red Slide' };
+  const s = T.start('pink');
+  for (const gift of [red, slide, pink, red]) T.sendGift(s.shell, gift);
+  const deliveries = T.collectGifts(s);
+  if (deliveries.length !== 2 || s.labShop['lab:main:101'] !== red.key || s.labShop['lab:main:102'] !== slide.key)
+    fail('queued My Lab downloads should keep the last colour of each pattern');
+}
+// A pending Kid offer keeps the habitat whose four cells earned it, even across a move and a reload.
+for (const shell of ['neon', 'pink']) {
+  const s = T.start(shell);
+  s.clock = ten.getTime();
+  const [earned, visited] = M.find((m) => m.id === shell).fields;
+  s.fields.push(visited);
+  T.newEgg(s).stage = 'baby';
+  T.advance(s, 4 * T.TUNE.cell, true);
+  const offered = T.heading(s);
+  if (offered !== AT.fields[earned].kid || !T.switchField(s, visited)) fail(shell + ': could not move after earning a Kid offer');
+  const saved = JSON.stringify(s);
+  for (const auto of [false, true]) {
+    const restored = JSON.parse(saved), t = restored.tama;
+    if (auto) { t.up = T.TUNE.babyAuto; T.advance(restored, 1, true); }
+    else T.hatchKid(restored);
+    if (t.stage !== 'kid' || t.id !== offered || t.field !== earned || restored.field !== earned || t.cells[earned] !== 4 || t.cells[visited])
+      fail(shell + ': ' + (auto ? 'automatic' : 'accepted') + ' Kid differed from the earned habitat after a switch');
+    if (!T.switchField(restored, visited) || t.id !== AT.fields[visited].kid) fail(shell + ': evolved Kid could not make its own later move');
+  }
+}
+// Follow the alternate evolution and measure each gauge while Bbmarutchi is awake.
+{
+  const s = T.start('pink');
+  s.clock = ten.getTime();
+  const t = T.newEgg(s);
+  t.stage = 'baby';
+  t.up = T.TUNE.bb;
+  const hunger = t.hunger, happy = t.happy;
+  for (let minute = 1; minute <= 10; minute++) {
+    T.advance(s, 1, false);
+    if (t.id !== AT.bb || t.hunger !== hunger - Math.floor(minute / 5) || t.happy !== happy - Math.floor(minute / 10)) {
+      fail('Bbmarutchi: unexpected gauges at minute ' + minute + ' (' + t.hunger + ' Hunger, ' + t.happy + ' Happy)');
+      break;
+    }
+  }
+}
+for (const shell of ['pink', 'blue', 'purple', 'jade']) {
+  const shop = T.start(shell);
+  const shopSnack = () => T.shopRows(shop, 'snack').find((r) => r.key === 's_randomjelly');
+  shop.planet.level = 5;
+  if (shopSnack()) fail(shell + ': random snack available before level 6');
+  shop.planet.level = 6;
+  const name = shell === 'jade' ? 'Random Boba' : 'Random Jelly';
+  if (shopSnack()?.name !== name) fail(shell + ': expected ' + name + ' at level 6');
+  if (shell === 'jade') {
+    // Feed one snack saved under the old name, then one bought from the updated shop.
+    T.newEgg(shop).stage = 'kid';
+    shop.snack.s_randomjelly = 1;
+    shop.gp = 10000;
+    const row = shopSnack();
+    if (!row || !T.buy(shop, row) || shop.snack.s_randomjelly !== 2) fail('Jade: Random Boba purchase did not join saved inventory');
+    for (const left of [1, 0]) {
+      const fed = T.snack(shop, 's_randomjelly');
+      if (!fed.ok || fed.row[1] !== name || shop.snack.s_randomjelly !== left) fail('Jade: Random Boba feeding failed');
+    }
+  }
+}
+// Return to the same planet twice, including with travel history saved before this change.
+for (const shell of ['pink', 'neon']) {
+  const s = T.start(shell);
+  s.planet.level = 10;
+  s.trips = shell === 'neon' ? ['monster'] : [];
+  s.souvenirs = ['Fruit Balloon'];
+  const choices = T.tripList(s).filter((row) => row.open).map((row) => row.id);
+  if (shell === 'neon' && (choices.length !== 1 || choices[0] !== 'sweet')) fail('Neon offered an undocumented travel destination');
+  s.fuel = 100;
+  const gift = T.travel(s, 'sweet');
+  s.fuel = 100;
+  T.travel(s, 'sweet');
+  if (s.trips.filter((id) => id === 'sweet').length !== 1 || !s.souvenirs.includes('Fruit Balloon')) fail(shell + ': repeat trip lost saved history');
+  if (shell === 'pink' && gift !== 'Crepe Hat') fail('Pink: repeat Sweet Planet trip did not complete the souvenir pair');
+  if (shell === 'neon' && (!s.trips.includes('monster') || gift !== 'Travel souvenir')) fail('Neon: visit lost a past trip or gave an unverified named reward');
+}
+
+// A Baby drinks Baby Milk and nothing else; the bottle is for Babies only.
+for (const m of M) {
+  const s = T.start(m.id);
+  s.clock = ten.getTime() + 2 * 3600000; // noon: awake
+  const t = T.newEgg(s);
+  t.stage = 'baby';
+  t.hunger = 5;
+  const meal = FC[t.field][0].items[0];
+  s.food[meal.id] = 3;
+  for (const key of ['pellets', String(meal.id), 'f_sandwich']) {
+    const res = T.feed(s, key);
+    if (res.ok || res.why !== 'baby') fail(m.id + ': a Baby ate ' + key);
+  }
+  if (!T.feed(s, 'milk').ok || t.hunger <= 5 || s.food[meal.id] !== 3) fail(m.id + ': a Baby could not drink its milk, or lost food it could not eat');
+  t.stage = 'kid';
+  if (T.feed(s, 'milk').why !== 'grown') fail(m.id + ': a Kid drank Baby Milk');
+}
+// Every field's two Egg Hunt sites find food, and together they find food for all three of its food cells,
+// so a Kid can be steered to any of its Young by hunting. What a hunt finds lands in the bag, and a Kid fed it
+// gains the points for the matching cell.
+for (const m of M)
+  for (const fid of m.fields) {
+    const cellOf = (it) => FC[fid].findIndex((cell) => cell.items.includes(it));
+    const covered = new Set();
+    for (const site of T.HUNT_SITES) {
+      const s = T.start(m.id);
+      s.field = fid;
+      const pool = T.huntPool(s, site);
+      if (!pool.length) fail(m.id + ' ' + fid + ': nothing to find at the ' + site);
+      pool.forEach((it) => covered.add(cellOf(it)));
+      s.planet.level = 1;
+      s.huntFree = 1;
+      const res = T.hunt(s, site, 1);
+      const bag = Object.values(s.food).reduce((a, b) => a + b, 0);
+      if (!res || res.got.length !== res.n || bag < res.n || res.got.some((k) => !pool.some((it) => String(it.id) === k))) fail(m.id + ' ' + fid + ': ' + site + ' hunt did not fill the bag with its own finds');
+      s.clock = ten.getTime() + 2 * 3600000;
+      const t = T.newEgg(s);
+      Object.assign(t, { stage: 'kid', field: fid, hunger: 0 });
+      const key = res.got[0],
+        info = T.foodInfo(s, key);
+      if (!T.feed(s, key).ok || t.pts[info.cell] !== info.points) fail(m.id + ' ' + fid + ': a Kid fed a hunted ' + info.name + ' did not gain its points');
+    }
+    if (covered.size !== 3 || covered.has(-1)) fail(m.id + ' ' + fid + ': the two hunt sites cover food cells ' + [...covered].join(','));
+  }
+// A perfect hunt with a guaranteed winning draw awards a peach only on the two supported shells.
+const normalRandom = Math.random;
+try {
+  Math.random = () => 0;
+  for (const m of M) {
+    const s = T.start(m.id);
+    s.planet.level = 10;
+    const result = T.hunt(s, 'volcano', 1);
+    if (result?.n !== 9 || result.peach !== ['orange', 'white'].includes(m.id)) fail(m.id + ': unexpected perfect hunt reward');
+  }
+} finally {
+  Math.random = normalRandom;
+}
+for (const m of M) {
+  for (let cell = 0; cell < 4; cell++) {
+    const s = raise(m.id, 'careful', cell),
+      t = s.tama,
+      b = AT.fields[m.start].branches[cell],
+      mins = Math.round((s.clock - ten) / 60000);
+    if (t.id !== b.adults[0]) fail(m.id + ' cell ' + cell + ': got ' + t.id + ', expected ' + b.adults[0] + ' (mistakes ' + t.mistakes + ', full ' + t.fullH + '/' + t.fullP + ')');
+    if (s.planet.level !== 3) fail(m.id + ' cell ' + cell + ': planet level ' + s.planet.level + ' after the first adult, expected 3');
+    if (mins < 2900 || mins > 3300) fail(m.id + ' cell ' + cell + ': a full life took ' + mins + ' minutes');
+  }
+  const s = raise(m.id, 'none', 3);
+  if (s.tama.stage !== 'dead' || !s.stars.length) fail(m.id + ': a neglected Tama did not become a Tama Star (' + s.tama.stage + ')');
+}
+console.log('shells:', M.length, '· lives raised:', M.length * 5);
+console.log('problems:', problems);
+process.exit(problems ? 1 : 0);

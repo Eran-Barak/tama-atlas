@@ -1,0 +1,75 @@
+# Back up and restore Tama Atlas
+
+If the guide breaks, **find the last working version in GitHub**, open a restore pull request for it, and merge when **Safe to merge?** is green. The live site changes only after the merge. You can do this in Safari on an iPhone while signed in to GitHub with repository write access.
+
+[Find a backup](https://github.com/Eran-Barak/tama-atlas/actions/workflows/backup-versions.yml) · [Start a restore](https://github.com/Eran-Barak/tama-atlas/actions/workflows/restore-guide.yml) · [Check the live release](https://github.com/Eran-Barak/tama-atlas/actions/workflows/deploy.yml)
+
+## Find the last working version
+
+1. Open **Back up versions** using the link above. In the GitHub repository, the same screen is under **Actions → Back up versions**. Open the run for the change you want to undo, then its **Summary**.
+2. In **Recovery points**, use **Before main update** for the version just before a change. To return to a particular release, use **After main update** from its own run. The **Browse** link opens that snapshot. For an earlier draft, look for **Before the edit** in the branch-push backup, or **Proposed version** in its earlier check’s backup.
+3. Expand **Full recovery IDs for restore** and copy the whole version ID for that row. It includes `recovery/` or `draft-recovery/` and a 64-character commit ID. A row marked **Verification failed** needs investigation and is excluded from this list.
+4. Open **Deploy to Cloudflare** for the main commit you chose. Look for successful `deploy` and `live-check` jobs and a **Live check** notice with a passing count and website version. A draft may have passed tests without ever being published. [Release history](CHANGES.md) · [Current handoff](HANDOFF.md)
+
+One known working point is the illustrated guide from December 8, 2026, merged in [PR 9](https://github.com/Eran-Barak/tama-atlas/pull/9). The production run recorded **41 passing checks** for `tama-atlas-6ff187559619`. The backup and handoff work introduced in [PR 10](https://github.com/Eran-Barak/tama-atlas/pull/10) kept the same website files. Copy this main-branch recovery ID.
+
+```text
+recovery/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8
+```
+
+[Verified production run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018) · [Browse that commit](https://github.com/Eran-Barak/tama-atlas/tree/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8) · [Download its source ZIP](https://github.com/Eran-Barak/tama-atlas/archive/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8.zip)
+
+## Restore from an iPhone
+
+1. Open [Restore a guide version](https://github.com/Eran-Barak/tama-atlas/actions/workflows/restore-guide.yml). Tap **Run workflow**, keep **Branch** on **main**, paste the complete recovery ID in the version field (`version`), and tap **Run workflow** again. For a main-branch backup, the full commit ID alone also works.
+2. Open the new run and its **Summary**. Tap **Open the restore pull request**, then **Create pull request**. The comparison is already set to restore into `main`. If the summary says the guide already matches, you are finished. If the same restore already has an open pull request, use that one.
+3. Review **Files changed** and confirm the version you selected. Wait for **Safe to merge?** to turn green. A red result gives the next agent a failing check to investigate. If `main` advanced since the restore branch was prepared, start a fresh restore for the same ID against the new `main` and close the superseded pull request.
+4. Tap **Merge pull request** and confirm. Open the new merge commit’s [deployment](https://github.com/Eran-Barak/tama-atlas/actions/workflows/deploy.yml). Confirm both jobs passed, read the website version in the **Live check** notice and try the affected feature at [tamaatlas.com](https://tamaatlas.com).
+
+For the next agent, the generated branch is `restore-guide/<recovery ID>/<full main commit ID>`, where the recovery ID includes the `recovery/` or `draft-recovery/` prefix. The **Check recovery branches and the saved guide** step in **Checks (rules, accounts and games)** compares the proposed merge tree with the selected guide and its base on `main`. It also checks that today’s build reproduces the saved guide. If a historical version needs a different builder or includes a symbolic link or submodule under `dist/`, choose another checkpoint or prepare a separate compatibility pull request.
+
+Every part of the check then holds a restored main-branch version to the checks main ran when it was saved. The step **Use the checks saved with a restored guide** puts that version’s `tools/` folder in the test copy, because today’s checks expect features an older guide never had: on December 8, 2026, today’s rules check stopped at a missing Gift feature on the guide saved after PR 3, whose own checks pass. A restored draft keeps today’s checks, because its own were never reviewed on `main` and could have been weakened along with its guide. The restore branch itself still changes only `dist/`, and the deploy that follows a merge runs today’s live check.
+
+The restore commit makes `dist/` exactly match the chosen revision, including removing site files that were added later. This restores the pages, scripts, images, offline cache and browser-side sign-in and sync code. It keeps the current Worker, database schema, deployment settings, tools, workflows and documentation. For an older restore that affects sign-in or progress, check compatibility with the current Worker and existing saves before merging. A change confined to the Worker or infrastructure needs its own reviewed fix.
+
+To undo a restore, use **Before main update** from the main-branch backup of the restore merge and repeat these steps. Both restore operations are new commits with their own review history.
+
+## What is saved
+
+| GitHub event | Automatic recovery points |
+| --- | --- |
+| Push or merge to `main` | Both endpoints get `recovery/<full commit ID>` identifiers. Normal multi-commit pushes also save intermediate first-parent revisions when the comparison is available. The workflow backfills up to eight recent main revisions, including the previous tip. This backfill window puts no time limit on saved points. |
+| Push to a working branch in this repository that includes the backup workflow | The old and new heads get `draft-recovery/<full commit ID>` identifiers, including on a force-push. Ordinary pushes also save intermediate first-parent changes where Git can establish the history. For a new branch, look for its base or the first parent of its tip. |
+| GitHub starts **Check a pull request** for a same-repository pull request into `main` | Once GitHub confirms the matching pull request and its base, the backup saves **Proposed version** (the revision tested) and **Main for PR checks** (or **Main at PR lookup** if GitHub supplied the base later) (its base). This also applies to reruns. Earlier candidates remain in their preceding backup runs. |
+| Run **Back up versions** manually on `main` | Leave the optional `commit` field blank for current `main`, or enter a full commit ID from its first-parent history. The run saves that commit and its first parent where available. |
+
+A checkpoint contains the whole tracked repository at that revision. Restore uses its website directory. Fork pull requests and edits on a computer are outside the automatic backups. A working branch needs the backup workflow in its revision to trigger it on push. The pull-request backup starts when the normal GitHub checks start. An unresolved merge conflict can prevent those checks from starting. If no check starts, or GitHub cannot match the tested revision to a qualifying pull request, use the branch-push backup or a previous saved version. For branches created by automation that triggers no push workflow, check for a backup when its pull-request checks start. The **Back up versions** summary lists the points actually saved.
+
+## Where a version lives
+
+GitHub ordinarily saves the version as a tag. If GitHub refuses to tag an older revision, **Back up versions** can save its full source on the repository’s dedicated `recovery-store` branch. Use the same recovery ID in **Restore a guide version**. It locates and verifies the source automatically.
+
+For a maintainer inspecting the store, the exact source files are under `checkpoints/<scope>/<full commit ID>/files/`. Here `<scope>` is `recovery` or `draft-recovery`. The adjacent `record.json` contains the format version, original commit ID and original source-tree ID. Restore verifies the saved files against that tree ID and cross-checks the original commit when it is available. A conflicting existing tag fails verification and needs a maintainer’s review. The workflow excludes pushes to the store itself. Leave the store branch and existing tags intact.
+
+## Keep an independent copy
+
+Recovery tags and the backup branch remain in the repository after Actions logs expire. Anyone with the relevant permission can delete the underlying tag, backup branch or repository. Keep an independent copy of important releases. In the run summary, tap **ZIP** for the version you want. For a stored historical version, **Browse** opens its saved source folder and **ZIP** downloads just that version’s files. For a directly tagged version, you can also open [Tags](https://github.com/Eran-Barak/tama-atlas/tags), find the exact tag and tap **zip**. In Safari, open **Downloads**, then use **Share → Save to Files** to keep the archive somewhere you control. Retain the full commit ID alongside it.
+
+The ZIP contains the tracked files for that version. Extract the ZIP to read its files offline. To run the guide on a computer, start the [local test server](README.md#running-a-local-copy) from the extracted project. A full Git backup including history and tags requires a separate Git clone or mirror. These are source-code backups. Customer accounts, email addresses, device-sync records, visitors’ browser saves and repository secrets live outside them.
+
+## Recover tools or server files
+
+To restore a file outside `dist/`, give the next agent the recovery ID and exact path. A request could read “Restore `tools/build-offline.mjs` from this version. Check it against today’s guide and open a pull request.”
+
+Start a new branch from current `main`. Copy the named file from the selected ZIP, tagged commit or archived `files/` directory. Review the diff, test it with the current site and Worker, and follow the normal pull-request checks. For a server recovery, preserve visitor data and check compatibility first. Changes to the live database schema, domain, DNS or Cloudflare settings need the owner’s explicit agreement. [Owner’s instructions](AGENTS.md)
+
+## Before editing locally
+
+Work on a branch from current `main`. To mark an exact local starting point before an edit, choose a unique tag name for your current commit.
+
+```sh
+git status --short
+git tag local-checkpoint/before-food-planner HEAD
+```
+
+A tag preserves a commit. If useful work is still uncommitted, review and commit only the intended project files on your working branch first, then tag that commit. A local tag stays on that computer. Push the working branch with the backup workflow to this repository to start automatic draft backups. When GitHub starts checks for a same-repository pull request into `main`, look for the corresponding draft backup. Use an ID beginning with `recovery/` or `draft-recovery/` for the restore workflow.

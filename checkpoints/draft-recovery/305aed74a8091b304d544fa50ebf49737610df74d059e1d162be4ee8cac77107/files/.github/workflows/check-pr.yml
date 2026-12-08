@@ -1,0 +1,142 @@
+# Tests a pull request before anyone merges it. Merging into main publishes the site (deploy.yml), so this is
+# the safety net for work that arrives as a pull request, from ChatGPT's Codex, Copilot or anyone else:
+#   a green tick on "Safe to merge?"  every check in tools/check-all.mjs passed on the site as it would be after merging;
+#   a red cross                       do not merge yet. The notes on the run name the check that failed and show its last lines.
+# It publishes nothing and uses no secrets.
+#
+# The checks run in five parts on five machines at once (about ten minutes instead of twenty-five).
+# "What this change touches" adds a note when a pull request changes publishing or server settings, or adds pictures.
+#
+# This repository uses Git's SHA-256 format, which actions/checkout cannot fetch, so the code is fetched with
+# a plain "git clone", as in deploy.yml.
+name: Check a pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: check-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PR: ${{ github.event.pull_request.number }}
+
+jobs:
+  checks:
+    name: Checks (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: rules, accounts and games
+            run: quick accounts games
+          - part: every page
+            run: site
+          - part: folding screens, light
+            run: fold-light
+          - part: folding screens, dark
+            run: fold-dark
+          - part: UFO game
+            run: ufo
+    env:
+      # The checks were written in US Eastern time, the owner's. One of them once passed only in the morning,
+      # so keep the clock they were written against.
+      TZ: America/New_York
+    steps:
+      - name: Get the code as it would be after merging
+        run: |
+          git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
+          # refs/pull/N/merge is main with this pull request merged in. GitHub only makes it when the two fit together.
+          if ! git fetch --depth 2 origin "refs/pull/$PR/merge"; then
+            echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files. Ask the assistant that made it to update its branch from main."
+            exit 1
+          fi
+          git checkout --quiet FETCH_HEAD
+          git log -1 --format='%H %s'
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check recovery branches and the saved guide
+        if: matrix.run == 'quick accounts games' && startsWith(github.head_ref, 'restore-guide/')
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: python3 tools/restore-guide.py verify "$HEAD_BRANCH"
+
+      # A restored main-branch guide is held to the checks main ran when it was saved: today's checks expect
+      # features an older guide never had. A restored draft keeps today's checks (RECOVERY.md).
+      - name: Use the checks saved with a restored guide
+        if: startsWith(github.head_ref, 'restore-guide/')
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: python3 tools/restore-guide.py tests "$HEAD_BRANCH"
+
+      - name: Playwright and Chromium for the browser checks
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Run the checks
+        run: node tools/check-all.mjs ${{ matrix.run }}
+
+  touches:
+    name: What this change touches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Note what needs a second look
+        run: |
+          git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
+          git fetch --depth 2 origin "refs/pull/$PR/merge" || exit 0
+          git checkout --quiet FETCH_HEAD
+          # The merge's first parent is main, so this is exactly what the pull request changes.
+          files=$(git diff --name-only HEAD^1 HEAD)
+          printf '%s\n' "$files"
+          settings=$(printf '%s\n' "$files" | grep -E '^(wrangler\.toml|worker/schema\.sql)$' | tr '\n' ' ' || true)
+          workflows=$(printf '%s\n' "$files" | grep -E '^\.github/workflows/' | tr '\n' ' ' || true)
+          pictures=$(git diff --diff-filter=A --name-only HEAD^1 HEAD -- dist/art | wc -l)
+          site=$(printf '%s\n' "$files" | grep -cE '^(dist|worker)/' || true)
+          if [ -n "$settings" ]; then
+            echo "::warning title=Touches Cloudflare settings or the accounts database::${settings}changed. A change to the site's Cloudflare settings or to the accounts database's tables needs the owner's yes first (AGENTS.md, section 3)."
+          fi
+          if [ -n "$workflows" ]; then
+            echo "::warning title=Touches how the site is tested or published::${workflows}changed. A workflow decides what gets checked and what goes live, and the deploy workflow uses the publishing token. Read this change with extra care before merging."
+          fi
+          if [ "$pictures" -gt 0 ]; then
+            echo "::warning title=Adds $pictures picture file(s)::New pictures under dist/art must be the site's own drawings, or Bandai's own pictures with credit. Never the device's extracted sprites or a copy of another fan's chart (AGENTS.md, section 3)."
+          fi
+          if [ "$site" -eq 0 ]; then
+            echo "::notice title=Nothing changes for visitors::This pull request does not touch the site's own files (dist/ or worker/)."
+          else
+            echo "::notice title=Changes the site::$site file(s) under dist/ or worker/ change. Merging publishes them."
+          fi
+
+  result:
+    name: Safe to merge?
+    needs: checks
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: One answer for the whole pull request
+        run: |
+          if [ "${{ needs.checks.result }}" = "success" ]; then
+            echo "::notice title=All checks passed::Every check ended with no problems on the site as it would be after merging. Merging publishes it."
+          else
+            echo "::error title=Do not merge yet::At least one part of the checks did not pass (${{ needs.checks.result }}). Open the part marked with a red cross to see which check and why."
+            exit 1
+          fi
