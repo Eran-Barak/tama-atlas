@@ -6,7 +6,11 @@ GitHub keeps recovery tags for the revisions before and after a push to `main`, 
 
 The [current handoff](HANDOFF.md) records the live visitor release and open work. The [working rules](AGENTS.md) cover testing and publication, and the [gameplay record](HANDOFF-gameplay.md) gives visitor routes to repeat.
 
-The latest change to the visitor experience in this record shipped in [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9). It added illustrated routes across Growth, Foods, Compare, My Tama and Search. The live check recorded 41 passes for `tama-atlas-6ff187559619`. [Deployment record](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018)
+The latest change to the visitor experience in this record is the simulator release below. Before it, [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9) added illustrated routes across Growth, Foods, Compare, My Tama and Search. The live check recorded 41 passes for `tama-atlas-6ff187559619`. [Deployment record](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018)
+
+## Simulators closer to the device · December 8, 2026 (afternoon)
+
+The owner compared the simulators with their own Tamagotchi Paradise and reported what differed. A Baby now drinks milk only. From Kid on, Cell view shows four cells of the field the Tama grew up in. With a sprite pack loaded, the cell picture no longer jumps between two sizes, and the cells stay inside the screen. The Egg Hunt names the food cells each site finds, so a player can hunt for the food that steers a Kid. On Neon’s New Tamagotchi planet, food shared with Land, Water and Sky now counts for a Kid. In dark mode the name on each shell is readable again, and on the iPhone Duo’s outer screen the line under the zoom buttons fits. The simulator check now also runs the device-graphics code, with generated stand-in pictures. Details and sources: [gameplay notes](HANDOFF-gameplay.md).
 
 ## New files in `dist/`
 

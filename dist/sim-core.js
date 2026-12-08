@@ -503,7 +503,10 @@ const TSIM = (() => {
     if (key === 'peach') return { key, name: 'Golden Peach', hunger: 2, points: 0, cell: -1, peach: true };
     const shop = SHOP_FOOD.find((r) => r[0] === key);
     if (shop) return { key, name: shop[1], hunger: 5, points: 0, cell: -1, price: shop[2] };
-    for (const fid of Object.keys(FOOD_CELLS))
+    // One ingredient can belong to more than one field: Neon's New Tamagotchi planet shares ten with Land, Water and
+    // Sky. Look in the Tama's own field first, then the field on screen, so its food counts toward the right cell.
+    const order = [s.tama && s.tama.field, s.field, ...Object.keys(FOOD_CELLS)].filter((f, i, all) => f && FOOD_CELLS[f] && all.indexOf(f) === i);
+    for (const fid of order)
       for (let i = 0; i < FOOD_CELLS[fid].length; i++) {
         const it = FOOD_CELLS[fid][i].items.find((x) => String(x.id) === String(key));
         if (it)
@@ -553,6 +556,8 @@ const TSIM = (() => {
     const t = s.tama,
       info = foodInfo(s, key);
     if (!info || !awake(s)) return { ok: false, why: 'asleep' };
+    // A Baby drinks Baby Milk and nothing else, and the bottle is for Babies only (the owner's own device, Dec 8, 2026).
+    if ((t.stage === 'baby') !== (key === 'milk')) return { ok: false, why: t.stage === 'baby' ? 'baby' : 'grown' };
     if (t.hunger >= MAX) return { ok: false, why: 'full' };
     if (key !== 'pellets' && key !== 'milk') {
       if (!(s.food[key] > 0)) return { ok: false, why: 'none' };
