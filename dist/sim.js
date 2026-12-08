@@ -617,6 +617,7 @@ const tamaSim = (() => {
     return [x, y];
   }
   const wanderers = [];
+  let walkGround = null;
   function fieldMapVariant() {
     const l = lightNow();
     // The device keeps seven pictures of each field: clear, misty, bright, grey, sunset, night and dark night.
@@ -683,13 +684,16 @@ const tamaSim = (() => {
         pet.hx += pet.hdir * Math.min(Math.abs(gap), 9 * dt);
       }
     } else if (!moving || mood() === 'call' || mood() === 'sick') pet.htx = pet.hx;
-    // A new field or a change of graphics can leave a Tama off the ground: it steps onto the nearest piece of it.
+    // A new field or a change of graphics brings new ground: every Tama gives up where it was heading and, if it
+    // stands off the ground, steps onto the nearest piece of it.
     const g = ground();
-    for (const o of [pet, ...wanderers])
-      if (!g.inside(o.x, o.y)) {
-        [o.x, o.y] = g.near(o.x, o.y);
+    if (g !== walkGround) {
+      walkGround = g;
+      for (const o of [pet, ...wanderers]) {
+        if (!g.on(o.x, o.y)) [o.x, o.y] = g.near(o.x, o.y);
         [o.tx, o.ty] = [o.x, o.y];
       }
+    }
     if (moving) {
       const dx = pet.tx - pet.x,
         dy = pet.ty - pet.y,
