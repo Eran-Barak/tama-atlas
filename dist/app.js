@@ -1375,6 +1375,11 @@ function routeDetail(id, routeIndex) {
     sourceLink(ch.spriteSource, 'Sprite reference') +
     '</div>' +
     (r.field ? growthSources(r.field) : '') +
+    (r.kind === 'Secret' && id === 'chodracotchi'
+      ? '<p class="sheet-p">Neo_Mametchi’s Land chart shows Roar, Toddle and Lick Young leading to Chodracotchi. TamaVault lists Lick Young only. Both sources agree on Lick.</p>' +
+        '<div class="source-links">' + sourceLink(chartImageUrl('land'), 'Land chart · see the three connecting lines') +
+        sourceLink('https://tamavault.com/paradise/pink-land/growth-chart/', 'TamaVault · Pink Land') + '</div>'
+      : '') +
     '</details></div></div>';
   showSheet('Character route', body);
 }
