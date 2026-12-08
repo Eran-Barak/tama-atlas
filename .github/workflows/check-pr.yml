@@ -76,6 +76,15 @@ jobs:
           HEAD_BRANCH: ${{ github.head_ref }}
         run: python3 tools/restore-guide.py verify "$HEAD_BRANCH"
 
+      # A restored main-branch guide is held to the checks main ran when it was saved: today's checks expect
+      # features an older guide never had. A restored draft keeps today's checks (RECOVERY.md). The saved
+      # tools/check-all.mjs is then given the group names below, so keep older names working when renaming them.
+      - name: Use the checks saved with a restored guide
+        if: startsWith(github.head_ref, 'restore-guide/')
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: python3 tools/restore-guide.py tests "$HEAD_BRANCH"
+
       - name: Playwright and Chromium for the browser checks
         run: |
           python -m pip install --upgrade pip
