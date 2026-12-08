@@ -58,6 +58,9 @@ window.__sim = {
       D.step(1 / 30); t += 1 / 30; n++;
     }
     const ended = !D.stack.length; this.clear();
+    // The robot's last dial turn can start a zoom as the game closes, and the device ignores buttons while it
+    // zooms. Let it finish, so the next game's first press counts (a GitHub run once failed on this).
+    this.run(0.7); this.clear();
     return ended ? '' : id + ' did not end in ' + limit + ' s';
   },
   // The keys a Baby is offered in the Food menu, opened with the buttons from Tama view.
@@ -85,7 +88,9 @@ window.__sim = {
       for (let k = 0; k < row; k++) D.press('A');
       const note = list.rows[row].note;
       D.press('B'); this.run(0.5); D.press('B'); this.run(3); D.press('B'); this.run(0.2); this.clear();
-      const finds = Object.keys(S.food);
+      // A perfect hunt on Orange Tropics or White Glacier can add a Golden Peach. It belongs to no food cell.
+      if (S.food.peach && T.SHELLS[S.shell].family !== 'late') out.push(site + ': a Golden Peach turned up on ' + S.shell);
+      const finds = Object.keys(S.food).filter((k) => k !== 'peach');
       if (!finds.length) return out.push(site + ': the hunt found no food');
       for (const k of finds) {
         const info = T.foodInfo(S, k), cell = FOOD_CELLS[info.field][info.cell].cell.replace(/^(Tropical|Frozen) /, '').split(' / ')[0];

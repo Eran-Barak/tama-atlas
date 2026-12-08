@@ -82,8 +82,7 @@ GAMES = {
 }
 # The smallest side a simulator's screen (128 pixels square) and the arcade's screen (150 x 220) may have, by screen size.
 # They sit a little under what each size gives today; before this layout the open inner screen showed a simulator at 231.
-# The outer screen upright gave up 12 pixels on December 8, 2026, so that the line under the zoom buttons fits whole.
-SIM_MIN = {"outer screen, upright": 288, "outer screen, sideways": 246, "inner screen, open": 418, "inner screen, upright": 426,
+SIM_MIN = {"outer screen, upright": 296, "outer screen, sideways": 246, "inner screen, open": 418, "inner screen, upright": 426,
            "two windows side by side": 290, "phone on its side": 326, "short laptop window": 438, "ordinary phone": 300, "ordinary computer": 426}
 ARCADE_MIN = {"outer screen, upright": 400, "outer screen, sideways": 316, "inner screen, open": 530, "inner screen, upright": 664,
               "two windows side by side": 394, "phone on its side": 336, "short laptop window": 594, "ordinary phone": 488, "ordinary computer": 704}
