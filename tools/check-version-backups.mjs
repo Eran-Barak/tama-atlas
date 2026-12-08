@@ -28,10 +28,10 @@ const history = async (method, path) => {
 const push = { repository: { full_name: 'Eran-Barak/tama-atlas' }, ref: 'refs/heads/main', before: sha(9), after: sha(12) };
 const plan = await planBackup(history, 'push', push, sha(12));
 assert.equal(plan.prefix, 'recovery');
-assert.deepEqual([...plan.points.keys()], [9, 12, 8, 7, 6, 5, 4, 10].map(sha));
+assert.deepEqual([...plan.points.keys()], [9, 12, 8, 7, 6, 5, 4, 3, 2, 10].map(sha));
 assert.equal(plan.points.has(sha(11)), false, 'a side-branch commit is not an intermediate main tip');
 const force = await planBackup(history, 'push', { ...push, forced: true }, sha(12));
-assert.deepEqual([...force.points.keys()], [9, 12, 8, 7, 6, 5, 4].map(sha));
+assert.deepEqual([...force.points.keys()], [9, 12, 8, 7, 6, 5, 4, 3, 2].map(sha));
 for (const n of [40, 64]) {
   const first = await planBackup(history, 'push', { ...push, before: '0'.repeat(n) }, sha(12));
   assert.deepEqual([...first.points.keys()], [sha(12)]);
@@ -126,4 +126,5 @@ assert.ok(partial.summary.includes('https://example.com/tree/recovery/' + sha(12
 assert.ok(partial.summary.includes('`recovery/' + sha(12) + '`'));
 assert.ok(!partial.summary.includes('`recovery/' + sha(9) + '`'));
 
+await import('./check-archive-store.mjs');
 console.log('problems: 0');

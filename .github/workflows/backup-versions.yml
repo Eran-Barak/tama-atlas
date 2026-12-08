@@ -2,7 +2,7 @@ name: Back up versions
 
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!recovery-store']
   pull_request_target:
     branches: [main]
     types: [opened, reopened, synchronize]
@@ -29,7 +29,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Save and verify each recovery tag
+      - name: Save and verify each recovery point
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
