@@ -20,7 +20,7 @@ src += ';const modelsById=Object.fromEntries(MODELS.map(m=>[m.id,m]));';
 src += read('app.js').match(/function predictedTier[\s\S]*?\n}/)[0] + ';';
 src += read('journey.js').match(/const MISSIONS = \[[\s\S]*?\n\];/)[0] + ';' + read('journey.js').match(/const PLANET_STEPS = \[[\s\S]*?\n\];/)[0];
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-src += ';' + read('sim-core.js') + ';globalThis.T=TSIM;globalThis.FC=FOOD_CELLS;globalThis.AT=ATLAS;globalThis.M=MODELS;';
+src += ';' + read('sim-core.js') + ';globalThis.T=TSIM;globalThis.FC=FOOD_CELLS;globalThis.AT=ATLAS;globalThis.M=MODELS;globalThis.SD=SIM_DATA;globalThis.MB=modelsById;';
 (0, eval)(src);
 
 const ten = new Date();
@@ -210,6 +210,18 @@ for (const m of M) {
   const s = raise(m.id, 'none', 3);
   if (s.tama.stage !== 'dead' || !s.stars.length) fail(m.id + ': a neglected Tama did not become a Tama Star (' + s.tama.stage + ')');
 }
+// Every Kid, Young and adult a shell can raise in its fields, and every adult My Lab's Tama Search can meet, has its
+// sprites in that firmware's collection of a sprite pack, so device graphics never fall back to a guide picture
+// for one of them (tools/sim-data/README.md). The Forest field's Roar Young, Panbootchi and Rushraditchi went
+// missing on Orange Tropics, White Glacier and My Lab until December 8, 2026.
+const raisable = (fields, adultsOnly) =>
+  fields.flatMap((fid) => [...(adultsOnly ? [] : [AT.fields[fid].kid]), ...AT.fields[fid].branches.flatMap((b) => [...(adultsOnly ? [] : [b.id]), ...b.adults])]);
+for (const [shell, info] of Object.entries(T.SHELLS)) {
+  const missing = raisable(MB[shell].fields, false).filter((id) => !SD.fw[info.fw].chars[id]);
+  if (missing.length) fail(shell + ': no sprites in the ' + info.fw + ' collection for ' + [...new Set(missing)].join(', '));
+}
+const labMissing = raisable(Object.keys(SD.fw.mylab.labfields), true).filter((id) => !SD.fw.mylab.chars[id]);
+if (labMissing.length) fail('My Lab: no sprites for ' + [...new Set(labMissing)].join(', '));
 console.log('shells:', M.length, '· lives raised:', M.length * 5);
 console.log('problems:', problems);
 process.exit(problems ? 1 : 0);

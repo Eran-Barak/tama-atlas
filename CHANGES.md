@@ -12,7 +12,11 @@ A review the same evening found that a restore pull request ran today’s checks
 
 The [current handoff](HANDOFF.md) records the live visitor release and open work. The [working rules](AGENTS.md) cover testing and publication, and the [gameplay record](HANDOFF-gameplay.md) gives visitor routes to repeat.
 
-The latest change to the visitor experience in this record is the simulator release below. Before it, [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9) added illustrated routes across Growth, Foods, Compare, My Tama and Search. The live check recorded 41 passes for `tama-atlas-6ff187559619`. [Deployment record](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018)
+The latest change to the visitor experience in this record is “Tamas keep to the ground” below. Before the simulator releases, [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9) added illustrated routes across Growth, Foods, Compare, My Tama and Search. The live check recorded 41 passes for `tama-atlas-6ff187559619`. [Deployment record](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018)
+
+## Tamas keep to the ground · December 8, 2026 (evening)
+
+On the owner’s device a Tama in Field view walks anywhere on the ground, never over trees or water, and the picture slides along with it. With a sprite pack, the simulators’ single walking rectangle crossed jungle, rivers, ponds, cliffs and hedges on every shell. Now Tamas, visitors, toys and poops keep to the open ground traced on each of the nine device field pictures, and the Field view slides only as the Tama nears the edge of the middle of the screen. Water and Sky Tamas keep to open water and the sea of clouds (estimates). Three Forest characters, Roar Young, Panbootchi and Rushraditchi, now show their device sprites on Orange Tropics and White Glacier, and the last two in My Lab. Details, sources and checks: [gameplay notes](HANDOFF-gameplay.md).
 
 ## Simulators closer to the device · December 8, 2026 (afternoon)
 

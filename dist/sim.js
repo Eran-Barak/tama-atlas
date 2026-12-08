@@ -378,7 +378,23 @@ const tamaSim = (() => {
 
   /* ---------- The Tama on screen ---------- */
   const pet = { x: 256, y: 290, tx: 256, ty: 290, dir: 1, wait: 0, act: '', until: 0, blinkAt: 2, hx: 32, htx: 32, hdir: 1, hwait: 2 };
-  const WALK = { x0: 40, x1: 472, y0: 250, y1: 330 }; // where Tamas walk on the 512 x 512 field picture
+  const WALK = { x0: 40, x1: 472, y0: 250, y1: 330 }; // where Tamas walk on the guide's own 512 x 512 field painting
+  // Where Tamas walk on each device field picture: its open ground, traced on the sprite pack's pictures (December 8,
+  // 2026) as x, y corners on the 512 x 512 picture. On the owner's device a Tama walks anywhere on the ground, never over
+  // trees or water. Water Tamas keep to the open water under the surface and Sky Tamas to the sea of clouds (estimates).
+  // `not` keeps a statue clear (x0, y0, x1, y1). tools/sim-data/ground.py draws these over a local sprite pack.
+  // prettier-ignore
+  const GROUND = {
+    land: { area: [22, 214, 120, 208, 240, 212, 266, 234, 300, 250, 350, 256, 390, 266, 404, 282, 400, 300, 380, 312, 340, 316, 300, 322, 250, 314, 210, 306, 140, 300, 98, 298, 96, 268, 70, 256, 22, 254] },
+    water: { area: [22, 188, 490, 188, 490, 202, 440, 206, 392, 214, 376, 234, 374, 296, 330, 304, 240, 302, 204, 294, 198, 234, 160, 208, 60, 204, 22, 202] },
+    sky: { area: [22, 250, 150, 242, 270, 252, 440, 254, 490, 250, 490, 470, 22, 470] },
+    forest: { area: [96, 232, 160, 222, 240, 226, 300, 234, 330, 244, 372, 250, 388, 272, 380, 300, 350, 316, 300, 318, 220, 318, 160, 322, 110, 316, 84, 290, 80, 256] },
+    tropical: { area: [140, 222, 200, 222, 244, 220, 304, 214, 350, 216, 384, 224, 388, 250, 384, 284, 368, 304, 330, 314, 260, 318, 190, 328, 150, 318, 118, 296, 102, 262, 108, 230], not: [[252, 184, 302, 242]] },
+    ice: { area: [78, 228, 180, 216, 186, 240, 240, 248, 262, 252, 330, 242, 376, 232, 388, 248, 390, 300, 386, 316, 300, 322, 200, 322, 100, 320, 78, 306] },
+    cosmic: { area: [306, 210, 380, 204, 410, 216, 414, 250, 408, 286, 392, 298, 330, 302, 270, 308, 214, 326, 194, 350, 190, 366, 140, 370, 100, 366, 92, 330, 96, 306, 110, 292, 180, 294, 240, 286, 292, 274, 306, 242] },
+    newtama: { area: [152, 238, 230, 228, 296, 232, 312, 250, 312, 288, 296, 312, 270, 334, 240, 350, 160, 356, 110, 350, 60, 344, 22, 340, 22, 306, 70, 302, 140, 298, 150, 262] },
+    tama: { area: [80, 212, 190, 206, 196, 222, 300, 222, 312, 200, 400, 196, 436, 212, 440, 240, 420, 268, 400, 282, 300, 286, 298, 330, 296, 388, 200, 388, 196, 330, 194, 286, 96, 282, 78, 256], not: [[226, 332, 282, 398]] },
+  };
   function mood() {
     const t = S.tama;
     if (!t) return 'none';
@@ -530,8 +546,76 @@ const tamaSim = (() => {
     label(c, S.planet.name || 'New planet', W / 2, 94, { align: 'center' });
     label(c, 'Lv. ' + S.planet.level, W / 2, 108, { align: 'center', color: GOLD });
   }
-  const camera = () => ({ x: clamp(Math.round(pet.x - 64), 0, 512 - 128), y: clamp(Math.round(pet.y - 92), 0, 512 - 128) });
+  // The Field view slides along with the Tama, as on the owner's device, and the Tama can walk about the screen:
+  // the picture moves only to keep the Tama's feet inside the middle of the screen.
+  const cam = { x: -1, y: -1 };
+  function camera() {
+    if (cam.x < 0) ((cam.x = pet.x - 64), (cam.y = pet.y - 84));
+    cam.x = clamp(Math.round(clamp(cam.x, pet.x - 92, pet.x - 36)), 0, 512 - 128);
+    cam.y = clamp(Math.round(clamp(cam.y, pet.y - 104, pet.y - 60)), 0, 512 - 128);
+    return { x: cam.x, y: cam.y };
+  }
   const TOY_SPOTS = [[96, 262], [208, 300], [330, 258], [436, 304]]; // prettier-ignore
+  // The ground of a field as drawn now: traced on a device picture, or the band of the guide's own painting.
+  const grounds = {};
+  function ground(fid = S.field) {
+    const device = !!GROUND[fid] && !A.field.map(fw, fid, 0).lite,
+      key = fw + ':' + fid + ':' + device;
+    if (grounds[key]) return grounds[key];
+    const g = device ? GROUND[fid] : { area: [WALK.x0, WALK.y0, WALK.x1, WALK.y0, WALK.x1, WALK.y1, WALK.x0, WALK.y1] },
+      xs = g.area.filter((_, i) => i % 2 === 0),
+      ys = g.area.filter((_, i) => i % 2 === 1),
+      inside = (x, y) => {
+        let hit = false;
+        for (let i = 0, j = xs.length - 1; i < xs.length; j = i++)
+          if (ys[i] > y !== ys[j] > y && x < ((xs[j] - xs[i]) * (y - ys[i])) / (ys[j] - ys[i]) + xs[i]) hit = !hit;
+        return hit && !(g.not || []).some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+      },
+      // A Tama's feet need a little room on every side.
+      on = (x, y) => inside(x, y) && inside(x - 6, y) && inside(x + 6, y) && inside(x, y - 3) && inside(x, y + 3),
+      spots = [],
+      placed = new Map();
+    for (let y = 4; y < 512; y += 8) for (let x = 4; x < 512; x += 8) if (on(x, y)) spots.push([x, y]);
+    if (!spots.length) spots.push([256, 290]);
+    const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) },
+      near = (x, y) => (on(x, y) ? [x, y] : spots.reduce((b, s) => (Math.hypot(s[0] - x, s[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? s : b))),
+      // Every other pixel of a straight walk stays on the ground.
+      line = (x0, y0, x1, y1) => {
+        const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2);
+        for (let k = 1; k <= n; k++) if (!on(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n)) return false;
+        return true;
+      },
+      // A saved place (0 to 1 across the ground's box), such as a poop's, moved onto the ground.
+      at = (nx, ny) => {
+        const k = nx + ',' + ny;
+        if (!placed.has(k)) placed.set(k, near(box.x0 + nx * (box.x1 - box.x0), box.y0 + ny * (box.y1 - box.y0)));
+        return placed.get(k);
+      };
+    // Four toy places on a device picture, spread across the ground with room for each toy's base.
+    let toys = TOY_SPOTS;
+    if (device) {
+      const room = spots.filter(([x, y]) => on(x - 20, y + 8) && on(x, y + 8) && on(x + 20, y + 8)),
+        pool = room.length >= 4 ? room : spots,
+        midY = pool.map((s) => s[1]).sort((a, b) => a - b)[pool.length >> 1],
+        lo = Math.min(...pool.map((s) => s[0])),
+        hi = Math.max(...pool.map((s) => s[0]));
+      toys = [0, 1, 2, 3].map((k) => {
+        const tx = lo + ((hi - lo) * (k + 0.5)) / 4,
+          ty = midY + (k % 2 ? 14 : -14);
+        return pool.reduce((b, s) => (Math.hypot(s[0] - tx, s[1] - ty) < Math.hypot(b[0] - tx, b[1] - ty) ? s : b));
+      });
+    }
+    return (grounds[key] = { device, inside, on, near, line, at, toys });
+  }
+  // Somewhere new on the ground, within reach of a straight walk.
+  function stroll(g, x, y, reach) {
+    for (let k = 0; k < 12; k++) {
+      const tx = x + rnd(-reach, reach),
+        ty = y + rnd(-reach / 2, reach / 2);
+      if (g.on(tx, ty) && g.line(x, y, tx, ty)) return [tx, ty];
+    }
+    return [x, y];
+  }
   const wanderers = [];
   function fieldMapVariant() {
     const l = lightNow();
@@ -555,16 +639,16 @@ const tamaSim = (() => {
     else c.drawImage(map.src, cam.x, cam.y, 128, 128, 0, 0, 128, 128);
     if (zoomOut) return;
     if (map.lite) life(c, S.field, 'field', 'back');
-    const things = [];
+    const things = [],
+      g = ground();
     (S.placed[S.field] || []).forEach((key, i) => {
-      const spot = TOY_SPOTS[i % 4];
+      const spot = g.toys[i % 4];
       things.push({ y: spot[1], draw: () => drawToy(c, key, spot[0] - 32 - cam.x, spot[1] - 56 - cam.y) });
     });
     S.poops
       .filter((p) => p.field === S.field)
       .forEach((p) => {
-        const x = WALK.x0 + p.x * (WALK.x1 - WALK.x0),
-          y = WALK.y0 + p.y * (WALK.y1 - WALK.y0);
+        const [x, y] = g.at(p.x, p.y);
         things.push({ y, draw: () => A.draw(c, spr('poop', p.dark ? 1 : 0), tick2() % 4, x - 8 - cam.x, y - 14 - cam.y) });
       });
     wanderers.forEach((wd) =>
@@ -599,16 +683,23 @@ const tamaSim = (() => {
         pet.hx += pet.hdir * Math.min(Math.abs(gap), 9 * dt);
       }
     } else if (!moving || mood() === 'call' || mood() === 'sick') pet.htx = pet.hx;
+    // A new field or a change of graphics can leave a Tama off the ground: it steps onto the nearest piece of it.
+    const g = ground();
+    for (const o of [pet, ...wanderers])
+      if (!g.inside(o.x, o.y)) {
+        [o.x, o.y] = g.near(o.x, o.y);
+        [o.tx, o.ty] = [o.x, o.y];
+      }
     if (moving) {
       const dx = pet.tx - pet.x,
         dy = pet.ty - pet.y,
         d = Math.hypot(dx, dy);
       if (d < 2) {
         if ((pet.rest = (pet.rest || 0) - dt) <= 0) {
-          const toys = (S.placed[S.field] || []).map((_, i) => TOY_SPOTS[i % 4]);
-          const goToy = toys.length && Math.random() < 0.4 ? pick(toys) : null;
-          pet.tx = goToy ? goToy[0] + rnd(-14, 14) : clamp(pet.x + rnd(-140, 140), WALK.x0, WALK.x1);
-          pet.ty = goToy ? goToy[1] + rnd(2, 10) : rnd(WALK.y0, WALK.y1);
+          const toys = (S.placed[S.field] || []).map((_, i) => g.toys[i % 4]);
+          const goToy = toys.length && Math.random() < 0.4 ? pick(toys) : null,
+            toy = goToy && g.near(goToy[0] + rnd(-14, 14), goToy[1] + rnd(2, 10));
+          [pet.tx, pet.ty] = toy && g.line(pet.x, pet.y, toy[0], toy[1]) ? toy : stroll(g, pet.x, pet.y, 140);
           pet.rest = rnd(1, 4);
         }
       } else {
@@ -625,8 +716,7 @@ const tamaSim = (() => {
       wd.rest = d < 2;
       if (d < 2) {
         if ((wd.wait -= dt) <= 0) {
-          wd.tx = clamp(wd.x + rnd(-110, 110), WALK.x0, WALK.x1);
-          wd.ty = rnd(WALK.y0, WALK.y1);
+          [wd.tx, wd.ty] = stroll(g, wd.x, wd.y, 110);
           wd.wait = rnd(2, 7);
         }
       } else {
@@ -638,9 +728,9 @@ const tamaSim = (() => {
   }
   function settleWanderers() {
     wanderers.length = 0;
+    const g = ground();
     (S.released[S.field] || []).forEach((r, i) => {
-      const x = WALK.x0 + ((i * 131 + 60) % (WALK.x1 - WALK.x0)),
-        y = WALK.y0 + ((i * 47 + 20) % (WALK.y1 - WALK.y0));
+      const [x, y] = g.at(((i * 131 + 60) % 432) / 432, ((i * 47 + 20) % 80) / 80);
       wanderers.push({ id: r.id, eyes: r.eyes, x, y, tx: x, ty: y, dir: 1, wait: i, rest: true });
     });
   }
@@ -748,7 +838,7 @@ const tamaSim = (() => {
     if (to === zoom || zt || top()) return;
     zt = { from: zoom, to, t: 0 };
     snd.zoom(to > zoom);
-    if (to === 1) settleWanderers();
+    if (to === 1) ((cam.x = -1), settleWanderers());
     banner = { text: levelName(to), t: 1.6 };
     paintDial(to);
     tell(levelName(to) + ' view. ' + levelHint(to));
@@ -1221,7 +1311,8 @@ const tamaSim = (() => {
 
   /* ---------- Field: clean poop, toys, fields ---------- */
   function startClean() {
-    const mess = S.poops.filter((p) => p.field === S.field).map((p) => ({ x: WALK.x0 + p.x * (WALK.x1 - WALK.x0), y: WALK.y0 + p.y * (WALK.y1 - WALK.y0), dark: p.dark }));
+    const g = ground(),
+      mess = S.poops.filter((p) => p.field === S.field).map((p) => ({ x: g.at(p.x, p.y)[0], y: g.at(p.x, p.y)[1], dark: p.dark }));
     const res = T.cleanPoop(S);
     let t0 = time,
       phase = 0;
@@ -1293,6 +1384,7 @@ const tamaSim = (() => {
           if (!T.switchField(S, fid)) return message(shell === 'neon' ? 'Switch planets during Baby or Kid.' : 'A Young cannot change field.');
           settleWanderers();
           pet.x = pet.tx = 256;
+          cam.x = -1;
           banner = { text: HABITATS[fid].name, t: 2 };
           snd.zoom(true);
           tell('Now in ' + HABITATS[fid].name + '.');
@@ -2679,6 +2771,7 @@ const tamaSim = (() => {
     zoom = 2;
     pet.x = pet.tx = 256;
     pet.y = pet.ty = 290;
+    cam.x = -1;
     settleWanderers();
     const gifts = T.collectGifts(S);
     on(document, 'keydown', onKey);
@@ -2817,6 +2910,7 @@ const tamaSim = (() => {
     debug: {
       get open() { return !!root; }, get S() { return S; }, get zoom() { return zoom; }, get top() { return top(); }, get stack() { return stack; }, get queue() { return queue; },
       get time() { return time; }, get held() { return held; }, get touchy() { return touchy; }, press, turn, labMode, goZoom,
+      get pet() { return pet; }, get wanderers() { return wanderers; }, ground, camera, GROUND,
       step(dt) { update(dt); if (root) render(); },
     }, // prettier-ignore
   };
