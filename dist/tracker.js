@@ -30,6 +30,9 @@ try {
   const stored = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
   if (validRun(stored)) {
     run = stored;
+    const branches = ATLAS.fields[run.field].branches;
+    run.branch = Object.keys(branches).includes(String(run.branch)) ? Number(run.branch) : null;
+    if (!Object.hasOwn(ATLAS.names, run.result)) run.result = '';
     for (const [k, max] of Object.entries(COUNTER_MAX)) run[k] = Math.min(run[k], max);
   }
   const list = JSON.parse(localStorage.getItem(RAISED_KEY) || '[]');
@@ -128,10 +131,13 @@ function runField() {
 function runBranch() {
   return run.branch == null ? null : runField().branches[run.branch];
 }
-function runPortrait() {
-  if (run.stage === 'adult' && run.result) return run.result;
-  if (run.stage === 'young' && run.branch != null) return runBranch().id;
+function currentTamaId() {
+  if (run.stage === 'adult') return run.result;
+  if (run.stage === 'young') return runBranch()?.id;
   return run.stage === 'baby' ? ATLAS.baby : runField().kid;
+}
+function runPortrait() {
+  return currentTamaId() || runField().kid;
 }
 function goalRoute() {
   return run.target ? groups.get(run.target)?.find((r) => r.kind === 'Adult' && r.field === run.field) || null : null;
@@ -182,6 +188,26 @@ function setStage(stage) {
 }
 
 /* ---------- Tracker page ---------- */
+function trackerStagePath(field, stage, branch, adult, adultLabel) {
+  const current = STAGES.indexOf(stage);
+  const forms = [ATLAS.baby, ATLAS.fields[field].kid, branch?.id, adult];
+  const steps = STAGES.map((step, i) => {
+    const id = forms[i];
+    let status = i < current ? 'Past' : i === current ? 'Now' : 'Later';
+    if (i > current && step === 'young' && id) status = 'Planned';
+    if (i > current && step === 'adult' && id) status = adultLabel;
+    const description = id ? nm(id) : i <= current ? 'Character unrecorded' : 'Character undetermined';
+    return (
+      '<li' + (i === current ? ' aria-current="step"' : '') + '>' +
+      '<span class="tama-stage-art' + (id ? '' : ' unknown') + '" aria-hidden="true">' +
+      (id ? nimg(id) : ic('help')) +
+      '</span><strong>' + STAGE_NAMES[step] + '</strong><small>' + status +
+      '</small><span class="sr-only">, ' + esc(description) + '</span></li>'
+    );
+  });
+  return '<ol class="tama-stage-path" role="list" aria-label="Growth stages" style="' +
+    toneVars('tile', HABITATS[field].tone) + '">' + steps.join('') + '</ol>';
+}
 function branchPicker(label) {
   const fid = run.field,
     f = runField();
@@ -212,7 +238,7 @@ function counter(key) {
       key === 'mistakes'
         ? ''
         : '<span class="tama-pips" aria-hidden="true">' +
-          [0, 1, 2, 3, 4].map((i) => '<i' + (i < value ? ' class="on"' : '') + '></i>').join('') +
+          Array.from({ length: COUNTER_MAX[key] }, (_, i) => '<i' + (i < value ? ' class="on"' : '') + '></i>').join('') +
           '</span>';
   return (
     '<div class="tama-counter"><span class="tama-counter-label">' +
@@ -474,11 +500,12 @@ function stagePanel() {
   const id = run.result,
     r = id ? collectibleRoute(id, run.model) : null;
   return (
-    '<section class="tama-panel tama-finish"><span class="portrait">' +
-    (id ? nimg(id) : '') +
-    '</span><h3>You raised ' +
+    '<section class="tama-panel tama-finish">' +
+    (id ? '<span class="portrait">' + nimg(id) + '</span>' : '') +
+    '<h3>You raised ' +
     esc(id ? nm(id) : 'an adult') +
-    '!</h3><p>It’s in your collection now. Adults stay until you breed or start a new egg from <b>Lab Mode › Help › New Tama</b>.</p>' +
+    '!</h3><p>' + (id ? 'It’s in your collection now. ' : 'No adult was recorded for this run. ') +
+    'Adults stay until you breed or start a new egg from <b>Lab Mode › Help › New Tama</b>.</p>' +
     (id && typeof NEEDS !== 'undefined' && NEEDS[id] ? needsNote(id) : '') +
     '<div class="tama-row">' +
     action('my-new', 'Start the next generation', 'primary') +
@@ -523,7 +550,9 @@ function startForm() {
     '<label class="control"><span>Stage right now</span><select data-my-change="stage">' +
     ['baby', 'kid', 'young'].map((s) => choice(s, s === 'baby' ? 'Egg or Baby' : STAGE_NAMES[s], draft.stage === s)).join('') +
     '</select></label>' +
-    '</div><div class="tama-row">' +
+    '</div>' + trackerStagePath(fid, draft.stage,
+      draft.stage === 'young' ? null : f.branches.find((b) => b.adults.includes(draft.target)), draft.target, 'Goal') +
+    '<div class="tama-row">' +
     action('my-start', 'Start tracking', 'primary') +
     '</div></section>'
   );
@@ -549,7 +578,9 @@ function myTamaPage() {
     return '<div class="tama-page">' + head + startForm() + '<p class="tama-privacy">' + (typeof account !== 'undefined' && account.signedIn() ? 'Saved on this device and in your account.' : 'Saved on this device only.') + '</p>' + foot + '</div>';
   const m = modelsById[run.model],
     fid = run.field,
-    index = STAGES.indexOf(run.stage);
+    id = currentTamaId(),
+    stageStart = Number(run.stageStart),
+    hasStageStart = Number.isFinite(stageStart) && stageStart > 0;
   const offer =
     goalOffer && goalOffer.target !== run.target
       ? '<div class="note tama-offer">Switch to a new run aiming for <b>' +
@@ -559,37 +590,32 @@ function myTamaPage() {
         action('my-offer-no', 'Keep current', 'bookmark') +
         '</div></div>'
       : '';
-  const stepper =
-    '<ol class="tama-stages" aria-label="Growth stages">' +
-    STAGES.map(
-      (s, i) =>
-        '<li' + (i < index ? ' class="done"' : i === index ? ' class="now" aria-current="step"' : '') + '>' + STAGE_NAMES[s] + '</li>',
-    ).join('') +
-    '</ol>';
+  const branch = runBranch();
+  const prediction = run.stage === 'young' && branch ? branch.adults[predictedTier(run.mistakes, run.hunger, run.happy)] : '';
+  const adult = run.stage === 'adult' ? run.result : prediction || (goalRoute() ? run.target : '');
   const head2 =
-    '<section class="tama-card"><div class="tama-now"><span class="portrait pet-spot" role="button" tabindex="0" aria-label="Pet ' +
-    esc(nm(runPortrait())) +
-    '" style="' + toneVars('tile', HABITATS[fid].tone) + '">' +
-    nimg(runPortrait()) +
+    '<section class="tama-card"><div class="tama-now"><span class="portrait' +
+    (id ? ' pet-spot" role="button" tabindex="0" aria-label="Pet ' + esc(nm(id)) + '"' : '" aria-hidden="true"') +
+    ' style="' + toneVars('tile', HABITATS[fid].tone) + '">' +
+    (id ? nimg(id) : ic('help')) +
     '</span><div><div class="overline">' +
     esc(m.name) +
     ' · ' +
     esc(titleField(fid)) +
     '</div><h2>' +
-    esc(nm(runPortrait())) +
+    (id ? esc(nm(id)) : 'Your ' + STAGE_NAMES[run.stage]) +
     '</h2>' +
     '<p class="muted">' +
     STAGE_NAMES[run.stage] +
-    ' since ' +
-    since(run.stageStart) +
+    (hasStageStart ? ' since ' + since(stageStart) : '') +
     (STAGE_LENGTH[run.stage] ? ' · ' + STAGE_LENGTH[run.stage] : '') +
     '</p></div></div>' +
-    stageProgress() +
-    stepper +
+    (hasStageStart ? stageProgress() : '') +
+    trackerStagePath(fid, run.stage, branch, adult, prediction ? 'Predicted' : 'Goal') +
     '</section>';
   const tools =
     '<div class="tama-foot">' +
-    (index > 0 && run.stage !== 'adult' ? action('my-back', 'Back one stage', 'text-link') : '') +
+    (run.stage === 'kid' || run.stage === 'young' ? action('my-back', 'Back one stage', 'text-link') : '') +
     (run.stage !== 'adult' && !run.target ? action('my-pick-goal', 'Set a goal', 'text-link') : '') +
     action('my-reset', 'Reset tracker', 'text-link') +
     '</div>';
@@ -618,18 +644,17 @@ function homeTamaCard() {
       dailyRow() +
       '</div>'
     );
-  const bits = [STAGE_NAMES[run.stage]];
+  const id = currentTamaId();
+  const bits = id ? [nm(id), STAGE_NAMES[run.stage]] : ['Your ' + STAGE_NAMES[run.stage]];
   if (run.stage === 'kid' || run.stage === 'young') bits.push(run.mistakes + ' care mistake' + (run.mistakes === 1 ? '' : 's'));
   if (run.callEnds && !run.callDone) bits.push('timer running');
   if (run.callDone) bits.push('timer finished');
   return (
     '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="portrait" style="' + toneVars('tile', HABITATS[run.field].tone) + '">' +
-    nimg(runPortrait()) +
+    (id ? nimg(id) : ic('help')) +
     '</span><span><small>My Tama · ' +
     esc(modelsById[run.model].name) +
     '</small><strong>' +
-    esc(nm(runPortrait())) +
-    ' · ' +
     esc(bits.join(' · ')) +
     '</strong></span><b>Open</b></a>' +
     progress +
@@ -982,6 +1007,7 @@ const FAQ_URL = 'https://tamagotchi-official.com/us/series/paradise/faq/';
 const ANSWERS = [
   [
     'Fun zone and progress',
+    'trophy',
     [
       [
         'games',
@@ -1005,6 +1031,7 @@ const ANSWERS = [
   ],
   [
     'Setup and settings',
+    'list',
     [
       [
         'lab-mode',
@@ -1046,6 +1073,7 @@ const ANSWERS = [
   ],
   [
     'Care and growth',
+    'growth',
     [
       [
         'perfect',
@@ -1105,6 +1133,7 @@ const ANSWERS = [
   ],
   [
     'Connecting',
+    'swap',
     [
       [
         'connect',
@@ -1146,6 +1175,7 @@ const ANSWERS = [
   ],
   [
     'Codes and shop',
+    'bag',
     [
       [
         'sale',
@@ -1187,6 +1217,7 @@ const ANSWERS = [
   ],
   [
     'My Lab Tamagotchi',
+    'scope',
     [
       [
         'mylab-connect',
@@ -1238,7 +1269,7 @@ function answerText(html) {
 }
 function showAnswers(openId) {
   const body = ANSWERS.map(
-    ([group, items]) =>
+    ([group, , items]) =>
       '<h3>' +
       group +
       '</h3>' +
@@ -1277,7 +1308,7 @@ function showAnswers(openId) {
 }
 function answerMatches(query) {
   const out = [];
-  for (const [group, items] of ANSWERS)
+  for (const [group, icon, items] of ANSWERS)
     for (const [id, q, a, keys] of items) {
       const rank = Math.min(
         matchRank(query, [q, id, ...keys]),
@@ -1288,7 +1319,7 @@ function answerMatches(query) {
           rank,
           title: q,
           detail: 'Quick answer · ' + group,
-          image: '<span class="answer-mark" aria-hidden="true">?</span>',
+          image: '<span class="answer-mark" aria-hidden="true">' + ic(icon) + '</span>',
           attr: 'data-action="my-answer" data-id="' + id + '"',
         });
     }

@@ -145,6 +145,20 @@ with sync_playwright() as p:
         problems += 1
         print("3 UFOs did not keep the study run")
     page.evaluate("stopTimers();closeSheet()")
+    # Every eligible Young belongs in the same stage of the shell-secret route.
+    secrets = page.evaluate("""ATLAS.specials.map(s => ({
+        model: MODELS.find(m => m.name === s.model).id, field: s.field,
+        portraits: s.branches.map(id => ATLAS.names[id].img)
+    }))""")
+    for secret in secrets:
+        page.goto(URL + "#growth/" + secret["model"] + "/" + secret["field"] + "/0/guided")
+        page.click(".shell-secret .secret-name")
+        portraits = page.locator("dialog .growth-strip > li:nth-child(3) img").evaluate_all(
+            "imgs => imgs.map(img => img.getAttribute('src'))")
+        if sorted(portraits) != sorted(secret["portraits"]):
+            problems += 1
+            print("Shell-secret route has the wrong Young portraits:", secret["model"], portraits)
+        page.click("dialog .close")
     # Track a Blue Water goal from a browser that last viewed Pink Land.
     page.goto(URL + "#growth/pink/land/0/guided")
     page.goto(URL + "#tama")
@@ -157,6 +171,22 @@ with sync_playwright() as p:
         problems += 1
         print('Tracker food link lost its shell, branch or adult:', page.url)
     expect_text("tracked food target", page.inner_text(".food-target-route"), "Irukatchi")
+    # An environment picture should open that exact shell's chart from either layout.
+    page.goto(URL + "#compare")
+    page.click('[data-action="compare-layout"][data-id="all"]')
+    expected = page.evaluate("""MODELS.flatMap(m => m.fields.map(f => '#growth/' + m.id + '/' + f + '/0/guided')).sort()""")
+    for width in (320, 951):
+        page.set_viewport_size({"width": width, "height": 585})
+        chart_links = page.locator(".mobile-coverage:visible a, .desktop-coverage:visible a")
+        actual = chart_links.evaluate_all("links => links.map(a => a.hash).sort()")
+        if actual != expected:
+            problems += 1
+            print("Comparison has incorrect chart links at", width)
+    page.click('.desktop-coverage a[href="#growth/neon/newtama/0/guided"]')
+    if page.locator(".field-tab.active").get_attribute("data-id") != "newtama":
+        problems += 1
+        print("Comparison did not open the selected planet")
+
     context.close()
     browser.close()
 print("problems:", problems)
