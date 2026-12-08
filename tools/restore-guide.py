@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prepare a review branch or verify a proposed restore against its saved guide."""
+import json
 import os
 import re
 import subprocess
@@ -24,15 +25,63 @@ def remote(name):
     return lines[0].split("\t")[0] if lines else None
 
 
-def saved_commit(tag):
-    match = re.fullmatch(TAG, tag)
+def unique_fields(pairs):
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("The recovery record has duplicate fields.")
+    return record
+
+
+def check_original(sha, tree):
+    if subprocess.run(["git", "cat-file", "-e", sha], stderr=subprocess.DEVNULL).returncode:
+        # A draft can disappear after a force push. Network/auth errors must still fail the check.
+        read = subprocess.run(["git", "fetch", "--quiet", "--no-tags", "--depth=1", "origin", sha],
+                              capture_output=True, env=dict(os.environ, LC_ALL="C"))
+        if read.returncode:
+            missing = f"not our ref {sha}".encode(), f"couldn't find remote ref {sha}".encode()
+            if any(message in read.stderr for message in missing):
+                return False
+            raise ValueError("Could not verify the original commit with GitHub. Try the restore again.")
+    if value("cat-file", "-t", sha) != "commit" or value("rev-parse", f"{sha}^{{tree}}") != tree:
+        raise ValueError("The original commit has a different tree from the recovery record.")
+    return True
+
+
+def saved_version(key):
+    match = re.fullmatch(TAG, key)
     if not match:
-        raise ValueError("Choose a full recovery tag or its 64-character commit ID.")
+        raise ValueError("Choose a full recovery key or its 64-character published commit ID.")
     sha = match[2]
-    git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", "refs/tags/" + tag)
-    if value("rev-parse", "FETCH_HEAD") != sha or value("cat-file", "-t", sha) != "commit":
-        raise ValueError("The selected tag does not point directly to its named commit.")
-    return sha
+    ref = "refs/tags/" + key
+    direct = remote(ref)
+    if direct:
+        if direct != sha:
+            raise ValueError("The recovery tag points to a different object. Inspect it before restoring.")
+        git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", ref)
+        if value("rev-parse", "FETCH_HEAD") != sha or value("cat-file", "-t", sha) != "commit":
+            raise ValueError("The recovery tag changed or does not identify its named commit.")
+        return sha, value("rev-parse", f"{sha}^{{tree}}"), "Git tag"
+
+    # The store records the captured source tree without copying commit authors' personal details.
+    store_ref = "refs/heads/recovery-store"
+    if not remote(store_ref):
+        raise ValueError("No saved version was found for that recovery key.")
+    git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", store_ref)
+    path = f"FETCH_HEAD:checkpoints/{key}"
+    try:
+        layout = git("ls-tree", "-z", "--format=%(objectmode) %(objecttype) %(path)", path)
+        if layout != b"040000 tree files\x00100644 blob record.json\x00":
+            raise ValueError("Unexpected files or file modes in checkpoint.")
+        record = json.loads(git("cat-file", "blob", path + "/record.json"), object_pairs_hook=unique_fields)
+        tree = value("rev-parse", "--verify", path + "/files")
+    except (ValueError, subprocess.CalledProcessError) as error:
+        raise ValueError("The recovery store has no complete, readable record for that key.") from error
+    expected = {"version": 1, "commit": sha, "tree": tree}
+    if record != expected or type(record["version"]) is not int or value("cat-file", "-t", tree) != "tree":
+        raise ValueError("The archived source tree or record does not match the recovery key.")
+    if check_original(sha, tree):
+        return sha, tree, "recovery store, checked against the original commit"
+    return sha, tree, "recovery store, original commit no longer available"
 
 
 def root_with_saved_guide(base, saved):
@@ -64,8 +113,8 @@ def verify(branch):
     merge_parents = parents("HEAD")
     if len(merge_parents) != 2 or merge_parents[0] != base:
         raise ValueError("Main changed. Run Restore a guide version again from current main.")
-    saved = saved_commit(tag)
-    if value("rev-parse", "HEAD^{tree}") != root_with_saved_guide(base, saved):
+    _, saved_tree, _ = saved_version(tag)
+    if value("rev-parse", "HEAD^{tree}") != root_with_saved_guide(base, saved_tree):
         raise ValueError("The proposed merge differs from the saved guide or changes files outside dist/.")
     # Deploy runs the current builder. It must reproduce the saved files, including the offline stamp.
     subprocess.run(["node", "tools/build-offline.mjs"], check=True)
@@ -79,11 +128,12 @@ def prepare(version):
     tag = version.strip()
     if re.fullmatch(SHA, tag):
         tag = "recovery/" + tag
-    saved = saved_commit(tag)
+    saved, saved_tree, storage = saved_version(tag)
     base = value("rev-parse", "HEAD")
-    tree = root_with_saved_guide(base, saved)
-    kind = "Published version" if tag.startswith("recovery/") else "Pull-request candidate"
-    summary = [f"## {kind}", "", f"Selected tag: `{tag}`", "", f"Current main: `{base}`", ""]
+    tree = root_with_saved_guide(base, saved_tree)
+    kind = "Main-branch version" if tag.startswith("recovery/") else "Proposed version"
+    summary = [f"## {kind}", "", f"Selected recovery key: `{tag}`", "",
+               f"Verified source: {storage}", "", f"Current main: `{base}`", ""]
     if remote("refs/heads/main") != base:
         raise ValueError("Main changed during preparation. Run the workflow again from main.")
     if tree == value("rev-parse", "HEAD^{tree}"):
