@@ -23,7 +23,8 @@ const funTone = (r) => (r && r.field ? HABITATS[r.field].tone : '#f3eedf');
 
 function routeLine(r) {
   if (r.kind === 'Adult') {
-    return HABITATS[r.field].short + ' · ' + nm(ATLAS.fields[r.field].branches[r.branch].id) + ' · ' + TIERS[r.tier].title;
+    const branch = ATLAS.fields[r.field].branches[r.branch];
+    return HABITATS[r.field].short + ' · ' + nm(branch.id) + ' · ' + (disputed(branch, r.tier) ? 'Care tier disputed' : TIERS[r.tier].title);
   }
   if (r.kind === 'Secret') return modelsById[r.lockedModel].name + ' secret · Playdate during Young';
   if (r.kind === 'Gene') return 'My Lab exclusive · ' + HABITATS[r.field].short + ' · Special Food';
@@ -181,6 +182,7 @@ function redrawQuiz(focus) {
   const box = sheetBody.querySelector('.quiz');
   if (!box) return;
   box.outerHTML = quizBody();
+  syncSheetCredit();
   if (focus) sheetBody.querySelector(focus)?.focus({ preventScroll: true });
 }
 function answerQuiz(id) {

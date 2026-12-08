@@ -1,6 +1,6 @@
 'use strict';
 // Zoom Arcade: four action games on one pixel screen, opened from the Fun zone.
-// The device's zoom dial has four levels, and each level here is a game about that level:
+// The arcade uses the original shell's four zoom levels, with a fan game about each level:
 // Space (Biofuel Blast-off), Field (Poop Scoop), Tama (Feed and Grow) and Cell (Germ Guard).
 // Everything is drawn in code as original pixel art. No Bandai artwork is used.
 // Scores live in arcade.zoom (see arcade.js), so backups and device sync carry them.
@@ -381,6 +381,25 @@ const zoomArcade = (() => {
         'kdlldlldllllk',
         '.kkkkkkkkkkk.',
         '.k..k..k..k..']),
+      worm: sprite([
+        '...........kk.',
+        '.........kkuuk',
+        '.kk.....kuuuuk',
+        'kuuukk.kuuukk.',
+        '.kuuuukuuuk...',
+        '..kkuuuuuk....',
+        '....kkkkk.....'], { u: '#efaa7e' }),
+      apple: sprite([
+        '......k.ggg.',
+        '......kggg..',
+        '..kkkkkkkk..',
+        '.krrrkkrrrk.',
+        'krwwrrrrrrrk',
+        'krwrrrrrrrrk',
+        'krrrrrrrrrrk',
+        '.krrrrrrrrk.',
+        '..krrrkrrk..',
+        '...kkk.kk...']),
       rocket: sprite([
         '..kkk..............',
         '.krrrkkkkkkkkkk....',
@@ -927,17 +946,10 @@ const zoomArcade = (() => {
     const tall =
       limit - 2 - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom) - 12 - (pages ? 0 : (top ? top.offsetHeight : 0) + (foot ? foot.offsetHeight + 10 : 0));
     const s = Math.max(1, Math.min(wide / W, tall / H, 3.6));
-    const cw = Math.floor(W * s),
-      ch = Math.floor(H * s);
+    const cw = Math.floor(W * s);
     stage.style.width = cw + 'px';
-    const dpr = Math.min(window.devicePixelRatio || 1, 3),
-      pw = Math.round(cw * dpr),
-      ph = Math.round(ch * dpr);
-    if (view.width !== pw || view.height !== ph) {
-      view.width = pw;
-      view.height = ph;
-      present(); // A backing-store resize clears the canvas. Keep the current game visible.
-    }
+    // CSS enlarges the 150 × 220 art with hard pixel edges. A fold only resizes the displayed
+    // image, so it never clears the frame or allocates a Retina-sized drawing surface.
   }
 
   // Sound follows the Fun zone's own switch (arcade.sound) and shares its audio context.
@@ -2219,13 +2231,14 @@ const zoomArcade = (() => {
         }
       }
       // On-screen gauges: fuel bar, distance, one stamp per planet visited
-      const f = this.fuel / 100,
-        low = !reduced && f < 0.2 && Math.floor(t * 6) % 2;
+      const f = this.fuel / 100;
       spr(c, S.drop, 8, 9);
       R(c, 14, 4, 52, 8, P.k);
       R(c, 15, 5, 50, 6, '#243043');
-      R(c, 15, 5, Math.round(50 * f), 6, low ? '#ffffff' : f > 0.5 ? '#8ee06a' : f > 0.2 ? '#ffd23f' : '#e5484d');
+      R(c, 15, 5, Math.round(50 * f), 6, f > 0.5 ? '#8ee06a' : f > 0.2 ? '#ffd23f' : '#e5484d');
       R(c, 15, 5, Math.round(50 * f), 1, 'rgba(255,255,255,.45)');
+      for (let i = 1; i < 5; i++) R(c, 14 + i * 10, 8, 1, 3, '#243043');
+      if (f <= 0.2 && !this.dead) text(c, 'LOW', 69, 5, '#ffc78e', { outline: P.k });
       text(c, this.score, 129, 5, '#ffffff', { align: 'right', outline: P.k });
       const lit = this.stamps.length ? ((this.stamps.length - 1) % TRIPS.length) + 1 : 0;
       for (let i = 0; i < TRIPS.length; i++) {
@@ -2342,7 +2355,9 @@ const zoomArcade = (() => {
       this.score += p.gold && !p.dark ? 3 : 1;
       if (p.dark) burst(p.x, p.y - 4, ['#5a3a28', '#86573a', '#6f9a3d'], 7, 30, 0.4);
       else {
-        this.fly.push({ x: p.x, y: p.y - 4, t: 0, gold: p.gold });
+        this.bank += p.gold ? 3 : 1;
+        this.tankPulse = 0.2;
+        if (!reduced) this.fly.push({ x: p.x, y: p.y - 4, t: 0, gold: p.gold });
         burst(p.x, p.y - 4, p.gold ? [P.y, '#ffffff', '#fff6bf'] : ['#ffffff', '#b8e36b'], p.gold ? 10 : 4, p.gold ? 44 : 26, 0.3);
         if (p.gold) pop(p.x, p.y - 16, '+3', P.y);
       }
@@ -2354,8 +2369,12 @@ const zoomArcade = (() => {
       this.py = p.y;
       this.scoop(p.x, p.y);
     },
-    move(p, pressed) {
+    move(p, pressed, previous) {
       if (pressed) {
+        // A fast swipe can arrive as just two pointer events. Scoop the space between them too.
+        const start = previous || { x: this.px, y: this.py };
+        const steps = Math.ceil(dist(start.x, start.y, p.x, p.y) / 8);
+        for (let i = 1; i < steps; i++) this.scoop(lerp(start.x, p.x, i / steps), lerp(start.y, p.y, i / steps));
         this.px = p.x;
         this.py = p.y;
         this.scoop(p.x, p.y);
@@ -2415,16 +2434,9 @@ const zoomArcade = (() => {
     update(dt) {
       this.t += dt;
       this.tankPulse = Math.max(0, this.tankPulse - dt);
-      for (const f of this.fly) {
-        f.t += dt / 0.45;
-        if (f.t >= 1) {
-          f.done = true;
-          this.bank += f.gold ? 3 : 1;
-          this.tankPulse = 0.2;
-        }
-      }
+      for (const f of this.fly) f.t += dt / 0.45;
       for (const k of this.cr) k.hop = Math.max(0, (k.hop || 0) - dt);
-      this.fly = this.fly.filter((f) => !f.done);
+      this.fly = this.fly.filter((f) => f.t < 1);
       if (this.sick) {
         this.sick += dt;
         if (this.sick > 1.7) this.done = true;
@@ -2693,17 +2705,25 @@ const zoomArcade = (() => {
   // What a Kid eats decides which Young it becomes. These are Tama Land's three food lines from the guide:
   // meat (Roar), carrot (Toddle) and worms or bugs (Lick). Catch only the food shown in the bubble.
   const LINES = [
-    { type: 'cat', food: 'meat' },
-    { type: 'rabbit', food: 'carrot' },
-    { type: 'lizard', food: 'bug' },
-  ];
+    { type: 'cat', food: 'meat', cell: 'Meat', art: ['meat', 'meat'] },
+    { type: 'rabbit', food: 'carrot', cell: 'Carrot', art: ['carrot', 'apple'] },
+    { type: 'lizard', food: 'bug', cell: 'Worm', art: ['worm', 'bug'] },
+  ].map((line) => {
+    const branch = ATLAS.fields.land.branches.find((b) => b.food === line.cell);
+    const family = FOOD_CELLS.land.find((f) => f.cell === line.cell);
+    const ingredients = family.items.filter((i) => i.type === 'Ingredient').sort((a, b) => a.points - b.points);
+    return { ...line, ingredients, young: ATLAS.names[branch.id].name };
+  });
+  function drawIngredient(c, L, portion, x, y) {
+    spr(c, S[L.art[portion]], x, y, { scale: L.cell === 'Meat' ? (portion ? 1.15 : 0.75) : 1 });
+  }
   const PET_Y = 203;
   const Feed = {
     id: 'feed',
     name: 'FEED AND GROW',
     hint: 'drag',
     stars: [150, 400, 800],
-    fact: ['FOOD EATEN AS A KID', 'DECIDES WHICH YOUNG', 'A TAMA BECOMES.'],
+    fact: ['FIVE FOOD POINTS', 'OF ONE TYPE MAKE', 'ONE FOOD CELL.'],
     init() {
       Object.assign(this, {
         x: 75,
@@ -2792,9 +2812,10 @@ const zoomArcade = (() => {
         } while (Math.abs(x - this.lastX) < 26 && ++n < 8);
         this.lastX = x;
         let food = this.fever > 0 || Math.random() < Math.max(0.4, 0.56 - lvl * 0.02) ? target : pick(LINES.filter((l) => l.food !== target)).food;
-        // A heart falls now and then for a player on a run who has lost one. One right food in ten is golden.
+        // The gold outline is an arcade bonus. Cell points come from the ingredient itself.
         if (this.lives < 3 && this.fever <= 0 && this.streak >= 3 && Math.random() < 0.08) food = 'heart';
-        this.items.push({ x, y: 42, food, gold: food === target && Math.random() < 0.1, v: Math.min(170, 52 + lvl * 10) * rnd(0.9, 1.12), ph: rnd(TAU) });
+        this.items.push({ x, y: 42, food, portion: Math.random() < 0.28 ? 1 : 0, gold: food === target && Math.random() < 0.1,
+          v: Math.min(170, 52 + lvl * 10) * rnd(0.9, 1.12), ph: rnd(TAU) });
         this.spawnT = Math.max(0.3, 0.78 - lvl * 0.05) * rnd(0.85, 1.2) * (this.fever > 0 ? 0.7 : 1);
       }
       this.fever = Math.max(0, this.fever - dt);
@@ -2813,18 +2834,19 @@ const zoomArcade = (() => {
             burst(it.x, it.y, [P.p, P.r, '#ffffff'], 10, 46, 0.45);
             pop(this.x, top - 8, 'LIFE!', P.p);
           } else if (it.food === target) {
-            // Each right food in a row is worth one more, up to five; a golden one is worth 20 more and two steps of growth.
+            // Arcade streaks and golden drops affect the score. Only food points fill the cell.
             const steering = this.t - this.movedAt < 3;
             this.streak = steering ? this.streak + 1 : 1;
             if (steering && this.fever <= 0) this.run++;
             const add = 10 + Math.min(this.streak - 1, 5) + (it.gold ? 20 : 0) + (this.fever > 0 ? 5 : 0);
-            this.grow = Math.min(1, this.grow + (it.gold ? 2 : 1) / 6);
+            const portion = LINES[this.line].ingredients[it.portion || 0];
+            this.grow = Math.min(1, this.grow + portion.points / 5);
             this.score += add;
             this.chomp = 0.26;
-            beeps.pick(Math.round(this.grow * 6));
+            beeps.pick(Math.round(this.grow * 5));
             buzz(10);
             burst(it.x, it.y, it.gold ? [P.y, '#ffffff', '#fff6bf', P.o] : ['#ffffff', P.y], it.gold ? 14 : 6, it.gold ? 60 : 40, 0.35);
-            pop(this.x, top - 8, '+' + add, it.gold ? P.y : '#ffffff');
+            pop(this.x, top - 8, portion.name.toUpperCase() + ' +' + portion.points, it.gold ? P.y : '#ffffff');
             if (this.run >= 6 && this.fever <= 0) {
               this.run = 0;
               this.fever = 5;
@@ -2862,7 +2884,7 @@ const zoomArcade = (() => {
         beeps.win();
         buzz([20, 40, 20]);
         burst(this.x, PET_Y - r, [P.y, P.p, '#ffffff', P.s], 26, 90, 0.9, 60);
-        pop(this.x, top - 20, '+50', P.y);
+        pop(this.x, top - 22, 'CELL FULL! +50', P.y);
       }
     },
     draw(c) {
@@ -2917,14 +2939,14 @@ const zoomArcade = (() => {
         R(c, bx + 1, by - 1, open ? 2 : 1, 2, '#f58fb0');
         R(c, bx, by - 1, 1, 3, P.k);
       }
-      // A flower opens as the Kid grows. The petals echo the six boxes in its food meter.
-      const petals = Math.round(this.grow * 6);
+      // A flower gains one petal for each food point.
+      const petals = Math.round(this.grow * 5);
       for (const x of [8, W - 9]) {
         const stem = PET_Y + 7, head = stem - 4;
         R(c, x, head, 1, 5, '#347747');
         R(c, x - 2, stem - 2, 2, 1, '#63a559');
         for (let i = 0; i < petals; i++) {
-          const a = i * TAU / 6;
+          const a = i * TAU / 5;
           R(c, x + Math.cos(a) * 3 - 1, head + Math.sin(a) * 3 - 1, 2, 2, night ? '#f4deb2' : '#f78399');
         }
         R(c, x - 1, head - 1, 2, 2, '#ecb457');
@@ -2947,7 +2969,7 @@ const zoomArcade = (() => {
           continue;
         }
         if (it.gold) dots(c, it.x, iy, 9 + (Math.floor(t * 8) % 2), P.y, 10, t * 3);
-        spr(c, S[it.food], it.x, iy);
+        drawIngredient(c, LINES.find((l) => l.food === it.food), it.portion || 0, it.x, iy);
         if (it.gold) {
           R(c, it.x - 7, iy - 6, 1, 1, '#ffffff');
           R(c, it.x + 6, iy + 4, 1, 1, '#ffffff');
@@ -2980,14 +3002,17 @@ const zoomArcade = (() => {
       R(c, bx, by - 1, 56, 26, P.k);
       R(c, bx - 1, by, 58, 24, P.k);
       R(c, bx, by, 56, 24, '#ffffff');
-      spr(c, S[L.food], bx + 13, by + 12);
-      tri(c, bx + 25, by + 8, bx + 25, by + 16, bx + 30, by + 12, P.k);
-      drawTama(c, bx + 43, by + 21, { r: 5, type: L.type, grow: 1, t: 1 });
-      for (let i = 0; i < 6; i++) {
-        const on = i < Math.round(this.grow * 6);
-        R(c, bx + 5 + i * 8, by + 27, 6, 4, P.k);
-        R(c, bx + 6 + i * 8, by + 28, 4, 2, on ? P.y : '#5d7482');
+      for (let i = 0; i < 2; i++) {
+        const x = bx + 13 + i * 30;
+        drawIngredient(c, L, i, x, by + 8);
+        text(c, '+' + L.ingredients[i].points, x, by + 16, P.k, { align: 'center' });
       }
+      for (let i = 0; i < 5; i++) {
+        const on = i < Math.round(this.grow * 5);
+        R(c, bx + 4 + i * 10, by + 27, 8, 4, P.k);
+        R(c, bx + 5 + i * 10, by + 28, 6, 2, on ? P.y : '#5d7482');
+      }
+      text(c, L.young.toUpperCase(), 75, by + 34, '#ffffff', { align: 'center', outline: P.k });
       hearts(c, 107, 5, this.lives);
     },
   };
@@ -3026,7 +3051,7 @@ const zoomArcade = (() => {
         combo: 0,
         comboT: 0,
         friendN: 0,
-        shock: 0, // a vitamin's shock wave, in seconds since it began
+        vitamin: false,
         trail: [],
         said: null,
       });
@@ -3084,10 +3109,6 @@ const zoomArcade = (() => {
 
       this.trail.unshift({ x: gx, y: gy });
       if (this.trail.length > 5) this.trail.pop();
-      if (this.shock) {
-        this.shock += dt;
-        if (this.shock > 0.6) this.shock = 0;
-      }
       if (this.said && (this.said.t -= dt) <= 0) this.said = null;
       this.spawnT -= dt;
       if (this.spawnT <= 0) {
@@ -3101,8 +3122,8 @@ const zoomArcade = (() => {
       }
       this.friendT -= dt;
       if (this.friendT <= 0) {
-        // Every fifth friend is a vitamin: let it reach the cell and it clears every germ in sight.
-        if (++this.friendN % 5 === 0) this.friends.push(this.spawn('vit', 15));
+        // A vitamin stays in the cell until one incoming germ uses its protection.
+        if (++this.friendN % 5 === 0 && !this.vitamin) this.friends.push(this.spawn('vit', 15));
         else {
           this.friends.push(this.spawn(this.next, 13));
           this.next = this.next === 'sun' ? 'rice' : 'sun';
@@ -3139,6 +3160,14 @@ const zoomArcade = (() => {
           }
         } else if (m.d < 15) {
           m.gone = true;
+          if (this.vitamin) {
+            this.vitamin = false;
+            this.glad = 0.7;
+            this.said = { str: 'VITAMIN USED', t: 1.4 };
+            burst(m.x, m.y, [P.y, '#ffffff'], 10, 45, 0.45);
+            beeps.good();
+            continue;
+          }
           this.hp--;
           this.hurt = 0.6;
           this.hurtAngle = Math.atan2(m.y - CELL.y, m.x - CELL.x);
@@ -3172,21 +3201,12 @@ const zoomArcade = (() => {
         } else if (f.d < 15 && f.kind === 'vit') {
           f.gone = true;
           this.glad = 0.9;
-          this.shock = 0.001;
-          this.said = { str: 'VITAMIN!', t: 1.4 };
-          let cleared = 0;
-          for (const m of this.germs) {
-            m.gone = true;
-            cleared++;
-            burst(m.x, m.y, ['#9361e6', '#c9a9ff', '#ffffff'], 6, 46, 0.4);
-          }
-          this.germs = [];
-          this.score += 2 + cleared;
-          fx.shake = 0.2;
-          beeps.win();
-          buzz([15, 30, 15]);
-          burst(CELL.x, CELL.y, ['#ffffff', P.r, P.y], 22, 90, 0.6);
-          pop(CELL.x, CELL.y - 20, '+' + (2 + cleared), P.y);
+          this.vitamin = true;
+          this.said = { str: 'VITAMIN READY', t: 1.4 };
+          this.score += 2;
+          beeps.good();
+          burst(CELL.x, CELL.y, ['#ffffff', P.y], 10, 45, 0.45);
+          pop(CELL.x, CELL.y - 20, '+2', P.y);
         } else if (f.d < 15) {
           f.gone = true;
           this.score += 3;
@@ -3215,18 +3235,28 @@ const zoomArcade = (() => {
       cellBack(c);
       drawMicro(c, t);
       dots(c, CELL.x, CELL.y, CELL.ring, 'rgba(255,255,255,.3)', 46, t * 0.15);
-      // The cell's slow heartbeat, and the white ring of a vitamin's shock wave.
+      // The cell's slow heartbeat.
       if (!this.end && !reduced) {
         const beat = (t % 1.4) / 1.4;
         dots(c, CELL.x, CELL.y, 13 + beat * 15, 'rgba(255,255,255,' + (0.3 * (1 - beat)).toFixed(2) + ')', 28, t * 0.2);
       }
-      if (this.shock && !reduced) {
-        const k = this.shock / 0.6;
-        dots(c, CELL.x, CELL.y, 14 + k * 120, '#ffffff', 60, t);
-        dots(c, CELL.x, CELL.y, 10 + k * 104, 'rgba(255,255,255,.6)', 50, -t);
-      }
       cellMembrane(c, CELL.x, CELL.y, t, this.hurt, this.hurtAngle, this.glad);
       drawCore(c, CELL.x, CELL.y, 11, this.end ? 'sick' : this.hurt > 0 ? 'hurt' : this.glad > 0 ? 'glad' : 'calm', t);
+      if (this.vitamin) spr(c, S.vitamin, CELL.x + 11, CELL.y - 10);
+      // A short notch marks where the next nearby germ approaches the guard's orbit.
+      let closest = null, soonest = 0.85;
+      for (const m of this.germs) {
+        const arrival = (m.d - CELL.ring) / m.speed;
+        if (arrival >= 0 && arrival < soonest) { closest = m; soonest = arrival; }
+      }
+      if (closest) {
+        const a = Math.atan2(closest.y - CELL.y, closest.x - CELL.x);
+        for (const offset of [-0.13, 0.13]) {
+          const dx = Math.cos(a + offset), dy = Math.sin(a + offset);
+          line(c, CELL.x + dx * (CELL.ring - 2), CELL.y + dy * (CELL.ring - 2),
+            CELL.x + dx * (CELL.ring + 3), CELL.y + dy * (CELL.ring + 3), '#fad7ff');
+        }
+      }
       for (const f of this.friends) {
         if (!reduced && f.out > 0 && Math.floor(f.out * 4) % 2) continue;
         if (f.kind === 'sun') drawSun(c, f.x, f.y, t, f.out > 0);
@@ -3276,7 +3306,7 @@ const zoomArcade = (() => {
         tri(c, x2 - 4, H - 6, x2 + 4, H - 6, x2, H - 14, on2 ? P.k : '#2f8990');
         tri(c, x2 - 2, H - 7, x2 + 2, H - 7, x2, H - 11, on2 ? '#ffffff' : '#0b565c');
       }
-      if (this.perfect > 0) text(c, 'PERFECT CARE!', 75, 62, P.y, { align: 'center', outline: P.k });
+      if (this.perfect > 0) text(c, '5 SUNS + 5 RICE!', 75, 62, P.y, { align: 'center', outline: P.k });
       else if (this.said) text(c, this.said.str, 75, 62, Math.floor(t * 8) % 2 ? '#ffffff' : P.y, { align: 'center', outline: P.k });
     },
   };
@@ -3424,22 +3454,29 @@ const zoomArcade = (() => {
     const dpr = Math.min(window.devicePixelRatio || 1, 3),
       s = Math.max(1, Math.round((h * dpr) / 46));
     const lw = Math.ceil((w * dpr) / s),
-      lh = Math.ceil((h * dpr) / s),
-      m = mk(lw, lh);
-    draw(m.c, lw, lh);
+      lh = Math.ceil((h * dpr) / s);
     let cv = el.firstElementChild;
+    if (cv && cv.width === lw && cv.height === lh) return;
     if (!cv) {
       cv = document.createElement('canvas');
       el.appendChild(cv);
     }
-    cv.width = lw * s;
-    cv.height = lh * s;
+    cv.width = lw;
+    cv.height = lh;
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = false;
-    c.drawImage(m.cv, 0, 0, lw * s, lh * s);
+    draw(c, lw, lh);
   }
-  // The picture repaints whenever its box changes size, such as on a phone turned sideways.
-  const picWatch = window.ResizeObserver ? new ResizeObserver((list) => list.forEach((e) => paintPic(e.target))) : null;
+  // Paint after layout has finished delivering every resize, including a fold or rotation.
+  const picWatch = window.ResizeObserver ? new ResizeObserver((list) => {
+    for (const { target } of list) {
+      if (target.paintRequest) continue;
+      target.paintRequest = requestAnimationFrame(() => {
+        target.paintRequest = 0;
+        if (target.isConnected) paintPic(target);
+      });
+    }
+  }) : null;
   if (window.customElements && !customElements.get('zoom-pic')) {
     customElements.define(
       'zoom-pic',
@@ -3450,6 +3487,8 @@ const zoomArcade = (() => {
         }
         disconnectedCallback() {
           if (picWatch) picWatch.unobserve(this);
+          if (this.paintRequest) cancelAnimationFrame(this.paintRequest);
+          this.paintRequest = 0;
         }
       },
     );
@@ -3465,9 +3504,9 @@ const zoomArcade = (() => {
       'Tap or swipe the poops before they go dark. Tap a squatting Tama to stop it.',
       'Click or drag over the poops, or steer with the arrow keys. A squatting Tama can be stopped.',
     ],
-    drag: ['Drag to catch the food in the bubble. Six in a row starts a fever.', 'Move the mouse or press ← → to catch the food in the bubble. Six in a row starts a fever.'],
+    drag: ['Tap or drag to catch either food in the bubble. Fill the five-point cell.', 'Move the mouse or press ← → to catch either food in the bubble. Fill the five-point cell.'],
     spin: [
-      'Drag around the middle to bump the germs. Let suns, rice and vitamins in.',
+      'Tap toward a germ or drag around the cell to block it. Let suns, rice and vitamins through.',
       'Move the mouse or press ← → to swing the guard into the germs. Let suns, rice and vitamins in.',
     ],
   };
@@ -3480,6 +3519,7 @@ const zoomArcade = (() => {
     zAnim = null,
     game = null,
     started = false,
+    paused = false,
     readyT = 0,
     result = null,
     trans = null;
@@ -3546,7 +3586,7 @@ const zoomArcade = (() => {
       endIntro();
     }
     // A round in progress is not thrown away by a stray tap on the other page.
-    if (mode === 'play' && started) return caption('Finish this round first, or leave it with the × on the screen.');
+    if (mode === 'play' && started) return caption(paused ? 'Resume this round, or return to the dial.' : 'Pause this round to return to the dial.');
     if (mode === 'result' && resultBusy()) return;
     startGame(i);
   }
@@ -3563,7 +3603,9 @@ const zoomArcade = (() => {
     hit.lv.forEach((b) => {
       b.hidden = !m;
     });
-    hit.quit.hidden = !p;
+    hit.quit.hidden = !(p && !started);
+    hit.pause.hidden = !(p && started && !paused);
+    hit.resume.hidden = hit.leave.hidden = !(p && paused);
     hit.again.hidden = !r;
     hit.back.hidden = !r;
     hit.dial.setAttribute('aria-label', i ? 'Press to hatch the planet' : 'Zoom dial');
@@ -3604,6 +3646,7 @@ const zoomArcade = (() => {
     fxReset();
     game.init();
     started = false;
+    paused = false;
     readyT = 0;
     keys.clear();
     result = null;
@@ -3612,6 +3655,36 @@ const zoomArcade = (() => {
     const how = HINTS[game.hint][touchy ? 0 : 1];
     caption(how, titleOf(game) + '. ' + how);
     focusOn(stage);
+  }
+  function beginRound() {
+    if (mode !== 'play' || started || trans || paused) return;
+    // The demos can loop for minutes. The first input starts a new game clock.
+    game.t = 0;
+    started = true;
+    syncHits();
+  }
+  function releaseInput() {
+    keys.clear();
+    touches.clear();
+    dialDrag = pinch = tap = scrub = null;
+    if (game && mode === 'play') game.up();
+  }
+  function setPaused(value) {
+    if (!root || mode !== 'play' || !started || trans || paused === value) return;
+    releaseInput();
+    paused = value;
+    syncHits();
+    cancelAnimationFrame(raf);
+    if (paused) {
+      render();
+      caption('Paused at ' + game.score + ' points.');
+      focusOn(hit.resume);
+    } else {
+      last = performance.now();
+      caption(HINTS[game.hint][touchy ? 0 : 1]);
+      focusOn(stage);
+      raf = requestAnimationFrame(tick);
+    }
   }
   function startGame(lv) {
     if (trans || mode === 'intro') return;
@@ -3635,18 +3708,45 @@ const zoomArcade = (() => {
       s = G.score,
       prev = bestOf(G),
       fuel = keep();
-    result = { score: s, best: Math.max(prev, s), nb: s > prev && s > 0, stars: starsOf(G, s), t: 0, fuel, chime: 0 };
+    result = { score: s, best: Math.max(prev, s), nb: s > prev && s > 0, stars: starsOf(G, s), t: 0,
+      fuel, chime: 0, unlockAt: performance.now() + 700 };
     mode = 'result';
     syncHits();
     const nextStar = G.stars[result.stars];
     caption('Score ' + s + '. ' + result.stars + ' of 3 stars.' + (result.nb ? ' New best!' : ' Best ' + result.best + '.') + (nextStar ? ' Next star at ' + nextStar + '.' : ''));
+    const status = root.querySelector('.arc-status'), summary = document.createElement('span');
+    summary.textContent = status.textContent + ' ';
+    const guide = document.createElement(G === Guard ? 'button' : 'a');
+    guide.className = 'za-guide';
+    if (G === Guard) {
+      guide.type = 'button';
+      guide.dataset.action = 'care';
+      guide.textContent = 'Guide to care cells';
+    } else {
+      guide.dataset.dismissSheet = '';
+      if (G === Feed) {
+        guide.href = '#foods/pink/land/' + G.line;
+        guide.textContent = LINES[G.line].cell + ' food guide';
+      } else {
+        guide.href = '#play/pink/travel/' + ORIGINAL_TRIPS[(G.stamps || []).at(-1) || 0];
+        guide.textContent = 'Biofuel & travel guide';
+      }
+    }
+    summary.append(guide);
+    status.replaceChildren(summary);
     if (result.stars === 3) celebrate();
     focusOn(hit.again);
   }
   // A tap meant for the game must not dismiss the score card the moment it appears.
-  const resultBusy = () => mode === 'result' && result.t < 0.7;
+  const resultBusy = () => mode === 'result' && performance.now() < result.unlockAt;
   function toMenu() {
     if (trans || !game || resultBusy()) return;
+    if (paused) {
+      paused = false;
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    }
+    releaseInput();
     keep();
     swap(() => {
       mode = 'menu';
@@ -3714,10 +3814,16 @@ const zoomArcade = (() => {
       return;
     }
     if (mode === 'play') {
+      if (k.toLowerCase() === 'p' && started && !e.repeat) {
+        e.preventDefault();
+        setPaused(!paused);
+        return;
+      }
+      if (paused || onButton || trans) return;
       if (k === ' ' || k.startsWith('Arrow')) {
         e.preventDefault();
         keys.add(k);
-        if (!trans) started = true;
+        beginRound();
       }
       return;
     }
@@ -3729,7 +3835,7 @@ const zoomArcade = (() => {
   function onKeyUp(e) {
     keys.delete(e.key);
     // Space is a game control during a round, so it must not press whichever button has focus.
-    if (mode === 'play' && e.key === ' ') e.preventDefault();
+    if (mode === 'play' && !paused && e.key === ' ' && !(e.target instanceof HTMLButtonElement)) e.preventDefault();
   }
 
   /* ---------- The dial: drag round it to scrub the zoom, press it to play ---------- */
@@ -3796,7 +3902,7 @@ const zoomArcade = (() => {
   // a quick flick carries on to the next one.
   const local = (e) => {
     const r = view.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+    return { x: clamp(((e.clientX - r.left) / r.width) * W, 0, W), y: clamp(((e.clientY - r.top) / r.height) * H, 0, H) };
   };
   const pinchDist = () => {
     const [a, b] = [...touches.values()];
@@ -3804,6 +3910,7 @@ const zoomArcade = (() => {
   };
   function viewDown(e) {
     e.preventDefault();
+    if (paused || trans || (e.pointerType === 'mouse' && e.button !== 0)) return;
     try {
       view.setPointerCapture(e.pointerId);
     } catch {
@@ -3811,7 +3918,6 @@ const zoomArcade = (() => {
     }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = local(e);
-    if (trans) return;
     if (mode === 'intro') {
       startBang();
       return;
@@ -3828,12 +3934,14 @@ const zoomArcade = (() => {
       return;
     }
     if (mode === 'play') {
-      started = true;
+      beginRound();
       game.down(p);
     }
   }
   function viewMove(e) {
-    const held = touches.has(e.pointerId);
+    if (paused) return;
+    const previous = touches.get(e.pointerId);
+    const held = !!previous;
     if (held) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = local(e);
     if (mode === 'menu') {
@@ -3863,7 +3971,9 @@ const zoomArcade = (() => {
       if (tap && dist(p.x, p.y, tap.x, tap.y) > 7) tap = null;
       return;
     }
-    if (mode === 'play' && started && !trans) game.move(p, held);
+    if (mode === 'play' && started && !trans && (held || e.pointerType === 'mouse')) {
+      game.move(p, held, game === Field && previous && local({ clientX: previous.x, clientY: previous.y }));
+    }
   }
   function viewEnd(e) {
     if (!touches.delete(e.pointerId)) return;
@@ -3878,7 +3988,7 @@ const zoomArcade = (() => {
         const [x1, t1] = scrub.trail[0],
           v = (e.clientX - x1) / Math.max(1, performance.now() - t1);
         // A flick left goes on to the next level in, a flick right to the next level out.
-        goLevel(Math.abs(v) > 0.3 ? (v < 0 ? Math.floor(z + 0.02) + 1 : Math.ceil(z - 0.02) - 1) : level());
+        goLevel(e.type === 'pointerup' && Math.abs(v) > 0.3 ? (v < 0 ? Math.floor(z + 0.02) + 1 : Math.ceil(z - 0.02) - 1) : level());
       } else if (tap && e.type === 'pointerup' && clock - tap.t < 0.5 && p.y < 130 && curLevel() < 3) goLevel(curLevel() + 1);
       tap = scrub = null;
       return;
@@ -3934,6 +4044,7 @@ const zoomArcade = (() => {
 
   /* ---------- Loop ---------- */
   function update(dt) {
+    if (paused) return;
     clock += dt;
     if (trans) {
       trans.t += dt;
@@ -4006,8 +4117,21 @@ const zoomArcade = (() => {
       game.draw(g);
       fxDraw(g);
       if (mode === 'play') {
-        if (!started) drawHint(g, game.hint, reduced ? 0.4 : readyT);
-        drawDialIcon(g);
+        if (!started) {
+          drawHint(g, game.hint, reduced ? 0.4 : readyT);
+          drawDialIcon(g);
+        } else if (paused) {
+          R(g, 0, 0, W, H, 'rgba(14,28,39,.68)');
+          R(g, 19, 64, 112, 89, P.k);
+          R(g, 21, 66, 108, 85, P.c);
+          text(g, 'PAUSED', 75, 72, P.k, { align: 'center', scale: 2 });
+          button(g, 31, 94, 88, 22, 'RESUME', P.y, { icon: 'play' });
+          button(g, 31, 121, 88, 22, 'ZOOM DIAL', '#ffffff');
+        } else {
+          blob(g, 141, 9, 7, 7, '#e7a91f');
+          R(g, 138, 6, 2, 7, P.k);
+          R(g, 142, 6, 2, 7, P.k);
+        }
       } else drawResult(g);
     }
     if (trans && !reduced) {
@@ -4022,10 +4146,16 @@ const zoomArcade = (() => {
       unmount();
       return;
     }
-    const dt = Math.min(0.034, Math.max(0, (now - last) / 1000));
+    let elapsed = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
     if (!document.hidden) {
-      update(dt);
+      // On a busy phone, finish UI transitions on time. Short simulation steps keep fast
+      // food and germs from jumping through their collision points if a frame runs late.
+      while (elapsed > 0) {
+        const dt = Math.min(elapsed, 1 / 30);
+        update(dt);
+        elapsed -= dt;
+      }
       render();
     }
     raf = requestAnimationFrame(tick);
@@ -4061,7 +4191,10 @@ const zoomArcade = (() => {
     hitBox('l1', 'Field', 54, 158, 18, 18, true) +
     hitBox('l2', 'Tama', 78, 158, 18, 18, true) +
     hitBox('l3', 'Cell', 95, 175, 18, 18, true) +
-    hitBox('quit', 'Back to the zoom dial', 132, 0, 18, 18, true) +
+    hitBox('quit', 'Back to the zoom dial', 130, 0, 20, 20, true) +
+    hitBox('pause', 'Pause round', 126, 0, 24, 24) +
+    hitBox('resume', 'Resume round', 29, 92, 92, 26) +
+    hitBox('leave', 'Back to the zoom dial', 29, 119, 92, 26) +
     hitBox('again', 'Play again', 17, 151, 56, 20) +
     hitBox('back', 'Back to the zoom dial', 77, 151, 56, 20) +
     '</div>' +
@@ -4094,7 +4227,8 @@ const zoomArcade = (() => {
     view = el.querySelector('.za-screen');
     vg = view.getContext('2d');
     const q = (name) => el.querySelector('[data-za="' + name + '"]');
-    hit = { play: q('play'), dial: q('dial'), out: q('out'), in: q('in'), lv: [0, 1, 2, 3].map((i) => q('l' + i)), quit: q('quit'), again: q('again'), back: q('back') };
+    hit = { play: q('play'), dial: q('dial'), out: q('out'), in: q('in'), lv: [0, 1, 2, 3].map((i) => q('l' + i)),
+      quit: q('quit'), pause: q('pause'), resume: q('resume'), leave: q('leave'), again: q('again'), back: q('back') };
 
     // Paint the other levels' backdrops a moment after opening, one at a time, so that turning the dial
     // later never waits for one.
@@ -4105,9 +4239,11 @@ const zoomArcade = (() => {
     });
     on(document, 'keydown', onKeyDown);
     on(document, 'keyup', onKeyUp);
-    on(window, 'blur', () => keys.clear());
+    const interrupt = () => { releaseInput(); setPaused(true); };
+    on(window, 'blur', interrupt);
+    on(window, 'pagehide', interrupt);
     on(document, 'visibilitychange', () => {
-      keys.clear();
+      if (document.hidden) interrupt();
       last = performance.now();
     });
     on(window, 'pointerdown', wakeAudio, true);
@@ -4126,6 +4262,9 @@ const zoomArcade = (() => {
     on(hit.in, 'click', () => goLevel(curLevel() + 1));
     hit.lv.forEach((b, i) => on(b, 'click', () => goLevel(i)));
     on(hit.quit, 'click', toMenu);
+    on(hit.pause, 'click', () => setPaused(true));
+    on(hit.resume, 'click', () => setPaused(false));
+    on(hit.leave, 'click', toMenu);
     on(root, 'click', (e) => {
       const row = e.target.closest('[data-za-game]');
       if (row) pickGame(Number(row.dataset.zaGame));
@@ -4136,6 +4275,7 @@ const zoomArcade = (() => {
     on(view, 'pointermove', viewMove);
     on(view, 'pointerup', viewEnd);
     on(view, 'pointercancel', viewEnd);
+    on(view, 'lostpointercapture', viewEnd);
     // During a round, a stray tap beside the sheet must not close the game. The close button still does.
     on(
       sheet,
@@ -4149,6 +4289,7 @@ const zoomArcade = (() => {
     if (window.ResizeObserver) {
       sizeWatch = new ResizeObserver(fit);
       sizeWatch.observe(sheetBody.querySelector('.sheet-top'));
+      sizeWatch.observe(root.querySelector('.arc-foot'));
     }
 
     mode = 'menu';
@@ -4160,6 +4301,7 @@ const zoomArcade = (() => {
     bang = 0;
     teach = 0;
     started = false;
+    paused = false;
     dialDrag = pinch = tap = scrub = null;
     touches.clear();
     keys.clear();
@@ -4203,7 +4345,7 @@ const zoomArcade = (() => {
   }
   // 'zoom' opens the dial; a game's id opens that game's ready screen.
   function open(id) {
-    showSheet('Zoom Arcade', arcadeBody());
+    showSheet('Zoom Arcade · Fan games', arcadeBody());
     mount(sheetBody.querySelector('.za'), id);
   }
   // A sheet's close event arrives late, so check that the arcade is not already open again.
@@ -4215,7 +4357,7 @@ const zoomArcade = (() => {
   function stat(id) {
     if (id === 'zoom') {
       const n = totalStars();
-      return n ? n + ' of 12 stars' : 'Four action games';
+      return n ? n + ' of 12 stars' : 'Four fan-made action games';
     }
     const G = PLAYS[IDS.indexOf(id)];
     if (!G) return '';
@@ -4253,9 +4395,7 @@ const zoomArcade = (() => {
       keys,
       TRIPS,
       LINES,
-      begin() {
-        if (mode === 'play' && !trans) started = true;
-      },
+      begin: beginRound,
       step(dt, quiet) {
         update(dt);
         if (root && !quiet) render();

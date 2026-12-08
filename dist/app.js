@@ -1122,7 +1122,20 @@ function rememberModel(id) {
 // Pictures from the game (characters, foods, scenes, shells and product photos) are Bandai's, and every sheet that
 // shows one says so at its foot, as the footer does under every page. The site's own drawings (care marks, icons)
 // do not count.
-const BANDAI_PICTURE = /src="art\/(characters|foods|hero|models|field-cells|play|shop)\//;
+const BANDAI_PICTURE = /^art\/(characters|foods|hero|models|field-cells|play|shop)\//;
+function syncSheetCredit() {
+  const inner = sheetBody.querySelector('.sheet-inner');
+  if (!inner) return;
+  const needsCredit = Array.from(inner.querySelectorAll('img[src]')).some((img) => BANDAI_PICTURE.test(img.getAttribute('src')));
+  const existing = inner.querySelector('.sheet-credit');
+  if (!needsCredit) existing?.remove();
+  else if (!existing) {
+    const credit = document.createElement('p');
+    credit.className = 'sheet-credit';
+    credit.textContent = 'Tamagotchi pictures © BANDAI';
+    inner.append(credit);
+  }
+}
 function showSheet(title, body) {
   if (!sheet.open) {
     returnFocus = document.activeElement;
@@ -1137,8 +1150,8 @@ function showSheet(title, body) {
     action('close', '×', 'close', 'aria-label="Close dialog"') +
     '</div><div class="sheet-inner">' +
     body +
-    (BANDAI_PICTURE.test(body) ? '<p class="sheet-credit">Tamagotchi pictures © BANDAI</p>' : '') +
     '</div>';
+  syncSheetCredit();
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
   sheetBody.querySelector('.close').focus({ preventScroll: true });
@@ -1199,7 +1212,7 @@ function routeDetail(id, routeIndex) {
   const routePlace =
     (r.field ? titleField(r.field) : 'All seven models') + (compatible(r, scope) ? '' : ' · ' + allowed.map((m) => m.name).join(', '));
   let body =
-    '<div class="route-cover"><div class="portrait pet-spot" role="button" tabindex="0" aria-label="Pet ' +
+    '<div class="character-route"><div class="route-overview"><div class="route-cover"><div class="portrait pet-spot" role="button" tabindex="0" aria-label="Pet ' +
     esc(ch.name) +
     '" style="' + toneVars('tile', (r.field ? HABITATS[r.field].tone : '#e3eed7')) + '">' +
     nimg(id) +
@@ -1345,6 +1358,7 @@ function routeDetail(id, routeIndex) {
   body +=
     actions +
     growthStrip(id, r) +
+    '</div><div class="route-directions">' +
     steps(list) +
     tail +
     (routes.length > 1 ? routeButtons(routes, scope, true) : '') +
@@ -1355,7 +1369,7 @@ function routeDetail(id, routeIndex) {
     sourceLink(ch.spriteSource, 'Sprite reference') +
     '</div>' +
     (r.field ? growthSources(r.field) : '') +
-    '</details>';
+    '</details></div></div>';
   showSheet('Character route', body);
 }
 function openDetail(data) {
@@ -1638,7 +1652,8 @@ document.addEventListener('click', (e) => {
     !(d.action === 'gene-list' && d.field) &&
     !(d.action === 'lab-search' && sheetBody.querySelector('.lab-tabs'))
   ) {
-    sheetHistory.push({ html: sheetBody.innerHTML, id: state.detail, route: state.detailRoute, scroll: sheet.scrollTop });
+    const trigger = [...sheetBody.querySelectorAll('[data-action]')].indexOf(a);
+    sheetHistory.push({ html: sheetBody.innerHTML, id: state.detail, route: state.detailRoute, scroll: sheet.scrollTop, trigger });
   }
   switch (d.action) {
     case 'close':
@@ -1655,8 +1670,9 @@ document.addEventListener('click', (e) => {
         saveButton.textContent = saved.has(state.detail) ? '★ Saved character' : '☆ Save character';
         saveButton.setAttribute('aria-pressed', String(saved.has(state.detail)));
       }
+      const trigger = sheetBody.querySelectorAll('[data-action]')[previous.trigger] || sheetBody.querySelector('.close');
+      trigger.focus({ preventScroll: true });
       sheet.scrollTop = previous.scroll;
-      sheetBody.querySelector('.close').focus({ preventScroll: true });
       return;
     }
     case 'dismiss-start':

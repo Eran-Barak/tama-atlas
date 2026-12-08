@@ -23,6 +23,15 @@ const PLAY_MENUS = {
   },
 };
 
+// Printed pages in Bandai’s English manuals. Each game guide opens at its own instructions.
+const GAME_MANUAL_PAGES = {
+  base: { tama: 16, milk: 20, vitamin: 20, lab: 21 },
+  jade: { tama: 15, milk: 19, vitamin: 19, lab: 20 },
+  late: { tama: 16, milk: 20, vitamin: 20, lab: 21, link: 13 },
+  neon: { tama: 18, milk: 22, escape: 22, lab: 23, link: 14 },
+  companion: { room: 9, jobs: 20, fieldwork: 11, playdate: 29 },
+};
+
 const PLAY_GROUPS = {
   tama: ['Tama Play', 'Zoom to Tama, open Play, and choose a game while your Tama is awake. These games refill Happiness.'],
   lab: [
@@ -162,7 +171,7 @@ const PLAY_GAMES = {
   playdate: [
     'My Lab playdate',
     'Invite a Garden Tama to meet a Paradise Tama. A successful adult playdate can lead to a new egg.',
-    'Choose Connection › Playdate on both devices. Dock them and press B. Watch the lights, wait for the countdown, then repeat the A, B and C sequence on My Lab.',
+    'Choose Connection › Playdate on both devices. Pick a Garden Tama on My Lab. Dock the devices and press B. After the countdown, repeat the lit buttons on My Lab. Press together any two that lit up together.',
   ],
 };
 const COMPANION_GAMES = ['room', 'jobs', 'fieldwork', 'playdate'];

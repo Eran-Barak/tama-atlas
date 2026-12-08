@@ -52,9 +52,10 @@ function activePlayButton(name, id, label, isActive, cls = 'play-chip') {
 function playArt(kind, id, cls = '', alt = '') {
   return '<img class="' + cls + '" src="art/play/' + kind + '/' + id + '.webp" alt="' + esc(alt) + '" loading="lazy" decoding="async">';
 }
-function playManual(mid, other) {
+function playManual(mid, other, page) {
   const key = other || bookForModel(mid);
-  return sourceLink(PLAY_BOOKS[key], key === 'companion' ? 'Bandai · My Lab manual' : 'Bandai · ' + modelsById[mid].name + ' manual');
+  const label = 'Bandai · ' + (key === 'companion' ? 'My Lab' : modelsById[mid].name) + ' manual';
+  return sourceLink(PLAY_BOOKS[key] + (page ? '#page=' + page : ''), label + (page ? ' · p. ' + page : ''));
 }
 // A credit line under a game's guide, with a link to where the maker publishes (Neo_Mametchi's forum) when known.
 function playCredit(key) {
@@ -131,11 +132,14 @@ function gamesPanel() {
   const controls =
     '<details class="fold game-controls"' +
     (Object.hasOwn(playState.row, id) || SCORE_GAMES[id] ? '' : ' open') +
-    '><summary>Device menu and controls</summary><p>' +
-    esc(info[1]) +
-    '</p><p>' +
+    '><summary>Device menu and controls</summary>' +
+    (group === 'companion' ? '' : '<p>' + esc(info[1]) + '</p>') +
+    '<p>' +
     esc(g[2]) +
     '</p></details>';
+  const simulator = group === 'companion' ? 'lab' : mid;
+  const simulatorButton = group === 'link' ? '' :
+    packed('arc-open', 'game', 'sim-' + simulator, ic('play') + (simulator === 'lab' ? ' Open My Lab simulator' : ' Open ' + esc(m.name) + ' simulator'), 'bookmark play-launch');
   let body = '';
   if (Object.hasOwn(playState.row, id)) body = solutionPanel(id);
   if (group === 'lab' && SCORE_GAMES[id]) body = scorePanel(id);
@@ -156,15 +160,18 @@ function gamesPanel() {
       careImage('happy') +
       ' Games in Tama Play refill the Happy meter. During Young, each refill that brings it back to full adds a Happy care cell.</div>';
   const levelNote = unlock ? 'Available from Planet Level ' + unlock[0] + '. Normal opens at Level 6 and Hard at Level 9.' : '';
+  const book = group === 'companion' ? group : bookForModel(mid);
+  const pages = GAME_MANUAL_PAGES[book];
   return (
     '<article class="activity-panel game-panel">' +
     selectGame +
     header +
     controls +
     body +
+    simulatorButton +
     '<div class="play-sources">' +
     (levelNote ? '<span>' + esc(levelNote) + '</span>' : '') +
-    playManual(mid, group === 'companion' ? 'companion' : null) +
+    playManual(mid, book, pages[id] || pages[group]) +
     (unlock ? sourceLink(SOURCES.menuLevels[2], 'Game unlock levels') : '') +
     '</div></article>'
   );
@@ -311,6 +318,8 @@ function solutionPanel(id) {
     rowChooser(rows.length, i, label) +
     '</div>' +
     answer +
+    (cards ? '' : packed('play-practice', 'id', id, ic(isFlags ? 'flag' : 'ufo') +
+      (isFlags ? ' Practice set ' + (set + 1) : ' Practice run ' + (i + 1)), 'bookmark play-launch')) +
     '<details class="play-details"><summary>All ' +
     rows.length +
     ' ' +
@@ -659,6 +668,10 @@ function focusPlayControl(key) {
 function playClick(button) {
   const { action: act, id } = button.dataset;
   switch (act) {
+    case 'play-practice':
+      if (id === 'flags') openGame('flags', playState.set);
+      if (id === 'ufos') openGame('ufo', playState.row.ufos);
+      return;
     case 'play-section':
       setPlayRoute(state.model, id);
       break;

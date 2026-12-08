@@ -99,8 +99,9 @@
     photo: 'Tap two that match',
   };
   // Which published star thresholds a game without its own row borrows (same kind of score).
-  const CUTS = { fish: 'meals', photo: 'meals', fruit: 'poo', donuts: 'poo', concert: 'poo', cloud: 'poo', jump: 'vitamin', curling: 'dust', escape: 'vitamin' };
-  const rankOf = (id, score) => SCORE_GAMES[CUTS[id] || id].cuts.filter((v) => score >= v).length;
+  const CUTS = { fish: 'meals', photo: 'meals', fruit: 'poo', donuts: 'poo', concert: 'poo', cloud: 'poo', jump: 'vitamin', escape: 'vitamin' };
+  // Curling has eight breakable blocks on this simulator's rink.
+  const rankOf = (id, score) => (id === 'curling' ? [1, 7, 8] : SCORE_GAMES[CUTS[id] || id].cuts).filter((v) => score >= v).length;
   function labResult(id, name, score, unit) {
     const s = S(),
       rank = rankOf(id, score),
@@ -124,11 +125,12 @@
         box(c, 6, 82, W - 12, 42, 'box48');
         txt(c, score + ' ' + unit, W / 2, 85, NAVY, { align: 'center' });
         txt(c, '+' + pay + ' G', W / 2, 100, PINK, { align: 'center' });
+        if (!SCORE_GAMES[id]) label(c, 'Practice rank', W / 2, 66, { align: 'center' });
       },
       press() {
         if (now() - t0 > 1.2) pop(scene);
       },
-      describe: () => name + ': ' + score + ' ' + unit + ', ' + rank + ' of 3 stars. Plus ' + pay + ' Gotchi Points. Press B.',
+      describe: () => name + ': ' + score + ' ' + unit + ', ' + rank + ' of 3 ' + (SCORE_GAMES[id] ? 'stars' : 'practice stars') + '. Plus ' + pay + ' Gotchi Points. Press B.',
     };
     push(scene);
     rank ? snd.good() : snd.bad();
@@ -187,6 +189,7 @@
         if (phase === 'count' && now() - t0 >= 3) {
           phase = 'play';
           g.t0 = now();
+          tell(name + '. ' + HOW[id] + (K.touchy ? '. ' + HOW_TOUCH[id] + '.' : '.'));
         } else if (phase === 'play') {
           g.update(dt, now() - g.t0);
           if (g.over) {
@@ -281,9 +284,9 @@
             t0 = now();
             tell((ok ? 'Right. ' : 'Wrong. ') + 'It was ' + FLAG_ACTIONS[p.answer].split(' · ')[0].toLowerCase() + '.');
           } else if (phase === 'mark' && el > 0.9) {
-            if (++round >= set.length) {
+            if (!ok || ++round >= set.length) {
               pop(scene);
-              return tamaResult('Flags', wins + ' of ' + set.length, wins, wins === set.length, wins >= 5);
+              return tamaResult('Flags', wins + ' of ' + set.length, flagHappy(wins), wins === set.length, wins >= 5);
             }
             phase = 'ready';
             t0 = now();
@@ -300,9 +303,22 @@
         if (mark) put(c, ok ? 'e_note' : 'e_sweat', tick2() % 2, 92, 26);
       },
       press(k) {
+        if (k !== 'A' && k !== 'B') return;
+        if (phase === 'feint') {
+          ok = false;
+          phase = 'mark';
+          t0 = now();
+          snd.no();
+          tell('Too soon. Wait until the flags settle.');
+          return;
+        }
         if (phase !== 'answer') return;
-        if (k === 'A') a = true;
-        if (k === 'B') b = true;
+        // An overlapping second press completes the chord. A later tap cannot change the first answer.
+        if (a || b) {
+          if (!((a && k === 'B' && held.A) || (b && k === 'A' && held.B))) return;
+        }
+        a = k === 'A' || held.A;
+        b = k === 'B' || held.B;
         snd.key();
       },
       describe: () =>
@@ -404,13 +420,13 @@
           if (el > 2.2) {
             if (++round >= 3) {
               pop(scene);
-              return tamaResult('3 UFOs', wins + ' of 3', wins === 3 ? 10 : wins * 3, wins === 3, wins >= 2);
+              return tamaResult('3 UFOs', wins + ' of 3', ufoHappy(wins), wins === 3, wins >= 2);
             }
             planRound();
           }
         }
         for (let u = 0; u < 3; u++) A.draw(c, ufo, 0, xs[u], ys[u] + (phase === 'pick' && tick2() % 2 ? 1 : 0));
-        if (phase === 'pick' && Math.floor(now() * 4) % 4) put(c, 'g_up', 0, SLOT[cursor] + 12, 50);
+        if (phase === 'pick' && (K.reducedMotion || Math.floor(now() * 4) % 4)) put(c, 'g_up', 0, SLOT[cursor] + 12, 50);
       },
       press(b) {
         if (phase !== 'pick') return;
@@ -612,12 +628,12 @@
         if (phase === 'pick' || phase === 'done') {
           const at = phase === 'pick' ? cursor : picked;
           A.draw(c, spr('g_frame', 0), 0, XS[at], CY - 8);
-          if (phase === 'pick' && Math.floor(now() * 4) % 4) put(c, 'g_up', 0, XS[at] + 4, CY + 28);
+          if (phase === 'pick' && (K.reducedMotion || Math.floor(now() * 4) % 4)) put(c, 'g_up', 0, XS[at] + 4, CY + 28);
         }
         if (phase === 'done' && el > 1.5) {
           if (++round >= 3) {
             pop(scene);
-            return tamaResult('Matching', wins + ' of 3', wins === 3 ? 10 : wins * 3, wins === 3, wins >= 2);
+            return tamaResult('Matching', wins + ' of 3', ufoHappy(wins), wins === 3, wins >= 2);
           }
           deal();
         }
@@ -862,7 +878,16 @@
 
   // Delivering Vitamin and Bouncy Space Jump: climb from one drifting landing to the next. A hops up and to the
   // left, B up and to the right. Miss the landing, or ride one off the edge, and you float back down.
-  const hop = () => {
+  const hop = (space = false) => {
+    // Neon uses this jumping motion in space. Use its visitor-loaded parts when available.
+    const spaceArt = {
+      v_bg: 'jumpSky', v_hero: 'jumpPilot', v_imp: 'jumpRock', v_pill: 'jumpBeacon',
+      v_bubble: 'jumpMoon', v_cell: 'jumpRing', v_fluff: 'jumpStar',
+    };
+    const role = (name) => {
+      const part = spr(name);
+      return space && part.lite ? A.lite(spaceArt[name], part.w, part.h, part.n) : part;
+    };
     const ROWS = 20,
       GAP = 34,
       sp = speedUp(),
@@ -930,20 +955,19 @@
       },
       draw(c, el) {
         const scroll = Math.floor(cam * GAP) % 128,
-          bg = spr('v_bg');
+          bg = role('v_bg');
         A.draw(c, bg, 0, 0, scroll - 128);
         A.draw(c, bg, 0, 0, scroll);
         const sy = (i) => Math.round(98 - (i - cam) * GAP);
         for (let i = Math.max(0, Math.floor(cam) - 1); i <= Math.min(ROWS, Math.ceil(cam) + 4); i++) {
           const r = rows[i],
-            s = spr(r.look);
+            s = role(r.look);
           r.xs.forEach((_, k) => A.draw(c, s, anim(s, 3), px(r, k, t) - s.w / 2, sy(i) - s.h / 2 + 4));
           if (r.imp >= 0) {
-            const im = spr('v_imp');
-            A.draw(c, im, anim(im, 5), impX(r, t) - 12, sy(i) - 22);
+            const hazard = role('v_imp');
+            A.draw(c, hazard, anim(hazard, 5), impX(r, t) - 12, sy(i) - 22);
           }
         }
-        const hero = spr('v_hero');
         let hx = x,
           hy = sy(row),
           f = Math.floor(now() * 3) % 5 === 0 ? 4 : 0;
@@ -956,7 +980,7 @@
           hy = sy(row) - GAP + (now() - fall) * 60;
           f = 2;
         }
-        A.draw(c, hero, f, hx - 32, hy - 52);
+        A.draw(c, role('v_hero'), f, hx - 32, hy - 52);
         put(c, 'v_bar', 0, 2, 0);
         put(c, 'v_mark', 0, 2, 116 - Math.round((row / ROWS) * 112));
         hearts(c, lives, 3, W - 47, 2);
@@ -1302,11 +1326,21 @@
         put(c, 'spacebg', 0, 0, 0);
         if (now() - warn < 1.6 && (K.reducedMotion || Math.floor(now() * 4) % 2)) put(c, 'warning', 0, 0, 0);
         A.draw(c, spr('c_planet'), lives < 2 ? 3 : now() - punch.t < 0.3 ? 1 : 0, 32, 88);
+        if (spr('glove').lite) {
+          for (let lane = 0; lane < TO.length; lane++) {
+            const [x, y] = TO[lane];
+            c.fillStyle = '#aac1e6';
+            c.fillRect(x - 7, y + 1, 15, 1);
+            c.fillRect(x - 7, y - 2, 1, 3);
+            c.fillRect(x + 7, y - 2, 1, 3);
+          }
+        }
         for (const r of rocks) {
           const s = spr(r.fast ? 'bigmeteor' : 'meteor'),
             x = FROM[r.lane][0] + (TO[r.lane][0] - FROM[r.lane][0]) * r.p,
             y = FROM[r.lane][1] + (TO[r.lane][1] - FROM[r.lane][1]) * r.p;
           A.draw(c, s, anim(s, 6), x - s.w / 2, y - s.h / 2, r.fast && r.lane === 2);
+          if (s.lite && r.p > 0.66 && !r.gone) label(c, 'ABC'[r.lane], TO[r.lane][0], TO[r.lane][1] + 2, { align: 'center', color: GOLD });
         }
         const hit = now() - punch.t < 0.2,
           gx = hit ? TO[punch.lane][0] : 64,
@@ -1460,6 +1494,15 @@
         flying = flying.filter((f) => !f.gone);
         sparks = sparks.filter((p) => now() - p.t < 0.4);
       },
+      press(b) {
+        if (b === 'A') g.turn(-1);
+        else if (b === 'B') g.turn(1);
+      },
+      turn(d) {
+        if (!stone || !stone.live) return;
+        stone.x = clamp(stone.x + 8 * d, 12, 116);
+        snd.key();
+      },
       pose() {
         setUp();
         stone.y = 98;
@@ -1470,7 +1513,14 @@
         for (const p of sparks) put(c, 'cu_spark', 0, p.x - 16, p.y);
         for (const r of reds) put(c, 'cu_red', 0, r.x - 12, r.y - 12);
         for (const f of flying) put(c, 'cu_red', 0, f.x - 12, f.y - 12);
-        if (stone) put(c, 'cu_yel', 0, stone.x - 12, stone.y - 12);
+        if (stone) {
+          if (stone.live && spr('cu_yel').lite) {
+            c.fillStyle = '#92c6da';
+            c.fillRect(Math.round(stone.x) - 4, Math.round(stone.y) + 9, 1, 6);
+            c.fillRect(Math.round(stone.x) + 3, Math.round(stone.y) + 9, 1, 4);
+          }
+          put(c, 'cu_yel', 0, stone.x - 12, stone.y - 12);
+        }
         scoreBox(c, g.score, W - 34);
         label(c, Math.max(0, THROWS - thrown) + ' left', 4, H - 16);
       },
@@ -1670,7 +1720,7 @@
     return g;
   };
 
-  const LAB_GAMES = { milk, vitamin: hop, jump: hop, meals, fish, photo, poo, fruit, dust, meteor, cloud, curling, escape, donuts, concert };
+  const LAB_GAMES = { milk, vitamin: hop, jump: () => hop(true), meals, fish, photo, poo, fruit, dust, meteor, cloud, curling, escape, donuts, concert };
   const unlockLevel = (id) => {
     const table = GAME_UNLOCKS[T.SHELLS[K.shell].family];
     if (table) for (const [lv, ids] of Object.entries(table)) if (ids.includes(id)) return Number(lv);

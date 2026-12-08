@@ -2331,7 +2331,7 @@ const tamaSim = (() => {
     holdTimer = 0,
     stepTimer = 0;
   function dialDown(e) {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (dialDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (e.pointerType === 'touch') touchy = true;
     const el = e.currentTarget,
       r = el.getBoundingClientRect(),
@@ -2450,7 +2450,6 @@ const tamaSim = (() => {
       pinch: (n) => turn(n),
     },
   });
-  const fingers = touch.fingers;
   // The first time a simulator opens on a touch screen, a card over the screen says what touch does. Once per browser.
   function coach() {
     const el = root && root.querySelector('.ts-coach');
@@ -2471,12 +2470,15 @@ const tamaSim = (() => {
     let used = true;
     if (k === 'a' || k === 'b' || k === 'c') {
       // A held key repeats; a held button does not. Count the first press only.
-      if (!e.repeat) press(k.toUpperCase());
-      held[k.toUpperCase()] = true;
+      if (!e.repeat) touch.keyboardDown(k.toUpperCase());
     } else if (k === 'enter' && !e.target.closest('button, a')) press('B');
+    else if (k === ' ' && e.target.closest('.ts-dial')) { if (!e.repeat) press('B'); }
     else if (k === 'backspace') press('C');
-    else if (k === 'arrowup' || k === 'arrowright' || k === '+' || k === '=') turn(1);
-    else if (k === 'arrowdown' || k === 'arrowleft' || k === '-') turn(-1);
+    else if (k === 'arrowup' || k === 'arrowdown') {
+      const forward = top()?.axis === 'y' ? k === 'arrowdown' : k === 'arrowup';
+      turn(forward ? 1 : -1);
+    } else if (k === 'arrowright' || k === '+' || k === '=') turn(1);
+    else if (k === 'arrowleft' || k === '-') turn(-1);
     else if (k === 'l') labMode();
     else used = false;
     if (used) e.preventDefault();
@@ -2575,14 +2577,8 @@ const tamaSim = (() => {
     // out differently, and simHub.room() follows it.
     const [wide, tall] = simHub.room(root, 330);
     const s = clamp(Math.min(wide / W, tall / H), 1.5, 3.5);
-    const px = Math.floor(W * s);
-    stageEl.style.width = px + 'px';
-    const dpr = Math.min(window.devicePixelRatio || 1, 3),
-      pw = Math.round(px * dpr);
-    if (view.width !== pw) {
-      view.width = view.height = pw;
-      present();
-    }
+    // Keep the 128 × 128 art in its native grid. CSS scales it once for the phone's display.
+    stageEl.style.width = Math.floor(W * s) + 'px';
   }
   function mount(el, id) {
     unmount();
@@ -2599,7 +2595,6 @@ const tamaSim = (() => {
     simAcc = 0;
     zt = null;
     zwant = null;
-    fingers.clear();
     queue = [];
     clearScenes();
     banner = null;
@@ -2611,42 +2606,42 @@ const tamaSim = (() => {
     settleWanderers();
     const gifts = T.collectGifts(S);
     on(document, 'keydown', onKey);
-    on(document, 'keyup', (e) => {
-      const k = (e.key || '').toUpperCase();
-      if (k in held) held[k] = false;
-    });
-    // A button answers the moment it goes down, as on the device. The click that follows the finger lifting is
-    // not counted again; a click with no touch before it (Enter or Space on a focused button) still works.
-    let touched = -1e9;
-    // A finger lifted: let go of the buttons, except those that fingers on the screen still hold.
-    const letGo = () => {
-      if (held.A || held.B || held.C) touched = performance.now();
-      held.A = held.B = held.C = false;
-      touch.rehold();
+    offs.push(touch.bindButtons(el, on));
+    let stepPointer = null;
+    const stopDial = () => {
+      if (dialDrag) dialUp({ pointerId: dialDrag.id });
+      stepPointer = null;
       stepStop();
     };
-    on(window, 'blur', () => {
-      fingers.clear();
-      letGo();
-    });
+    on(window, 'blur', stopDial);
     on(el, 'pointerdown', (e) => {
       if (e.pointerType === 'touch') touchy = true;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      const b = e.target.closest('.ts-key, [data-ts-step]');
-      if (!b) return;
-      touched = performance.now();
-      buzz();
-      if (b.dataset.tsStep) return stepStart(Number(b.dataset.tsStep));
-      held[b.dataset.ts] = true;
-      press(b.dataset.ts);
     });
-    on(el, 'pointerup', letGo);
-    on(el, 'pointercancel', letGo);
-    on(el, 'pointerleave', letGo);
+    for (const b of el.querySelectorAll('[data-ts-step]')) {
+      let pointerPress = false;
+      on(b, 'pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        pointerPress = true;
+        if (stepPointer !== null) return;
+        stepPointer = e.pointerId;
+        try { b.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+        buzz();
+        stepStart(Number(b.dataset.tsStep));
+      });
+      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) on(b, event, (e) => {
+        if (stepPointer !== e.pointerId) return;
+        stepPointer = null;
+        stepStop();
+      });
+      on(b, 'click', (e) => {
+        if (!pointerPress || e.detail === 0) turn(Number(b.dataset.tsStep));
+        pointerPress = false;
+      });
+    }
     on(window, 'resize', fit);
     // Coming back to a tab that was in the background: catch up as if the simulator had been reopened.
     on(document, 'visibilitychange', () => {
-      if (document.hidden) return keep();
+      if (document.hidden) { stopDial(); return keep(); }
       if (S && S.boot >= 2 && Date.now() - S.seen > 90000) {
         T.wakeUp(S);
         S.notes = S.notes.filter((n) => ['away', 'evolve', 'death', 'level'].includes(n.kind));
@@ -2659,6 +2654,7 @@ const tamaSim = (() => {
     on(dial, 'pointermove', dialMove);
     on(dial, 'pointerup', dialUp);
     on(dial, 'pointercancel', dialUp);
+    on(dial, 'lostpointercapture', dialUp);
     on(dial, 'contextmenu', (e) => e.preventDefault());
     on(dial, 'wheel', (e) => {
       e.preventDefault();
@@ -2668,23 +2664,14 @@ const tamaSim = (() => {
     offs.push(simTouch.attach(view, touch));
     on(el, 'click', (e) => {
       if (e.target.closest('.ts-coach')) return unCoach();
-      const b = e.target.closest('[data-ts], [data-ts-level], [data-ts-speed], [data-ts-step]');
+      const b = e.target.closest('[data-ts-level], [data-ts-speed], [data-ts="lab"]');
       if (!b) return;
-      if (b.dataset.tsStep) {
-        if (e.detail !== 0 && performance.now() - touched < 600) return; // already turned when it went down
-        return turn(Number(b.dataset.tsStep));
-      }
       if (b.dataset.tsLevel !== undefined) {
         if (top() || S.boot < 2) return snd.no();
         return goZoom(Number(b.dataset.tsLevel));
       }
       if (b.dataset.tsSpeed !== undefined) return setSpeed(Number(b.dataset.tsSpeed));
       if (b.dataset.ts === 'lab') return S.boot >= 2 ? labMode() : snd.no();
-      if ('ABC'.includes(b.dataset.ts)) {
-        if (e.detail !== 0 && performance.now() - touched < 600) return; // already answered when it went down
-        buzz();
-        press(b.dataset.ts);
-      }
     });
     if (window.ResizeObserver) {
       sizeWatch = new ResizeObserver(fit);
@@ -2718,7 +2705,6 @@ const tamaSim = (() => {
     stepStop();
     offs.forEach((off) => off());
     offs = [];
-    fingers.clear();
     dialDrag = null;
     if (sizeWatch) sizeWatch.disconnect();
     sizeWatch = null;

@@ -182,6 +182,51 @@ with sync_playwright() as p:
               } finally { Math.random = random; __sim.clear(); }
             }""")
             if not walk or "Turned back" not in walk: bad(shell, "missing the treasure did not finish Walking", walk)
+        if shell == "pink":
+            flags = ev("""() => {
+              const D = tamaSim.debug, S = D.S;
+              S.flag = 0; S.tama.happy = 0; tamaSim.games.flags(); const round = D.top;
+              __sim.run(1.2); D.press('A'); __sim.run(3.8); D.press('B');
+              for (let n = 0; n < 360 && D.top === round; n++) D.step(1 / 30);
+              const answer = [D.top.describe(), S.tama.happy]; __sim.clear(); return answer;
+            }""")
+            if "2 of 10" not in flags[0] or flags[1] != 1: bad(shell, "second flag and first miss", flags)
+        if shell == "jade":
+            for gid in ["ufos", "matching"]:
+                gained = ev("""id => {
+                  const D = tamaSim.debug, S = D.S;
+                  S.ufo = S.card = 0; S.tama.happy = 0;
+                  tamaSim.games[id](); const scene = D.top;
+                  for (let r = 0; r < 3; r++) {
+                    __sim.run(id === 'ufos' ? 6 : 3.1);
+                    const target = id === 'ufos' ? UFO_PATTERNS[0][r] : CARD_PATTERNS[r][1];
+                    const other = [...'LMR'].find(k => k !== target && (id === 'ufos' || k !== CARD_PATTERNS[r][0]));
+                    scene.tap([25, 64, 102]['LMR'.indexOf(r === 0 ? other : target)]);
+                    __sim.run(id === 'ufos' ? 2.3 : 1.6);
+                  }
+                  const answer = [D.top.describe(), S.tama.happy]; __sim.clear(); return answer;
+                }""", gid)
+                if "2 of 3" not in gained[0] or gained[1] != 5: bad(shell, gid, "partial win should earn five Happy", gained)
+        if shell == "orange":
+            # The yellow stone must respond even when a dial step or an A/B tap ends between frames.
+            steering = ev("""() => {
+              const D = tamaSim.debug; tamaSim.labStart('curling'); D.press('B'); __sim.run(3.5);
+              const game = D.top.game, { c } = tamaSim.kit.A.mk(128, 128);
+              function stoneX() {
+                game.draw(c);
+                const pixels = c.getImageData(14, 94, 100, 32).data; let sum = 0, count = 0;
+                for (let i = 0; i < pixels.length; i += 4) {
+                  if (pixels[i] > 194 && pixels[i + 1] > 145 && pixels[i + 2] < 75) { sum += (i / 4) % 100; count++; }
+                }
+                return count ? sum / count : -1;
+              }
+              const start = stoneX(); D.turn(-1); const left = stoneX(); D.press('B'); const right = stoneX();
+              game.score = 8; game.over = true; D.step(1 / 30);
+              const result = D.top.describe(); __sim.clear(); return [start, left, right, result];
+            }""")
+            if steering[0] < 0 or abs(steering[0] - steering[1] - 8) > 1 or abs(steering[2] - steering[0]) > 1:
+                bad(shell, "curling dial and button moved different distances", steering)
+            if "3 of 3 practice stars" not in steering[3]: bad(shell, "clearing the rink must earn full practice rank", steering)
         if shell == "neon":
             result = ev("""() => {
               const D = tamaSim.debug;
@@ -224,11 +269,140 @@ with sync_playwright() as p:
         page.wait_for_timeout(16000)
     if not ev("Object.keys(tamaLab.debug.L.basket).length"): bad("lab", "Egg Hunt gave no food")
     ev("tamaLab.debug.clear()")
-    ev("tamaLab.debug.meet('land', Object.keys(tamaLab.debug.L.basket).slice(0, 3), 9)")
-    page.wait_for_timeout(3000)
-    page.locator('.ts-key[data-ts="B"]').click()
-    ev("tamaLab.debug.clear()")
-    if ev("tamaLab.debug.L.garden.length") != 1 or ev("tamaLab.debug.L.log.length") != 1: bad("lab", "the Tama met on a search should move into the Garden and the Lab Log")
+    # The first meeting records a Tama. Only a repeat unlocks an optional Garden invitation (Bandai, p. 18).
+    # A full Garden keeps all six until the visitor picks a resident and confirms the swap.
+    garden = ev("""() => {
+      const D = tamaLab.debug, L = D.L, random = Math.random, meet = () => {
+        D.clear(); D.meet('land', [], 9); D.step(3); D.press('B');
+      };
+      try {
+        Math.random = () => 0.95;
+        meet();
+        if (L.log.length !== 1 || L.garden.length) return 'first meeting skipped the invitation rule';
+        meet(); D.press('C');
+        if (L.garden.length) return 'declined invitation moved the Tama';
+        meet(); D.press('B');
+        if (L.garden.length !== 1 || L.garden[0].id !== L.log[0]) return 'accepted invitation lost';
+        const residents = ATLAS.fields.land.branches.flatMap(b => b.adults).slice(0, 6);
+        L.garden = residents.map(id => ({ id }));
+        meet(); D.press('B'); D.press('C');
+        if (L.garden.map(t => t.id).join() !== residents.join()) return 'cancel replaced a resident';
+        meet(); D.press('B'); D.turn(3); D.press('B'); D.turn(1); D.press('B');
+        if (L.garden.length !== 6 || L.garden[0].id !== L.log[0] || L.garden.some(t => t.id === residents[3])) return 'chosen replacement failed';
+        return '';
+      } finally { Math.random = random; D.clear(); }
+    }""")
+    if garden: bad("lab", garden)
+
+    # Play each field route, hunt and shift from its picker with deterministic buttons and held controls.
+    # Advance only the test clock. A finished round must resolve once and preserve its earned food or pay.
+    lab_games = ev("""() => {
+      const D = tamaLab.debug, L = D.L, errors = [], random = Math.random;
+      const totalFood = () => Object.values(L.basket).reduce((a, b) => a + b, 0);
+      const run = (scene, ticks, action) => {
+        for (let i = 0; i < ticks && D.top === scene; i++) {
+          action(i); D.step(1 / 20, i % 10 === 0);
+        }
+        D.held.A = D.held.B = false;
+      };
+      try {
+        Math.random = () => 0.5;
+        const foods = Object.keys(L.basket).slice(0, 3);
+        for (const [fid, mode] of Object.entries({land:'Jump rocks',tropical:'Jump rocks',tama:'Jump rocks',water:'Dodge clouds',
+          forest:'Dodge clouds',ice:'Dodge clouds',sky:'Catch donuts',cosmic:'Catch donuts'})) {
+          D.clear(); D.flight(fid, foods);
+          const scene = D.top, searches = L.searches;
+          if (!scene.describe().includes(mode)) errors.push(fid + ' wrong travel mode');
+          D.press('B'); D.press('C');
+          if (D.top !== scene) errors.push(fid + ' ended with C');
+          run(scene, 550, i => { if (i % 27 === 0) D.press(i % 2 ? 'A' : 'B'); });
+          if (D.top === scene || L.searches !== searches + 1) errors.push(fid + ' journey failed to meet a Tama');
+        }
+        for (const [row, name] of ['Fluffy Catch', 'Egg Tree', 'Egg Well', 'Build a Bridge'].entries()) {
+          D.clear(); D.huntPicker('land'); D.turn(row); D.press('B');
+          const scene = D.top, before = totalFood();
+          if (row !== 2 && !scene.describe().includes(name)) errors.push(name + ' missing');
+          if (row !== 2) D.press('B');
+          run(scene, 700, i => {
+            if (row === 0) D.held.A = i % 20 < 9;
+            if (row === 1) { D.held.A = i % 20 < 4; D.held.B = i % 20 >= 16; }
+            if (row === 2 && i % 8 === 0) D.press('B');
+            if (row === 3 && i % 10 === 0) D.press('A');
+          });
+          if (D.top === scene || totalFood() <= before) errors.push(name + ' did not add food');
+        }
+        for (const [row, name] of ['Dig for Fossils', 'Food Factory', 'Charge UFO', 'Organize Documents', 'Clean Items', 'Watch Hanatchi'].entries()) {
+          D.clear(); D.jobPicker(); D.turn(row); D.press('B');
+          const scene = D.top, jobs = L.jobs, points = L.gp;
+          if (!scene.describe().includes(name)) errors.push(name + ' missing');
+          D.press('B');
+          if (row === 3) {
+            // [2,0,3,1] -> [0,2,3,1] -> [0,2,1,3] -> [0,1,2,3].
+            for (const b of 'BAAB AAB'.replace(/ /g, '')) { D.press(b); D.step(0.02); }
+          } else {
+            run(scene, 700, i => { if (i % 3 === 0) D.press(i % 2 ? 'A' : 'B'); });
+          }
+          if (L.jobs !== jobs + 1 || L.gp <= points || (row === 3 && L.gp !== points + 300)) errors.push(name + ' payout or finish');
+          D.step(1);
+          if (L.jobs !== jobs + 1) errors.push(name + ' duplicate payout');
+        }
+      } finally { Math.random = random; D.held.A = D.held.B = false; D.clear(); }
+      return errors;
+    }""")
+    for problem in lab_games: bad("lab", problem)
+    # From Garden, invite exactly one guest, then start all three activities from the visitor in the Room.
+    room_games = ev("""() => {
+      const D = tamaLab.debug, L = D.L, oldRandom = Math.random, errors = [];
+      try {
+        Math.random = () => 0.2;
+        D.clear(); D.garden(); D.press('B'); D.turn(1); D.press('B'); D.press('B'); D.press('B');
+        const guest = L.garden.find(t => t.visiting);
+        if (!guest || D.stack.length || L.garden.filter(t => t.visiting).length !== 1) return ['invite over failed'];
+        const points = L.gp;
+        for (const [row, title] of ['Hide & Seek', 'Pet', "What's Up?"].entries()) {
+          D.clear(); D.press('B'); D.press('B'); D.turn(row); D.press('B');
+          const scene = D.top, previous = guest.treasures || 0;
+          if (!scene.describe().includes(title)) errors.push(title + ' absent');
+          D.press('B');
+          if (row === 1) {
+            // Reversing in the middle must slow the stroke. Finish each full pass, alternating from B.
+            D.press('B'); D.step(0.2); D.press('A'); D.step(0.2); D.step(1);
+            for (let i = 0; i < 7; i++) { D.press(i % 2 ? 'B' : 'A'); D.step(0.75); }
+          } else {
+            for (let i = 0; i < 3; i++) { D.step(1.2); D.press('B'); D.step(0.02); }
+          }
+          if (D.top === scene || guest.treasures !== previous + 1 || L.gp !== points) errors.push(title + ' did not award the guest treasure');
+        }
+      } finally { Math.random = oldRandom; D.clear(); }
+      return errors;
+    }""")
+    for problem in room_games: bad("lab", problem)
+    playdate = ev("""() => {
+      const D = tamaLab.debug, L = D.L, random = Math.random, before = JSON.stringify(L);
+      try {
+        Math.random = () => 0;
+        D.clear(); D.press('A'); D.turn(-1); D.press('B'); D.turn(1); D.press('B');
+        const scene = D.top;
+        if (!scene.describe().includes('Playdate practice')) return 'connection picker';
+        const watch = count => { for (let i = 0; i < count; i++) D.step(0.91); D.step(2.02); };
+        // This fixed draw yields AA, A/AB/A, and A/A/AC/A. The shortcut tiles are single-touch chords.
+        D.press('B'); D.press('C'); watch(2);
+        scene.tap(78, 51);
+        if (!document.querySelector('.ts-say').textContent.includes('again')) return 'wrong answer should replay the sequence';
+        D.press('B'); watch(2);
+        for (let i = 0; i < 2; i++) { D.press('A'); D.step(0.25); }
+        D.press('B'); watch(3);
+        D.press('A'); D.step(0.25); scene.tap(26, 81); D.press('A'); D.step(0.25);
+        D.press('B'); watch(4);
+        for (let i = 0; i < 2; i++) { D.press('A'); D.step(0.25); }
+        D.press('A'); D.press('C'); D.step(0.25); scene.tap(26, 51);
+        if (!document.querySelector('.ts-say').textContent.includes('All three')) return 'full sequence';
+        D.press('B');
+        return D.stack.length || JSON.stringify(L) !== before ? 'practice changed the lab or failed to exit' : '';
+      } finally { Math.random = random; D.clear(); }
+    }""")
+    if playdate: bad("lab", "playdate", playdate)
+
     # Completing the meter ends the shift immediately. A completed shift pays exactly once.
     charge = ev("""() => {
       const D = tamaLab.debug, before = D.L.gp, jobs = D.L.jobs;
@@ -249,11 +423,27 @@ with sync_playwright() as p:
     ev("tamaLab.debug.clear()")
     page.locator('.ts-key[data-ts="A"]').click()
     ev("tamaLab.debug.turn(-1)")
-    for key in ["B", "B", "B"]:
+    for key in ["B", "B", "B", "B"]:
         page.locator('.ts-key[data-ts="%s"]' % key).click()
         page.wait_for_timeout(120)
     if ev("(TSIM.store.gifts.pink || []).length") != 1: bad("lab", "the toy was not sent to Pink Land")
     if ev("tamaLab.debug.L.items.length") != made: bad("lab", "sending a toy removed it from My Lab")
+    crafts = ev("""() => {
+      const D = tamaLab.debug, L = D.L;
+      function make(kind, design) {
+        D.clear(); D.craftRoom(); D.press('B'); D.turn(kind); D.press('B'); D.turn(design); D.press('B'); D.press('B'); D.clear();
+      }
+      function place(which, spot) {
+        D.clear(); D.garden(); D.press('B'); D.press('B'); D.turn(which); D.press('B'); D.turn(spot); D.press('B'); D.press('B');
+      }
+      make(0, 1); place(0, 0); place(1, 1); place(0, 1);
+      if (L.outsideToys[1] !== L.items[0].key || L.outsideToys[0] !== L.items[1].key) return 'placing a toy over another should swap their spots';
+      make(1, 0); D.clear(); D.press('A'); D.turn(4); D.press('B'); D.turn(1); D.press('B'); D.turn(1); D.press('B');
+      if (L.deco !== L.items[2].key || !D.top.describe().includes('Researcher level')) return 'Deco Item should be on the researcher card';
+      D.clear();
+      return '';
+    }""")
+    if crafts: bad("lab", crafts)
     if errors: bad("lab", errors[:4]); errors.clear()
     page.keyboard.press("Escape")
     page.wait_for_timeout(150)

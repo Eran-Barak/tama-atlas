@@ -140,6 +140,7 @@ function redrawGame(html, focus) {
   const box = sheetBody.querySelector('.arc');
   if (!box) return;
   box.outerHTML = html;
+  syncSheetCredit();
   if (focus) sheetBody.querySelector(focus)?.focus({ preventScroll: true });
 }
 function arcStatus(text) {
@@ -196,7 +197,7 @@ const GAMES = [
 // The shell simulators (rows added by sim-hub.js) count as one.
 const isSim = (id) => id === 'sim' || id.startsWith('sim-');
 const gameCount = () => GAMES.filter(([id]) => id !== 'zoom' && !id.startsWith('sim-')).length;
-function openGame(id) {
+function openGame(id, pattern) {
   markFunSeen();
   stopTimers();
   if (isSim(id)) return simHub.open(id);
@@ -222,10 +223,10 @@ function openGame(id) {
       showTrivia();
       return;
     case 'flags':
-      showFlags();
+      showFlags(pattern);
       return;
     case 'ufo':
-      showUfo();
+      showUfo(pattern);
       return;
     case 'egg':
       showEgg();
@@ -568,14 +569,19 @@ function compareGuess(guess, answer) {
   return {
     field: g.field === a.field ? 'hit' : sameShell(g.field, a.field) ? 'near' : 'miss',
     young: g.field === a.field && g.branch === a.branch ? 'hit' : youngFamily(g) === youngFamily(a) ? 'near' : 'miss',
-    care: g.tier === a.tier ? 'hit' : a.tier > g.tier ? 'up' : 'down',
+    care: disputed(ATLAS.fields[g.field].branches[g.branch], g.tier) || disputed(ATLAS.fields[a.field].branches[a.branch], a.tier)
+      ? 'uncertain' : g.tier === a.tier ? 'hit' : a.tier > g.tier ? 'up' : 'down',
     name: guess === answer ? 'hit' : nm(answer).localeCompare(nm(guess)) > 0 ? 'later' : 'earlier',
   };
 }
 function clueChips(guess, answer) {
   const g = adultRoute(guess),
     c = compareGuess(guess, answer);
-  const chip = (cls, label, sr) => '<span class="clue clue-' + cls + '">' + label + '<span class="sr-only"> ' + sr + '.</span></span>';
+  const chip = (cls, label, sr) => {
+    const marker = cls === 'hit' ? '✓' : cls === 'near' ? '≈' : '';
+    return '<span class="clue clue-' + cls + '"><span>' + (marker ? '<b aria-hidden="true">' + marker + ' </b>' : '') +
+      label + '</span><span class="sr-only"> ' + sr + '.</span></span>';
+  };
   const arrow = (s) => '<b aria-hidden="true">' + s + '</b>';
   return (
     chip(c.field, esc(HABITATS[g.field].short), c.field === 'hit' ? 'Right field' : c.field === 'near' ? 'Wrong field, but one shell has both' : 'Wrong field') +
@@ -584,11 +590,11 @@ function clueChips(guess, answer) {
       esc(nm(ATLAS.fields[g.field].branches[g.branch].id).replace(/ Young$/, '')),
       c.young === 'hit' ? 'Right Young' : c.young === 'near' ? 'Same kind of Young, in another field' : 'Wrong Young',
     ) +
-    chip(
+    (c.care === 'uncertain' ? chip('miss', 'Varies', 'Sources disagree on a care tier in this comparison') : chip(
       c.care === 'hit' ? 'hit' : 'miss',
       TIER_CHIP[g.tier] + (c.care === 'up' ? ' ' + arrow('▲') : c.care === 'down' ? ' ' + arrow('▼') : ''),
       c.care === 'hit' ? 'Right care level' : c.care === 'up' ? 'The mystery Tama allows more care mistakes' : 'The mystery Tama allows fewer care mistakes',
-    ) +
+    )) +
     chip(
       c.name === 'hit' ? 'hit' : 'miss',
       c.name === 'later' ? 'A–Z ' + arrow('▶') : c.name === 'earlier' ? arrow('◀') + ' A–Z' : 'A–Z',
@@ -672,7 +678,7 @@ function puzzleBody() {
 }
 function showPuzzle() {
   showSheet('Mystery Tama', puzzleBody());
-  if (!puzzleState().done) sheetBody.querySelector('#arc-guess')?.focus({ preventScroll: true });
+  if (!puzzleState().done && !matchMedia('(pointer: coarse)').matches) sheetBody.querySelector('#arc-guess')?.focus({ preventScroll: true });
 }
 function puzzleSuggestions(text) {
   const st = puzzleState(),
@@ -702,6 +708,7 @@ function paintSuggestions(input) {
     : input.value.trim()
       ? '<p class="muted">No adult matches that. Check the spelling, or try fewer letters.</p>'
       : '';
+  syncSheetCredit();
 }
 function guessPuzzle(id) {
   const st = puzzleState(),
@@ -728,7 +735,7 @@ function guessPuzzle(id) {
     if (won) celebrate();
   } else sfx('tap');
   if (!practice) saveArcade();
-  redrawGame(puzzleBody(), st.done ? '.puzzle .tama-row button' : '#arc-guess');
+  redrawGame(puzzleBody(), st.done ? '.puzzle .tama-row button' : matchMedia('(pointer: coarse)').matches ? '.guess:last-child .guess-who' : '#arc-guess');
   broadcast(
     won ? 'Solved. It was ' + nm(answer) : st.done ? 'Out of guesses. It was ' + nm(answer) : nm(id) + ' is not it. ' + (PUZZLE_TRIES - st.guesses.length) + ' guesses left',
   );
@@ -736,7 +743,7 @@ function guessPuzzle(id) {
 function sharePuzzle() {
   const st = puzzleState(),
     answer = puzzleAnswer();
-  const icon = { hit: '🟩', near: '🟨', miss: '⬜', up: '🔼', down: '🔽', later: '▶️', earlier: '◀️' };
+  const icon = { hit: '🟩', near: '🟨', miss: '⬜', up: '🔼', down: '🔽', later: '▶️', earlier: '◀️', uncertain: '❔' };
   const lines = st.guesses.map((id) => {
     const c = compareGuess(id, answer);
     return icon[c.field] + icon[c.young] + icon[c.care] + icon[c.name];
@@ -832,6 +839,7 @@ function matchBody() {
         (best === match.moves ? '. That is your best!' : '.') +
         '</p>'
       : '') +
+    (won ? '' : '<p class="match-readout" id="match-readout">Turn over two cards.</p>') +
     '<div class="mgrid size-' +
     match.size +
     '" tabindex="-1" role="group" aria-label="Cards">' +
@@ -862,6 +870,8 @@ function flipCard(i) {
   if (!match.start) match.start = Date.now();
   c.open = true;
   paintCard(i);
+  const readout = sheetBody.querySelector('#match-readout');
+  if (readout) readout.textContent = nm(c.id);
   match.open.push(i);
   if (match.open.length < 2) {
     sfx('flip');
@@ -881,6 +891,7 @@ function flipCard(i) {
     const leftEl = sheetBody.querySelector('#match-left');
     if (leftEl) leftEl.textContent = match.left;
     if (match.left) {
+      if (readout) readout.textContent = 'Pair found · ' + nm(c.id);
       sfx('good');
       broadcast('A pair: ' + nm(c.id) + '. ' + match.left + ' pairs left');
       return;
@@ -896,6 +907,7 @@ function flipCard(i) {
   }
   match.lock = true;
   sfx('flip');
+  if (readout) readout.textContent = nm(match.cards[a].id) + ' and ' + nm(c.id);
   broadcast(nm(c.id) + '. Not a pair');
   later(() => {
     match.cards[a].open = match.cards[b].open = false;
@@ -958,17 +970,17 @@ function triviaQuestion() {
     f = ATLAS.fields[fid],
     bi = Math.floor(Math.random() * 4),
     b = f.branches[bi],
-    t = Math.floor(Math.random() * 4),
+    t = pick(b.adults.map((id, index) => index).filter((index) => !disputed(b, index))),
     place = titleField(fid);
   const withArt = (id) => ({ label: nm(id), img: id });
   if (kind === 'food') {
-    const options = f.branches.map((x, i) => ({ label: i < 3 ? familyTitle(familyAt(fid, i)) : 'No leading cell (pellets or a tie)' }));
+    const options = f.branches.map((x, i) => ({ label: i < 3 ? familyTitle(familyAt(fid, i)) : 'No leading cell', food: familyAt(fid, i)?.icon }));
     return {
       q: 'In ' + place + ', which food cell leads to ' + nm(b.id) + '?',
       art: b.id,
       options,
       answer: bi,
-      why: nm(b.id) + ' comes from ' + options[bi].label.toLowerCase() + '.',
+      why: bi < 3 ? nm(b.id) + ' comes from ' + options[bi].label.toLowerCase() + '.' : 'Zero completed cells or a tie for the lead gives ' + nm(b.id) + '.',
     };
   }
   if (kind === 'adult')
@@ -1101,11 +1113,12 @@ function triviaBody() {
   }
   const q = trivia.list[trivia.at],
     done = trivia.picked != null,
-    hasArt = q.options.some((o) => o.img);
+    hasArt = q.options.some((o) => o.img || o.food);
   const options = q.options
     .map((o, i) => {
       const cls = done ? (i === q.answer ? ' is-right' : i === trivia.picked ? ' is-wrong' : '') : '';
-      return packed('arc-trivia-pick', 'i', i, (o.img ? nimg(o.img) : '') + '<span>' + esc(o.label) + '</span>', 'quiz-option trivia-option' + cls, done ? 'disabled' : '');
+      const picture = o.img ? nimg(o.img) : o.food ? foodImage(o.food) : '';
+      return packed('arc-trivia-pick', 'i', i, picture + '<span>' + esc(o.label) + '</span>', 'quiz-option trivia-option' + cls, done ? 'disabled' : '');
     })
     .join('');
   return (

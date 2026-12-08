@@ -121,6 +121,30 @@ with sync_playwright() as p:
     page.fill("#arc-guess", "meowchi")
     page.wait_for_timeout(300)
     expect_text("Mystery Tama meowchi", page.inner_text("#arc-suggest"), "Meowtchi")
+    # Games can reveal their first Bandai picture after the sheet was opened.
+    page.evaluate("openGame('egg')")
+    for _ in range(3):
+        page.click(".egg-button")
+    if page.locator(".sheet-credit").count() != 1:
+        problems += 1
+        print("The hatched egg should have one picture credit")
+    page.click('[data-action="arc-egg-new"]')
+    if page.locator(".sheet-credit").count():
+        problems += 1
+        print("The unopened egg should have no character picture credit")
+    page.evaluate("openGame('you');youPick('tama');youPick('2');youPick('0')")
+    expect_text("Tamagotchi Planet disputed care tier", page.inner_text(".quiz-route"), "disagree")
+    expect_text("Silhouette quiz disputed route", page.evaluate("routeLine({kind:'Adult',field:'tama',branch:2,tier:0})"), "disputed")
+    page.evaluate("openGame('flags', 2)")
+    if page.locator('.flags .route-tabs .active').get_attribute('data-set') != '2':
+        problems += 1
+        print("Flags did not open on the study set")
+    page.evaluate("openGame('ufo', 13)")
+    page.click('[data-action="arc-ufo-start"]')
+    if page.evaluate('ufoGame.run') != 13:
+        problems += 1
+        print("3 UFOs did not keep the study run")
+    page.evaluate("stopTimers();closeSheet()")
     # Track a Blue Water goal from a browser that last viewed Pink Land.
     page.goto(URL + "#growth/pink/land/0/guided")
     page.goto(URL + "#tama")
