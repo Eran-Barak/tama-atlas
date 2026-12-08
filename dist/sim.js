@@ -2250,6 +2250,9 @@ const tamaSim = (() => {
         break;
       }
     for (let i = from; i < stack.length; i++) stack[i].draw(g);
+    present();
+  }
+  function present() {
     vg.imageSmoothingEnabled = false;
     vg.drawImage(buf.cv, 0, 0, view.width, view.height);
   }
@@ -2574,10 +2577,12 @@ const tamaSim = (() => {
     const s = clamp(Math.min(wide / W, tall / H), 1.5, 3.5);
     const px = Math.floor(W * s);
     stageEl.style.width = px + 'px';
-    stageEl.style.height = px + 'px';
     const dpr = Math.min(window.devicePixelRatio || 1, 3),
       pw = Math.round(px * dpr);
-    if (view.width !== pw) view.width = view.height = pw;
+    if (view.width !== pw) {
+      view.width = view.height = pw;
+      present();
+    }
   }
   function mount(el, id) {
     unmount();

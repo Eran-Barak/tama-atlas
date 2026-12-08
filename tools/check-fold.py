@@ -270,7 +270,7 @@ with sync_playwright() as p:
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append("script error " + str(e)[:200]))
-    for opener, sel, title in (("openGame('sim-pink')", ".ts-screen", "Pink Land simulator"), ("openGame('blast')", ".za-stage", "Biofuel Blast-off"), ("openGame('flags')", ".flag-stage", "Flags practice")):
+    for opener, sel, title in (("openGame('sim-pink')", ".ts-screen", "Pink Land simulator"), ("openGame('sim-lab')", ".ts-screen", "My Lab simulator"), ("openGame('blast')", ".za-stage", "Biofuel Blast-off"), ("openGame('flags')", ".flag-stage", "Flags practice")):
         page.goto(URL + "#growth")
         page.evaluate("closeSheet()")
         page.wait_for_timeout(250)
@@ -293,6 +293,19 @@ with sync_playwright() as p:
             if kind == "pages" and got["cols"] != 2: bad(label, "should have become two pages")
             if kind in ("short", "plain") and got["cols"] != 1: bad(label, "should have gone back to one column")
             if got["r"] > got["vw"] + 1 or got["b"] > got["vh"] + 1: bad(label, "the picture is outside the screen", round(got["r"]), round(got["b"]))
+            if step == "outer screen, upright" and sel == ".ts-screen":
+                # During a WebKit fold, the old inner-screen width may survive a layout pass.
+                # Read that exact frame synchronously before a resize callback can correct it.
+                fits = page.evaluate("""() => {
+                  const d = document.querySelector('dialog[open]'), bezel = d.querySelector('.ts-bezel'), cv = bezel.querySelector('canvas');
+                  const old = bezel.style.width;
+                  try {
+                    bezel.style.width = '426px';
+                    const r = cv.getBoundingClientRect(), ratio = d.querySelector('.ts-wide') ? 5 / 4 : 1;
+                    return d.scrollWidth <= d.clientWidth + 1 && Math.abs(r.width / r.height - ratio) < 0.01;
+                  } finally { bezel.style.width = old; }
+                }""")
+                if not fits: bad(label, "the previous screen width overflowed or distorted the folded view")
             want = fresh.get((step, title)) if isinstance(step, str) else None
             if want and abs(got["w"] - want) > 2: bad(label, "screen is %d wide, a freshly opened one is %d" % (got["w"], want))
     ctx.close()
