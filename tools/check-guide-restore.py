@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise recovery on a temporary SHA-256 remote, including the pull-request merge gate."""
+import json
 import os
 import subprocess
 import sys
@@ -12,8 +13,8 @@ run_env = dict(os.environ, GIT_AUTHOR_NAME="Local test", GIT_COMMITTER_NAME="Loc
                GITHUB_SERVER_URL="https://github.com", GITHUB_REPOSITORY="test/guide")
 
 
-def command(cwd, *args, ok=True):
-    result = subprocess.run(args, cwd=cwd, env=run_env, capture_output=True, text=True)
+def command(cwd, *args, ok=True, stdin=None):
+    result = subprocess.run(args, cwd=cwd, env=run_env, input=stdin, capture_output=True, text=True)
     if (result.returncode == 0) != ok:
         raise AssertionError(f"{args}: unexpected return code {result.returncode}\n{result.stdout}\n{result.stderr}")
     return result.stdout.strip()
@@ -36,6 +37,64 @@ def commit(cwd, msg):
 def merged(cwd, base, branch):
     git(cwd, "checkout", "--quiet", "--detach", base)
     git(cwd, "merge", "--quiet", "--no-ff", "-m", "Preview pull request", branch)
+
+
+def trees(cwd, entries):
+    return command(cwd, "git", "mktree",
+                   stdin="".join(f"040000 tree {oid}\t{name}\n" for name, oid in entries.items()))
+
+
+def test_store(root, origin, source, saved, candidate, base):
+    # Assemble a real Git archive without linking the source commits as parents.
+    old_tree = git(source, "rev-parse", saved + "^{tree}")
+    current_tree = git(source, "rev-parse", base + "^{tree}")
+    draft = git(source, "commit-tree", old_tree, "-m", "Disconnected candidate")
+    hash_conflict = git(source, "commit-tree", old_tree, "-m", "Direct tag conflict")
+    bad_tree = git(source, "commit-tree", old_tree, "-m", "Mismatched tree")
+    bad_receipt = git(source, "commit-tree", old_tree, "-m", "Mismatched record ID")
+    extra_file = git(source, "commit-tree", old_tree, "-m", "Unexpected sibling")
+    linked_record = git(source, "commit-tree", old_tree, "-m", "Linked recovery record")
+    records = {"draft-recovery": {}, "recovery": {}}
+
+    def checkpoint(scope, sha, data_tree, commit_id=None, receipt_tree=None, mode="100644", extra=False):
+        receipt = json.dumps({"version": 1, "commit": commit_id or sha, "tree": receipt_tree or data_tree})
+        blob = command(source, "git", "hash-object", "-w", "--stdin", stdin=receipt)
+        entries = f"040000 tree {data_tree}\tfiles\n{mode} blob {blob}\trecord.json\n"
+        if extra:
+            entries += f"100644 blob {blob}\tunexpected\n"
+        records[scope][sha] = command(source, "git", "mktree", stdin=entries)
+
+    checkpoint("draft-recovery", draft, old_tree)
+    checkpoint("recovery", candidate, git(source, "rev-parse", candidate + "^{tree}"))
+    checkpoint("recovery", hash_conflict, old_tree)
+    checkpoint("recovery", bad_tree, current_tree, receipt_tree=old_tree)
+    checkpoint("recovery", bad_receipt, old_tree, commit_id=draft)
+    checkpoint("recovery", extra_file, old_tree, extra=True)
+    checkpoint("recovery", linked_record, old_tree, mode="120000")
+    # A matching receipt and files tree for the wrong source must also fail when that source is available.
+    checkpoint("draft-recovery", saved, current_tree)
+    scopes = trees(source, {scope: trees(source, entries) for scope, entries in records.items()})
+    store = git(source, "commit-tree", trees(source, {"checkpoints": scopes}), "-m", "Saved checkpoints")
+    git(source, "push", "--quiet", "origin", store + ":refs/heads/recovery-store")
+    git(source, "tag", "recovery/" + hash_conflict, base)
+    git(source, "push", "--quiet", "origin", "refs/tags/recovery/" + hash_conflict)
+
+    fresh = root / "store-runner"
+    git(root, "clone", "--quiet", "--depth=1", "--no-tags", "--branch", "main", origin.as_uri(), str(fresh))
+    for arg in (hash_conflict, bad_tree, bad_receipt, extra_file, linked_record, "draft-recovery/" + saved, draft):
+        restore(fresh, "prepare", arg, ok=False)
+    assert "Verified source: Git tag" in restore(fresh, "prepare", saved)
+    assert "checked against the original commit" in restore(fresh, "prepare", candidate)
+    command(origin, "git", "cat-file", "-e", draft, ok=False)
+    report = restore(fresh, "prepare", "draft-recovery/" + draft)
+    assert "original commit no longer available" in report
+    command(fresh, "git", "cat-file", "-e", draft, ok=False)
+    restored = f"restore-guide/draft-recovery/{draft}/{base}"
+    assert git(origin, "rev-parse", restored + ":dist") == git(source, "rev-parse", saved + ":dist")
+    preview = root / "store-preview"
+    git(root, "clone", "--quiet", "--no-tags", "--branch", "main", origin.as_uri(), str(preview))
+    merged(preview, base, "origin/" + restored)
+    restore(preview, "verify", restored)
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -84,7 +143,7 @@ with tempfile.TemporaryDirectory() as tmp:
         branch = f"restore-guide/{tag}/{base}"
         report = restore(runner, "prepare", tag)
         assert f"compare/main...{branch}?quick_pull=1" in report
-        assert ("Pull-request candidate" in report) == (kind == "draft-recovery")
+        assert ("Proposed version" in report) == (kind == "draft-recovery")
         head = git(origin, "rev-parse", branch)
         assert git(origin, "rev-parse", branch + ":dist") == git(origin, "rev-parse", target + ":dist")
         assert git(origin, "rev-parse", branch + "^") == base
@@ -129,7 +188,8 @@ with tempfile.TemporaryDirectory() as tmp:
     git(source, "fetch", "--quiet", "origin", f"refs/heads/{branch}:refs/heads/{branch}")
     merged(source, base, branch)
     restore(source, "verify", branch, ok=False)
+    test_store(root, origin, source, saved, candidate, base)
     git(source, "push", "--quiet", "origin", f"{later}:refs/heads/main")
     restore(runner, "prepare", saved, ok=False)
-print("Published and draft saves, exact trees and preserved history, idempotent retry and stale restore checks passed.")
+print("Direct tags, archived and disconnected versions, exact trees, preserved history, retries and stale restores passed.")
 print("problems: 0")

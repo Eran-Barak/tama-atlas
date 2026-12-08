@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Saved recovery or draft-recovery tag, or the full commit ID of a published recovery point
+        description: Recovery ID from Back up versions, or the full commit ID of a published version
         type: string
         required: true
 

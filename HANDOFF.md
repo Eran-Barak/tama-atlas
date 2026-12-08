@@ -4,9 +4,9 @@ Start here with [the owner’s standing instructions](AGENTS.md). Tama Atlas is 
 
 ## Current release
 
-**Visitor baseline verified December 8, 2026.** [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9) integrated the illustrated guide at [`13b824d`](https://github.com/Eran-Barak/tama-atlas/commit/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8). The [production run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018) passed 41 live checks with site version `tama-atlas-6ff187559619`. The public guide served that version when this handoff was prepared. Later changes to instructions or recovery tools can advance the repository commit while the visitor version stays the same.
+**Visitor baseline verified December 8, 2026.** [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9) integrated the illustrated guide at [`13b824d`](https://github.com/Eran-Barak/tama-atlas/commit/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8). The [production run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018) passed 41 live checks with site version `tama-atlas-6ff187559619`. The [production check after the handoff update](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839817) verified the same visitor version and passed all 41 checks. The repository commit also tracks maintenance changes.
 
-**Version recovery.** GitHub records before-and-after checkpoints for the guide. To undo a change, select a saved version and prepare a new pull request. A newer release stays available even after a restore. [Find a backup or restore from an iPhone](RECOVERY.md)
+**Version recovery.** GitHub records before-and-after checkpoints for the guide. To undo a change, select a saved version and prepare a new pull request. Copy the recovery ID from the backup run. GitHub can retain the exact source in a tag or in the dedicated `recovery-store` archive branch. The same restore screen handles both. A newer release stays available even after a restore. [Find a backup or restore from an iPhone](RECOVERY.md)
 
 | What a visitor can do today | Where to try it |
 | --- | --- |
@@ -66,7 +66,7 @@ The runner covers guide rules, version backups and restores, accounts, games, to
 
 Open a PR against `main` and follow **Safe to merge?** on its latest revision. Check the proposed merge against current `main` again if either side moves. Follow the owner’s merge instructions. Once merged, watch **Deploy to Cloudflare** for the merge commit. Inspect both `deploy` and `live-check` and read the job annotations. A skipped deployment can return a green job. The **Live check** notice should name the expected `dist/sw.js` version and report successful production checks. Then exercise the changed route on the public site. A homepage response alone cannot verify a chart link, a game or a saved run. [PR workflow](.github/workflows/check-pr.yml) · [Deployment workflow](.github/workflows/deploy.yml)
 
-For repository-only changes, verify the files or recovery refs on GitHub at the merged revision. An unchanged visitor version is expected when the files that determine it stay the same. Record GitHub proof separately from the visitor check.
+For repository-only changes, verify the changed files on GitHub at the merged revision. For backup changes, open the backup run and confirm you can read and restore its saved versions. An unchanged visitor version is expected when the files that determine it stay the same. Record GitHub proof separately from the visitor check.
 
 ## Operations and recovery
 
