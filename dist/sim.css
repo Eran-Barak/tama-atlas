@@ -27,6 +27,7 @@ dialog:has(.ts-wait) .sheet-top h2 {
   --ts-dial: #7fd0f0;
   --ts-ink: #ffffff;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 8px;
 }
@@ -41,6 +42,7 @@ dialog:has(.ts-wait) .sheet-top h2 {
 .ts-device {
   --dial: 72px;
   --step: 40px;
+  max-width: 100%;
   position: relative;
   padding: 5px 16px 14px;
   border-radius: 36px 36px 46px 46px;
@@ -219,7 +221,8 @@ dialog:has(.ts-wait) .sheet-top h2 {
 .ts-bezel {
   position: relative;
   width: 320px;
-  height: 320px;
+  /* On folding, WebKit may lay out the narrower page before the next canvas resize. */
+  max-width: 100%;
   border-radius: 12px;
   background: #10202a;
   box-shadow:
@@ -246,7 +249,7 @@ dialog:has(.ts-wait) .sheet-top h2 {
 .ts-screen {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
   image-rendering: pixelated;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
