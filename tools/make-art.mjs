@@ -6,10 +6,11 @@
 //   dist/art/icons/icon-192.png, icon-512.png, icon-maskable-512.png
 //   dist/art/social-card.png             the picture shown when a link to the site is shared
 //   dist/art/care/happy.png, hunger.png, mistake.png   the three care marks
+//   dist/art/guide/habitats.png          nine stills from the simulator (use --habitats for this file alone)
 // None of these may show Bandai's characters, the Tamagotchi device, or anyone else's artwork: they are what the
 // site uses as its own face. The mark is a ringed planet (the guide is an atlas of fields and planets).
 // Needs the pre-installed Playwright (Chromium).
-import { writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -76,6 +77,39 @@ p{font-size:33px;line-height:1.38;margin:0;color:#e6f3ee}
 </body></html>`;
 
 const browser = await chromium.launch();
+async function drawHabitats() {
+  const page = await browser.newPage({ deviceScaleFactor: 1 });
+  await page.addScriptTag({ path: join(dist, 'sim-art.js') });
+  await page.evaluate(() => {
+    // Crop the original 128-pixel field view around each scene's landmark.
+    // The row order also defines the positions used by the guide's stylesheet.
+    const fields = [
+      ['land', 0], ['water', 40], ['sky', 0],
+      ['forest', 40], ['tropical', 0], ['ice', 40],
+      ['cosmic', 0], ['newtama', 40], ['tama', 0],
+    ];
+    const tileWidth = 88, tileHeight = 44;
+    const sheet = document.createElement('canvas');
+    sheet.width = 3 * tileWidth;
+    sheet.height = 3 * tileHeight;
+    const context = sheet.getContext('2d');
+    fields.forEach(([field, left], index) => {
+      const still = simArt.scene(field, 'far', 0, 128, 128).src;
+      context.drawImage(still, left, 24, tileWidth, tileHeight,
+        (index % 3) * tileWidth, Math.floor(index / 3) * tileHeight, tileWidth, tileHeight);
+    });
+    document.body.append(sheet);
+  });
+  mkdirSync(join(dist, 'art/guide'), { recursive: true });
+  await page.locator('canvas').screenshot({ path: join(dist, 'art/guide/habitats.png') });
+  await page.close();
+}
+await drawHabitats();
+if (process.argv.includes('--habitats')) {
+  await browser.close();
+  process.exit(0);
+}
+
 async function shoot(html, width, height, file, transparent = false) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   await page.setContent(html, { waitUntil: 'load' });
@@ -93,4 +127,4 @@ await shoot(icon(512, 0.64), 512, 512, 'art/icons/icon-maskable-512.png'); // in
 for (const [name, svg] of Object.entries(care)) await shoot(bare(svg, 96), 96, 96, 'art/care/' + name + '.png', true);
 await shoot(card, 1200, 630, 'art/social-card.png');
 await browser.close();
-console.log('drew the mark, 5 icons, the social card and 3 care marks');
+console.log('drew the mark, 5 icons, the social card, 3 care marks and 9 habitat stills');

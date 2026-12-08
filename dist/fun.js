@@ -32,24 +32,33 @@ function routeLine(r) {
   return r.kind;
 }
 
-// Baby → Kid → Young → adult, as a row of sprites.
+// Each column is a stage. A shell secret can start from several Young in the same field.
 function growthStrip(id, r) {
-  let steps;
-  if (r.kind === 'Adult' || r.kind === 'Gene') {
-    const f = ATLAS.fields[r.field];
-    steps = [ATLAS.baby, f.kid, f.branches[r.branch].id, id];
-  } else if (r.kind === 'Secret') {
-    const f = ATLAS.fields[r.field];
-    steps = [ATLAS.baby, f.kid, f.branches.find((b) => secretsById[id].branches.includes(b.id)).id, id];
-  } else if (r.kind === 'Young') steps = [ATLAS.baby, ATLAS.fields[r.field].kid, id];
-  else if (r.kind === 'Kid') steps = [ATLAS.baby, id];
-  else if (r.kind === 'Alternate') steps = [ATLAS.baby, id];
-  else return '';
-  return (
-    '<ol class="growth-strip" aria-label="Growth path">' +
-    steps.map((s) => '<li>' + nimg(s) + '<small>' + esc(nm(s)) + '</small></li>').join('') +
-    '</ol>'
-  );
+  const field = ATLAS.fields[r.field];
+  const stages = [['Baby', ATLAS.baby]];
+  if (r.kind === 'Alternate') stages.push(['Adult', id]);
+  else {
+    if (!field || r.kind === 'Baby') return '';
+    stages.push(['Kid', field.kid]);
+    if (r.kind === 'Secret') {
+      const eligible = chartBranches(r.field)
+        .map((i) => field.branches[i].id)
+        .filter((young) => secretsById[id].branches.includes(young));
+      stages.push(['Young', ...eligible]);
+    } else if (r.kind !== 'Kid') stages.push(['Young', field.branches[r.branch].id]);
+    if (['Adult', 'Gene', 'Secret'].includes(r.kind)) stages.push(['Adult', id]);
+  }
+  const columns = stages.map(([label, ...ids]) => {
+    const choices = ids.length > 1;
+    const portraits = ids.map((s) =>
+      '<span class="growth-form"><span class="growth-portrait">' + nimg(s) +
+      '</span><small>' + softName(s) + '</small></span>'
+    ).join('');
+    return '<li><span class="growth-stage">' + (choices ? 'Young · any one' : label) +
+      '</span><span class="growth-forms' + (choices ? ' growth-choices' : '') + '">' + portraits + '</span></li>';
+  });
+  return '<ol class="growth-strip growth-path' + (r.kind === 'Secret' ? ' growth-secret' : '') +
+    '" aria-label="Growth path" role="list">' + columns.join('') + '</ol>';
 }
 
 /* ---------- Tama of the day ---------- */

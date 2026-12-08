@@ -317,9 +317,12 @@ function catalogItem(item, family) {
     pointComparison(item, family) +
     '<small>' +
     esc(source) +
-    '</small></span><span class="food-points">+' +
+    '</small></span><span class="food-points catalog-value">+' +
     item.points +
-    ' <span>pts</span></span>';
+    ' ' + (item.points === 1 ? 'pt' : 'pts') +
+    '<span class="catalog-pips" aria-hidden="true">' +
+    Array.from({ length: FOOD_GOAL }, (_, i) => '<i' + (i < item.points ? ' class="counted"' : '') + '></i>').join('') +
+    '</span></span>';
   return (
     '<li class="food-row">' +
     sourceButton(
@@ -376,6 +379,34 @@ function planValues(items, alternate = false) {
   const total = items.reduce((value, item) => value + servingPoints(item, alternate), 0);
   return { total, display: Math.min(FOOD_GOAL, total), complete: total >= FOOD_GOAL };
 }
+function portionProgress(score, family) {
+  const cell = familyTitle(family);
+  if (!score.complete) return score.total + ' of ' + FOOD_GOAL + ' points toward one ' + cell + '.';
+  const result = 'One ' + cell + ' complete.';
+  return score.total > FOOD_GOAL ? result + ' ' + score.total + ' points in this plan.' : result;
+}
+function portionMeter(family, plan, alternate, score) {
+  let remaining = FOOD_GOAL;
+  const groups = [];
+  for (const item of plan) {
+    const used = Math.min(remaining, servingPoints(item, alternate));
+    if (!used) break;
+    groups.push(
+      '<span class="serving-group" style="grid-column:span ' + used + '">' +
+      foodImage(item.id) + '<span class="serving-pips">' + '<i></i>'.repeat(used) + '</span></span>',
+    );
+    remaining -= used;
+  }
+  const emptySlot = '<span class="serving-group empty"><span class="serving-pips"><i></i></span></span>';
+  return (
+    '<div class="serving-meter' + (score.complete ? ' complete' : '') + '" role="progressbar" aria-label="Progress toward one food cell" ' +
+    'aria-valuemin="0" aria-valuemax="' + FOOD_GOAL + '" aria-valuenow="' + score.display + '" aria-valuetext="' +
+    esc(portionProgress(score, family)) + '"><span class="serving-track" aria-hidden="true">' +
+    groups.join('') + emptySlot.repeat(remaining) + '</span>' + ic('arrow', 'serving-arrow') +
+    '<span class="serving-target" aria-hidden="true">' + foodImage(family.icon) +
+    (score.complete ? ic('check', 'serving-check') : '') + '</span></div>'
+  );
+}
 function portionPlanner(family) {
   const plan = planForSelection(),
     alternate = alternatePlanners.has(family),
@@ -418,13 +449,10 @@ function portionPlanner(family) {
     FOOD_GOAL +
     ' pts</strong></div>' +
     readings +
-    '<div class="food-meter" role="progressbar" aria-label="Progress toward one food cell" aria-valuemin="0" aria-valuemax="5" aria-valuenow="' +
-    score.display +
-    '">' +
-    Array.from({ length: FOOD_GOAL }, (_, i) => '<i' + (i < score.display ? ' class="lit"' : '') + '></i>').join('') +
-    '</div><p class="planner-hint">' +
+    portionMeter(family, plan, alternate, score) +
+    '<p class="planner-hint">' +
     (score.complete
-      ? 'One ' + esc(familyTitle(family)) + ' complete' + (score.total > FOOD_GOAL ? ' with ' + score.total + ' points' : '') + '.'
+      ? esc(portionProgress(score, family))
       : plan.length
         ? remaining + ' more ' + (remaining === 1 ? 'point' : 'points') + ' for one cell.'
         : 'Tap a food to add one serving.') +
@@ -442,6 +470,7 @@ function changeServing(kind, id, button) {
   const family = familyAt(state.field, state.branch);
   if (!family || state.view !== 'foods') return;
   const plan = planForSelection();
+  const wasComplete = planValues(plan, alternatePlanners.has(family)).complete;
   if (kind === 'food-reading') {
     if (!family.otherSource) return;
     if (id === 'other') alternatePlanners.add(family);
@@ -452,9 +481,11 @@ function changeServing(kind, id, button) {
     plan.push(item);
   } else if (kind === 'food-reset') plan.length = 0;
   else plan.pop();
+  const score = planValues(plan, alternatePlanners.has(family));
   const panel = document.getElementById('food-planner');
   if (panel) {
     panel.innerHTML = portionPlanner(family);
+    if (!wasComplete && score.complete) panel.querySelector('.serving-target').classList.add('cell-earned');
     const old = button && panel.querySelector('[data-action="' + kind + '"]' + (id ? '[data-id="' + id + '"]' : ''));
     const focus =
       old && !old.disabled
@@ -462,31 +493,25 @@ function changeServing(kind, id, button) {
         : panel.querySelector('[data-action="food-undo"]:not([disabled]),[data-action="food-add"]:not([disabled])');
     if (focus) focus.focus({ preventScroll: true });
   }
-  const score = planValues(plan, alternatePlanners.has(family));
-  broadcast(
-    score.complete ? 'One ' + familyTitle(family) + ' complete.' : score.display + ' of 5 points toward one ' + familyTitle(family) + '.',
-  );
+  broadcast(portionProgress(score, family));
 }
 function neutralDiet(fid, b) {
-  const families = FOOD_CELLS[fid],
-    neutralName = fid === 'tama' ? 'Free cereal' : 'Pellets';
-  const plate = fid === 'tama' ? '' : foodImage('pellets');
+  const counts = FOOD_CELLS[fid].map((family, index) => {
+    const number = index < 2 ? 1 : 0;
+    return '<div><dt>' + foodImage(family.icon) + esc(family.cell) + '</dt><dd>' + number +
+      (number === 1 ? ' cell' : ' cells') + '</dd></div>';
+  }).join('');
   return (
     '<div class="neutral-diet"><div class="neutral-title">' +
     nimg(b.id) +
     '<div><h3>' +
     esc(nm(b.id)) +
     '</h3><p>No dominant food cell</p></div></div><div class="neutral-options"><section><h4>' +
-    plate +
-    neutralName +
-    ' <span class="food-points">+0 pts</span></h4><p>Use the free default meal for the whole Kid stage. With zero completed food cells, this Young is the default.</p></section><section><h4>' +
-    foodImage(families[0].icon) +
-    foodImage(families[1].icon) +
-    'Tie for the lead</h4><p>For example, finish Kid with one ' +
-    esc(families[0].cell) +
-    ' cell, one ' +
-    esc(families[1].cell) +
-    ' cell and zero of the third type.</p></section></div></div>'
+    (fid === 'tama' ? '' : defaultFoodImage(fid)) +
+    esc(defaultSource(fid)) +
+    ' <span class="food-points">+0 pts</span></h4><p>Use the free default meal for the whole Kid stage. With zero completed food cells, this Young is the default.</p></section>' +
+    '<section><h4>Tie for the lead</h4><p>Example at the end of Kid</p><dl class="neutral-counts">' +
+    counts + '</dl></section></div></div>'
   );
 }
 function foodSources(fid) {
