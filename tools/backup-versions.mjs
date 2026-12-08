@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const shaPattern = /^[0-9a-f]{64}$/;
 const zeroId = /^(?:0{40}|0{64})$/;
-const recentDepth = 6;
+const recentDepth = 8;
 
 function fullSha(value) {
   if (typeof value !== 'string' || !shaPattern.test(value) || zeroId.test(value)) {
@@ -61,7 +61,7 @@ export async function planBackup(api, eventName, event, workflowSha) {
   };
   let prefix = 'recovery';
   if (eventName === 'push') {
-    if (event.repository?.full_name !== 'Eran-Barak/tama-atlas' || !event.ref?.startsWith('refs/heads/') || event.deleted) return null;
+    if (event.repository?.full_name !== 'Eran-Barak/tama-atlas' || !event.ref?.startsWith('refs/heads/') || event.ref === 'refs/heads/recovery-store' || event.deleted) return null;
     const main = event.ref === 'refs/heads/main';
     if (!main) prefix = 'draft-recovery';
     const after = fullSha(event.after);
@@ -94,19 +94,31 @@ export async function planBackup(api, eventName, event, workflowSha) {
         for (const sha of range.edits) if (sha !== after) add(sha, main ? 'Intermediate main version' : 'Intermediate working version');
       }
     }
-  } else if (eventName === 'pull_request_target') {
-    const pr = event.pull_request;
-    if (!pr || !event.repository?.id || pr.head.repo?.id !== event.repository.id ||
-        pr.base.repo?.id !== event.repository.id || pr.base.ref !== 'main' ||
-        !['opened', 'reopened', 'synchronize'].includes(event.action)) return null;
-    prefix = 'draft-recovery';
-    if (event.action === 'synchronize') {
-      add(event.before, 'Before the edit');
-      if (event.after !== pr.head.sha) throw new Error('The pull request event has inconsistent head IDs.');
-    } else {
-      add(pr.base.sha, 'Main at PR opening');
+  } else if (eventName === 'workflow_run') {
+    const run = event.workflow_run;
+    const repoId = event.repository?.id;
+    if (!repoId || event.repository.full_name !== 'Eran-Barak/tama-atlas' || event.action !== 'in_progress' ||
+        run?.name !== 'Check a pull request' || run.path !== '.github/workflows/check-pr.yml' ||
+        run.event !== 'pull_request' || run.head_repository?.id !== repoId || !run.head_branch) return null;
+    const candidate = fullSha(run.head_sha);
+    const isCandidate = pr => pr?.head?.repo?.id === repoId && pr.base?.repo?.id === repoId &&
+      pr.head.ref === run.head_branch && pr.head.sha === candidate && pr.base.ref === 'main' &&
+      shaPattern.test(pr.base.sha) && !zeroId.test(pr.base.sha);
+    // Prefer the immutable event, even if the branch moved while this workflow was queued.
+    let pr = run.pull_requests?.find(isCandidate);
+    let baseLabel = 'Main for PR checks';
+    if (!run.pull_requests?.length) {
+      baseLabel = 'Main at PR lookup';
+      for (let page = 1; ; page++) {
+        const associated = await missingAsNull(api, `commits/${candidate}/pulls?per_page=100&page=${page}`);
+        pr = associated?.find(isCandidate);
+        if (pr || !associated || associated.length < 100) break;
+      }
     }
-    add(pr.head.sha, 'Proposed version');
+    if (!pr) return { skipped: 'GitHub could not confirm a same-repository pull request to main at the exact commit checked. No PR checkpoint was created. Branch pushes have their own backups.' };
+    prefix = 'draft-recovery';
+    add(pr.base.sha, baseLabel);
+    add(candidate, 'Proposed version');
   } else if (eventName === 'workflow_dispatch') {
     if (event.ref !== 'refs/heads/main' && event.ref !== 'main') return null;
     const main = fullSha(workflowSha);
@@ -123,9 +135,129 @@ export async function planBackup(api, eventName, event, workflowSha) {
   return { prefix, points, notes, errors };
 }
 
+// Older commits can contain different workflow files. Archive their exact source tree as
+// ordinary data under checkpoints/ on a separate branch. Its active workflow files never change.
+const storeRef = 'git/ref/heads/recovery-store';
+const storeUpdate = 'git/refs/heads/recovery-store';
+
+async function missingAsNull(api, path) {
+  try {
+    return await api('GET', path);
+  } catch (err) {
+    if (err.status !== 404) throw err;
+    return null;
+  }
+}
+
+function commitId(ref, name) {
+  if (ref.ref !== 'refs/heads/' + name || ref.object?.type !== 'commit' || !shaPattern.test(ref.object.sha)) {
+    throw new Error('Unexpected branch target for ' + name);
+  }
+  return ref.object.sha;
+}
+
+async function treeOf(api, sha) {
+  const commit = await api('GET', 'git/commits/' + sha);
+  if (commit.sha !== sha || !shaPattern.test(commit.tree?.sha)) throw new Error('Cannot verify the source tree for ' + sha);
+  return commit.tree.sha;
+}
+
+async function openStore(api) {
+  const existing = await missingAsNull(api, storeRef);
+  if (existing) return commitId(existing, 'recovery-store');
+  // Initializing at the current main tip is permitted with ordinary contents access. If main
+  // advances while the POST runs, try once with the new tip. An existing store always wins.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const main = commitId(await api('GET', 'git/ref/heads/main'), 'main');
+    try {
+      await api('POST', 'git/refs', { ref: 'refs/heads/recovery-store', sha: main });
+    } catch (err) {
+      if (![403, 409, 422].includes(err.status)) throw err;
+      const winner = await missingAsNull(api, storeRef);
+      if (winner) return commitId(winner, 'recovery-store');
+      if (attempt || main === commitId(await api('GET', 'git/ref/heads/main'), 'main')) throw err;
+      continue;
+    }
+    return commitId(await api('GET', storeRef), 'recovery-store');
+  }
+  throw new Error('Could not initialize the recovery store.');
+}
+
+async function findAt(api, root, source, storeHead, expectedTree) {
+  const entries = await missingAsNull(api, 'contents/' + root + '?ref=' + storeHead);
+  if (entries === null) return null;
+  const problem = () => new Error('Conflicting archive checkpoint: ' + root);
+  if (!Array.isArray(entries) || entries.length !== 2) throw problem();
+  const files = entries.find(e => e.name === 'files' && e.type === 'dir');
+  const record = entries.find(e => e.name === 'record.json' && e.type === 'file');
+  if (!shaPattern.test(files?.sha) || !shaPattern.test(record?.sha) || (expectedTree && files.sha !== expectedTree)) throw problem();
+  const blob = await api('GET', 'git/blobs/' + record.sha);
+  if (blob.sha !== record.sha || blob.encoding !== 'base64' || blob.size > 300) throw problem();
+  // Our writer emits one canonical receipt. Comparing it byte-for-byte also rejects duplicate keys.
+  const receipt = JSON.stringify({ version: 1, commit: source, tree: files.sha }) + '\n';
+  if (Buffer.from(blob.content, 'base64').toString('utf8') !== receipt) throw problem();
+  return { kind: 'archive', tree: files.sha, browse: 'tree/' + storeHead + '/' + root + '/files' };
+}
+
+export function archiveStore(api) {
+  function rootFor(scope, sha) {
+    if (!['recovery', 'draft-recovery'].includes(scope) || !shaPattern.test(sha)) throw new Error('Invalid recovery ID.');
+    return 'checkpoints/' + scope + '/' + sha;
+  }
+  return {
+    async find(scope, sha) {
+      const root = rootFor(scope, sha);
+      const ref = await missingAsNull(api, storeRef);
+      if (!ref) return null;
+      const archived = await findAt(api, root, sha, commitId(ref, 'recovery-store'));
+      if (archived) {
+        try {
+          if (await treeOf(api, sha) !== archived.tree) throw new Error('Source mismatch in ' + root);
+        } catch (err) {
+          if (err.status !== 404) throw err;
+        }
+      }
+      return archived;
+    },
+    async pin(scope, sha) {
+      const root = rootFor(scope, sha);
+      const tree = await treeOf(api, sha);
+      let head = await openStore(api);
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const existing = await findAt(api, root, sha, head, tree);
+        if (existing) return existing;
+        const nextTree = await api('POST', 'git/trees', {
+          base_tree: await treeOf(api, head),
+          tree: [
+            { path: root + '/files', mode: '040000', type: 'tree', sha: tree },
+            { path: root + '/record.json', mode: '100644', type: 'blob', content: JSON.stringify({ version: 1, commit: sha, tree }) + '\n' },
+          ],
+        });
+        const next = await api('POST', 'git/commits', {
+          message: 'Save ' + scope + '/' + sha, parents: [head], tree: nextTree.sha,
+        });
+        try {
+          await api('PATCH', storeUpdate, { sha: next.sha, force: false });
+        } catch (err) {
+          if (![409, 422].includes(err.status)) throw err;
+          const moved = commitId(await api('GET', storeRef), 'recovery-store');
+          if (head === moved) throw err;
+          head = moved;
+          continue;
+        }
+        const actual = commitId(await api('GET', storeRef), 'recovery-store');
+        const confirmed = await findAt(api, root, sha, actual, tree);
+        if (!confirmed) throw new Error('Checkpoint missing after store update: ' + root);
+        return confirmed;
+      }
+      throw new Error('The recovery store is busy. Rerun this backup to retain its remaining versions.');
+    },
+  };
+}
+
 // Concurrent pushes can request the same tag. Confirm the exact object on both paths. A conflicting
 // tag is an error for a maintainer to inspect; this routine never updates or deletes an existing ref.
-export async function saveTag(api, prefix, sha) {
+export async function saveTag(api, prefix, sha, archive) {
   fullSha(sha);
   if (prefix !== 'recovery' && prefix !== 'draft-recovery') throw new Error('Unknown recovery tag family.');
   const ref = 'tags/' + prefix + '/' + sha;
@@ -135,37 +267,50 @@ export async function saveTag(api, prefix, sha) {
     result = await read();
   } catch (err) {
     if (err.status !== 404) throw err;
+    const previous = archive && await archive.find(prefix, sha);
+    if (previous) return previous;
     try {
       await api('POST', 'git/refs', { ref: 'refs/' + ref, sha });
     } catch (collision) {
-      if (![409, 422].includes(collision.status)) throw collision;
+      if (collision.status === 403 && archive) {
+        // The built-in token cannot create certain historical refs. A conflicting existing
+        // tag must still fail closed. Only archive an ID once its tag is confirmed absent.
+        try {
+          result = await read();
+        } catch (missing) {
+          if (missing.status !== 404) throw missing;
+          return archive.pin(prefix, sha);
+        }
+      } else if (![409, 422].includes(collision.status)) throw collision;
     }
-    result = await read();
+    if (!result) result = await read();
   }
   if (result.ref !== 'refs/' + ref || result.object?.type !== 'commit' || result.object.sha !== sha) {
     throw new Error('Existing recovery tag has a different target: ' + ref);
   }
+  return { kind: 'tag', browse: 'tree/' + prefix + '/' + sha };
 }
 
 // Leave an auditable result for every requested checkpoint, even if an unrelated tag already conflicts.
-export async function savePlan(api, plan, origin) {
+export async function savePlan(api, plan, origin, archive) {
+  if (plan.skipped) return { summary: '## Recovery points\n\n' + plan.skipped + '\n', failed: [] };
   const rows = ['## Recovery points', '', '| Version | Browse | Copy |', '| --- | --- | --- |'];
   const failed = [...(plan.errors || [])];
   const verified = [];
   for (const [sha, label] of plan.points) {
     const tag = plan.prefix + '/' + sha;
-    const browse = `[${sha.slice(0, 10)}](${origin}/tree/${tag})`;
     try {
-      await saveTag(api, plan.prefix, sha);
+      const result = await saveTag(api, plan.prefix, sha, archive);
+      const browse = `[${sha.slice(0, 10)}](${origin}/${result.browse})`;
       verified.push([tag, label]);
-      rows.push(`| ${label} | ${browse} | [ZIP](${origin}/archive/${sha}.zip) |`);
+      rows.push(`| ${label} | ${browse} | [ZIP](${origin}/archive/${result.tree || sha}.zip) |`);
     } catch (err) {
       failed.push(tag + ': ' + err.message);
       rows.push(`| ${label} | ${sha.slice(0, 10)} | **Verification failed** |`);
     }
   }
   for (const note of new Set(plan.notes)) rows.push('', note);
-  rows.push('', '<details><summary>Full recovery tags for restore</summary>', '');
+  rows.push('', '<details><summary>Full recovery IDs for restore</summary>', '');
   for (const [tag, label] of verified) rows.push(`- ${label} · \`${tag}\``);
   rows.push('', '</details>', '', '[How to restore a version](' + origin + '/blob/main/RECOVERY.md)', '');
   return { summary: rows.join('\n'), failed };
@@ -188,7 +333,7 @@ async function run() {
   const plan = await planBackup(api, process.env.GITHUB_EVENT_NAME, event, process.env.GITHUB_SHA);
   if (!plan) return;
   const origin = process.env.GITHUB_SERVER_URL + '/' + repo;
-  const result = await savePlan(api, plan, origin);
+  const result = await savePlan(api, plan, origin, archiveStore(api));
   await appendFile(process.env.GITHUB_STEP_SUMMARY, result.summary);
   if (result.failed.length) throw new Error(result.failed.join('\n'));
 }

@@ -2,10 +2,10 @@ name: Back up versions
 
 on:
   push:
-    branches: ['**']
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize]
+    branches: ['**', '!recovery-store']
+  workflow_run:
+    workflows: [Check a pull request]
+    types: [in_progress]
   workflow_dispatch:
     inputs:
       commit:
@@ -22,18 +22,19 @@ jobs:
       github.repository == 'Eran-Barak/tama-atlas' && (
       (github.event_name == 'push' && !github.event.deleted) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request_target' &&
-       github.event.pull_request.head.repo.id == github.event.repository.id))
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.id == github.event.repository.id))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+      pull-requests: read
     steps:
-      - name: Save and verify each recovery tag
+      - name: Save and verify each recovery point
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # For pull_request_target GitHub supplies the trusted base revision in GITHUB_SHA.
+          # For workflow_run GitHub supplies the trusted default branch revision in GITHUB_SHA.
           # For a push on a working branch, resolve main independently. No draft code runs here.
           trusted_sha="$GITHUB_SHA"
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" != refs/heads/main ]]; then

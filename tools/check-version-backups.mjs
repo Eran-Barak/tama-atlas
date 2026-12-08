@@ -28,10 +28,10 @@ const history = async (method, path) => {
 const push = { repository: { full_name: 'Eran-Barak/tama-atlas' }, ref: 'refs/heads/main', before: sha(9), after: sha(12) };
 const plan = await planBackup(history, 'push', push, sha(12));
 assert.equal(plan.prefix, 'recovery');
-assert.deepEqual([...plan.points.keys()], [9, 12, 8, 7, 6, 5, 4, 10].map(sha));
+assert.deepEqual([...plan.points.keys()], [9, 12, 8, 7, 6, 5, 4, 3, 2, 10].map(sha));
 assert.equal(plan.points.has(sha(11)), false, 'a side-branch commit is not an intermediate main tip');
 const force = await planBackup(history, 'push', { ...push, forced: true }, sha(12));
-assert.deepEqual([...force.points.keys()], [9, 12, 8, 7, 6, 5, 4].map(sha));
+assert.deepEqual([...force.points.keys()], [9, 12, 8, 7, 6, 5, 4, 3, 2].map(sha));
 for (const n of [40, 64]) {
   const first = await planBackup(history, 'push', { ...push, before: '0'.repeat(n) }, sha(12));
   assert.deepEqual([...first.points.keys()], [sha(12)]);
@@ -61,21 +61,54 @@ assert.deepEqual(unavailable.errors, []);
 const rootBranch = await planBackup(history, 'push', { ...branchPush, before: '0'.repeat(64), after: sha(1) }, sha(1));
 assert.deepEqual([...rootBranch.points.keys()], [sha(1)]);
 
-const repo = { id: 123 };
-const pr = { action: 'opened', repository: repo, pull_request: {
-  base: { ref: 'main', sha: sha(9), repo }, head: { sha: sha(11), repo },
-} };
-for (const action of ['opened', 'reopened']) {
-  const draft = await planBackup(history, 'pull_request_target', { ...pr, action }, sha(9));
-  assert.equal(draft.prefix, 'draft-recovery');
-  assert.deepEqual([...draft.points.keys()], [sha(9), sha(11)]);
-}
-const sync = { ...pr, action: 'synchronize', before: sha(42), after: sha(11) };
-assert.deepEqual([...(await planBackup(history, 'pull_request_target', sync, sha(9))).points.keys()], [sha(42), sha(11)]);
-await assert.rejects(planBackup(history, 'pull_request_target', { ...sync, after: sha(99) }, sha(9)), /inconsistent/);
-assert.equal(await planBackup(history, 'pull_request_target', { ...pr, pull_request: {
-  ...pr.pull_request, head: { repo: { id: 321 }, sha: sha(11) },
-} }, sha(9)), null);
+const repo = { ...push.repository, id: 123 };
+const candidate = { head: { ref: 'feature/example', sha: sha(11), repo }, base: { ref: 'main', sha: sha(9), repo } };
+const run = { name: 'Check a pull request', path: '.github/workflows/check-pr.yml', event: 'pull_request',
+  head_repository: repo, head_branch: candidate.head.ref, head_sha: candidate.head.sha, pull_requests: [candidate] };
+const checkRun = (api, overrides, fields) => planBackup(api, 'workflow_run',
+  { action: 'in_progress', repository: repo, workflow_run: { ...run, ...overrides }, ...fields }, sha(12));
+const noApi = () => assert.fail('The frozen check event needs no mutable PR lookup.');
+// A queued run captures this head and base even after a later force push or main update.
+const checked = await checkRun(noApi);
+assert.equal(checked.prefix, 'draft-recovery');
+assert.deepEqual([...checked.points], [[sha(9), 'Main for PR checks'], [sha(11), 'Proposed version']]);
+for (const overrides of [{ head_repository: { id: 321 } }, { event: 'push' }, { name: 'Different' },
+  { path: '.github/workflows/different.yml' }]) assert.equal(await checkRun(noApi, overrides), null);
+assert.equal(await checkRun(noApi, {}, { action: 'completed' }), null);
+for (const invalid of [
+  { ...candidate, head: { ...candidate.head, repo: { id: 321 } } },
+  { ...candidate, base: { ...candidate.base, repo: { id: 321 } } },
+  { ...candidate, base: { ...candidate.base, ref: 'staging' } },
+  { ...candidate, base: { ...candidate.base, sha: undefined } },
+  { ...candidate, head: { ...candidate.head, sha: sha(99) } },
+  { ...candidate, head: { ...candidate.head, ref: 'other-branch' } },
+]) assert.ok((await checkRun(noApi, { pull_requests: [invalid] })).skipped);
+const moved = { ...candidate, head: { ...candidate.head, sha: sha(99) } };
+const associatedApi = (method, path) => {
+  assert.equal(method, 'GET');
+  if (path === `commits/${sha(11)}/pulls?per_page=100&page=1`) return Array(100).fill(moved);
+  assert.equal(path, `commits/${sha(11)}/pulls?per_page=100&page=2`);
+  return [{ ...candidate, base: { ...candidate.base, sha: sha(12) } }];
+};
+const associated = await checkRun(associatedApi, { pull_requests: [] });
+assert.deepEqual([...associated.points], [[sha(12), 'Main at PR lookup'], [sha(11), 'Proposed version']]);
+const skipped = await checkRun(() => [moved], { pull_requests: [] });
+assert.match((await savePlan(noApi, skipped, 'https://example.com')).summary, /No PR checkpoint was created/);
+await assert.rejects(checkRun(async () => { throw new Error('Network failure'); }, { pull_requests: [] }), /Network failure/);
+
+// The push already stored both of these IDs. A check starting (or restarting) just verifies them.
+const duplicate = await savePlan(async (method, path) => {
+  assert.equal(method, 'GET');
+  if (path.endsWith(sha(9))) throw Object.assign(new Error('No tag'), { status: 404 });
+  assert.equal(path, 'git/ref/tags/draft-recovery/' + sha(11));
+  return { object: { type: 'commit', sha: sha(11) }, ref: 'refs/tags/draft-recovery/' + sha(11) };
+}, checked, 'https://example.com', { find: async (scope, id) => {
+  assert.equal(scope, 'draft-recovery');
+  assert.equal(id, sha(9));
+  return { kind: 'archive', tree: sha(29), browse: 'tree/saved' };
+} });
+assert.deepEqual(duplicate.failed, []);
+assert.match(duplicate.summary, /Full recovery IDs for restore/);
 await assert.rejects(planBackup(history, 'push', { ...push, after: 'main' }, sha(9)), /64-character/);
 
 const manualEvent = { ref: 'main', inputs: { commit: sha(9) } };
@@ -126,4 +159,5 @@ assert.ok(partial.summary.includes('https://example.com/tree/recovery/' + sha(12
 assert.ok(partial.summary.includes('`recovery/' + sha(12) + '`'));
 assert.ok(!partial.summary.includes('`recovery/' + sha(9) + '`'));
 
+await import('./check-archive-store.mjs');
 console.log('problems: 0');
