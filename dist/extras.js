@@ -3,16 +3,10 @@
 
 /* ---------- Which Tama are you? ---------- */
 // Three questions that follow the real growth rules: field, dominant food, care level.
-const YOU_CARE = [
-  ['Right on time', 'Every call answered, tummy and heart kept full.'],
-  ['Pretty attentive', 'One slip at the very most.'],
-  ['Easy-going', 'A few calls go unanswered.'],
-  ['Free spirit', 'My Tama mostly raises itself.'],
-];
+const YOU_CARE = ['Right on time', 'Pretty attentive', 'Easy-going', 'Free spirit'];
 const YOU_STYLE = ['A devoted', 'An attentive', 'An easy-going', 'A free-spirited'];
 const you = { field: null, branch: null, tier: null };
 const youStep = () => (you.field === null ? 0 : you.branch === null ? 1 : you.tier === null ? 2 : 3);
-const youFood = (b) => (/^No dominant/.test(b.food) ? 'A bit of everything' : b.food);
 function youBody() {
   const step = youStep();
   const dots =
@@ -23,7 +17,8 @@ function youBody() {
     const f = ATLAS.fields[you.field],
       b = f.branches[you.branch],
       id = b.adults[you.tier],
-      name = nm(id);
+      name = nm(id),
+      route = { kind: 'Adult', field: you.field, branch: you.branch, tier: you.tier };
     return (
       '<div class="arc you" data-game="you"><div class="quiz-stage revealed tinted" style="' +
       toneVars('tile', HABITATS[you.field].tone) +
@@ -37,13 +32,9 @@ function youBody() {
       (isPlanet(you.field) ? '' : 'the ') +
       esc(titleField(you.field)) +
       (/^No dominant/.test(b.food) ? ' who eats a bit of everything' : ' with a taste for ' + esc(b.food)) +
-      '. On the device, that is the route to ' +
-      esc(name) +
-      ': ' +
-      esc(nm(b.id)) +
-      ' with ' +
-      esc(TIERS[you.tier].title.toLowerCase()) +
-      '.</p><div class="match-bar">' +
+      '.</p>' + growthStrip(id, route) + '<p class="quiz-route">' +
+      (disputed(b, you.tier) ? 'The care charts disagree on this result. Open the route to compare them.' : esc(routeLine(route))) +
+      '</p><div class="match-bar">' +
       imgButton(id, you.field, you.branch, you.tier, 'How to raise ' + esc(name), 'primary') +
       action('arc-you-share', 'Share', 'bookmark') +
       action('arc-you-again', 'Start again', 'bookmark') +
@@ -69,11 +60,17 @@ function youBody() {
   } else if (step === 1) {
     question = 'What is on your plate?';
     options = ATLAS.fields[you.field].branches
-      .map((b, i) => packed('arc-you-pick', 'value', i, '<span>' + esc(youFood(b)) + '</span><small>' + esc(/^No dominant/.test(b.food) ? 'Pellets, or no clear favourite' : b.foods.join(', ')) + '</small>', 'you-option'))
+      .map((b, i) => {
+        const family = familyAt(you.field, i);
+        const picture = family ? foodImage(family.icon) : ic('food');
+        const title = family ? familyTitle(family) : 'No leading cell';
+        const hint = family ? family.items.slice(0, 3).map((item) => item.name).join(', ') : 'Zero completed cells, or a tie for the lead';
+        return packed('arc-you-pick', 'value', i, picture + '<span>' + esc(title) + '<small>' + esc(hint) + '</small></span>', 'you-option you-food');
+      })
       .join('');
   } else {
     question = 'How do you look after things?';
-    options = YOU_CARE.map(([title, text], i) => packed('arc-you-pick', 'value', i, '<span>' + title + '</span><small>' + text + '</small>', 'you-option')).join('');
+    options = YOU_CARE.map((title, i) => packed('arc-you-pick', 'value', i, '<span>' + title + '</span><small>' + esc(TIERS[i].detail) + '</small>', 'you-option')).join('');
   }
   return (
     '<div class="arc you" data-game="you">' +
@@ -84,7 +81,7 @@ function youBody() {
     (step === 0 ? ' fields' : '') +
     '">' +
     options +
-    '</div><p class="sheet-note">Just for fun, but the result is real: it is the adult these choices lead to in the growth charts.</p>' +
+    '</div><p class="sheet-note">Find your match using the guide’s growth charts.</p>' +
     (step ? '<div class="match-bar">' + action('arc-you-back', 'Back', 'bookmark') + '</div>' : '') +
     gameFoot() +
     '</div>'

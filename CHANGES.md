@@ -17,6 +17,9 @@
 
 ## Features added
 
+- **Phone play and practice (Dec 8).** All four Zoom Arcade games can pause and resume. Feed and Grow uses the guide’s Land ingredients and food points. The shell simulators distinguish individual held buttons and keep their pixel art crisp during folding. My Lab adds the documented Egg Hunts, field-specific searches, six jobs, three room games and a Playdate button trainer.
+- **Guide on iPhone.** Wider touch targets, character routes that use both pages of an unfolded screen, and return focus after Back. Play & care opens the chosen Flags set or UFO run, the appropriate simulator and the relevant page in Bandai’s English manual. Trivia and Mystery Tama acknowledge disputed Neon care tiers.
+
 - **Zoom Arcade.** The rocket tips into turns, scooped fuel travels to the tank, falling food casts a landing shadow and armored germs visibly lose a plate. The replay card gives the next star target.
 - **Shell simulators.** Nine habitat views have original landmarks and lighting. Field and food cells have distinct icons. Care actions and minigames give clearer feedback. Neon adds the outer Galaxy view and touch planet selection.
 - **My Lab.** Room displays, the garden and craft previews show what a visitor can do or has made. The charging minigame can reach full charge. Crafted downloads stay in My Lab and can be bought in the receiving shell’s shop.

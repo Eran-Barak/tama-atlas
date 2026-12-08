@@ -4,8 +4,8 @@
 //
 // What comes from the guide: which Tamas a Tama Search can meet on each field and for which food (lab.js, from
 // Neo_Mametchi's Tama Search sheets), the rare visitor of each field, and the one-way gift of crafted items to the
-// Paradise shells. What is this simulator's own stand-in, because nobody has published it: how the trip score picks
-// among a row's Tamas, researcher levels and which fields they open, prices, and the shape of the small games.
+// Paradise shells. Game controls and garden invitations follow Bandai's My Lab manual. The guide chooses its own
+// round lengths, payments, unlock thresholds and how each search score picks a Tama from the eligible group.
 const tamaLab = (() => {
   const T = TSIM,
     A = simArt,
@@ -364,8 +364,8 @@ const tamaLab = (() => {
       moving = !motion.matches && Math.abs(doc.tx - doc.x) > 1;
     A.draw(c, s, moving ? 1 + (Math.floor(time * 6) % 2) : tick2() % 6 === 0 ? 3 : 0, Math.round(doc.x) - 16, 86, doc.dir > 0);
     // A Garden Tama invited in keeps the researcher company.
-    const guest = L.garden[0];
-    if (guest) tama(c, guest.id, { b: tick2() % 2, e: 0, m: 1 }, 118, 80, { small: true });
+    const visitor = guest();
+    if (visitor) tama(c, visitor.id, { b: tick2() % 2, e: 0, m: 1 }, 118, 80, { small: true });
     box(c, 2, 2, txtW('Lv.' + L.level) + 14, 20, 'box24');
     txt(c, 'Lv.' + L.level, 8, 4, NAVY);
     const gw = txtW(L.gp + 'G') + 14;
@@ -387,7 +387,7 @@ const tamaLab = (() => {
   const mainMenu = () =>
     menu([
       ['Fieldwork', fieldwork],
-      ['Part-Time Job', job],
+      ['Part-Time Job', jobPicker],
       ['Garden', garden],
       ['Craft Room', craftRoom],
       ['Laboratory', laboratory],
@@ -423,7 +423,7 @@ const tamaLab = (() => {
       () => 'Fieldwork: an Egg Hunt for ingredients, then a Tama Search.',
       () =>
         menu([
-          ['Egg Hunt', () => fieldPick('Egg Hunt', eggHunt)],
+          ['Egg Hunt', () => fieldPick('Egg Hunt', huntPicker)],
           ['Tama Search', () => fieldPick('Tama Search', chooseFoods)],
         ]),
     );
@@ -443,6 +443,143 @@ const tamaLab = (() => {
     });
     list(rows, { title, foot: (r) => haveFor(r.fid) + ' foods in the basket', onPick: (r) => then(r.fid) });
   }
+  // Bandai's My Lab manual, pp. 11–13 and 20–21, gives the inputs and goals.
+  // Round lengths, speeds, scores and payouts are tuned for practice on the guide screen.
+  const icon = (c, name, size, x, y, colors) => A.draw(c, A.liteIcon(name, size, size, 1, colors), 0, Math.round(x), Math.round(y));
+  function trainingRound(title, controls, pad, game, finish, canExit = true) {
+    let running = false;
+    const scene = {
+      kind: 'full', busy: true,
+      get pad() { return running ? pad : ''; },
+      update(dt) {
+        if (running && game.update) game.update(dt);
+        if (!running || !game.done()) return;
+        running = false;
+        pop(scene);
+        finish(game.score());
+      },
+      draw(c) {
+        game.draw(c);
+        box(c, 2, 2, W - 4, 20, 'box24');
+        const score = String(game.status());
+        txt(c, fitLabel(title, W - 20 - txtW(score)), 7, 4, NAVY);
+        txt(c, score, W - 7, 4, PINK, { align: 'right' });
+        if (!running) {
+          box(c, 20, 91, W - 40, 29, 'box40');
+          txt(c, K.touchy ? 'Tap or B: Start' : 'B: Start', W / 2, 99, NAVY, { align: 'center' });
+        } else if (game.hint) label(c, game.hint(), W / 2, 108, { align: 'center', color: GOLD });
+      },
+      press(b) {
+        if (b === 'C') {
+          if (canExit) { snd.back(); pop(scene); }
+          return;
+        }
+        if (!running) {
+          if (b === 'B') { running = true; snd.ok(); tell(controls); }
+          return;
+        }
+        if (game.press) game.press(b);
+      },
+      describe: () => title + '. ' + controls + (running ? '' : ' Press B to start.'),
+    };
+    push(scene);
+    tell(scene.describe());
+  }
+  function huntPicker(fid) {
+    menu([
+      ['Fluffy Catch', () => fluffyCatch(fid)],
+      ['Egg Tree', () => eggTree(fid)],
+      ['Egg Well', () => eggHunt(fid)],
+      ['Build a Bridge', () => bridge(fid)],
+    ]);
+  }
+  function huntResult(fid, got, total) {
+    const pool = fieldFoods(fid), found = [];
+    for (let k = 0; k < Math.max(1, got); k++) {
+      const f = pick(pool);
+      found.push(f);
+      L.basket[f.key] = (L.basket[f.key] || 0) + 1;
+    }
+    T.save();
+    panel((c) => {
+      put(c, 'menubg', 0, 0, 0);
+      put(c, 'menubg', 0, 128, 0);
+      box(c, 4, 4, W - 8, 120, 'box104');
+      txt(c, found.length + (found.length === 1 ? ' egg' : ' eggs') + (got === total ? ' · Perfect!' : ''), W / 2, 8, NAVY, { align: 'center' });
+      found.forEach((f, k) => {
+        const s = A.food(FW, f.key);
+        if (s.src) c.drawImage(s.src, 0, 0, s.w, s.h, 16 + (k % 5) * 27, 30 + Math.floor(k / 5) * 34, 24, 24);
+      });
+      txt(c, 'Into the basket', W / 2, 102, PINK, { align: 'center' });
+    }, () => 'Egg Hunt in ' + HABITATS[fid].name + ': ' + found.map((f) => f.name).join(', ') + '.');
+  }
+  function fluffyCatch(fid) {
+    const pic = fieldPic(fid), total = 7;
+    let y = 68, x = W + 12, target = 64, rounds = 0, got = 0, collected = false;
+    trainingRound('Fluffy Catch', 'Hold A or the screen to rise. Release to fall and collect eggs.', 'A', {
+      update(dt) {
+        y = clamp(y + (held.A ? -62 : 52) * dt, 32, 95);
+        x -= 75 * dt;
+        if (!collected && Math.abs(x - 39) < 13 && Math.abs(target - y) < 15) { collected = true; got++; snd.coin(); }
+        if (x < 12) { rounds++; collected = false; target = rnd(34, 91); x = W + 10; }
+      },
+      draw(c) {
+        A.draw(c, pic, 0, 0, -31);
+        if (!collected) icon(c, 'egg', 18, x - 9, target - 9);
+        icon(c, 'fluff', 25, 27, y - 12);
+        if (!motion.matches && held.A) icon(c, 'wing', 10, 22, y + 6);
+      },
+      hint: () => 'Hold A ↑   Release ↓', status: () => got + '/' + total,
+      done: () => rounds >= total, score: () => got,
+    }, (n) => huntResult(fid, n, total));
+  }
+  function eggTree(fid) {
+    const pic = fieldPic(fid), total = 7;
+    let x = W / 2, landing = W / 2, step = 0, round = 0, got = 0, start = W / 2, bounce = false;
+    trainingRound('Egg Tree', 'Hold A or the left side to slide the pad left. Hold B or the right side to slide right. Catch each jumper.', 'lr', {
+      update(dt) {
+        x = clamp(x + ((held.B ? 1 : 0) - (held.A ? 1 : 0)) * 75 * dt, 18, W - 18);
+        step += dt / 1.5;
+        if (step < 1) return;
+        bounce = Math.abs(x - landing) <= 20;
+        if (bounce) { got++; snd.coin(); } else snd.no();
+        start = landing; landing = rnd(22, W - 22); step = 0; round++;
+      },
+      draw(c) {
+        A.draw(c, pic, 0, 0, -42);
+        icon(c, 'egg', 15, landing - 7, 27);
+        const sx = start + (landing - start) * step, sy = 84 - 39 * Math.sin(step * Math.PI);
+        icon(c, 'fluff', 20, sx - 10, sy - 10);
+        bar(c, Math.round(x) - 17, 95, 34, 8, '#344165');
+        bar(c, Math.round(x) - 15, 95, 30, 4, '#9df2c6');
+        if (bounce && step < 0.25) icon(c, 'sparkle', 13, start, 78);
+      },
+      hint: () => 'A ←  Pad  → B', status: () => got + '/' + total, done: () => round >= total, score: () => got,
+    }, (n) => huntResult(fid, n, total));
+  }
+  function bridge(fid) {
+    const pic = fieldPic(fid), links = 5, target = 70;
+    let column = 0, at = 0, tries = 0, missed = 0;
+    const bubbleY = () => target + Math.sin(at * 3.2 - 1.4) * 22;
+    trainingRound('Build a Bridge', 'Wait until the moving bubble lines up with its neighbor. Press A, B or tap to stop it.', 'B', {
+      update(dt) { at += dt; missed = Math.max(0, missed - dt); },
+      press() {
+        if (missed > 0) return;
+        if (Math.abs(bubbleY() - target) <= 7) { column++; snd.coin(); }
+        else { missed = 0.35; snd.no(); }
+        at = 0; tries++;
+      },
+      draw(c) {
+        A.draw(c, pic, 0, 0, -34);
+        c.fillStyle = '#315669';
+        for (let i = 0; i < 10; i++) c.fillRect(21 + i * 12, target, 6, 1);
+        for (let i = 0; i <= column; i++) icon(c, 'bubble', 22, 6 + i * 22, target - 11);
+        if (column < links) icon(c, missed ? 'cross' : 'bubble', 22, 28 + column * 22, bubbleY() - 11);
+        icon(c, 'egg', 18, 138, target - 17);
+      },
+      hint: () => 'A or B: Stop', status: () => column + '/' + links, done: () => column >= links || tries >= 10, score: () => column,
+    }, (n) => huntResult(fid, n, links));
+  }
   // Egg Hunt at the well: copy each call (A, B, or both together) to keep the Shirotamas dancing. Each good step is an egg.
   function eggHunt(fid) {
     const N = 9,
@@ -453,7 +590,7 @@ const tamaLab = (() => {
       t0 = time,
       a = false,
       b = false,
-      firstAt = 0,
+      firstAt = null,
       flash = '',
       flashAt = -9;
     const judge = () => {
@@ -463,45 +600,19 @@ const tamaLab = (() => {
       flash = ok ? 'ok' : 'no';
       flashAt = time;
       a = b = false;
-      firstAt = 0;
-      t0 = time;
+      firstAt = null;
+      t0 = time + (ok ? 0 : 0.36);
       need = pick(['A', 'B', 'AB']);
       if (++i >= N) finish();
     };
-    const finish = () => {
-      pop(scene);
-      const pool = fieldFoods(fid),
-        found = [];
-      for (let k = 0; k < Math.max(1, got); k++) {
-        const f = pick(pool);
-        found.push(f);
-        L.basket[f.key] = (L.basket[f.key] || 0) + 1;
-      }
-      T.save();
-      panel(
-        (c) => {
-          put(c, 'menubg', 0, 0, 0);
-          put(c, 'menubg', 0, 128, 0);
-          box(c, 4, 4, W - 8, 120, 'box104');
-          txt(c, found.length + (found.length === 1 ? ' egg' : ' eggs') + (got === N ? ' · Perfect!' : ''), W / 2, 8, NAVY, { align: 'center' });
-          found.forEach((f, k) => {
-            const s = A.food(FW, f.key),
-              x = 16 + (k % 5) * 27,
-              y = 30 + Math.floor(k / 5) * 34;
-            if (s.src) c.drawImage(s.src, 0, 0, s.w, s.h, x, y, 24, 24);
-          });
-          txt(c, 'Into the basket', W / 2, 102, PINK, { align: 'center' });
-        },
-        () => 'Egg Hunt in ' + HABITATS[fid].name + ': ' + found.map((f) => f.name).join(', ') + '.',
-      );
-    };
+    const finish = () => { pop(scene); huntResult(fid, got, N); };
     const scene = {
       kind: 'full',
       busy: true,
       pad: 'lr', // the left of the screen is A, the right is B; two fingers for both
       update() {
         const limit = Math.max(0.9, 1.6 - i * 0.07);
-        if ((firstAt && time - firstAt > 0.22) || time - t0 > limit) judge();
+        if ((firstAt !== null && time - firstAt > 0.22) || time - t0 > limit) judge();
       },
       draw(c) {
         A.draw(c, pic, 0, 0, -40);
@@ -516,7 +627,7 @@ const tamaLab = (() => {
           A.draw(c, feedback, 0, 121, 13 - (motion.matches ? 0 : Math.floor((time - flashAt) * 8)));
         }
         box(c, 46, 4, 68, 30, 'box40');
-        txt(c, need === 'AB' ? 'A + B' : need, W / 2, 11, flash === 'no' && time - flashAt < 0.3 ? '#e8456b' : NAVY, { align: 'center' });
+        txt(c, time < t0 ? 'Wait' : need === 'AB' ? 'A + B' : need, W / 2, 11, flash === 'no' && time - flashAt < 0.3 ? '#e8456b' : NAVY, { align: 'center' });
         const limit = Math.max(0.9, 1.6 - i * 0.07);
         bar(c, 52, 28, 56, 3, '#d9e0f2');
         bar(c, 52, 28, Math.round(56 * clamp(1 - (time - t0) / limit, 0, 1)), 3, '#39c6c0');
@@ -529,10 +640,12 @@ const tamaLab = (() => {
         }
       },
       press(k) {
+        if (time < t0) return;
+        if (k === 'C') return pop(scene);
         if (k === 'A') a = true;
         else if (k === 'B') b = true;
         else return;
-        if (!firstAt) firstAt = time;
+        if (firstAt === null) firstAt = time;
         snd.key();
         if (a && b) judge();
       },
@@ -563,67 +676,55 @@ const tamaLab = (() => {
       },
     });
   }
-  // The trip: Dododo carries the researcher across the field. Hold A to rise, let go to sink, and gather the sparkles.
+  // Bandai's My Lab manual, p. 13. Destination selects the trip and its actual A/B mapping.
   function flight(fid, foods) {
-    const pic = fieldPic(fid),
-      TOTAL = 10;
-    let y = 60,
-      vy = 0,
-      t0 = time,
-      things = [],
-      sent = 0,
-      nextAt = 0.6,
-      got = 0,
-      caughtAt = -1,
-      caughtY = 0;
-    const scene = {
-      kind: 'full',
-      busy: true,
-      pad: 'A', // a finger anywhere on the screen holds A
+    const running = ['land', 'tropical', 'tama'].includes(fid);
+    const sky = ['sky', 'cosmic'].includes(fid);
+    const title = running ? 'Jump rocks' : sky ? 'Catch donuts' : 'Dodge clouds';
+    const controls = running ? 'Press A, B or tap to jump over the rocks.' :
+      'A or the left side moves left. B or the right side moves right. ' + (sky ? 'Catch donuts to refill energy.' : 'Dodge the thunderclouds.');
+    const pic = fieldPic(fid), laneX = (n) => 30 + n * 50, total = 10;
+    let lane = 1, target = irnd(3), pos = 0, jump = 0, rounds = 0, got = 0, energy = 1, resolved = false, feedback = '';
+    trainingRound(title, controls, running ? 'B' : 'lr', {
       update(dt) {
-        const el = time - t0;
-        vy = clamp(vy + (held.A ? -170 : 120) * dt, -76, 76);
-        y = clamp(y + vy * dt, 26, 100);
-        if (el > nextAt && sent < TOTAL) {
-          things.push({ x: W + 10, y: rnd(26, 100) });
-          sent++;
-          nextAt = el + 0.95;
+        pos += dt / (running ? 1.8 : 1.5);
+        jump = Math.max(0, jump - dt);
+        if (sky) energy = Math.max(0, energy - dt * 0.12);
+        if (!resolved && pos >= 0.78) {
+          const ok = running ? jump > 0.08 : sky ? lane === target : lane !== target;
+          resolved = true;
+          feedback = ok ? 'sparkle' : 'cross';
+          if (ok) {
+            got++; snd.coin();
+            if (sky) energy = Math.min(1, energy + 0.15);
+          } else snd.no();
         }
-        for (const o of things) {
-          o.x -= 70 * dt;
-          if (!o.gone && Math.abs(o.x - 44) < 16 && Math.abs(o.y - y) < 17) {
-            o.gone = true;
-            got++;
-            caughtAt = time;
-            caughtY = o.y;
-            snd.coin();
-          }
-        }
-        things = things.filter((o) => !o.gone && o.x > -20);
-        if (sent >= TOTAL && !things.length) {
-          pop(scene);
-          meet(fid, foods, got);
-        }
+        if (pos >= 1) { pos = 0; rounds++; target = irnd(3); resolved = false; feedback = ''; }
+      },
+      press(b) {
+        if (running) { if (jump <= 0) { jump = 0.83; snd.step(); } }
+        else { lane = clamp(lane + (b === 'A' ? -1 : 1), 0, 2); snd.step(lane); }
       },
       draw(c) {
-        const el = time - t0;
-        A.draw(c, pic, 0, 0, -Math.round(32 + (motion.matches ? 0 : Math.sin(el / 3) * 24)));
-        if (!motion.matches) for (let k = 0; k < 3; k++) put(c, 'cloud', 0, ((k * 90 - el * 30) % 260) + 180 - 64 * (k % 2), 8 + k * 34);
-        for (const o of things) put(c, 'e_sparkle', motion.matches ? 0 : Math.floor(time * 8) % 4, o.x - 8, o.y - 8);
-        const d = spr('l_dodo');
-        if (d.src) c.drawImage(d.src, (motion.matches ? 0 : Math.floor(time * 6) % 2) * d.w, 0, d.w, d.h, 12, Math.round(y) - 32, 64, 64);
-        const age = time - caughtAt;
-        if (pic.lite && age < 0.38)
-          label(c, '+1', 77, Math.round(caughtY - 10 - (motion.matches ? 0 : age * 16)), { color: GOLD });
-        box(c, 2, 2, 44, 20, 'box24');
-        txt(c, got + '/' + TOTAL, 24, 4, NAVY, { align: 'center' });
-        if (el < 2.5) label(c, K.touchy ? 'Hold the screen to rise' : 'Hold A to rise', W / 2, 108, { align: 'center', color: GOLD });
+        A.draw(c, pic, 0, 0, -39);
+        const px = running ? 39 : laneX(lane);
+        const py = running ? 89 - 32 * Math.sin(Math.PI * jump / 0.83) : 92;
+        const d = spr('l_dodo'), frame = motion.matches ? 0 : Math.floor(time * 5) % Math.min(d.n, 2);
+        if (d.src) c.drawImage(d.src, frame * d.w, 0, d.w, d.h, Math.round(px - 17), Math.round(py - 18), 34, 34);
+        const x = running ? W - pos * (W - 6) : laneX(target), y = running ? 91 : 24 + pos * 84;
+        if (!resolved || (!running && !sky)) {
+          if (running) icon(c, 'rock', 19, x - 9, y - 9);
+          else if (sky) {
+            icon(c, 'bubble', 20, x - 10, y - 10, { b: '#995222', w: '#f9c38e' });
+            c.fillStyle = '#f88fa7'; c.fillRect(x - 6, Math.round(y - 7), 11, 3);
+          } else { icon(c, 'cloud', 27, x - 13, y - 13, { w: '#5e668e' }); icon(c, 'bolt', 12, x - 6, y); }
+        }
+        if (feedback) icon(c, feedback, 13, px + 11, py - 17);
+        if (sky) { bar(c, 53, 23, 54, 4, '#34415c'); bar(c, 54, 24, Math.round(52 * energy), 3, '#fee36a'); }
       },
-      press() {},
-      describe: () => 'Tama Search. Hold A' + (K.touchy ? ', or the screen,' : '') + ' to rise and let go to sink. Gather the sparkles.',
-    };
-    push(scene);
-    tell(scene.describe());
+      hint: () => running ? 'A or B: Jump' : 'A ←        → B',
+      status: () => got + '/' + total, done: () => rounds >= total || (sky && energy <= 0), score: () => got,
+    }, (score) => meet(fid, foods, score), false);
   }
   // Who turns up: the foods decide the row of the guide's Tama Search table; the trip score picks within it.
   function meet(fid, foods, score) {
@@ -643,8 +744,6 @@ const tamaLab = (() => {
     const isNew = !L.log.includes(id);
     if (isNew) L.log.push(id);
     L.searches++;
-    L.garden.unshift({ id });
-    const left = L.garden.length > 6 ? L.garden.pop() : null;
     const before = L.level;
     L.level = levelOf(L.log.length);
     T.save();
@@ -672,13 +771,35 @@ const tamaLab = (() => {
         const more = [];
         if (L.level > before)
           more.push('Researcher level ' + L.level + '!' + (LAB_SEARCH_FIELDS.some((f) => FIELD_LV[f] === L.level) ? ' A new field is open for fieldwork.' : ''));
-        if (left) more.push(charName(left.id) + ' has gone home to make room in the Garden.');
-        if (more.length) message(more.join(' '));
+        const invite = () => {
+          if (!isNew) menu([['Invite to Garden', () => inviteToGarden(id)], ['Leave in field', () => describe()]]);
+          else message('Recorded in your Lab Log. Meet this Tama again to invite it to the Garden.');
+        };
+        if (more.length) message(more.join(' '), invite);
+        else invite();
       },
-      describe: () => 'You met ' + charName(id) + (isNew ? ', new in the Lab Log' : '') + '. It moves into the Garden. Press B.',
+      describe: () => 'You met ' + charName(id) + (isNew ? ', new in the Lab Log.' : ' again. You can invite this Tama to the Garden.') + ' Press B.',
     };
     push(scene);
     tell('An egg! ' + scene.describe());
+  }
+
+  // Meeting the same Tama twice unlocks an invitation. A full Garden needs a deliberate replacement.
+  function inviteToGarden(id) {
+    const accept = (index) => {
+      if (index !== undefined) L.garden.splice(index, 1);
+      L.garden.unshift({ id });
+      T.save();
+      message(charName(id) + ' joined your Garden.');
+    };
+    if (L.garden.length < 6) return accept();
+    list(L.garden.map((t) => ({ label: charName(t.id) })), {
+      title: 'Switch out?',
+      foot: () => 'B: switch  C: keep all',
+      onPick(r, i, sc) {
+        menu([['Keep Garden', () => pop(sc)], ['Switch out', () => { pop(sc); accept(i); }]]);
+      },
+    });
   }
 
   /* ---------- Garden ---------- */
@@ -712,6 +833,7 @@ const tamaLab = (() => {
         const own = spr('l_garden').lite,
           life = (layer) => A.live.ambient(c, 'land', motion.matches ? 0 : time, { view: 'tama', layer, hz: 47, tod: 0, w: W });
         if (own) life('back');
+        (L.outsideToys || []).forEach((key, i) => { if (key && i < toySpots.length) drawWear(c, key, toySpots[i], 52); });
         walkers
           .slice()
           .sort((p, q) => p.y - q.y)
@@ -733,32 +855,55 @@ const tamaLab = (() => {
           label(c, 'to fill the Garden', W / 2, 75, { align: 'center' });
         }
       },
+      tap(x, y) {
+        if (y < 22) return false;
+        const who = walkers.slice().sort((a, b) => b.y - a.y).find(w => Math.abs(w.x - x) < 18 && y >= w.y - 31 && y < w.y + 3);
+        if (who) { inviteRoom(who.t, scene); return true; }
+        return false;
+      },
       press(b) {
         if (b === 'C') return (snd.back(), pop(scene));
-        if (!L.garden.length) return snd.no();
-        snd.key();
-        list(
-          L.garden.map((t) => ({ t, label: charName(t.id) })),
-          {
-            title: 'Garden',
-            foot: () => 'B: choose',
-            onPick(r, i, sc) {
-              menu([
-                ['Pet', () => (pop(sc), petGame(r.t))],
-                ['Dress up', () => (pop(sc), dressUp(r.t))],
-                ['Send home', () => (pop(sc), (L.garden = L.garden.filter((x) => x !== r.t)), T.save(), settle(), tell(charName(r.t.id) + ' went home.'))],
-              ]);
-            },
-          },
-        );
+        const residents = () => list(L.garden.map(t => ({ t, label: charName(t.id) })), {
+          title: 'Garden', empty: 'No residents yet', foot: () => 'B: invite over', onPick: (r) => inviteRoom(r.t, scene),
+        });
+        if (b === 'A') return residents();
+        menu([['Outside Toy', gardenToy], ['Invite over', residents]]);
       },
       describe: () =>
         'The Garden. ' +
-        (L.garden.length ? L.garden.map((t) => charName(t.id)).join(', ') + '. Press A to choose one.' : 'Empty: a Tama Search brings a Tama here.') +
+        (L.garden.length ? L.garden.map((t) => charName(t.id)).join(', ') + '. Press B for outside toys or to invite a guest.' : 'Empty: a Tama Search brings a Tama here.') +
         ' C goes back.',
     };
     push(scene);
     tell(scene.describe());
+  }
+  function inviteRoom(t, gardenScene) {
+    menu([
+      ['Invite over', () => {
+        L.garden.forEach(resident => { resident.visiting = resident === t; });
+        T.save(); stack.splice(stack.indexOf(gardenScene)); snd.good(); describe();
+      }],
+      ['Cancel', describe],
+    ]);
+  }
+  const toySpots = [16, 64, 112];
+  function gardenToy() {
+    const toys = L.items.filter(it => it.kind === 'toy');
+    if (!toys.length) return message('Make an Outside Toy in the Craft Room to place it here.');
+    list(toys.map(it => ({ label: it.name, key: it.key, icon: () => craftSprite(it.key) })), {
+      title: 'Outside Toy', foot: () => 'B: choose a spot',
+      onPick(r, i, sc) {
+        menu(toySpots.map((x, spot) => [['Left', 'Middle', 'Right'][spot], () => menu([
+          ['Place here', () => {
+            if (!L.outsideToys) L.outsideToys = [];
+            const previous = L.outsideToys.indexOf(r.key);
+            if (previous >= 0 && previous !== spot) L.outsideToys[previous] = L.outsideToys[spot] || null;
+            L.outsideToys[spot] = r.key;
+            T.save(); pop(sc); tell(r.label + ' placed in the Garden.');
+          }], ['Cancel', describe],
+        ])]));
+      },
+    });
   }
   // Workshop silhouettes drawn for the guide. k is the edge, p the spray colour, w a glint and n the hardware.
   // The same item appears on the workbench, in the Garden and after it is sent to a shell.
@@ -814,65 +959,101 @@ const tamaLab = (() => {
     const s = craftSprite(key);
     if (s.src) c.drawImage(s.src, 0, 0, 64, 64, x, y, 32, 32);
   };
-  // Pet: stroke one way with B, back with A, and keep going.
-  function petGame(t) {
-    let strokes = 0,
-      lastKey = '',
-      t0 = time,
-      done = 0,
-      prize = 0;
-    const NEED = 8;
-    const scene = {
-      kind: 'full',
-      busy: true,
-      pad: 'rub', // stroke the screen from side to side
+  // My Lab manual, pp. 9–10 and 18–19. The invited resident keeps their own treasures.
+  const guest = () => L.garden.find((t) => t.visiting);
+  function playWith(t) {
+    menu([
+      ['Play', () => menu([['Hide & Seek', () => hideSeek(t)], ['Pet', () => petGame(t)], ["What's Up?", () => whatsUp(t)]])],
+      ['Treasures', () => message(charName(t.id) + ' has given you ' + (t.treasures || 0) + ((t.treasures || 0) === 1 ? ' treasure.' : ' treasures.'))],
+    ]);
+  }
+  function roomResult(t, score) {
+    if (score > 0 && Math.random() < 0.3) {
+      t.treasures = (t.treasures || 0) + 1;
+      T.save();
+      return message(charName(t.id) + ' gave you a Treasure!');
+    }
+    message('Playtime with ' + charName(t.id) + ' is over.');
+  }
+  function hideSeek(t) {
+    let spot = irnd(3), cursor = 0, round = 0, got = 0, peek = 1.1;
+    trainingRound('Hide & Seek', 'Watch which hiding place the Tama visits. A moves the cursor. B checks that spot.', 'lr', {
+      update(dt) { peek = Math.max(0, peek - dt); },
+      press(b) {
+        if (b === 'A') { cursor = (cursor + 1) % 3; snd.key(); return; }
+        if (peek > 0) return;
+        if (cursor === spot) { got++; snd.good(); } else snd.no();
+        spot = irnd(3); cursor = 0; round++; peek = 1.1;
+      },
       draw(c) {
         room(c);
-        tama(c, t.id, done ? { b: 3, e: 11, m: 1 } : { b: strokes % 2 ? 16 : 0, e: strokes ? 1 : 0, m: 1 }, 48, 30);
-        if (!done) {
-          put(c, 'e_heart', 0, 60 + (strokes % 2 ? 24 : 0), 22);
-          label(c, K.touchy ? 'Stroke it! or B A B A' : 'B  A  B  A…', W / 2, 106, { align: 'center', color: GOLD });
-          bar(c, 40, 120, 80, 3, WHITE);
-          bar(c, 40, 120, Math.round((80 * strokes) / NEED), 3, '#ff7d9a');
-        } else {
-          put(c, 'e_heartbig', tick2() % 2, 104, 18);
-          box(c, 4, 98, W - 8, 26, 'box40');
-          txt(c, prize >= 200 ? 'A Treasure! +' + prize + 'G' : 'So happy! +' + prize + 'G', W / 2, 103, NAVY, { align: 'center' });
+        for (let i = 0; i < 3; i++) {
+          const x = 13 + i * 48;
+          if (peek > 0 && i === spot) tama(c, t.id, { b: 0, e: 0, m: 1 }, x + 2, 35, { small: true });
+          icon(c, ['box', 'pine', 'bag'][i], 33, x, 60);
+          if (i === cursor) bar(c, x + 2, 97, 29, 4, GOLD);
+        }
+      },
+      hint: () => peek > 0 ? 'Watch where it hides' : 'A: Next   B: Look',
+      status: () => got + '/3', done: () => round >= 3, score: () => got,
+    }, (n) => roomResult(t, n));
+  }
+  function whatsUp(t) {
+    // Three original cues, with an equivalent description for silent play.
+    const moods = ['Happy', 'Sad', 'Excited'], clues = ['Notes rise', 'Notes fall', 'Quick chirps'], sounds = [snd.good, snd.bad, snd.call];
+    let mood = irnd(3), cursor = 0, round = 0, got = 0, cue = true;
+    trainingRound("What's Up?", 'Listen for rising, falling or quick notes. A chooses a feeling. B answers. The same clue appears on the curtain.', 'lr', {
+      update() { if (cue && round < 3) { cue = false; sounds[mood](); tell(clues[mood] + '. A selects, B confirms.'); } },
+      press(b) {
+        if (b === 'A') { cursor = (cursor + 1) % 3; snd.key(); tell(moods[cursor]); return; }
+        if (cursor === mood) { got++; snd.coin(); } else snd.no();
+        round++; mood = irnd(3); cursor = 0; cue = true;
+      },
+      draw(c) {
+        room(c);
+        bar(c, 24, 28, 112, 66, '#394362');
+        for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#b9708e' : '#db91a7'; c.fillRect(28 + 9 * i, 31, 9, 57 - (i % 3) * 3); }
+        box(c, 36, 42, 88, 26, 'box40'); txt(c, clues[mood], 80, 48, NAVY, { align: 'center' });
+        box(c, 35, 83, 90, 22, 'box24'); txt(c, moods[cursor], 80, 86, PINK, { align: 'center' });
+      },
+      hint: () => 'A: Next   B: Choose', status: () => got + '/3', done: () => round >= 3, score: () => got,
+    }, (n) => roomResult(t, n));
+  }
+  function petGame(t) {
+    let strokes = 0, x = 50, direction = 0, ready = 'B', wait = 0;
+    const need = 8;
+    trainingRound('Pet', 'B strokes right. Wait for the hand to reach the edge, then press A to stroke left. Keep alternating at the edges.', 'rub', {
+      update(dt) {
+        wait = Math.max(0, wait - dt);
+        if (!direction || wait > 0) return;
+        x = clamp(x + direction * 90 * dt, 50, 110);
+        if ((direction < 0 && x === 50) || (direction > 0 && x === 110)) {
+          strokes++; ready = direction > 0 ? 'A' : 'B'; direction = 0; snd.step(strokes);
         }
       },
       press(b) {
-        if (done) return time - done > 0.8 ? pop(scene) : 0;
-        if (b === 'C') return pop(scene);
-        if (b === lastKey) return;
-        lastKey = b;
-        strokes++;
-        snd.step(strokes);
-        if (strokes >= NEED) {
-          done = time;
-          // Playing with a Garden Tama can earn a Treasure (guide). How often is this simulator's guess.
-          prize = Math.random() < 0.3 ? 200 + irnd(4) * 100 : 20;
-          earn(prize);
-          snd.good();
-          tell(charName(t.id) + ' is happy. Plus ' + prize + ' Gotchi Points.');
+        if (wait > 0) return;
+        if (direction) {
+          if (b !== (direction > 0 ? 'B' : 'A')) { wait = 0.45; snd.no(); }
+          return;
         }
+        if (b === ready) direction = b === 'B' ? 1 : -1;
       },
-      describe: () => 'Petting ' + charName(t.id) + '. Press B, then A, and keep taking turns' + (K.touchy ? ', or stroke the screen from side to side.' : '.'),
-    };
-    push(scene);
-    tell(scene.describe());
-    return t0;
+      draw(c) {
+        room(c); tama(c, t.id, { b: 0, e: wait ? 0 : 1, m: 1 }, 48, 37);
+        icon(c, 'glove', 17, x - 8, 45);
+        if (wait) icon(c, 'excl', 13, 110, 31);
+        else if (!direction && strokes) icon(c, 'heart', 14, x - 6, 30);
+      },
+      hint: () => wait ? 'Wait a moment' : direction ? 'Wait for the edge' : (ready === 'B' ? 'B: Stroke right' : 'A: Stroke left'),
+      status: () => strokes + '/' + need, done: () => strokes >= need, score: () => strokes,
+    }, (n) => roomResult(t, n));
   }
-  function dressUp(t) {
+  function decorateCard() {
     const wear = L.items.filter((it) => it.kind === 'wear');
-    if (!wear.length) return message('No accessories yet. Make one in the Craft Room.');
-    list([{ label: 'Nothing', key: '' }, ...wear.map((it) => ({ label: it.name, key: it.key, icon: () => craftSprite(it.key) }))], {
-      title: 'Dress up',
-      onPick(r, i, sc) {
-        t.wear = r.key;
-        T.save();
-        pop(sc);
-        tell(charName(t.id) + (r.key ? ' is wearing the ' + r.label + '.' : ' took it off.'));
-      },
+    if (!wear.length) return message('Make a Deco Item in the Craft Room first.');
+    list([{ label: 'No decoration', key: '' }, ...wear.map((it) => ({ label: it.name, key: it.key, icon: () => craftSprite(it.key) }))], {
+      title: 'Deco Items', onPick(r, i, sc) { L.deco = r.key; T.save(); pop(sc); card(); },
     });
   }
 
@@ -884,11 +1065,11 @@ const tamaLab = (() => {
         box(c, 2, 2, W - 4, 20, 'box24');
         txt(c, 'Craft Room', W / 2, 4, NAVY, { align: 'center' });
       },
-      () => 'The Craft Room: make a toy or an accessory, and spray it any of ten colours.',
+      () => 'The Craft Room. Make an Outside Toy or a Deco Item and choose a spray colour.',
       () =>
         menu([
           ['Make a toy', () => craftList('toy')],
-          ['Make an accessory', () => craftList('wear')],
+          ['Make a Deco Item', () => craftList('wear')],
           ['My items', myItems],
         ]),
     );
@@ -905,7 +1086,7 @@ const tamaLab = (() => {
         off: L.gp < price ? 'Not enough Gotchi Points. A part-time job pays well.' : '',
         icon: () => craftPicture(pack, id, 0),
       }));
-    list(rows, { title: kind === 'toy' ? 'Toys' : 'Accessories', right: () => L.gp + 'G', foot: () => 'B: choose a colour', onPick: (r) => sprayPick(r, kind, price) });
+    list(rows, { title: kind === 'toy' ? 'Outside Toys' : 'Deco Items', right: () => L.gp + 'G', foot: () => 'B: choose a colour', onPick: (r) => sprayPick(r, kind, price) });
   }
   function sprayPick(r, kind, price) {
     let pal = 1;
@@ -973,7 +1154,7 @@ const tamaLab = (() => {
         T.save();
         snd.good();
         pop(scene);
-        message('Made a ' + name + '! ' + (kind === 'toy' ? 'Send it to a Paradise shell from Connection.' : 'A Garden Tama can wear it: Garden, Dress up.'));
+        message('Made a ' + name + '! ' + (kind === 'toy' ? 'Place it in Garden or send it from Connection.' : 'Put it on your card under Laboratory, Deco Items.'));
       },
       turn(d) {
         pal = (pal + d + 10) % 10;
@@ -1004,6 +1185,7 @@ const tamaLab = (() => {
   function laboratory() {
     menu([
       ['Researcher card', card],
+      ['Deco Items', decorateCard],
       ['Lab Log', labLog],
     ]);
   }
@@ -1015,6 +1197,7 @@ const tamaLab = (() => {
         put(c, 'l_bg0', 0, 0, 0);
         const cardArt = spr('l_card');
         A.draw(c, cardArt, L.level - 1, 0, 0);
+        if (L.deco) drawWear(c, L.deco, 124, 89);
         txt(c, found, 84, 42, NAVY, { align: 'center' });
         if (cardArt.lite) {
           txt(c, 'Researcher Lv.' + L.level, W / 2, 17, NAVY, { align: 'center' });
@@ -1061,6 +1244,164 @@ const tamaLab = (() => {
     );
   }
 
+  function jobPicker() {
+    menu([
+      ['Dig for Fossils', digFossils], ['Food Factory', foodFactory], ['Charge UFO', job],
+      ['Organize Documents', organizeBooks], ['Clean Items', cleanItems], ['Watch Hanatchi', watchHanatchi],
+    ]);
+  }
+  function jobResult(n, total) {
+    const pay = Math.round(40 + 260 * n / total);
+    L.jobs++;
+    earn(pay);
+    snd.good();
+    message('Shift over. ' + n + ' of ' + total + ' correct. You earned ' + pay + ' Gotchi Points.');
+  }
+  function digFossils() {
+    let lane = 1, target = irnd(3), pos = 0, rows = 0, got = 0, judged = false;
+    const total = 8, laneX = (n) => 30 + 50 * n;
+    trainingRound('Dig for Fossils', 'A or the left side moves left. B or the right side moves right. Line up with the fossils as you dig.', 'lr', {
+      update(dt) {
+        pos += dt / 1.4;
+        if (!judged && pos >= 0.8) {
+          judged = true;
+          if (lane === target) { got++; snd.coin(); } else snd.no();
+        }
+        if (pos >= 1) { pos = 0; judged = false; rows++; target = irnd(3); }
+      },
+      press(b) { lane = clamp(lane + (b === 'A' ? -1 : 1), 0, 2); snd.step(lane); },
+      draw(c) {
+        c.fillStyle = '#976e53'; c.fillRect(0, 0, W, H);
+        for (let i = 0; i < 8; i++) {
+          const y = Math.round(i * 18 - (motion.matches ? 0 : pos * 18));
+          c.fillStyle = i % 2 ? '#b88967' : '#a37b60'; c.fillRect(0, y, W, 2);
+          c.fillStyle = '#e1bd8b'; c.fillRect((27 * i) % W, y + 6, 4, 2);
+        }
+        const y = Math.round(118 - 89 * pos);
+        if (!judged || lane !== target) { icon(c, 'rock', 22, laneX(target) - 11, y - 11); icon(c, 'spiral', 14, laneX(target) - 7, y - 7, { n: '#fff0c4' }); }
+        icon(c, 'bot', 27, laneX(lane) - 13, 29);
+        if (judged && lane === target) icon(c, 'sparkle', 12, laneX(lane) + 11, 46);
+      },
+      hint: () => 'A ←        → B', status: () => got + '/' + total, done: () => rows >= total, score: () => got,
+    }, (n) => jobResult(n, total));
+  }
+  function foodFactory() {
+    const total = 8, batches = Array.from({ length: total }, (_, i) => (i + irnd(2)) % 3 !== 0);
+    batches[0] = true; batches[1] = false;
+    let x = W + 8, round = 0, removed = false, got = 0, arm = 0;
+    trainingRound('Food Factory', 'Press A, B or tap when a burnt item is above the arm. Let fresh food pass.', 'B', {
+      update(dt) {
+        arm = Math.max(0, arm - dt);
+        x -= dt * 76;
+        if (x >= -12) return;
+        if (batches[round] === removed) { got++; snd.coin(); }
+        x = W + 8; removed = false; round++;
+      },
+      press() {
+        arm = 0.24;
+        if (!removed && Math.abs(x - 80) < 14) { removed = true; batches[round] ? snd.good() : snd.no(); }
+      },
+      draw(c) {
+        put(c, 'l_bg1', 0, 0, 0);
+        bar(c, 4, 76, 152, 12, '#314760');
+        for (let i = 0; i < 11; i++) bar(c, 8 + i * 14, 79, 6, 6, '#a1c7ce');
+        bar(c, 75, arm ? 57 : 85, 10, arm ? 41 : 13, '#efc885');
+        bar(c, 67, arm ? 56 : 83, 26, 6, '#916949');
+        if (!removed) {
+          const burnt = batches[round];
+          icon(c, 'bun', 24, x - 12, 53, burnt ? { o: '#4c393c', O: '#302d38', n: '#292a32', g: '#6c5652' } : undefined);
+          if (burnt) { c.fillStyle = '#454457'; c.fillRect(Math.round(x - 3), 46, 2, 4); c.fillRect(Math.round(x + 2), 42, 2, 4); }
+        }
+      },
+      hint: () => 'A or B: Lift', status: () => got + '/' + total, done: () => round >= total, score: () => got,
+    }, (n) => jobResult(n, total));
+  }
+  // Four adjacent slices of one guide-drawn horizon. The reference strip stays visible while sorting.
+  function organizeBooks() {
+    const books = [2, 0, 3, 1], sky = ['#8386c7', '#e6a6be', '#ffd992', '#b6e1dc'];
+    let pair = 0, moves = 0;
+    function spine(c, id, x, y, w, h) {
+      c.fillStyle = sky[id]; c.fillRect(x, y, w, h);
+      for (let i = 0; i < w; i++) {
+        const offset = (id + i / w) / 4;
+        const depth = Math.round(h * (0.48 - 0.23 * Math.sin(offset * 8.5)));
+        c.fillStyle = '#405c70'; c.fillRect(x + i, y + h - depth, 1, depth);
+      }
+    }
+    const correct = () => books.filter((id, i) => id === i).length;
+    trainingRound('Organize Documents', 'Rebuild the picture on the shelf. A selects the next pair. B swaps those neighbors. Correct books glow.', 'lr', {
+      press(b) {
+        if (b === 'A') { pair = (pair + 1) % 3; snd.key(); return; }
+        [books[pair], books[pair + 1]] = [books[pair + 1], books[pair]];
+        moves++; snd.step(correct());
+      },
+      draw(c) {
+        put(c, 'l_bg0', 0, 0, 0);
+        for (let i = 0; i < 4; i++) {
+          spine(c, i, 52 + 14 * i, 28, 14, 14);
+          const x = 17 + 32 * i;
+          c.fillStyle = books[i] === i ? '#f7e293' : '#344158';
+          c.fillRect(x - 2, 47, 30, 45);
+          spine(c, books[i], x, 50, 26, 37);
+        }
+        bar(c, 11, 92, 138, 5, '#536277');
+        const x = 15 + pair * 32;
+        c.fillStyle = NAVY; c.fillRect(x, 98, 62, 3); c.fillRect(x, 95, 3, 5); c.fillRect(x + 59, 95, 3, 5);
+      },
+      hint: () => 'A: Pair   B: Swap', status: () => correct() + '/4', done: () => correct() === 4 || moves >= 16, score: correct,
+    }, (n) => jobResult(n, 4));
+  }
+  function cleanItems() {
+    const tools = ['bottle', 'cup', 'bowl', 'glove', 'shield', 'bottle'];
+    let x = 80, y = 22, dirt = 3, last = '', round = 0, got = 0;
+    trainingRound('Clean Items', 'A moves the sponge left and B moves it right. When a tool reaches the center, alternate A and B to scrub.', 'rub', {
+      update(dt) {
+        y += dt * 30;
+        if (y < 106) return;
+        if (!dirt) { got++; snd.coin(); }
+        round++; y = 22; dirt = 3; last = '';
+      },
+      press(b) {
+        x = clamp(x + (b === 'A' ? -7 : 7), 32, 128);
+        if (dirt && Math.abs(x - 80) <= 19 && Math.abs(y - 70) <= 15 && b !== last) { dirt--; last = b; snd.step(3 - dirt); }
+      },
+      draw(c) {
+        put(c, 'l_bg0', 0, 0, 0);
+        bar(c, 43, 25, 74, 79, '#87bcc8');
+        bar(c, 46, 26, 68, 76, '#c9e9df');
+        icon(c, tools[round] || 'bottle', 25, 68, y - 12);
+        c.fillStyle = '#75534b';
+        for (let i = 0; i < dirt; i++) c.fillRect(73 + 5 * i, Math.round(y) - 3 + (i % 2) * 4, 4, 3);
+        if (!dirt) icon(c, 'sparkle', 14, 91, y - 12);
+        bar(c, x - 13, 72, 26, 10, '#795448'); bar(c, x - 12, 70, 24, 8, '#f0d86c');
+        c.fillStyle = '#bd9547'; c.fillRect(x - 8, 73, 3, 2); c.fillRect(x + 4, 74, 3, 2);
+      },
+      hint: () => 'A ←   Scrub   → B', status: () => got + '/' + tools.length, done: () => round >= tools.length, score: () => got,
+    }, (n) => jobResult(n, tools.length));
+  }
+  function watchHanatchi() {
+    const total = 5;
+    let cursor = 0, odd = irnd(6), round = 0, got = 0;
+    trainingRound('Watch Hanatchi', 'Find the different specimen. A moves the cursor. B confirms. Guide graphics use specimen symbols.', 'lr', {
+      press(b) {
+        if (b === 'A') { cursor = (cursor + 1) % 6; snd.key(); return; }
+        if (cursor === odd) { got++; snd.coin(); } else snd.no();
+        round++; odd = irnd(6); cursor = 0;
+      },
+      draw(c) {
+        put(c, 'l_bg0', 0, 0, 0);
+        for (let i = 0; i < 6; i++) {
+          const x = 17 + (i % 3) * 47, y = 27 + Math.floor(i / 3) * 38;
+          bar(c, x, y, 32, 34, i === cursor ? GOLD : '#a5c1c9');
+          bar(c, x + 2, y + 2, 28, 30, '#f3f5ed');
+          icon(c, 'critter', 22, x + 5, y + 6);
+          // A mark on every specimen: position and shape identify the odd one, even without colour.
+          icon(c, i === odd ? 'star' : 'bubble', 12, x + 11, y + 10);
+        }
+      },
+      hint: () => 'A: Next   B: Choose', status: () => got + '/' + total, done: () => round >= total, score: () => got,
+    }, (n) => jobResult(n, total));
+  }
   /* ---------- Part-time job: Charge UFO ---------- */
   function job() {
     let charge = 0,
@@ -1160,8 +1501,104 @@ const tamaLab = (() => {
     });
   }
 
+  // My Lab manual, p. 29: watch the lights, wait for the countdown, then repeat the sequence.
+  // The shortcut tiles let a player enter the same chord with one finger. No shell or Garden record is changed.
+  function playdatePractice() {
+    const keys = ['A', 'B', 'C'], masks = [1, 2, 4, 3, 5, 6];
+    const maskName = (mask) => keys.filter((k, i) => mask & (1 << i)).join('+');
+    const position = (i) => [6 + (i % 3) * 50, 42 + Math.floor(i / 3) * 36, 47, 31];
+    let phase = 'ready', round = 0, sequence = [], at = 0, timer = 0, pending = 0, chordTime = 0, hit = 0;
+    function showRound() {
+      sequence = Array.from({ length: round + 2 }, () => masks[irnd(3)]);
+      if (round === 1) sequence[1] = masks[3 + irnd(3)];
+      if (round === 2) sequence[2] = masks[4 + irnd(2)];
+      at = 0; timer = 0; pending = 0; phase = 'lights';
+      tell('Watch. ' + maskName(sequence[at]) + '.'); snd.step(at);
+    }
+    function answer(mask) {
+      pending = 0;
+      if (phase !== 'answer') return;
+      if (mask !== sequence[at]) {
+        phase = 'retry'; snd.no(); tell('That step was ' + maskName(sequence[at]) + '. Tap or press B to watch the same sequence again.'); return;
+      }
+      snd.step(at); at++;
+      if (at < sequence.length) { tell('Step ' + (at + 1) + ' of ' + sequence.length + '.'); return; }
+      hit++; round++;
+      if (round < 3) { phase = 'next'; tell('Sequence matched. Tap or press B for the next one.'); }
+      else { phase = 'result'; snd.good(); tell('All three practice sequences matched. Tap or press B to finish.'); }
+    }
+    const scene = {
+      kind: 'full', busy: true,
+      update(dt) {
+        if (phase === 'answer' && pending) { chordTime += dt; if (chordTime >= 0.22) answer(pending); }
+        if (phase !== 'lights' && phase !== 'countdown') return;
+        timer += dt;
+        if (phase === 'lights' && timer >= 0.9) {
+          at++; timer = 0;
+          if (at < sequence.length) { tell('Watch. ' + maskName(sequence[at]) + '.'); snd.step(at); }
+          else { phase = 'countdown'; tell('Get ready. Wait for the countdown.'); }
+        } else if (phase === 'countdown' && timer >= 2) {
+          phase = 'answer'; at = 0; pending = 0;
+          tell('Your turn. Repeat the lights with A, B and C. Tap a combination to enter it in one touch.');
+        }
+      },
+      press(k) {
+        if (phase === 'answer') {
+          const mask = 1 << keys.indexOf(k);
+          if (pending & mask) answer(pending);
+          if (phase !== 'answer') return;
+          pending |= mask; chordTime = 0;
+          if (pending === 7) answer(pending);
+          return;
+        }
+        if (phase === 'lights' || phase === 'countdown') return;
+        if (k === 'C' || (phase === 'result' && k === 'B')) { snd.back(); pop(scene); return; }
+        if (k !== 'B') return;
+        if (phase === 'retry') { at = 0; timer = 0; phase = 'lights'; tell('Watch. ' + maskName(sequence[0]) + '.'); snd.step(0); }
+        else showRound();
+      },
+      tap(x, y) {
+        if (phase !== 'answer') { scene.press('B'); return true; }
+        const i = masks.findIndex((_, j) => {
+          const [left, top, w, h] = position(j);
+          return x >= left && x < left + w && y >= top && y < top + h;
+        });
+        if (i !== -1) answer(masks[i]);
+        return true;
+      },
+      draw(c) {
+        put(c, 'l_bg0', 0, 0, 0);
+        box(c, 2, 2, W - 4, 20, 'box24'); txt(c, 'Playdate practice', 8, 4, NAVY);
+        txt(c, hit + '/3', W - 8, 4, PINK, { align: 'right' });
+        if (phase === 'answer') {
+          label(c, 'Step ' + (at + 1) + ' of ' + sequence.length, 80, 24, { align: 'center' });
+          masks.forEach((mask, i) => {
+            const [x, y, w, h] = position(i);
+            bar(c, x, y, w, h, '#364665'); bar(c, x + 2, y + 2, w - 4, h - 4, mask === pending ? GOLD : '#edf2ec');
+            txt(c, maskName(mask), x + w / 2, y + 5, NAVY, { align: 'center' });
+          });
+        } else {
+          const lights = phase === 'lights' && timer < 0.69 ? sequence[at] : 0;
+          keys.forEach((k, i) => {
+            const x = 20 + i * 46, on = lights & (1 << i);
+            bar(c, x, 45, 29, 29, on ? GOLD : '#425169'); bar(c, x + 3, 48, 23, 23, on ? '#fff4ae' : '#c3d3dd');
+            txt(c, k, x + 15, 51, NAVY, { align: 'center' });
+            if (on) bar(c, x + 7, 37, 15, 3, '#ffef92');
+          });
+          const cue = phase === 'lights' ? 'Watch the lights' : phase === 'countdown' ? 'Ready... ' + Math.ceil(2 - timer) :
+            phase === 'retry' ? 'B: Try again' : phase === 'next' ? 'B: Next round' : phase === 'result' ? 'Matched!  B: Finish' : 'Tap or B: Start';
+          label(c, cue, 80, 95, { align: 'center', color: GOLD });
+        }
+      },
+      describe: () => 'Playdate practice. Watch the lights and wait for the countdown. Repeat the sequence with A, B and C. Lit buttons go together. Press B to start.',
+    };
+    push(scene); tell(scene.describe());
+  }
   /* ---------- Connection: crafted toys go to the Paradise shells, one way ---------- */
   function connection() {
+    menu([['Send item', sendItem], ['Playdate practice', playdatePractice]]);
+  }
+  function sendItem() {
     const toys = L.items.filter((it) => it.kind === 'toy');
     if (!toys.length) return message('Nothing to send yet. Make a toy in the Craft Room, then send it to a Paradise shell from here.');
     list(
@@ -1216,6 +1653,7 @@ const tamaLab = (() => {
   function describe() {
     const t = top();
     if (t && t.describe) say(t.describe());
+    else if (!t && L && guest()) say(charName(guest().id) + ' is visiting. Tap your guest or press B to play. A opens the menu.');
     else if (!t && L) say('Your room. Researcher level ' + L.level + ', ' + L.gp + ' Gotchi Points.' + (K.touchy ? ' Tap the screen, or press A,' : ' Press A') + ' for the menu.');
   }
   function update(dt) {
@@ -1260,7 +1698,7 @@ const tamaLab = (() => {
     const t = top();
     if (t) return t.press && t.press(b);
     if (b === 'A') return (snd.key(), mainMenu());
-    if (b === 'B') return card();
+    if (b === 'B') return guest() ? playWith(guest()) : card();
     describe();
   }
   function turn(d) {
@@ -1274,8 +1712,7 @@ const tamaLab = (() => {
     const k = e.key.toLowerCase();
     let used = true;
     if (k === 'a' || k === 'b' || k === 'c') {
-      if (!e.repeat) press(k.toUpperCase());
-      held[k.toUpperCase()] = true;
+      if (!e.repeat) touch.keyboardDown(k.toUpperCase());
     } else if (k === 'enter' && !e.target.closest('button, a')) press('B');
     else if (k === 'backspace') press('C');
     else if (k === 'arrowup' || k === 'arrowleft') turn(-1);
@@ -1297,7 +1734,7 @@ const tamaLab = (() => {
     buzz: () => K.buzz(),
     landed: () => unCoach(),
     world: {
-      tap: () => press('A'),
+      tap: (p) => press(guest() && p.x > 106 && p.y > 65 ? 'B' : 'A'),
     },
   });
   function unCoach() {
@@ -1332,9 +1769,13 @@ const tamaLab = (() => {
         facts([
           ['search', '<b>Tama Search</b> follows the guide’s table: the field and the three foods decide who you can meet.'],
           ['gift', 'Sent toys stay in My Lab. Buy a new design in the receiving shell’s <b>Lab shop</b>. Sending another colour of an owned toy updates it.'],
+          ['bag', 'Crafts use a single practice price. On My Lab, buy materials at the Computer and decorate your researcher card under User Info.'],
           ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>drag</b> through a list, <b>swipe right</b> to go back. In games, tap, hold or rub the screen.'],
-          ['info', 'Unofficial. Researcher levels, prices, the trip score and the small games are stand-ins: nobody has published them.'],
-        ]) + '<p class="muted">Keys: A, B, C · arrow keys move through lists. Saved in this browser.</p>',
+          ['heart', 'Connection includes Playdate practice. Watch the A/B/C lights, then repeat them after the countdown.'],
+          ['leaf', 'Meet a Tama twice to invite it to the Garden. Invite one resident to your Room to play and collect its treasures.'],
+          ['info', 'Controls and field routes follow Bandai’s My Lab manual. The guide lets you choose games for practice. Round lengths, rewards, researcher levels and exact encounter odds are estimates.'],
+        ]) + sourceLink(PLAY_BOOKS.companion + '#page=11', 'Bandai · My Lab manual') +
+        '<p class="muted">Keys: A, B, C · arrow keys move through lists. Saved in this browser.</p>',
       ) +
       '</div>'
     ); // prettier-ignore
@@ -1346,16 +1787,8 @@ const tamaLab = (() => {
   function fit() {
     if (!stageEl) return;
     const [wide, tall] = simHub.room(root, 300), // as in sim.js
-      s = clamp(Math.min(wide / W, tall / H), 1.4, 3),
-      pw = Math.floor(W * s),
-      ph = Math.floor(H * s),
-      dpr = Math.min(window.devicePixelRatio || 1, 3);
-    stageEl.style.width = pw + 'px';
-    if (view.width !== Math.round(pw * dpr)) {
-      view.width = Math.round(pw * dpr);
-      view.height = Math.round(ph * dpr);
-      present();
-    }
+      s = clamp(Math.min(wide / W, tall / H), 1.4, 3);
+    stageEl.style.width = Math.floor(W * s) + 'px';
   }
   function mount(el) {
     unmount();
@@ -1369,23 +1802,8 @@ const tamaLab = (() => {
     L.level = levelOf(L.log.length);
     time = 0;
     stack = [];
-    // A button answers the moment it goes down; see sim.js.
-    let touched = -1e9;
-    const buzz = K.buzz;
-    const letGo = () => {
-      if (held.A || held.B || held.C) touched = performance.now();
-      held.A = held.B = held.C = false;
-      touch.rehold();
-    };
+    offs.push(touch.bindButtons(el, on));
     on(document, 'keydown', onKey);
-    on(document, 'keyup', (e) => {
-      const k = (e.key || '').toUpperCase();
-      if (k in held) held[k] = false;
-    });
-    on(window, 'blur', () => {
-      touch.fingers.clear();
-      letGo();
-    });
     on(window, 'resize', fit);
     if (window.ResizeObserver) {
       const sizeWatch = new ResizeObserver(fit);
@@ -1394,28 +1812,11 @@ const tamaLab = (() => {
     }
     on(el, 'pointerdown', (e) => {
       if (e.pointerType === 'touch') K.touchy = true;
-      const b = e.target.closest('.ts-key');
-      if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      held[b.dataset.ts] = true;
-      touched = performance.now();
-      buzz();
-      press(b.dataset.ts);
     });
     on(window, 'pagehide', () => T.save());
-    on(el, 'pointerup', letGo);
-    on(el, 'pointercancel', letGo);
-    on(el, 'pointerleave', letGo);
     // The screen answers touch (and a mouse), as well as the buttons.
     offs.push(simTouch.attach(view, touch));
-    on(el, 'click', (e) => {
-      if (e.target.closest('.ts-coach')) return unCoach();
-      const b = e.target.closest('[data-ts]');
-      if (b && 'ABC'.includes(b.dataset.ts)) {
-        if (e.detail !== 0 && performance.now() - touched < 600) return; // already answered when it went down
-        buzz();
-        press(b.dataset.ts);
-      }
-    });
+    on(el.querySelector('.ts-coach'), 'click', unCoach);
     offs.push(A.onChange(() => tell(A.has(FW) ? 'Device graphics loaded.' : 'Guide graphics.')));
     fit();
     if (!L.boot) boot();
@@ -1435,7 +1836,6 @@ const tamaLab = (() => {
     T.save();
     root = view = vg = stageEl = sayEl = null;
     stack = [];
-    touch.fingers.clear();
     held.A = held.B = held.C = false;
     if (typeof refreshFunTiles === 'function') refreshFunTiles();
   }
@@ -1453,8 +1853,8 @@ const tamaLab = (() => {
     // For tools/check-sim.py.
     debug: {
       get open() { return !!root; }, get L() { return L; }, get top() { return top(); }, get stack() { return stack; }, press, turn, held,
-      meet, eggHunt, flight, garden, craftRoom, job, clear() { stack = []; },
-      step(dt) { update(dt); if (root) render(); },
+      meet, eggHunt, huntPicker, flight, garden, craftRoom, job, jobPicker, clear() { stack = []; },
+      step(dt, paint = true) { update(dt); if (root && paint) render(); },
     }, // prettier-ignore
   };
 })();

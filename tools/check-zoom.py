@@ -10,7 +10,8 @@ robot play each of the four games to the end. It checks that:
   - every game can be opened from its tile and from its link, and fits the sheet;
   - a round always ends, a careful player can earn a star (within two tries), and doing nothing cannot;
   - scores, stars and biofuel are saved, and the tiles and trophy update when the sheet closes;
-  - leaving a round early keeps the score, and closing the sheet stops the game;
+  - pausing, a phone interruption and an early exit preserve the right score and fuel;
+  - swipes scoop between pointer samples, and each Land family fills its cell at five food points;
   - the planet names and food lines still match the guide's own data;
   - nothing logs a script error.
 
@@ -164,6 +165,12 @@ with sync_playwright() as p:
     tap_screen(52, 124)
     page.wait_for_timeout(200)
     expect(page.evaluate("zoomArcade.debug.started && zoomArcade.debug.game.score") == 1, "tapping a poop should scoop it")
+    page.tap("[data-za=pause]")
+    time_paused = page.evaluate("zoomArcade.debug.game.t")
+    page.wait_for_timeout(150)
+    expect(page.evaluate("zoomArcade.debug.game.t") == time_paused, "a paused round kept running")
+    page.tap("[data-za=resume]")
+    page.wait_for_function("zoomArcade.debug.game.t > %s" % time_paused)
     # A tap beside the sheet must not end a round in progress.
     page.touchscreen.tap(195, 12)
     page.wait_for_timeout(300)
@@ -173,6 +180,66 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     expect(page.evaluate("arcade.zoom.scoop") >= 1, "leaving a round early should keep its score")
     expect("Best" in page.locator(".arc-tile[data-game=scoop] em").inner_text(), "the tile should show the new best score")
+
+    # A phone can send a very quick swipe as one move. Its midpoint still lands on the poop,
+    # and the reward belongs to the player even if they leave before the flight to the tank ends.
+    page.evaluate("openGame('scoop')")
+    box = page.locator(".za-screen").bounding_box()
+    y = box["y"] + 124 / 220 * box["height"]
+    page.mouse.move(box["x"] + 32 / 150 * box["width"], y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 72 / 150 * box["width"], y, steps=1)
+    expect(page.evaluate("zoomArcade.debug.game.score === 1 && zoomArcade.debug.game.bank === 1"), "quick swipe missed a fresh scoop or delayed its fuel")
+    page.mouse.up()
+    page.tap("[data-action=close]")
+    page.wait_for_function("!zoomArcade.debug.open")
+
+    # Waiting on instructions must not raise the difficulty of Germ Guard. Returning from a
+    # phone interruption releases the controls and leaves the round paused until the next tap.
+    page.evaluate("openGame('guard'); zoomArcade.debug.step(60, true)")
+    tap_screen(110, 118)
+    expect(page.evaluate("zoomArcade.debug.game.t < 2"), "Germ Guard counted the tutorial as a minute of play")
+    vitamin = page.evaluate("""() => {
+      const d = zoomArcade.debug, g = d.game;
+      const at = (kind, distance) => ({...g.spawn(kind, 12), a: 0, d: distance});
+      g.a = g.ta = -Math.PI / 2; g.germs = [at('germ', 60)]; g.friends = [at('vit', 14)];
+      d.step(0.016, true);
+      const waiting = g.vitamin && g.germs.length === 1;
+      g.germs.push(at('germ', 14));
+      d.step(0.016, true);
+      const first = !g.vitamin && g.hp === 3 && g.germs.length === 1;
+      g.germs.push(at('germ', 14));
+      d.step(0.016, true);
+      return waiting && first && g.hp === 2;
+    }""")
+    expect(vitamin, "one vitamin should remain until one germ reaches the cell")
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    expect(page.locator("[data-za=resume]").is_visible(), "an interrupted round should offer Resume")
+    page.tap("[data-za=leave]")
+    page.wait_for_function("zoomArcade.debug.mode === 'menu'")
+    page.tap("[data-action=close]")
+    page.wait_for_function("!zoomArcade.debug.open")
+
+    # Play three exact food routes. Gold grants an arcade score bonus but keeps the
+    # ingredient's actual food points (2 + 2 + 1, even when the final food is gold).
+    food_routes = page.evaluate("""() => {
+      openGame('feed');
+      const D = zoomArcade.debug, g = D.game;
+      D.begin();
+      return D.LINES.map((line, i) => {
+        g.line = i; g.grow = g.party = 0; g.spawnT = 10;
+        const fills = [1, 1, 0].map((portion) => {
+          g.items = [{ food: line.food, portion, gold: !portion, x: g.x, y: 187, v: 0, ph: 0 }];
+          D.step(0.016, true);
+          return Math.round(g.grow * 5);
+        });
+        return [line.young, fills, g.party > 0];
+      });
+    }""")
+    for (name, fills, full), expected in zip(food_routes, ["Roar Young", "Toddle Young", "Lick Young"]):
+        expect(name == expected and fills == [2, 4, 5] and full, "wrong food points or Young for %s: %s" % (name, fills))
+    page.tap("[data-action=close]")
+    page.wait_for_function("!zoomArcade.debug.open")
 
     # --- A robot plays every game: once doing nothing, once with care ---
     for game in GAMES:
@@ -197,6 +264,8 @@ with sync_playwright() as p:
         expect(played["mode"] == "result", "%s: a round should end, but it ran %s seconds" % (game, played["seconds"]))
         expect(played["score"] >= ONE_STAR[game], "%s: a careful player scored only %s" % (game, played["score"]))
         expect(played["saved"] and played["saved"][game] == played["best"] and played["best"] >= played["score"], "%s: the best score was not saved" % game)
+        guide = page.locator(".za-guide")
+        expect(guide.is_visible(), game + ": the score card should lead to the related device guide")
         if game == "scoop":
             expect(played["fuel"] > 0, "scoop: scooped poop should fill the rocket's tank")
         if game == "blast":
