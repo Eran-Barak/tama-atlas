@@ -1,0 +1,51 @@
+name: Back up versions
+
+on:
+  push:
+    branches: ['**']
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Optional full main commit ID. Leave blank for the current version.'
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  backup:
+    name: Save recovery points
+    if: >-
+      github.repository == 'Eran-Barak/tama-atlas' && (
+      (github.event_name == 'push' && !github.event.deleted) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request_target' &&
+       github.event.pull_request.head.repo.id == github.event.repository.id))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Save and verify each recovery tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # For pull_request_target GitHub supplies the trusted base revision in GITHUB_SHA.
+          # For a push on a working branch, resolve main independently. No draft code runs here.
+          trusted_sha="$GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" != refs/heads/main ]]; then
+            trusted_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+            has_helper=$(gh api "repos/$GITHUB_REPOSITORY/contents/tools?ref=$trusted_sha" \
+              --jq 'any(.[]; .name == "backup-versions.mjs")')
+            if [[ "$has_helper" == false ]]; then
+              echo "The backup helper has not been installed on main. No draft backup was created." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/tools/backup-versions.mjs?ref=$trusted_sha" \
+            > "$RUNNER_TEMP/backup-versions.mjs"
+          node "$RUNNER_TEMP/backup-versions.mjs"
