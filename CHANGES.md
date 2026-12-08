@@ -17,6 +17,8 @@
 
 ## Features added
 
+- **Illustrated guide routes (Dec 8).** Growth, Foods and Compare share nine pixel landscapes from the simulators. Both comparison layouts link directly to the selected shell’s chart. Each shell-secret diagram pictures its three eligible Young. The food planner shows how many of the five points each serving fills, including alternate Forest readings. My Tama distinguishes recorded stages, predictions and goals. Search uses the existing game art and shell photos to identify activities.
+
 - **Phone play and practice (Dec 8).** All four Zoom Arcade games can pause and resume. Feed and Grow uses the guide’s Land ingredients and food points. The shell simulators distinguish individual held buttons and keep their pixel art crisp during folding. My Lab adds the documented Egg Hunts, field-specific searches, six jobs, three room games and a Playdate button trainer.
 - **Guide on iPhone.** Wider touch targets, character routes that use both pages of an unfolded screen, and return focus after Back. Play & care opens the chosen Flags set or UFO run, the appropriate simulator and the relevant page in Bandai’s English manual. Trivia and Mystery Tama acknowledge disputed Neon care tiers.
 

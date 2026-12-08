@@ -215,3 +215,15 @@
     display: none !important;
   }
 }
+
+/* Fit the Fun zone's 72px illustrations into the same 44px slot as food and character results. */
+.lookup-art {
+  grid-template: 100% / 100%;
+}
+.lookup-art > .arc-art {
+  transform: scale(calc(44 / 72));
+}
+.lookup-art .arc-art[class*='art-sim-'] img {
+  image-rendering: auto;
+  object-fit: contain;
+}

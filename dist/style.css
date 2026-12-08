@@ -1656,24 +1656,6 @@ body:has(dialog[open]) {
   .mobile-coverage {
     display: block;
   }
-  .mobile-coverage .coverage-row {
-    padding: 9px 0;
-    border-bottom: 1px solid #dfe7dd;
-    display: grid;
-    grid-template-columns: 36% 1fr;
-    gap: 7px;
-    align-items: center;
-    font-size: 0.86rem;
-  }
-  .coverage-row button {
-    text-align: left;
-    padding: 0;
-    font-size: 0.85rem;
-    font-weight: 750;
-  }
-  .coverage-row small {
-    display: block;
-  }
   .panel-pad,
   .sheet-inner {
     padding: 15px;
@@ -3885,4 +3867,143 @@ body:has(dialog[open]) {
   .lab-tabs {
     display: none;
   }
+}
+
+/* A growth path reads from left to right. Multiple Young share a single stage. */
+.growth-strip.growth-path {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  max-width: 31rem;
+  margin: 12px auto;
+  padding: 10px 3px;
+  border-block: 1px solid var(--line);
+}
+.growth-strip.growth-secret {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.growth-strip.growth-path > li {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  justify-items: stretch;
+  gap: 5px;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+}
+.growth-path .growth-stage {
+  color: var(--muted);
+  font: 700 .69rem/1.2 var(--body);
+  text-align: center;
+}
+.growth-strip.growth-path > li + li::before {
+  content: '';
+  inset: calc(50% + .45rem) auto auto -4px;
+  width: 5px;
+  height: 5px;
+  border: solid var(--muted);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.growth-path .growth-forms, .growth-path .growth-form {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+}
+.growth-path .growth-form {
+  gap: 4px;
+  padding-inline: 3px;
+}
+.growth-path .growth-portrait {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.growth-path > li:last-child .growth-portrait {
+  border-color: var(--accent);
+  background: var(--mint);
+}
+.growth-strip.growth-path .growth-portrait img {
+  width: 34px;
+  height: 34px;
+}
+.growth-strip.growth-path small {
+  color: var(--ink);
+  line-height: 1.2;
+  hyphens: manual;
+  overflow-wrap: anywhere;
+}
+.growth-path .growth-choices {
+  gap: 3px;
+  padding-inline: 4px;
+}
+.growth-path .growth-choices .growth-form {
+  display: flex;
+  align-items: center;
+  justify-self: stretch;
+  gap: 4px;
+  padding: 0;
+}
+.growth-path .growth-choices .growth-portrait {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.growth-strip.growth-path .growth-choices img {
+  width: 21px;
+  height: 21px;
+}
+.growth-path .growth-choices small {
+  text-align: start;
+}
+.shell-secret:has(.secret-heading) {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.secret-heading, .secret-diets a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.secret-family {
+  width: 100%;
+  min-width: 0;
+}
+.secret-family p {
+  margin: 0 0 5px;
+}
+.secret-diets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 7rem));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.secret-diets a {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 2px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--white);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: .81rem;
+  text-underline-offset: 3px;
+}
+.shell-secret .secret-diets img {
+  width: 28px;
+  height: 28px;
 }

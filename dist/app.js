@@ -343,6 +343,9 @@ function modelCards() {
     '</div>'
   );
 }
+// One tiny sheet uses the same nine original landscapes as the simulators.
+const habitatPreview = (fid) => '<span aria-hidden="true" class="habitat-preview lit hp-' + fid + '"></span>';
+
 function fieldTabs(m) {
   return (
     '<div class="habitat-line"><span class="field-label">' +
@@ -354,7 +357,7 @@ function fieldTabs(m) {
           'field',
           'id',
           fid,
-          '<em aria-hidden="true">' + HABITATS[fid].symbol + '</em>' + HABITATS[fid].short,
+          habitatPreview(fid) + '<span>' + esc(HABITATS[fid].short) + '</span>',
           'field-tab' + (fid === state.field ? ' active' : ''),
           selected(fid === state.field),
         ),
@@ -623,19 +626,20 @@ function shellSecretPanel(m, fid) {
     );
   }
   const branches = ATLAS.fields[fid].branches;
-  const eligible = chartBranches(fid)
-    .filter((i) => secret.branches.includes(branches[i].id))
-    .map((i) => nm(branches[i].id));
+  const eligible = chartBranches(fid).filter((i) => secret.branches.includes(branches[i].id));
   const other = branches.find((b) => !secret.branches.includes(b.id));
+  const diets = eligible.map((i) => {
+    const id = branches[i].id;
+    return '<a href="#foods/' + m.id + '/' + fid + '/' + i + '" aria-label="' + esc(nm(id) + ' feeding route') +
+      '">' + nimg(id) + '<span>' + softName(id) + '</span></a>';
+  }).join('');
   return (
-    '<aside class="shell-secret">' +
-    nimg(secret.id) +
-    '<div><span class="field-label">Shell-exclusive adult</span>' +
-    '<h3>' +
+    '<aside class="shell-secret"><div class="secret-heading">' + nimg(secret.id) +
+    '<div><span class="field-label">Shell-exclusive adult</span><h3>' +
     imgButton(secret.id, fid, null, null, esc(nm(secret.id)), 'secret-name') +
-    '</h3>' +
+    '</h3></div></div><div class="secret-family"><p>Raise one of these Young on <b>' + esc(m.name) +
+    '</b></p><div class="secret-diets">' + diets + '</div>' +
     facts([
-      ['egg', 'Raise <b>' + esc(eligible.join(', ').replace(/, ([^,]*)$/, ' or $1')) + '</b> on ' + esc(m.name)],
       ['swap', '<b>Playdate</b> with 2 other shell colors while it is a Young'],
       ['alert', 'Not from ' + esc(nm(other.id))],
     ]) +
@@ -742,6 +746,14 @@ function compareRows(m) {
     ['Languages', '9, including English and Japanese'],
   ];
 }
+function compareFieldLink(m, fid, content) {
+  const stage = ['Starting environment', 'Next unlock', 'Final unlock'][m.fields.indexOf(fid)];
+  return '<a class="compare-field" href="#growth/' + m.id + '/' + fid + '/0/guided" aria-label="' +
+    esc(m.name + ', ' + stage.toLowerCase() + ', ' + labelField(fid) + ' growth chart') + '">' + content + '</a>';
+}
+function picturedField(m, fid, name) {
+  return compareFieldLink(m, fid, habitatPreview(fid) + '<span>' + esc(name) + '</span>');
+}
 function comparePair() {
   const a = modelsById[state.left],
     b = modelsById[state.right];
@@ -750,9 +762,13 @@ function comparePair() {
     rowsB = compareRows(b);
   const shared = a.fields.filter((f) => b.fields.includes(f)).map(labelField);
   const facts = rows
-    .map(([k, v], i) =>
-      state.differences && v === rowsB[i][1] ? '' : '<tr><th scope="row">' + k + '</th><td>' + v + '</td><td>' + rowsB[i][1] + '</td></tr>',
-    )
+    .map(([k, v], i) => {
+      const other = rowsB[i][1];
+      if (state.differences && v === other) return '';
+      // Compare the values before adding links: two shells can unlock the same place.
+      const cell = (m, value) => i < 3 ? picturedField(m, m.fields[i], value) : value;
+      return '<tr><th scope="row">' + k + '</th><td>' + cell(a, v) + '</td><td>' + cell(b, other) + '</td></tr>';
+    })
     .join('');
   return (
     '<div class="compare-controls"><label class="control"><span>First model</span><select data-change="left">' +
@@ -775,46 +791,36 @@ function comparePair() {
   );
 }
 function allModels() {
-  const cols = habitatIds.map((id) => '<th scope="col">' + HABITATS[id].short + '</th>').join('');
+  const cols = habitatIds.map((id) => '<th scope="col">' + habitatPreview(id) + esc(HABITATS[id].short) + '</th>').join('');
   const rows = MODELS.map(
     (m) =>
       '<tr><th scope="row">' +
       packed('open-model', 'id', m.id, modelImage(m) + m.name, 'field-head') +
       '</th>' +
       habitatIds
-        .map(
-          (fid) =>
-            '<td>' +
-            (m.start === fid
-              ? '<span class="matrix-icon matrix-start" aria-label="Starting environment">S</span>'
-              : m.fields.includes(fid)
-                ? '<span class="matrix-icon" aria-label="Unlocks later">✓</span>'
-                : '<span aria-label="Unavailable">·</span>') +
-            '</td>',
-        )
+        .map((fid) => {
+          if (!m.fields.includes(fid)) return '<td><span aria-hidden="true">·</span><span class="sr-only">Unavailable</span></td>';
+          const start = m.start === fid;
+          return '<td>' + compareFieldLink(m, fid, '<span class="matrix-icon' + (start ? ' matrix-start">S' : '">✓') + '</span>') + '</td>';
+        })
         .join('') +
       '</tr>',
   ).join('');
   const mobile = MODELS.map(
     (m) =>
-      '<div class="coverage-row">' +
-      packed('open-model', 'id', m.id, m.name) +
-      '<span><b>' +
-      HABITATS[m.start].name +
-      '</b><small>Then ' +
-      HABITATS[m.fields[1]].name +
-      ' and ' +
-      HABITATS[m.fields[2]].name +
-      '</small></span></div>',
+      '<tr><th scope="row">' +
+      packed('open-model', 'id', m.id, modelImage(m) + '<span>' + esc(m.name) + '</span>', 'coverage-model') +
+      '</th>' + m.fields.map((fid) => '<td>' + picturedField(m, fid, HABITATS[fid].short) + '</td>').join('') + '</tr>',
   ).join('');
   return (
-    '<div class="panel panel-pad"><div class="step-head"><h3>Environment coverage</h3><div class="legend"><span><i class="matrix-icon matrix-start">S</i> Start</span><span><i class="matrix-icon">✓</i> Later unlock</span></div></div><div class="desktop-coverage"><table class="matrix"><thead><tr><th>Model</th>' +
+    '<div class="panel panel-pad environment-coverage"><div class="step-head"><h3>Environment coverage</h3><div class="legend coverage-legend"><span><i class="matrix-icon matrix-start">S</i> Start</span><span><i class="matrix-icon">✓</i> Later unlock</span></div></div><div class="desktop-coverage"><table class="matrix"><thead><tr><th scope="col">Model</th>' +
     cols +
     '</tr></thead><tbody>' +
     rows +
-    '</tbody></table></div><div class="mobile-coverage">' +
+    '</tbody></table></div><div class="mobile-coverage"><table class="coverage-paths" aria-label="Environment unlock order by model"><thead>' +
+    '<tr><th scope="col">Model</th><th scope="col">Start</th><th scope="col">Next</th><th scope="col">Last</th></tr></thead><tbody>' +
     mobile +
-    '</div></div>'
+    '</tbody></table></div></div>'
   );
 }
 function compare() {
