@@ -150,6 +150,43 @@ window.__sim = {
     try { this.run(secs); } finally { A.drawChar = real; }
     return box;
   },
+  // The Field view of field `fid` with four toys, six poops and three visiting Tamas. Call groundCheck after the
+  // pictures have had a moment to arrive: it walks everyone for `secs` seconds and reports where they went.
+  groundPrep(fid) {
+    const D = tamaSim.debug, S = D.S, t = S.tama;
+    this.clear(); this.noon();
+    if (!S.fields.includes(fid)) S.fields.push(fid);
+    if (S.field !== fid) TSIM.switchField(S, fid);
+    Object.assign(t, { hunger: 20, happy: 20, ill: 0, squat: 0, asleep: false, poopAt: S.clock + 864e5, call: { hunger: 0, happy: 0 } });
+    S.placed[fid] = ['toy_ball', 'toy_horse', 'toy_balloon', 'toy_parasol'];
+    S.poops = [0.12, 0.5, 0.88].flatMap((x) => [0.2, 0.8].map((y) => ({ field: fid, x, y, at: S.clock, dark: false })));
+    S.released[fid] = [0, 1, 2].map(() => ({ id: t.id, eyes: 0 }));
+    D.goZoom(1); this.run(1.2); this.clear();
+  },
+  groundCheck(secs) {
+    const D = tamaSim.debug, S = D.S, g = D.ground(), out = { device: g.device, field: S.field, off: [], x: [999, -999], y: [999, -999], sx: [999, -999], sy: [999, -999] };
+    // On a device picture, also measured against the traced outline itself.
+    const a = g.device ? D.GROUND[S.field].area : null;
+    const traced = (x, y) => {
+      if (!a) return true;
+      let hit = false;
+      for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2)
+        if ((a[i + 1] > y) !== (a[j + 1] > y) && x < ((a[j] - a[i]) * (y - a[i + 1])) / (a[j + 1] - a[i + 1]) + a[i]) hit = !hit;
+      return hit;
+    };
+    for (let i = 0; i < secs * 10; i++) {
+      Object.assign(S.tama, { hunger: 20, happy: 20, asleep: false, squat: 0 });
+      D.step(0.1);
+      const p = D.pet, c = D.camera();
+      for (const o of [p, ...D.wanderers]) if (!g.inside(o.x, o.y) || !traced(o.x, o.y)) out.off.push([Math.round(o.x), Math.round(o.y)]);
+      out.x = [Math.min(out.x[0], p.x), Math.max(out.x[1], p.x)]; out.y = [Math.min(out.y[0], p.y), Math.max(out.y[1], p.y)];
+      out.sx = [Math.min(out.sx[0], p.x - c.x), Math.max(out.sx[1], p.x - c.x)]; out.sy = [Math.min(out.sy[0], p.y - c.y), Math.max(out.sy[1], p.y - c.y)];
+    }
+    out.toys = g.toys.filter(([x, y]) => !g.on(x, y) || !g.on(x, y + 8) || !traced(x, y + 8)).length;
+    out.poops = S.poops.filter((q) => !g.on(...g.at(q.x, q.y)) || !traced(...g.at(q.x, q.y))).length;
+    out.off = out.off.slice(0, 4);
+    return out;
+  },
   // Raise the Tama with care, a minute at a time, as tools/check-sim-rules.mjs does.
   raise() {
     const S = tamaSim.debug.S; this.noon(); let guard = 0;
@@ -283,6 +320,10 @@ with sync_playwright() as p:
         check_kid_cells(page, shell, shell)
         # An Egg Hunt from the Field menu fills the bag with food the list promised, and a Kid fed a find gains its points.
         for line in ev("__sim.huntChain()"): bad(shell, line)
+        # With guide graphics, Tamas, toys and poops keep to the band of the guide's painting.
+        ev("__sim.groundPrep(tamaSim.debug.S.field)")
+        r = ev("__sim.groundCheck(20)")
+        if r["device"] or r["off"] or r["toys"] or r["poops"] or r["x"][1] - r["x"][0] < 40: bad(shell, "the guide painting's ground:", r)
         ev("(tamaSim.debug.labMode(), __sim.run(0.3))")
         if ev("tamaSim.debug.top && tamaSim.debug.top.kind") != "lab": bad(shell, "Lab mode did not open")
         ev("__sim.clear()")
@@ -411,6 +452,17 @@ with sync_playwright() as p:
             if baby["small"] != 3 or baby["x"][0] < 0 or baby["x"][1] > 112 or baby["y"][0] < 14 or baby["y"][1] > 96: bad(label, "a Baby's cells:", baby)
             check_kid_cells(dpage, shell, label, still_frame=True)
             for line in dv("__sim.huntChain()"): bad(label, line)
+            # In every field picture, Tamas, toys and poops keep to the traced ground, never trees or water (the owner's
+            # device). The Tama roams it, and the picture slides along while the Tama walks about the screen.
+            for fid in dv("Object.keys(SIM_DATA.fw[TSIM.SHELLS['%s'].fw].fields)" % shell):
+                dv("__sim.groundPrep('%s')" % fid)
+                dpage.wait_for_timeout(500)
+                r = dv("__sim.groundCheck(60)")
+                if not r["device"] or r["field"] != fid: bad(label, fid, "the traced ground was not used:", r)
+                if r["off"] or r["toys"] or r["poops"]: bad(label, fid, "something left the ground:", r)
+                if r["x"][1] - r["x"][0] < 60: bad(label, fid, "the Tama hardly moved:", r)
+                if r["sx"][0] < 16 or r["sx"][1] > 112 or r["sy"][0] < 30 or r["sy"][1] > 126 or r["sx"][1] - r["sx"][0] < 16:
+                    bad(label, fid, "the Tama's place on the screen:", r)
             # A Kid strolling in the Field view and the Tama view stays on the screen.
             for lv in (1, 2):
                 dv("__sim.petPrep(%d)" % lv)
