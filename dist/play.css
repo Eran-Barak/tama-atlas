@@ -799,6 +799,14 @@
   max-width: 74ch;
   color: var(--muted);
 }
+.game-panel .play-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-top: 10px;
+}
 .stepper .step {
   width: auto;
   min-height: 44px;

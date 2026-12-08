@@ -118,8 +118,9 @@ const simTouch = (() => {
       const f = fingers.get(e.pointerId);
       if (!f) return;
       fingers.delete(e.pointerId);
+      const cancelled = e.type !== 'pointerup';
       if (f.own) {
-        if (h.up) h.up(e.type === 'pointercancel' ? null : at(e), e.pointerId);
+        if (h.up) h.up(cancelled ? null : at(e), e.pointerId);
         return;
       }
       stopHold();
@@ -127,7 +128,7 @@ const simTouch = (() => {
         pinch = null;
         return;
       }
-      if (f.done || e.type === 'pointercancel') return;
+      if (f.done || cancelled) return;
       if (!f.axis) {
         if (h.tap) h.tap(at(e));
         return;
@@ -152,6 +153,7 @@ const simTouch = (() => {
       ['pointermove', onMove],
       ['pointerup', onUp],
       ['pointercancel', onUp],
+      ['lostpointercapture', onUp],
       // Safari's own pinch would zoom the whole page.
       ['gesturestart', quiet],
       ['gesturechange', quiet],
@@ -159,12 +161,20 @@ const simTouch = (() => {
       ['contextmenu', quiet],
     ];
     pairs.forEach(([type, fn]) => cv.addEventListener(type, fn, { passive: false }));
-    return () => {
+    function cancel() {
       stopHold();
       // Let go of anything still held down.
       for (const [id, f] of fingers) if (f.own && h.up) h.up(null, id);
       fingers.clear();
       pinch = null;
+    }
+    const whenHidden = () => { if (document.hidden) cancel(); };
+    window.addEventListener('blur', cancel);
+    document.addEventListener('visibilitychange', whenHidden);
+    return () => {
+      cancel();
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('visibilitychange', whenHidden);
       pairs.forEach(([type, fn]) => cv.removeEventListener(type, fn, { passive: false }));
     };
   }
@@ -182,15 +192,55 @@ const simTouch = (() => {
     };
     const keyOf = (pad, x) =>
       pad === 'A' || pad === 'B' ? pad : pad === 'abc' ? 'ABC'[Math.min(2, Math.max(0, Math.floor((x * 3) / o.W)))] : x < o.W / 2 ? 'A' : 'B';
-    // Let go of a button a finger held, unless another finger still holds it.
-    const release = (k) => {
-      if (![...fingers.values()].some((f) => f.k === k)) o.held[k] = false;
+    // A key can be held by fingers on the screen, fingers on the shell and a keyboard at once.
+    const caps = new Map();
+    const syncKey = (k) => {
+      o.held[k] = [...fingers.values()].some((f) => f.k === k);
+      caps.get(k)?.classList.toggle('is-held', o.held[k]);
+    };
+    const hold = (id, k, rub = false) => {
+      fingers.set(id, { k, rub });
+      syncKey(k);
+    };
+    const release = (id) => {
+      const f = fingers.get(id);
+      fingers.delete(id);
+      if (f && f.k) syncKey(f.k);
+    };
+    const releaseAll = () => {
+      fingers.clear();
+      for (const k of caps.keys()) syncKey(k);
     };
     return {
-      fingers,
-      // The device's buttons let go of everything when a finger lifts: hold again what the screen still holds.
-      rehold() {
-        for (const f of fingers.values()) if (f.k) o.held[f.k] = true;
+      keyboardDown(k) {
+        hold('keyboard-' + k, k);
+        o.press(k);
+      },
+      // Shell buttons answer on contact. Clicks from a keyboard or assistive control also work.
+      bindButtons(root, on) {
+        for (const cap of root.querySelectorAll('.ts-key')) {
+          const k = cap.dataset.ts;
+          caps.set(k, cap);
+          let pointerPress = false;
+          on(cap, 'pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            pointerPress = true;
+            try { cap.setPointerCapture(e.pointerId); } catch { /* a synthetic event has no capture */ }
+            hold(e.pointerId, k);
+            if (o.buzz) o.buzz();
+            o.press(k);
+          });
+          for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) on(cap, event, (e) => release(e.pointerId));
+          on(cap, 'click', (e) => {
+            const alreadyPressed = e.detail !== 0 && pointerPress;
+            pointerPress = false;
+            if (!alreadyPressed) o.press(k);
+          });
+        }
+        on(document, 'keyup', (e) => release('keyboard-' + e.key.toUpperCase()));
+        on(window, 'blur', releaseAll);
+        on(document, 'visibilitychange', () => { if (document.hidden) releaseAll(); });
+        return () => { releaseAll(); caps.clear(); };
       },
       size: () => [o.W, o.H],
       down(p, id) {
@@ -198,8 +248,7 @@ const simTouch = (() => {
         const pad = padOf();
         if (pad) {
           const k = keyOf(pad, p.x);
-          fingers.set(id, { k, rub: pad === 'rub' });
-          o.held[k] = true;
+          hold(id, k, pad === 'rub');
           if (o.buzz) o.buzz();
           o.press(k);
           return true;
@@ -224,16 +273,14 @@ const simTouch = (() => {
           if (k !== f.k) {
             const was = f.k;
             f.k = k;
-            release(was);
-            o.held[k] = true;
+            syncKey(was);
+            syncKey(k);
             o.press(k);
           }
         }
       },
       up(p, id) {
-        const f = fingers.get(id);
-        fingers.delete(id);
-        if (f && f.k) release(f.k);
+        release(id);
       },
       tap(p) {
         const t = o.top();

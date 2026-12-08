@@ -8,6 +8,7 @@ const FLAG_STEP = 520, // one feint movement
 const FLAG_POSE = { Left: 'L', Right: 'R', Both: 'T' };
 const FLAG_WORD = { L: 'Left', R: 'Right', T: 'Both', N: 'Neither' };
 const flagGame = { choice: 'any', set: 0, round: 0, phase: 'idle', score: 0, final: 'N', said: '' };
+let preferredFlagSet = 'any';
 const flagHappy = (n) => (n >= 10 ? 10 : n >= 8 ? 5 : n >= 1 ? 1 : 0);
 const flagSprite = () => (run ? runPortrait() : ATLAS.fields[modelsById[state.model].start].kid);
 // Link to the Play page's solution sheet when the current shell has that game.
@@ -19,7 +20,7 @@ const solutionLink = (game) =>
       game +
       '" data-dismiss-sheet>Solution sheet</a> ' +
       // The same game, played on the shell itself.
-      packed('arc-open', 'game', 'sim-' + state.model, 'Play it on the simulator', 'text-link')
+      packed('arc-open', 'game', 'sim-' + state.model, 'Open shell simulator', 'text-link')
     : '';
 function flagsBody() {
   const g = flagGame,
@@ -61,7 +62,7 @@ function flagsBody() {
     arcade.flags +
     '</b></span></div><div class="flag-stage lit pose-' +
     (over ? g.final : 'N') +
-    '"><i class="flag white" aria-hidden="true"></i>' +
+    '"><span class="flag-beats" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><i class="flag white" aria-hidden="true"></i>' +
     nimg(flagSprite(), 'flag-tama') +
     '<i class="flag red" aria-hidden="true"></i></div><p class="flag-status" id="flag-status" role="status">' +
     (idle ? 'Watch the quick feints, then copy the flags once they settle.' : over ? 'Game over.' : '') +
@@ -74,12 +75,13 @@ function flagsBody() {
     '</div><p class="muted flag-tip">When both flags stay down, press nothing. Keyboard: A, B, or Space for both.</p><div class="tama-row">' +
     (idle || over ? action('arc-flag-start', over ? 'Play again' : 'Start', 'primary') : action('arc-flag-stop', 'Stop', 'bookmark')) +
     solutionLink('flags') +
-    '</div><details class="fold"><summary>How Flags works</summary><ul class="sheet-list"><li>The white flag is on the left (A). The red flag is on the right (B).</li><li>Each round begins with one to five quick feints, with a beep for each. Do not press during a feint.</li><li>The device cycles through three ten-round sets. Counting the beeps tells you the answer.</li><li>The game ends at your first mistake. Ten rounds give +10 Happy, eight or nine give +5, and one to seven give +1.</li></ul></details>' +
+    '</div><details class="fold"><summary>How Flags works</summary><ul class="sheet-list"><li>The white flag is on the left (A). The red flag is on the right (B).</li><li>Each round begins with one to five quick feints, with a beep for each. Do not press during a feint.</li><li>This practice lights up one dot per beep. Follow the settled flags, or look up the set and round in the solution sheet.</li><li>The game ends at your first mistake. Ten rounds give +10 Happy, eight or nine give +5, and one to seven give +1.</li></ul></details>' +
     gameFoot() +
     '</div>'
   );
 }
-function showFlags() {
+function showFlags(set) {
+  flagGame.choice = Number.isInteger(set) && set >= 0 && set < FLAG_SETS.length ? set : preferredFlagSet;
   Object.assign(flagGame, { round: 0, phase: 'idle', score: 0, final: 'N', said: '' });
   showSheet('Flags practice', flagsBody());
 }
@@ -100,6 +102,8 @@ function flagRound() {
   const roundEl = sheetBody.querySelector('#flag-round');
   if (roundEl) roundEl.textContent = g.round + 1;
   flagPose('N');
+  const beats = sheetBody.querySelectorAll('.flag-beats i');
+  beats.forEach((dot) => dot.classList.remove('heard'));
   flagSay('Round ' + (g.round + 1) + '. Watch…');
   const bar = sheetBody.querySelector('.flag-timer');
   if (bar) bar.classList.remove('run');
@@ -107,6 +111,7 @@ function flagRound() {
     later(
       () => {
         flagPose(FLAG_POSE[move]);
+        beats[k]?.classList.add('heard');
         sfx('beep');
       },
       500 + k * FLAG_STEP,
@@ -174,6 +179,7 @@ function flagOver(said) {
 const UFO_SLOT = { L: 0, M: 1, R: 2 };
 const UFO_NAME = ['left', 'middle', 'right'];
 const ufoGame = { run: -1, next: null, round: 0, slots: [0, 1, 2], carrier: 0, phase: 'idle', score: 0, picked: -1 };
+let ufoHubCycle = null;
 // Runs follow the device's cycle: after a finished run, the next game uses the next one.
 function ufoAdvance() {
   if (ufoGame.run < 0) ufoGame.run = Math.floor(Math.random() * UFO_PATTERNS.length);
@@ -195,7 +201,7 @@ function ufoBody() {
         g.slots[u] +
         '" aria-label="UFO on the ' +
         UFO_NAME[g.slots[u]] +
-        '" disabled><i class="ufo-dome"></i><i class="ufo-rim"></i><i class="ufo-beam"></i></button>',
+        '" disabled><span class="ufo-flight" aria-hidden="true"><i class="ufo-dome"></i><i class="ufo-rim"></i><i class="ufo-beam"></i></span></button>',
     )
     .join('');
   const result = over
@@ -231,8 +237,16 @@ function ufoBody() {
     '</div>'
   );
 }
-function showUfo() {
-  ufoAdvance();
+function showUfo(runIndex) {
+  if (Number.isInteger(runIndex) && runIndex >= 0 && runIndex < UFO_PATTERNS.length) {
+    // A run chosen from the guide is a separate practice session. Resume the hub's cycle when it reopens.
+    if (!ufoHubCycle) ufoHubCycle = { run: ufoGame.run, next: ufoGame.next };
+    Object.assign(ufoGame, { run: runIndex, next: null });
+  } else {
+    if (ufoHubCycle) Object.assign(ufoGame, ufoHubCycle);
+    ufoHubCycle = null;
+    ufoAdvance();
+  }
   Object.assign(ufoGame, { round: 0, slots: [0, 1, 2], phase: 'idle', score: 0, picked: -1 });
   showSheet('UFO shuffle', ufoBody());
 }
@@ -262,6 +276,10 @@ function ufoPaint() {
   if (sky) sky.dataset.phase = g.phase;
 }
 function ufoRound() {
+  if (document.hidden) {
+    ufoGame.phase = 'paused';
+    return;
+  }
   const g = ufoGame,
     target = UFO_SLOT[UFO_PATTERNS[g.run][g.round]],
     swaps = [];
@@ -300,6 +318,14 @@ function ufoRound() {
         g.slots[ua] = b;
         g.slots[ub] = a;
         ufoPaint();
+        // Ships use opposite arcs while they cross so neither silhouette disappears behind the other.
+        for (const [ship, rise] of [[ua, a < b], [ub, b < a]]) {
+          const flight = sheetBody.querySelector('.ufo-ship[data-u="' + ship + '"] .ufo-flight');
+          if (flight && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            flight.animate([{ transform: 'none' }, { transform: 'translateY(' + (rise ? -17 : 17) + 'px)' }, { transform: 'none' }],
+              { duration: 300, easing: 'ease-in-out' });
+          }
+        }
         sfx('tap');
       }, k * speed),
     );
@@ -352,6 +378,7 @@ function practiceClick(a) {
   switch (d.action) {
     case 'arc-flag-set':
       flagGame.choice = d.set === 'any' ? 'any' : Number(d.set);
+      preferredFlagSet = flagGame.choice;
       redrawGame(flagsBody(), '.flags .route-tabs .active');
       return;
     case 'arc-flag-start':
@@ -386,6 +413,22 @@ function practiceClick(a) {
       return;
   }
 }
+// Locking a phone suspends the animation. Show the entire interrupted round again on return.
+document.addEventListener('visibilitychange', () => {
+  if (!sheet.open) return;
+  if (sheetBody.querySelector('.flags')) {
+    if (document.hidden && ['feint', 'answer', 'wait'].includes(flagGame.phase)) {
+      stopTimers();
+      flagGame.phase = 'paused';
+      sheetBody.querySelector('.flag-timer')?.classList.remove('run');
+    } else if (!document.hidden && flagGame.phase === 'paused') flagRound();
+  } else if (sheetBody.querySelector('.ufos')) {
+    if (document.hidden && ['intro', 'shuffle'].includes(ufoGame.phase)) {
+      stopTimers();
+      ufoGame.phase = 'paused';
+    } else if (!document.hidden && ufoGame.phase === 'paused') ufoRound();
+  }
+});
 document.addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (typeof sheet === 'undefined' || !sheet.open) return;
