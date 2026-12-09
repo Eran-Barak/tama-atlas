@@ -739,6 +739,13 @@ html[data-theme="dark"] .ts-device:not(.lit,.lit *){background:radial-gradient(e
     inset 0 -7px 0 #e9e9e91a,
     0 3px 0 #e9e9e924,
     0 14px 26px -14px #b8c4e173}
+html[data-theme="dark"] .ts[data-game="sim-lab"] .ts-device:not(.lit,.lit *){background:radial-gradient(ellipse 66% 25% at 50% 3%, #050505ed, #05050500 76%),
+    linear-gradient(155deg, #050805 4%, #051b15 42%, #05453c 100%);box-shadow:inset 0 3px 0 #050505d9,
+    inset 0 -7px 0 #56959540,
+    0 3px 0 #8abab62b,
+    0 14px 26px -14px #79b0ae73}
+html[data-theme="dark"] .ts[data-game="sim-lab"] .ts-device:not(.lit,.lit *)::before{border:2px solid #050e09;background:linear-gradient(145deg, #052a22, #166663);box-shadow:inset 0 2px 0 #0505059c, 0 2px 0 #8abab62b}
+html[data-theme="dark"] .ts[data-game="sim-lab"] .ts-name:not(.lit,.lit *){color:#58a7a8}
 html[data-theme="dark"] .ts-device:not(.lit,.lit *)::before{background:linear-gradient(165deg, var(--ts-a), var(--ts-b));box-shadow:inset 0 2px 0 #05050573,
     0 2px 0 #e9e9e924}
 html[data-theme="dark"] .ts-name:not(.lit,.lit *){color:var(--ts-ink)}
@@ -772,6 +779,9 @@ html[data-theme="dark"] .ts-dial:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .ts-dial:focus-visible:not(.lit,.lit *){outline:3px solid #050505;outline-offset:5px}
 html[data-theme="dark"] .ts-bezel:not(.lit,.lit *){background:#c3d1da;box-shadow:0 0 0 6px #aec2ce,
     0 0 0 9px #05050559}
+html[data-theme="dark"] .ts[data-game="sim-lab"] .ts-bezel:not(.lit,.lit *){background:#79abae;box-shadow:0 0 0 5px #1b6159,
+    0 0 0 8px #050a06,
+    inset 0 0 0 2px #05241a}
 html[data-theme="dark"] .ts-bezel:not(.lit,.lit *)::after{background:linear-gradient(128deg, #0505052b 0%, #05050512 22%, #05050500 34%),
     linear-gradient(128deg, #05050500 76%, #0505050d 88%, #05050500 100%);box-shadow:inset 0 0 0 1px #e9e9e94d,
     inset 0 3px 8px #e9e9e938}
@@ -782,6 +792,10 @@ html[data-theme="dark"] .ts-coach-ok:not(.lit,.lit *){border:0;background:#05050
 html[data-theme="dark"] .ts-key:not(.lit,.lit *){border:0;background:radial-gradient(ellipse at 34% 22%, #05050566, #05050500 55%), var(--ts-key);color:#b8c8d1;box-shadow:inset 0 3px 0 #05050566,
     inset 0 -5px 0 #e9e9e926,
     0 3px 0 #e9e9e926;-webkit-tap-highlight-color:transparent}
+html[data-theme="dark"] .ts[data-game="sim-lab"] .ts-key:not(.lit,.lit *){border:2px solid #050906;background:radial-gradient(ellipse at 34% 22%, #050505b3, #05050500 55%), linear-gradient(145deg, #05110b, #05463e);color:#58a7a8;box-shadow:inset 0 3px 0 #050505c9,
+    inset 0 -5px 0 #65a7a238,
+    0 3px 0 #65a7a238}
+html[data-theme="dark"] .ts[data-game="sim-lab"] .ts-key:nth-child(2):not(.lit,.lit *){background:radial-gradient(ellipse at 34% 22%, #050505b3, #05050500 55%), linear-gradient(145deg, #0a0805, #342a05);color:#93997c}
 html[data-theme="dark"] .ts-key:active:not(.lit,.lit *),html[data-theme="dark"] .ts-key.is-held:not(.lit,.lit *){box-shadow:inset 0 2px 0 #05050566,
     inset 0 -3px 0 #e9e9e926,
     0 0 0 3px #aac2d0}

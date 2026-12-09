@@ -55,7 +55,8 @@ const fail = (line) => {
   problems++;
   console.log('PROBLEM', line);
 };
-// Bandai US lists Pink/Blue/Purple/Jade; Bandai Japan additionally lists Orange/White.
+// A star from a Tama that died at 30 or older saves a later Tama once. Bandai's notices of a fault in this
+// feature list Pink/Blue/Purple/Jade (US) and also Orange/White (Japan); neither covers Neon.
 // https://tamagotchi-official.com/us/series/paradise/news/01_1496/
 // https://tamagotchi-official.com/jp/news/01_1496/
 for (const shell of M.map((m) => m.id)) {

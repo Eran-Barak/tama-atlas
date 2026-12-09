@@ -73,13 +73,18 @@ with sync_playwright() as p:
                 global problems
                 found = page.evaluate(AUDIT)
                 if label == "showCare()":
-                    care = page.evaluate("document.querySelector('dialog[open]')?.textContent || ''")
-                    if "30% sickness chance" not in care or "Orange Tropics and White Glacier" not in care:
+                    # Sourced figures stay with the characters, ages and shells they apply to, and each source stays linked.
+                    text, links = page.evaluate("""() => { const d = document.querySelector('dialog[open]');
+                      return d ? [d.textContent, [...d.querySelectorAll('a[href]')].map(a => a.href)] : ['', []]; }""")
+                    want = ["35% chance on the 2025 shells", "30% for Tropical and Ice characters", "30 or older",
+                            "256–285, 512–541 or 768–797", "adds Orange Tropics and White Glacier", "Neither mentions Neon Planets"]
+                    missing = [w for w in want if w not in text]
+                    missing += [u for u in ["tamavault.com/paradise/orange-tropics/", "tamavault.com/paradise/white-glacier/",
+                                            "tamagotchi-official.com/us/series/paradise/news/01_1496/",
+                                            "tamagotchi-official.com/jp/news/01_1496/"] if not any(u in h for h in links)]
+                    if missing:
                         problems += 1
-                        print(theme, width, label, "missing exact Tropical sickness evidence")
-                    if "30 YEARS or older" not in care or "Orange Tropics and White Glacier" not in care or "Neon Planets" not in care:
-                        problems += 1
-                        print(theme, width, label, "missing exact Bandai Tama Star evidence")
+                        print(theme, width, label, "the care sheet lost sourced details:", missing)
                 if found or errors:
                     problems += 1
                     print(theme, width, label, found[:5], errors[:5])
