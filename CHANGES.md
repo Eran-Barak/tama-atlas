@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Backups wait out a GitHub delay · December 9, 2026
+
+After the merge of PR #22, **Back up versions** created the new recovery tag but read it back as missing a moment later, so the run failed. A rerun found the tag and passed. The backup now waits and reads again, for about 15 seconds in all, before it reports a version as missing. This applies to a new recovery tag and to the archive branch it uses for older revisions. A tag that never appears still fails the run, and a conflicting tag still fails at once. The version-backups check now covers a tag that appears late and one that never appears. [Recovery guide](RECOVERY.md#where-a-version-lives)
+
 ## Copilot Cowork works from a OneDrive copy · December 9, 2026
 
 Copilot Cowork reported that it has no GitHub connection and that its workspace could not read the guide’s GitHub links. It also reported that a zipped copy of the guide in the owner’s OneDrive worked: its Git read the SHA-256 format, and the build and the `quick` checks ran. Its suggested changes to [COWORK.md](COWORK.md) are adopted here, lightly edited: read the OneDrive copy when GitHub doesn’t open, name the revision read, and send changed files or a patch back for a pull request. The handoff skill and the zipped copy are in Documents › Cowork in the OneDrive that Copilot uses. A daily scheduled task refreshes them when `main` has changed and names the revision in `tama-atlas-copy.txt`.
