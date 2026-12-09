@@ -24,7 +24,7 @@ This file is a summary written for Cowork. The repository is the source of truth
 
 You work through OneDrive, documents and, when the owner has allowed it, a cloud browser. At the start of a task, check which of these you have and say so in your reply.
 
-- **No direct GitHub access.** Cowork has no GitHub connection, and its workspace may be unable to reach github.com or its raw links. If those links fail, use the copy in the owner’s OneDrive: **Documents › Cowork › tama-atlas.zip**, a recent `main` with its `.git` folder. The copy is refreshed from time to time, not after every change. Compare its newest merge (`git log -1`) with the latest merge on GitHub or what the owner says is live, and say which revision you read.
+- **No direct GitHub access.** Cowork has no GitHub connection, and its workspace may be unable to reach github.com or its raw links. If those links fail, use the copy in the owner’s OneDrive: **Documents › Cowork › tama-atlas.zip**, a recent `main` with its `.git` folder. A scheduled task refreshes it once a day when `main` has changed, and **tama-atlas-copy.txt** beside it names the revision it holds. Changes from the same day may not be in it yet. Say which revision you read.
 - **What runs in the workspace.** Unpacked, the copy works with the workspace’s Git, SHA-256 included, and Node. The build (`node tools/build-offline.mjs`) and the `quick` check group run there. The browser groups (`accounts`, `site`, `games`, `ufo`, `fold`) need Playwright and Chromium, which the workspace can’t install, so leave them to the pull request’s checks.
 - **Edits made in the copy stay in the copy.** Send the changed files or a patch back through the owner’s OneDrive, with one line per file on what changed, so it can become a pull request.
 
