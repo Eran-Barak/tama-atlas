@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Starting with another AI agent
+
+The [handoff](HANDOFF.md#choose-your-ai-agent) now includes a GitHub Copilot quick start for iPhone, one prompt for all agents and links to the project instructions used by each tool.
+
 ## Project handoff and recovery · December 8, 2026
 
 [PR #10](https://github.com/Eran-Barak/tama-atlas/pull/10) shipped the new handoff and version recovery tools. Its deployment passed all 41 live checks for the existing visitor version, `tama-atlas-6ff187559619`. The first backup saved the current main revision (`319a3a0`), then stopped when GitHub denied native tags for older revisions. [Deployment and live check](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839817) · [First backup run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839180)
