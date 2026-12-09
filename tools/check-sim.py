@@ -302,6 +302,51 @@ with sync_playwright() as p:
         # Hatch, then look at the four views and the menus.
         ev("(__sim.noon(), TSIM.advance(tamaSim.debug.S, 3, false), __sim.run(5), __sim.clear())")
         if ev("tamaSim.debug.S.tama.stage") != "baby": bad(shell, "egg did not hatch")
+        if shell == "pink":
+            # Guide-only morning lighting must differ from day, dusk and night without changing the saved clock.
+            lighting = ev("""() => {
+              const A = simArt, fw = TSIM.SHELLS.pink.fw, fid = 'land';
+              const pixel = s => [...s.src.getContext('2d').getImageData(5, 5, 1, 1).data];
+              return {
+                tama: [pixel(A.field.bg(fw, fid, 1, true)), pixel(A.field.bg(fw, fid, 1)),
+                  pixel(A.field.bg(fw, fid, 3)), pixel(A.field.bg(fw, fid, 5))],
+                field: [pixel(A.field.map(fw, fid, 0, true)), pixel(A.field.map(fw, fid, 0)),
+                  pixel(A.field.map(fw, fid, 4)), pixel(A.field.map(fw, fid, 5))],
+                brightMorning: pixel(A.field.map(fw, fid, 2, true))
+              };
+            }""")
+            for view in ("tama", "field"):
+                if len({tuple(p) for p in lighting[view]}) != 4: bad(shell, view, "lighting stages are not distinct", lighting[view])
+            if lighting["brightMorning"] != lighting["field"][0]: bad(shell, "bright field lost morning lighting", lighting)
+            clock_lighting = ev("""() => {
+              const D = tamaSim.debug, S = D.S, A = simArt, oldBg = A.field.bg, oldMap = A.field.map, clock = S.clock, seen = [];
+              A.field.bg = (...args) => { seen.push(['tama', args[3]]); return oldBg(...args); };
+              A.field.map = (...args) => { if (args.length > 3) seen.push(['field', args[3]]); return oldMap(...args); };
+              try {
+                for (const [lv, hour] of [[2, 8], [2, 12], [1, 8], [1, 12]]) {
+                  const d = new Date(clock); d.setHours(hour, 0, 0, 0); S.clock = d.getTime();
+                  D.goZoom(lv); __sim.run(1.2); __sim.clear();
+                }
+                return ['tama', 'field'].map(view => [true, false].every(morning => seen.some(x => x[0] === view && x[1] === morning)));
+              } finally { A.field.bg = oldBg; A.field.map = oldMap; S.clock = clock; __sim.clear(); }
+            }""")
+            if clock_lighting != [True, True]: bad(shell, "clock did not select morning/day in both views", clock_lighting)
+            page.emulate_media(reduced_motion="reduce")
+            steady = ev("""() => {
+              const a = simArt.mk(128, 128), b = simArt.mk(128, 128);
+              simArt.live.cell(a.c, 0); simArt.live.cell(b.c, 4);
+              const x = a.c.getImageData(0, 0, 128, 128).data, y = b.c.getImageData(0, 0, 128, 128).data;
+              return x.every((v, i) => v === y[i]);
+            }""")
+            page.emulate_media(reduced_motion="no-preference")
+            if not steady: bad(shell, "reduced-motion cell view moved")
+            rescue_message = ev("""() => {
+              const D = tamaSim.debug, S = D.S;
+              __sim.clear(); S.notes.push({ kind: 'star-rescue', id: S.tama.id });
+              __sim.run(1); const text = D.top && D.top.describe();
+              __sim.clear(); return text;
+            }""")
+            if not rescue_message or "rescued your Tama" not in rescue_message: bad(shell, "Tama Star rescue was not announced", rescue_message)
         levels = page.locator(".ts-zoom [data-ts-level]")
         if levels.count() != (5 if shell == "neon" else 4): bad(shell, "wrong number of zoom stops", levels.count())
         for lv in ((-1, 0, 1, 3, 2) if shell == "neon" else (0, 1, 3, 2)):
@@ -450,6 +495,16 @@ with sync_playwright() as p:
             # A Baby with two field cells and a rice ball: the picture behind them keeps one frame.
             dv("(Object.assign(tamaSim.debug.S.tama, { cells: { [tamaSim.debug.S.field]: 2 }, rice: 1 }), tamaSim.debug.goZoom(3), __sim.run(1.2), __sim.clear())")
             dpage.wait_for_timeout(500)
+            dpage.wait_for_function("""() => {
+              const A = simArt, S = tamaSim.debug.S, fw = TSIM.SHELLS[S.shell].fw;
+              return A.field.bg(fw, S.field, 0).src && A.field.map(fw, S.field, 0).src;
+            }""")
+            same_sprites = dv("""() => {
+              const A = simArt, S = tamaSim.debug.S, fw = TSIM.SHELLS[S.shell].fw;
+              return A.field.bg(fw, S.field, 0, true) === A.field.bg(fw, S.field, 0, false)
+                && A.field.map(fw, S.field, 0, true) === A.field.map(fw, S.field, 0, false);
+            }""")
+            if not same_sprites: bad(label, "morning changed the device sprite selection")
             baby = dv("__sim.cellView(TSIM.SHELLS[tamaSim.debug.S.shell].fw)")
             if baby["frames"] != [0]: bad(label, "the device's cell picture changed frames:", baby["frames"])
             if baby["small"] != 3 or baby["x"][0] < 0 or baby["x"][1] > 112 or baby["y"][0] < 14 or baby["y"][1] > 96: bad(label, "a Baby's cells:", baby)
@@ -494,6 +549,24 @@ with sync_playwright() as p:
     ev("tamaLab.debug.clear()")
     if ev("tamaLab.debug.L.boot") != 1: bad("lab", "first start")
     if ev("__sim.painted('.ts-screen')") < 4: bad("lab", "screen not painted")
+    room_motion = ev("""() => {
+      const D = tamaLab.debug, screen = document.querySelector('.ts-screen');
+      D.clear(); D.step(0.1);
+      const first = screen.toDataURL();
+      D.step(1);
+      return first !== screen.toDataURL();
+    }""")
+    if not room_motion: bad("lab", "room monitor, clock or window light did not animate")
+    page.emulate_media(reduced_motion="reduce")
+    room_still = ev("""() => {
+      const D = tamaLab.debug, screen = document.querySelector('.ts-screen');
+      D.clear(); D.step(0);
+      const first = screen.toDataURL();
+      D.step(1);
+      return first === screen.toDataURL();
+    }""")
+    if not room_still: bad("lab", "room animation ignored reduced motion")
+    page.emulate_media(reduced_motion="no-preference")
     # Egg Hunt with real presses: nine calls, any answer, must end with food in the basket.
     ev("tamaLab.debug.eggHunt('land')")
     for _ in range(40):
@@ -663,8 +736,25 @@ with sync_playwright() as p:
         page.wait_for_timeout(120)
     if ev("(TSIM.store.gifts.pink || []).length") != 1: bad("lab", "the toy was not sent to Pink Land")
     if ev("tamaLab.debug.L.items.length") != made: bad("lab", "sending a toy removed it from My Lab")
+    docking = ev("""() => {
+      const D = tamaLab.debug, screen = document.querySelector('.ts-screen');
+      if (!D.top || !D.top.describe().startsWith('Docking Simulation')) return ['missing docking scene'];
+      const first = screen.toDataURL();
+      D.step(0.5);
+      const moving = first !== screen.toDataURL();
+      D.step(2);
+      return [moving, D.top && D.top.kind, document.querySelector('.ts-say').textContent];
+    }""")
+    if not docking[0]: bad("lab", "three-tube docking mix did not animate")
+    if docking[1] != "message" or "Sent the" not in docking[2]: bad("lab", "docking did not return to the sent-item message", docking[1:])
     crafts = ev("""() => {
       const D = tamaLab.debug, L = D.L;
+      D.clear(); D.craftRoom(); D.press('B'); D.press('B'); D.press('B'); D.step(0);
+      const screen = document.querySelector('.ts-screen'), first = screen.toDataURL();
+      D.turn(1); D.step(0);
+      const colorPreview = first !== screen.toDataURL();
+      D.clear();
+      if (!colorPreview) return ['Craft Room colour preview did not change'];
       function make(kind, design) {
         D.clear(); D.craftRoom(); D.press('B'); D.turn(kind); D.press('B'); D.turn(design); D.press('B'); D.press('B'); D.clear();
       }

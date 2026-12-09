@@ -40,6 +40,12 @@ const TSIM = (() => {
     white: { fw: 'tropical', family: 'late' },
     neon: { fw: 'neon', family: 'neon' },
   };
+  // A Tama that dies at 30 or older leaves a shining star, and a later Tama near death is saved once.
+  // Bandai describes this in its notices of a fault on these shells: Pink, Blue, Purple and Jade in the US,
+  // with Orange and White added in Japan. Neither notice covers Neon, so its simulator has no rescue.
+  // https://tamagotchi-official.com/us/series/paradise/news/01_1496/
+  // https://tamagotchi-official.com/jp/news/01_1496/
+  const STAR_RESCUE = ['pink', 'blue', 'purple', 'jade', 'orange', 'white'];
   const STAGES = ['egg', 'baby', 'kid', 'young', 'adult'];
   const stageNo = (st) => (st === 'bb' ? 4 : STAGES.indexOf(st));
 
@@ -452,6 +458,17 @@ const TSIM = (() => {
       fallIll(s);
     }
     if (dark < TUNE.darkSick) t.darkHit = false;
+    // A star from a Tama that died at 30 or older saves this one once (STAR_RESCUE). One rescue per star,
+    // the star chosen and the restored gauges are simulator approximations: Bandai describes none of them.
+    // Stars in older saves have no rescueUsed and count as unused.
+    if (t.dying && STAR_RESCUE.includes(s.shell)) {
+      const star = s.stars.find((entry) => entry.age >= 30 && !entry.rescueUsed);
+      if (star) {
+        star.rescueUsed = true;
+        rescue(s);
+        note(s, 'star-rescue', { id: star.id });
+      }
+    }
     // Left alone at death's door, the Tama goes after half an hour.
     if (t.dying && !t.dyingAt) t.dyingAt = s.clock;
     if (t.dying && (s.clock - t.dyingAt) / MIN >= 30) die(s);
@@ -837,7 +854,7 @@ const TSIM = (() => {
   }
 
   return {
-    MAX, TUNE, SHELLS, SNACKS, snacksFor, TOYS, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
+    MAX, TUNE, SHELLS, STAR_RESCUE, SNACKS, snacksFor, TOYS, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
     get store() { return store; },
     save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
     dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,

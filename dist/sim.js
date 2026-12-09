@@ -479,10 +479,21 @@ const tamaSim = (() => {
       const s = spr(p.mark[0]);
       A.draw(c, s, p.mark[1], x + size - (o.small ? 8 : 16), y - (o.small ? 4 : 2) + (s.h > 16 ? -8 : 0));
     }
+    if (!o.pose && t.squat && !motionPreference.matches) {
+      const shift = tick2() % 2, mid = y + Math.round(size * 0.65);
+      c.fillStyle = '#fff6a8';
+      for (const side of [-1, 1]) {
+        const edge = side < 0 ? x - 3 : x + size + 2;
+        c.fillRect(edge, mid - 3 + shift, 2, 1);
+        c.fillRect(edge + side, mid + shift, 2, 1);
+        c.fillRect(edge, mid + 3 + shift, 2, 1);
+      }
+    }
   }
 
   /* ---------- The four views ---------- */
   const lightNow = () => T.light(S.clock);
+  const morningNow = () => T.dayMin(S.clock) >= 360 && T.dayMin(S.clock) < 540;
   const planetStage = () => [0, 0, 1, 1, 2, 3, 4, 5, 6, 7, 8][clamp(S.planet.level, 0, 10)];
   const gloomy = () => S.poops.filter((p) => p.dark && p.field === S.field).length >= 4 || (S.tama && (S.tama.ill || S.tama.dying));
   // Guide graphics draw space live: drifting, twinkling stars and the planet turning (sim-art.js, live).
@@ -541,7 +552,16 @@ const tamaSim = (() => {
     if (p.lite) A.live.planet(c, S.field, planetStage(), 64, 56 + Math.round(Math.sin(time * 1.4)), time, { sad });
     else A.draw(c, sad && !spr('psad').lite ? spr('psad') : p, sad ? 0 : face, 32, 26 + (k % 2));
     // Tama Stars, upper left: Tamas remembered.
-    S.stars.slice(-6).forEach((st, i) => put(c, 'e_star', 0, 3 + i * 11, 3 + ((k + i) % 4 === 0 ? 1 : 0)));
+    S.stars.slice(-6).forEach((st, i) => {
+      const x = 3 + i * 11, y = 3 + ((k + i) % 4 === 0 && !motionPreference.matches ? 1 : 0);
+      put(c, 'e_star', 0, x, y);
+      const shiningStar = T.STAR_RESCUE.includes(shell) && st.age >= 30;
+      if (ownSpace() && shiningStar && (motionPreference.matches || (k + i * 2) % 6 < 4)) {
+        c.fillStyle = '#fff6c1';
+        c.fillRect(x + 7, y, 3, 1);
+        c.fillRect(x + 8, y - 1, 1, 3);
+      }
+    });
     if (S.fuel >= 100) A.draw(c, spr('rocketsm'), k % 4, 92, 54);
     label(c, S.planet.name || 'New planet', W / 2, 94, { align: 'center' });
     label(c, 'Lv. ' + S.planet.level, W / 2, 108, { align: 'center', color: GOLD });
@@ -633,7 +653,7 @@ const tamaSim = (() => {
     A.live.ambient(c, fid, time, { view, layer, hz, tod: lightNow(), gloom: gloomy() });
   }
   function viewField(c, zoomOut = 0) {
-    const map = A.field.map(fw, S.field, fieldMapVariant()),
+    const map = A.field.map(fw, S.field, fieldMapVariant(), morningNow()),
       cam = camera();
     if (!map.src) return; // the field picture is still arriving
     if (zoomOut) c.drawImage(map.src, 0, 0, 512, 512, 0, 0, 128, 128);
@@ -655,8 +675,10 @@ const tamaSim = (() => {
     wanderers.forEach((wd) =>
       things.push({
         y: wd.y,
-        draw: () =>
-          A.drawChar(c, fw, wd.id, { b: wd.rest ? 0 : tick2() % 2, e: 0, m: 0 }, wd.x - 16 - cam.x, wd.y - 30 - cam.y, { small: true, flip: wd.dir > 0, eyesFrom: wd.eyes }),
+        draw: () => {
+          const playing = wd.rest && (S.placed[S.field] || []).some((_, i) => Math.hypot(wd.x - g.toys[i % 4][0], wd.y - g.toys[i % 4][1]) < 32);
+          A.drawChar(c, fw, wd.id, { b: playing && !motionPreference.matches ? (tick2() % 2 ? 3 : 0) : wd.rest ? 0 : tick2() % 2, e: 0, m: playing ? 1 : 0 }, wd.x - 16 - cam.x, wd.y - 30 - cam.y, { small: true, flip: wd.dir > 0, eyesFrom: wd.eyes });
+        },
       }),
     );
     if (S.tama && S.tama.stage !== 'dead') things.push({ y: pet.y, draw: () => drawPet(c, pet.x - 16 - cam.x, pet.y - 30 - cam.y, { small: true, flip: pet.dir > 0 }) });
@@ -720,12 +742,16 @@ const tamaSim = (() => {
       wd.rest = d < 2;
       if (d < 2) {
         if ((wd.wait -= dt) <= 0) {
-          [wd.tx, wd.ty] = stroll(g, wd.x, wd.y, 110);
+          const toys = (S.placed[S.field] || []).map((_, i) => g.toys[i % 4]),
+            goToy = toys.length && Math.random() < 0.4 ? pick(toys) : null,
+            toy = goToy && g.near(goToy[0] + rnd(-14, 14), goToy[1] + rnd(2, 10));
+          [wd.tx, wd.ty] = toy && g.line(wd.x, wd.y, toy[0], toy[1]) ? toy : stroll(g, wd.x, wd.y, 110);
           wd.wait = rnd(2, 7);
         }
       } else {
-        wd.x += (dx / d) * 10 * dt;
-        wd.y += (dy / d) * 10 * dt;
+        const step = Math.min(10 * dt, d);
+        wd.x += (dx / d) * step;
+        wd.y += (dy / d) * step;
         if (Math.abs(dx) > 1) wd.dir = dx > 0 ? 1 : -1;
       }
     }
@@ -740,7 +766,7 @@ const tamaSim = (() => {
   }
   function viewTama(c, o = {}) {
     const fid = (S.tama && S.tama.field) || S.field,
-      bg = A.field.bg(fw, fid, lightNow() * 2 + (o.wide ? 0 : 1)),
+      bg = A.field.bg(fw, fid, lightNow() * 2 + (o.wide ? 0 : 1), morningNow()),
       hz = Math.floor(128 * (o.wide ? 0.37 : 0.47)); // where the painted scene's horizon is (paintScene in sim-art.js)
     A.draw(c, bg, 0, 0, 0);
     if (bg.lite) life(c, fid, 'tama', 'back', hz);
@@ -1184,12 +1210,12 @@ const tamaSim = (() => {
                   : res.full
                     ? 'Happy is full!'
                     : '';
-        eatScene(r.icon, res.row[1], after, 'happy', res.fx === 'dance' ? 'dance' : res.fx === 'love' ? 'love' : 'joy');
+        eatScene(r.icon, res.row[1], after, 'happy', res.fx === 'dance' ? 'dance' : res.fx === 'love' ? 'love' : 'joy', res.fx.startsWith('hue'));
       },
     });
   }
   // The Tama eats: the food shrinks in three bites, then the gauge shows.
-  function eatScene(icon, name, after, gaugeKey, cheer = 'joy') {
+  function eatScene(icon, name, after, gaugeKey, cheer = 'joy', juice = false) {
     let t0 = time,
       bite = -1;
     const scene = {
@@ -1204,6 +1230,14 @@ const tamaSim = (() => {
           const lift = food.lite && !motionPreference.matches ? Math.sin(Math.PI * (el % 0.7) / 0.7) : 0;
           A.draw(c, food, Math.min(food.n - 1, stage), Math.round(6 + (32 - food.w) / 2 + lift * 12), Math.round(62 + (32 - food.h) / 2 - lift * 5));
           if (food.lite) glints(c, 46, 72, (el % 0.7) - 0.33, '#f3b56b');
+        }
+        if (!motionPreference.matches && food && food.lite && stage < 3) {
+          const phase = (el % 0.7) / 0.7;
+          c.fillStyle = juice ? '#8de8eb' : '#f6c887';
+          for (let i = 0; i < 3; i++) {
+            const x = Math.round(34 + phase * 12 + i * 3), y = Math.round(72 - phase * 7 + (i - 1) * 3);
+            c.fillRect(x, y, juice ? 2 : 1, juice ? 3 : 2);
+          }
         }
         if (stage !== bite) {
           bite = stage;
@@ -1269,6 +1303,14 @@ const tamaSim = (() => {
           put(c, 'cloud', 0, 32, 2);
           if (el < 2.2) put(c, 'rain', Math.floor(time * 8) % 2, 0, 20);
           else put(c, 'e_sparkle', Math.floor(time * 6) % 4, 84, 40);
+          if (el < 2.2 && spr('rain').lite && !motionPreference.matches) {
+            c.fillStyle = '#d7f8fb';
+            for (let i = 0; i < 6; i++) {
+              const x = 26 + i * 14, y = 93 + Math.round(Math.sin(time * 7 + i) * 2);
+              c.fillRect(x, y, 4, 1);
+              c.fillRect(x + 1, y - 2, 1, 2);
+            }
+          }
           if (el > 3.4) {
             pop(scene);
             T.bath(S);
@@ -2322,6 +2364,11 @@ const tamaSim = (() => {
         say(charName(S.tama.id) + ' is about to poop. Clean Poop at Field view right now catches it in time.');
       } else if (n.kind === 'mistake') say('A care mistake was marked in the cells.');
       else if (n.kind === 'vitamin') tell('The vitamin cell blocked an illness.');
+      else if (n.kind === 'star-rescue')
+        queue.push(() => {
+          snd.star();
+          message('A Tama Star rescued your Tama! ' + charName(n.id) + ' came back to help.');
+        });
       else if (n.kind === 'level')
         queue.push(() => {
           snd.evolve();
@@ -2732,6 +2779,7 @@ const tamaSim = (() => {
           ['moon', 'Sleeps at <b>10 PM</b>, wakes at <b>10 AM</b>. While this page is closed, a Tama Sitter looks after it (Lab › Settings).'],
           ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>swipe or pinch</b> it to zoom, <b>hold</b> it for Lab mode. In games, tap, hold or slide where you play.'],
           ...(id === 'neon' ? [['planet', 'Zoom out past Space to <b>Tama Galaxy</b>. Switch planets during Baby or Kid. Galaxy progression and travel unlock levels here are simulator estimates.']] : []),
+          ...(T.STAR_RESCUE.includes(id) ? [['star', 'As Bandai describes, a Tama that dies at <b>30 or older</b> leaves a shining star, and a later Tama near death is saved once. Which star helps, what it restores and one rescue per star are estimates.']] : []),
           ['info', 'Hunger and Happy use community-reported rates where available. Other drain speeds, poop timing, and snack and toy prices are estimates.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +

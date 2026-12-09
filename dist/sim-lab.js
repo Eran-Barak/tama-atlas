@@ -129,17 +129,69 @@ const tamaLab = (() => {
     A.draw(c, bg, 0, 0, 0);
     if (!bg.lite) return;
     c.drawImage(windowView(L.room), 13, 30);
+    const cycle = motion.matches ? 0 : time,
+      windowGlow = 0.12 + (Math.sin(cycle * 0.35) + 1) * 0.09;
+    c.fillStyle = 'rgba(255,231,173,' + windowGlow + ')';
+    c.fillRect(15, 53, 34, 8);
     c.fillStyle = '#fffdfa';
     c.fillRect(31, 30, 2, 23);
     c.fillRect(13, 41, 38, 2);
-    c.fillStyle = '#294258';
-    c.fillRect(63, 44, 22, 13);
-    const icon = A.liteIcon(stationIcons[L.room] || 'bolt', 12, 12, 1);
-    A.draw(c, icon, 0, 63, 44);
-    for (let i = 0; i < 3; i++) {
-      const height = 2 + (Math.floor((motion.matches ? 0 : time) * 1.4) + 2 * i) % 5;
-      c.fillStyle = ['#92ebe1', '#84bdd7', '#f4d496'][i];
-      c.fillRect(76 + 3 * i, 55 - height, 2, height);
+    c.fillStyle = '#627c83';
+    c.fillRect(59, 40, 30, 21);
+    c.fillStyle = '#d7f0e5';
+    c.fillRect(61, 42, 26, 16);
+    c.fillStyle = '#243f51';
+    c.fillRect(63, 44, 22, 12);
+    const icon = A.liteIcon(stationIcons[L.room] || 'bolt', 10, 10, 1);
+    A.draw(c, icon, 0, 64, 45);
+    for (let i = 0; i < 4; i++) {
+      const height = 2 + (Math.floor(cycle * 1.4) + 2 * i) % 6;
+      c.fillStyle = ['#92ebe1', '#84bdd7', '#f4d496', '#b9a7e8'][i];
+      c.fillRect(75 + 2 * i, 55 - height, 1, height);
+    }
+    c.fillStyle = '#a8c8c0';
+    c.fillRect(68, 61, 12, 2);
+    c.fillRect(72, 58, 4, 3);
+
+    c.fillStyle = '#e8d9ae';
+    c.fillRect(99, 34, 16, 16);
+    c.fillStyle = '#718f91';
+    c.fillRect(101, 36, 12, 12);
+    c.fillStyle = '#faffea';
+    c.fillRect(103, 38, 8, 8);
+    c.strokeStyle = '#365967';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(107, 42);
+    c.lineTo(107 + Math.sin(cycle * 0.16) * 3, 39);
+    c.lineTo(108, 42);
+    c.lineTo(111, 42);
+    c.stroke();
+    c.fillStyle = '#365967';
+    c.fillRect(106, 41, 2, 2);
+
+    c.fillStyle = '#78988c';
+    c.fillRect(119, 38, 37, 3);
+    c.fillStyle = '#557b72';
+    c.fillRect(121, 41, 33, 22);
+    c.fillStyle = '#b8d5c7';
+    c.fillRect(123, 43, 29, 17);
+    c.fillStyle = '#54766f';
+    c.fillRect(121, 61, 34, 3);
+    const visitor = guest(),
+      treasures = Math.min(6, (visitor && visitor.treasures) || 0);
+    for (let i = 0; i < treasures; i++) {
+      const x = 125 + (i % 3) * 9,
+        y = 53 - Math.floor(i / 3) * 7;
+      c.fillStyle = ['#f5cb70', '#e9939f', '#7ccfc0'][i % 3];
+      c.fillRect(x, y, 5, 5);
+      c.fillStyle = '#fff4d2';
+      c.fillRect(x + 1, y, 2, 1);
+    }
+    if (!motion.matches && Math.floor(time * 2) % 4 === 0) {
+      c.fillStyle = '#fff6c4';
+      c.fillRect(151, 44, 2, 2);
+      c.fillRect(121, 35, 1, 2);
     }
   }
   const fieldPic = (fid) => A.byId(FW, SIM_DATA.fw.mylab.labfields[fid], 160, 192, 1, () => A.scene(fid, 'far', 0, 160, 192));
@@ -832,7 +884,31 @@ const tamaLab = (() => {
         // guide graphics: clouds drift and butterflies flit over the Garden (sim-art.js, live.ambient)
         const own = spr('l_garden').lite,
           life = (layer) => A.live.ambient(c, 'land', motion.matches ? 0 : time, { view: 'tama', layer, hz: 47, tod: 0, w: W });
-        if (own) life('back');
+        if (own) {
+          life('back');
+          c.fillStyle = '#b99b78';
+          for (let i = 0; i < 8; i++) {
+            const x = i * 22 - 4,
+              y = 111 - Math.round(Math.sin(i * 0.55) * 5);
+            c.fillRect(x, y, 13, 3);
+            c.fillStyle = '#e6d2a7';
+            c.fillRect(x + 2, y, 8, 1);
+            c.fillStyle = '#b99b78';
+          }
+          c.fillStyle = '#7b9f8b';
+          c.fillRect(124, 96, 27, 4);
+          c.fillStyle = '#557d76';
+          c.fillRect(127, 88, 21, 9);
+          c.fillStyle = '#94c8b7';
+          c.fillRect(129, 89, 17, 5);
+          c.fillStyle = '#d8efe0';
+          c.fillRect(136, 81, 3, 8);
+          c.fillRect(132, 84, 11, 2);
+          c.fillStyle = '#a9e3dc';
+          const spray = motion.matches ? 0 : Math.floor(time * 6) % 4;
+          c.fillRect(134 - spray % 2, 78 - Math.floor(spray / 2), 2, 2);
+          c.fillRect(139 + spray % 2, 77 - Math.floor(spray / 2), 2, 2);
+        }
         (L.outsideToys || []).forEach((key, i) => { if (key && i < toySpots.length) drawWear(c, key, toySpots[i], 52); });
         walkers
           .slice()
@@ -1108,8 +1184,29 @@ const tamaLab = (() => {
       },
       draw(c) {
         put(c, 'l_craft', 0, 0, 0);
-        c.fillStyle = 'rgba(255,255,255,.72)';
-        c.fillRect(0, 0, W, H);
+        c.fillStyle = '#e8f3e7';
+        c.fillRect(0, 22, W, 76);
+        c.fillStyle = '#d0e7dc';
+        c.fillRect(0, 22, W, 30);
+        c.fillStyle = '#f8fbf2';
+        c.fillRect(9, 29, 53, 30);
+        c.fillStyle = '#abc9ba';
+        c.fillRect(9, 58, 53, 2);
+        c.fillStyle = '#7e9f8f';
+        c.fillRect(8, 75, 144, 5);
+        c.fillStyle = '#d9ba84';
+        c.fillRect(10, 80, 140, 16);
+        c.fillStyle = '#b99161';
+        c.fillRect(10, 94, 140, 3);
+        const color = PAINT[pal] || PAINT[0];
+        c.fillStyle = color + '40';
+        c.fillRect(79, 24, 66, 54);
+        c.fillStyle = '#edf5e6';
+        c.fillRect(82, 27, 60, 48);
+        c.fillStyle = '#d1e4d8';
+        c.fillRect(84, 70, 56, 4);
+        c.fillStyle = color;
+        c.fillRect(85, 72, 54, 2);
         const cans = SIM_DATA.fw.mylab.spray;
         A.draw(
           c,
@@ -1616,13 +1713,81 @@ const tamaLab = (() => {
                 snd.good();
                 pop(sc2);
                 pop(sc);
-                message('Sent the ' + row.it.name + ' to ' + r.m.name + '. Find new toys in its Lab shop. Toys you already own show the new design.');
+                docking(r.m.name, row.it);
               },
             },
           );
         },
       },
     );
+  }
+  function docking(model, item) {
+    let elapsed = 0,
+      resolved = false;
+    const duration = 1.8,
+      colors = ['#ef8eb0', '#8ccfe1', PAINT[Number(item.key.split(':')[3])] || '#78cfc0'];
+    const finish = () => {
+      if (resolved) return;
+      resolved = true;
+      pop(scene);
+      message('Sent the ' + item.name + ' to ' + model + '. Find new toys in its Lab shop. Toys you already own show the new design.');
+    };
+    const scene = {
+      kind: 'full',
+      update(dt) {
+        elapsed += dt;
+        if (elapsed >= duration) finish();
+      },
+      draw(c) {
+        c.fillStyle = '#dff1e7';
+        c.fillRect(0, 0, W, H);
+        c.fillStyle = '#c1e1dc';
+        c.fillRect(0, 0, W, 24);
+        txt(c, 'Docking Simulation', W / 2, 5, NAVY, { align: 'center' });
+        const progress = motion.matches ? 1 : clamp(elapsed / 1.35, 0, 1),
+          flow = motion.matches ? 0 : Math.floor(elapsed * 10) % 6;
+        [24, 69, 114].forEach((x, i) => {
+          c.fillStyle = '#87aaa9';
+          c.fillRect(x - 2, 34, 25, 50);
+          c.fillStyle = '#f7fff0';
+          c.fillRect(x, 36, 21, 46);
+          const height = Math.round(34 * clamp(progress * 1.25 - i * 0.08, 0, 1));
+          c.fillStyle = colors[i];
+          c.fillRect(x + 2, 77 - height, 17, height);
+          c.fillStyle = '#d3efdf';
+          c.fillRect(x + 1, 34, 19, 3);
+          c.fillStyle = '#61868b';
+          c.fillRect(x + 7, 31, 7, 3);
+        });
+        c.fillStyle = '#6f9c9b';
+        c.fillRect(34, 87, 92, 3);
+        c.fillRect(78, 84, 4, 8);
+        c.fillStyle = '#6ebfbd';
+        c.fillRect(68, 91, 24, 15);
+        c.fillStyle = '#e6fff0';
+        c.fillRect(71, 93, 18, 11);
+        c.fillStyle = '#85d4c2';
+        c.fillRect(73, 99 - Math.round(4 * progress), 14, Math.round(4 * progress));
+        if (!motion.matches) {
+          for (let i = 0; i < 3; i++) {
+            const x = 39 + ((flow + i * 2) % 6) * 15;
+            c.fillStyle = colors[i];
+            c.fillRect(x, 87, 3, 2);
+          }
+          c.fillStyle = '#fff3bd';
+          c.fillRect(66 + flow % 4, 95 - flow % 3, 2, 2);
+          c.fillRect(89 - flow % 4, 99 - flow % 3, 2, 2);
+        }
+        label(c, motion.matches ? 'Mix ready' : 'Mixing…', W / 2, 112, { align: 'center', color: NAVY });
+      },
+      press() {
+        snd.key();
+        finish();
+      },
+      describe: () => 'Docking Simulation. Three tubes are mixing. Press any button to continue.',
+    };
+    push(scene);
+    tell(scene.describe());
   }
 
   /* ---------- First start ---------- */
