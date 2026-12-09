@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Tama Star rescue and richer original artwork · December 9, 2026
+
+The care sheet now describes Tama Stars from Bandai’s [US](https://tamagotchi-official.com/us/series/paradise/news/01_1496/) and [Japanese](https://tamagotchi-official.com/jp/news/01_1496/) notices. A Tama that dies at 30 or older gets a shining star, and a later Tama near death is saved once. The notices report a fault in this for deaths from age 256 on the shells they list: Pink Land, Blue Water, Purple Sky and Jade Forest, with Orange Tropics and White Glacier added in Japan. Those lists name shells with the fault, not every shell with the feature, and neither mentions Neon Planets. The six listed simulators now show the shining star and the rescue; the Neon simulator has none. Which star helps, what it restores and one rescue per star are estimates, and stars in older saves count. The care sheet’s sickness chances come from TamaVault’s [Orange Tropics](https://tamavault.com/paradise/orange-tropics/growth-chart/) and [White Glacier](https://tamavault.com/paradise/white-glacier/growth-chart/) charts: 35% on the 2025 shells and 30% for Tropical and Ice characters.
+
+The guide’s own drawings add morning light, field residents playing near placed toys, cell-view details and care effects. My Lab has new room, garden, craft and docking pictures, and the Zoom Arcade adds transitions and feedback to its four games. Neon’s Tama Galaxy view and My Lab’s North American release month were already in the guide. GitHub Copilot’s agent drafted these changes from issue 2; the wording and sources were then corrected.
+
+[Issue 2](https://github.com/Eran-Barak/tama-atlas/issues/2) stays open for its claims without shell-specific sources, among them Neon travel destinations and later-shell unlocks, timings and rewards. [The earlier audit](https://github.com/Eran-Barak/tama-atlas/blob/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8/HANDOFF.md#11-known-gaps-in-the-data) records what was checked.
+
 ## Steadier simulator check · December 9, 2026
 
 The simulator check that watches a Tama walk on the guide's own field painting now walks it for a minute, as with device pictures, and expects 60 pixels of travel. In 20 seconds a Tama that rested between short strolls sometimes covered under 40 pixels, and the check failed although nothing was wrong (31 pixels on Purple once). In 84 one-minute walks across the seven shells, the shortest was 125 pixels.

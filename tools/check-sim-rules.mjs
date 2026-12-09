@@ -55,6 +55,50 @@ const fail = (line) => {
   problems++;
   console.log('PROBLEM', line);
 };
+// A star from a Tama that died at 30 or older saves a later Tama once. Bandai's notices of a fault in this
+// feature list Pink/Blue/Purple/Jade (US) and also Orange/White (Japan); neither covers Neon.
+// https://tamagotchi-official.com/us/series/paradise/news/01_1496/
+// https://tamagotchi-official.com/jp/news/01_1496/
+for (const shell of M.map((m) => m.id)) {
+  const eligible = ['pink', 'blue', 'purple', 'jade', 'orange', 'white'].includes(shell);
+  const makeDying = (s) => {
+    const t = s.tama;
+    t.dying = 'Hunger';
+    t.dyingAt = 0;
+  };
+  for (const age of [29, 30]) {
+    const original = T.start(shell);
+    original.clock = ten.getTime();
+    T.newEgg(original).stage = 'adult';
+    original.stars = [{ id: AT.baby, age, smile: age >= 30 }];
+    const s = JSON.parse(JSON.stringify(original)); // an old save has no rescueUsed field
+    makeDying(s);
+    T.advance(s, 1, false);
+    const saved = eligible && age === 30;
+    if (!!s.tama.dying === saved || !!s.stars[0].rescueUsed !== saved)
+      fail(shell + ': unexpected rescue for star aged ' + age);
+    if (saved) {
+      const restored = JSON.parse(JSON.stringify(s));
+      makeDying(restored);
+      T.advance(restored, 1, false);
+      if (!restored.tama.dying || !restored.stars[0].rescueUsed)
+        fail(shell + ': consumed star rescued again after reload');
+    }
+  }
+}
+{
+  const s = T.start('pink');
+  s.clock = ten.getTime();
+  const t = T.newEgg(s);
+  t.stage = 'adult';
+  t.born = s.clock - 30 * 1440 * 60000;
+  T.die(s);
+  T.newEgg(s).stage = 'adult';
+  s.tama.dying = 'Hunger';
+  T.advance(s, 1, false);
+  if (s.tama.dying || s.stars[0].age !== 30 || !s.stars[0].rescueUsed)
+    fail('Pink: a newly recorded 30-year star did not rescue the next Tama');
+}
 // Three sends before the recipient opens its shell: the last colour wins, even when it was also the first.
 {
   const red = { key: 'lab:main:101:1:Red Fountain:t', name: 'Red Fountain' };
