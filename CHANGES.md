@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Squash-merge Copilot’s pull requests · December 9, 2026
+
+Merging Copilot’s pull request brought its empty first commit, “Initial plan”, into `main`. In this SHA-256 repository GitHub can’t check that commit’s signature, so its app shows **Invalid Signature**. Five runs from Copilot’s pushes had waited for approval and never started; when the pull request merged, GitHub marked them **Failure**. The site and the checks on the final version weren’t affected. The Copilot guide now says to choose **Squash and merge**, which keeps such commits out of `main`. [Copilot quick start](COPILOT.md)
+
 ## Tama Star rescue and richer original artwork · December 9, 2026
 
 The care sheet now describes Tama Stars from Bandai’s [US](https://tamagotchi-official.com/us/series/paradise/news/01_1496/) and [Japanese](https://tamagotchi-official.com/jp/news/01_1496/) notices. A Tama that dies at 30 or older gets a shining star, and a later Tama near death is saved once. The notices report a fault in this for deaths from age 256 on the shells they list: Pink Land, Blue Water, Purple Sky and Jade Forest, with Orange Tropics and White Glacier added in Japan. Those lists name shells with the fault, not every shell with the feature, and neither mentions Neon Planets. The six listed simulators now show the shining star and the rescue; the Neon simulator has none. Which star helps, what it restores and one rescue per star are estimates, and stars in older saves count. The care sheet’s sickness chances come from TamaVault’s [Orange Tropics](https://tamavault.com/paradise/orange-tropics/growth-chart/) and [White Glacier](https://tamavault.com/paradise/white-glacier/growth-chart/) charts: 35% on the 2025 shells and 30% for Tropical and Ice characters.
