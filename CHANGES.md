@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Care timings for every adult, and Orange and White’s own levels · December 9, 2026
+
+Every adult and special character now shows how often its Hunger and Happy hearts drop, including all Tropical, Ice and Neon Planets characters. The 76 new figures come from the Japanese [Paradise Complete Guide](https://tamapara-wiki.com/たまごっち一覧/), which matches TamaVault for 51 of the 52 characters both list. Kanokotchi’s sheet shows both readings. The simulators use the new figures.
+
+The planet level list now gives Orange Tropics and White Glacier their own schedule from [Paradise Tools](https://tools.bbamorachi.us/guide). Cooking, selling and Deco items arrive at Level 3, each of Levels 6 to 10 asks for a new generation, and Level 10 opens a 10,000 G expansion for each field. The Japanese guide’s table asks for another adult at Levels 6 to 10, and the list says so. On the first shells, the list now shows cooking at Level 5, from Paradise Tools, TamaVault and the Japanese guide, beside the Tamagotchi Wiki’s Level 6.
+
+The care sheet’s sickness line now gives TamaVault’s figures by character group and the Japanese guide’s 30% for every character. Neon Planets’ level list is still unconfirmed. [Handoff](HANDOFF.md#work-still-open)
+
 ## Squash-merge Copilot’s pull requests · December 9, 2026
 
 Merging Copilot’s pull request brought its empty first commit, “Initial plan”, into `main`. In this SHA-256 repository GitHub can’t check that commit’s signature, so its app shows **Invalid Signature**. Five runs from Copilot’s pushes had waited for approval and never started; when the pull request merged, GitHub marked them **Failure**. The site and the checks on the final version weren’t affected. The Copilot guide now says to choose **Squash and merge**, which keeps such commits out of `main`. [Copilot quick start](COPILOT.md)
