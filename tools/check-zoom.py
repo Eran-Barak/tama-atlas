@@ -143,7 +143,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(2600)
     expect(mode() == "menu" and page.evaluate("arcade.zoom.intro === true"), "pressing the dial should hatch the planet and open the menu")
     page.tap("[data-za=in]")
-    page.wait_for_timeout(900)
+    page.wait_for_function("zoomArcade.debug.z > 0 && zoomArcade.debug.z < 1")
+    page.wait_for_function("zoomArcade.debug.z === 1")
     expect(page.evaluate("zoomArcade.debug.z") == 1, "the zoom-in button should move to the Field level")
     page.tap("[data-za=l3]")
     page.wait_for_timeout(1200)
@@ -165,6 +166,7 @@ with sync_playwright() as p:
     tap_screen(52, 124)
     page.wait_for_timeout(200)
     expect(page.evaluate("zoomArcade.debug.started && zoomArcade.debug.game.score") == 1, "tapping a poop should scoop it")
+    expect(page.evaluate("zoomArcade.debug.game.splashes.length > 0"), "scooping fresh poop should draw a splash and wisps")
     page.tap("[data-za=pause]")
     time_paused = page.evaluate("zoomArcade.debug.game.t")
     page.wait_for_timeout(150)
@@ -210,9 +212,9 @@ with sync_playwright() as p:
       const first = !g.vitamin && g.hp === 3 && g.germs.length === 1;
       g.germs.push(at('germ', 14));
       d.step(0.016, true);
-      return waiting && first && g.hp === 2;
+      return waiting && first && g.hp === 2 && g.shocks.length > 0;
     }""")
-    expect(vitamin, "one vitamin should remain until one germ reaches the cell")
+    expect(vitamin, "one vitamin should remain until a germ reaches the cell, with a matching shockwave")
     page.evaluate("window.dispatchEvent(new Event('blur'))")
     expect(page.locator("[data-za=resume]").is_visible(), "an interrupted round should offer Resume")
     page.tap("[data-za=leave]")
@@ -227,17 +229,19 @@ with sync_playwright() as p:
       const D = zoomArcade.debug, g = D.game;
       D.begin();
       return D.LINES.map((line, i) => {
-        g.line = i; g.grow = g.party = 0; g.spawnT = 10;
+        g.line = i; g.grow = g.party = 0; g.streak = g.run = 0; g.spawnT = 10;
         const fills = [1, 1, 0].map((portion) => {
+          g.movedAt = g.t;
           g.items = [{ food: line.food, portion, gold: !portion, x: g.x, y: 187, v: 0, ph: 0 }];
           D.step(0.016, true);
           return Math.round(g.grow * 5);
         });
-        return [line.young, fills, g.party > 0];
+        return [line.young, fills, g.party > 0, g.reaction > 0 && g.comboGlow > 0];
       });
     }""")
-    for (name, fills, full), expected in zip(food_routes, ["Roar Young", "Toddle Young", "Lick Young"]):
+    for (name, fills, full, glow), expected in zip(food_routes, ["Roar Young", "Toddle Young", "Lick Young"]):
         expect(name == expected and fills == [2, 4, 5] and full, "wrong food points or Young for %s: %s" % (name, fills))
+        expect(glow, "catching a combo food should glow around the Tama")
     page.tap("[data-action=close]")
     page.wait_for_function("!zoomArcade.debug.open")
 
@@ -289,6 +293,21 @@ with sync_playwright() as p:
     page.goto(URL + "#fun")
     page.wait_for_timeout(500)
     expect(not page.evaluate("zoomArcade.debug.open"), "leaving the link should close the arcade")
+
+    # Reduced motion keeps a held rocket thrust visible without generating moving exhaust particles.
+    reduced_page = context.new_page()
+    reduced_page.emulate_media(reduced_motion="reduce")
+    reduced_page.goto(URL + "#")
+    reduced = reduced_page.evaluate("""() => {
+      openGame('blast');
+      const d = zoomArcade.debug;
+      d.begin();
+      d.game.hold = true;
+      for (let i = 0; i < 30; i++) d.step(1 / 60, true);
+      return { requested: matchMedia('(prefers-reduced-motion: reduce)').matches, puffs: d.game.puffs.length };
+    }""")
+    expect(reduced["requested"] and reduced["puffs"] == 0, "reduced motion should keep rocket exhaust static")
+    reduced_page.close()
 
     for e in errors:
         expect(False, e)

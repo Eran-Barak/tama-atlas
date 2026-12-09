@@ -452,6 +452,20 @@ const TSIM = (() => {
       fallIll(s);
     }
     if (dark < TUNE.darkSick) t.darkHit = false;
+    // Bandai's US notice lists Pink/Blue/Purple/Jade; its Japan notice also lists Orange/White.
+    // A Tama Star from a life aged 30+ saves a later Tama once.
+    // https://tamagotchi-official.com/us/series/paradise/news/01_1496/
+    // https://tamagotchi-official.com/jp/news/01_1496/
+    // One use per star, which star acts, and the restored gauges are simulator approximations.
+    // Old stars lack rescueUsed and are treated as unused.
+    if (t.dying && ['pink', 'blue', 'purple', 'jade', 'orange', 'white'].includes(s.shell)) {
+      const star = s.stars.find((entry) => entry.age >= 30 && !entry.rescueUsed);
+      if (star) {
+        star.rescueUsed = true;
+        rescue(s);
+        note(s, 'star-rescue', { id: star.id });
+      }
+    }
     // Left alone at death's door, the Tama goes after half an hour.
     if (t.dying && !t.dyingAt) t.dyingAt = s.clock;
     if (t.dying && (s.clock - t.dyingAt) / MIN >= 30) die(s);

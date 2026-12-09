@@ -639,8 +639,9 @@ const simArt = (() => {
       map = kind === 'map',
       rnd = seeded(fid.length * 97 + fid.charCodeAt(0) * 7 + w + (kind === 'near' ? 5 : 0));
     const hz = Math.floor(h * (map ? 0.42 : kind === 'far' ? 0.37 : 0.47));
-    // Time of day: 0 day, 1 evening, 2 night. The map also has dull moods (mist, grey, dark night).
-    const tod = map ? (variant === 4 ? 1 : variant >= 5 ? 2 : 0) : variant >= 4 ? 2 : variant >= 2 ? 1 : 0,
+    // Morning is an extra guide-only variant; device sprite indices remain unchanged.
+    const morning = map ? variant === 7 : variant >= 6,
+      tod = morning ? 0 : map ? (variant === 4 ? 1 : variant >= 5 ? 2 : 0) : variant >= 4 ? 2 : variant >= 2 ? 1 : 0,
       dull = map && (variant === 1 || variant === 3 || variant === 6);
     const under = P.deco === 'sea',
       space = P.deco === 'craters';
@@ -648,7 +649,8 @@ const simArt = (() => {
       for (let x = x0 + rnd() * gap * 0.5; x < w; x += gap * (0.75 + rnd() * 0.5)) fn(Math.round(x));
     };
     /* sky */
-    const skyColours = tod === 2 && !under && !space ? ['#4f578c', '#7776a7', '#b09db9']
+    const skyColours = morning && !under && !space ? [mix(P.sky[0], '#c8b7e7', 0.48), '#f8d8d0', '#ffedca']
+      : tod === 2 && !under && !space ? ['#4f578c', '#7776a7', '#b09db9']
       : tod === 1 && !under && !space ? [mix(P.sky[0], '#b19bc6', 0.6), '#f5c1b0', '#ffdfae'] : P.sky;
     bands(c, w, 0, hz + 2, skyColours);
     if (space) {
@@ -3473,24 +3475,34 @@ const simArt = (() => {
     for (const g of ORGANELLES) {
       const a = g.a + t * g.v,
         x = Math.round(CELL.x + Math.cos(a) * g.d),
-        y = Math.round(CELL.y + Math.sin(a) * g.d * 0.85);
+        y = Math.round(CELL.y + Math.sin(a) * g.d * 0.85),
+        pulse = Math.sin(t * 1.6 + g.a) > 0.2 ? 1 : 0;
       if (g.kind === 0) {
-        disc(c, x, y, 5, 3, '#f08a38');
+        disc(c, x, y, 5 + pulse, 3 + pulse, '#f08a38');
         c.fillStyle = '#ffc56b';
         for (let k = -3; k <= 3; k += 2) c.fillRect(x + k, y - 1, 1, 3);
       } else if (g.kind === 1) {
-        disc(c, x, y, 4, 3, '#3dae5b');
+        disc(c, x, y, 4 + pulse, 3 + pulse, '#3dae5b');
         disc(c, x - 1, y - 1, 2, 1, '#8fe08a');
       } else if (g.kind === 2) {
         c.fillStyle = '#ee6fb6';
         for (const [dx, dy] of [[0, 0], [2, 1], [-2, 1], [1, -2]]) c.fillRect(x + dx, y + dy, 1, 1); // prettier-ignore
       } else {
         c.globalAlpha = 0.6;
-        disc(c, x, y, 4, 4, '#ffffff');
+        disc(c, x, y, 4 + pulse, 4 + pulse, '#ffffff');
         c.globalAlpha = 1;
         disc(c, x - 1, y - 1, 1, 1, '#ffffff');
       }
     }
+    // A restrained lens edge leaves the collected cells and their labels clear.
+    c.save();
+    c.strokeStyle = 'rgba(7,25,48,.35)';
+    c.lineWidth = 6;
+    c.strokeRect(0, 0, 128, 128);
+    c.strokeStyle = 'rgba(180,230,245,.25)';
+    c.lineWidth = 1;
+    c.strokeRect(4, 4, 120, 120);
+    c.restore();
   }
   // Where the n-th of `count` collected cells floats inside the big cell: a sunflower spiral that turns slowly.
   function cellSpot(i, count, t) {
@@ -3782,9 +3794,9 @@ const simArt = (() => {
   };
   const field = {
     // Tama view: variant 0-5 = day wide, day close, evening wide, evening close, night wide, night close.
-    bg: (fw, fid, variant) => byId(fw, (fieldOf(fw, fid).bg || [])[variant], 128, 128, 1, () => liteScene(fid, variant % 2 ? 'near' : 'far', variant, 128, 128)),
+    bg: (fw, fid, variant, morning = false) => byId(fw, (fieldOf(fw, fid).bg || [])[variant], 128, 128, 1, () => liteScene(fid, variant % 2 ? 'near' : 'far', morning && variant < 2 ? variant + 6 : variant, 128, 128)),
     // Field view: variant 0-6 = clear day, cloudy, bright, gloomy, sunset, night, cloudy night.
-    map: (fw, fid, variant) => byId(fw, (fieldOf(fw, fid).map || [])[variant], 512, 512, 1, () => liteScene(fid, 'map', variant, 512, 512)),
+    map: (fw, fid, variant, morning = false) => byId(fw, (fieldOf(fw, fid).map || [])[variant], 512, 512, 1, () => liteScene(fid, 'map', morning && (variant === 0 || variant === 2) ? 7 : variant, 512, 512)),
     hunt: (fw, fid, i) => byId(fw, (fieldOf(fw, fid).hunt || [])[i], 128, 128, 1, () => liteScene(fid, 'far', 0, 128, 128)),
     egg: (fw, fid) => byId(fw, fieldOf(fw, fid).egg, 32, 32, 2, () => liteIcon('egg', 32, 32, 2, { c: (FIELD_TONES[fid] || FIELD_TONES.land)[1] })),
     cell: (fw, fid) =>

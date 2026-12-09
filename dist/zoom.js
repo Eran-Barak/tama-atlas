@@ -546,10 +546,13 @@ const zoomArcade = (() => {
     });
     const nozzle = x - 9, eye = y - pose;
     if (thrust) {
-      const flame = reduced ? 8 : 7 + Math.round(3 * Math.sin(t * 17));
-      tri(c, nozzle, eye - 2, nozzle, eye + 2, nozzle - flame, eye - pose, '#ec7040');
-      line(c, nozzle - 1, eye, nozzle - flame + 2, eye - pose, '#ffc654');
-      R(c, nozzle - 3, eye, 3, 1, '#fff6d8');
+      const pulse = reduced ? 0 : Math.sin(t * 23 + pose),
+        flame = 8 + Math.round(pulse * 2);
+      glow(c, nozzle - 2, eye, 3, 'rgba(255,176,75,.22)');
+      tri(c, nozzle, eye - 3, nozzle, eye + 3, nozzle - flame - 2, eye - pose, '#e95f42');
+      tri(c, nozzle, eye - 2, nozzle, eye + 2, nozzle - flame, eye - pose, '#ffc654');
+      line(c, nozzle - 1, eye, nozzle - flame + 2, eye - pose, '#fff6d8');
+      R(c, nozzle - 2, eye, 2, 1, '#ffffff');
     }
     spr(c, hull, x, y);
   }
@@ -787,6 +790,30 @@ const zoomArcade = (() => {
       }
       prevX = px;
       prevY = py;
+    }
+  }
+
+  function drawCellWall(c, x, y, t, hurt, hurtAngle) {
+    const shift = reduced ? 0 : t * 0.035;
+    for (let i = 0; i < 12; i++) {
+      const a = i * TAU / 12 + shift,
+        toward = Math.max(0, Math.cos(a - hurtAngle)),
+        outerX = Math.cos(a),
+        outerY = Math.sin(a),
+        sideX = -outerY * 1.8,
+        sideY = outerX * 1.8,
+        innerX = x + outerX * 21,
+        innerY = y + outerY * 21,
+        midX = x + outerX * 23,
+        midY = y + outerY * 23,
+        tipX = x + outerX * 25,
+        tipY = y + outerY * 25,
+        face = hurt && toward > 0.65 ? '#ef989d' : '#58a7a5',
+        shade = hurt && toward > 0.65 ? '#c86b7a' : '#327e83',
+        shine = hurt && toward > 0.65 ? '#ffd0cc' : '#b4e3d8';
+      tri(c, innerX, innerY, midX + sideX, midY + sideY, midX - sideX, midY - sideY, shade);
+      tri(c, tipX, tipY, midX + sideX, midY + sideY, midX - sideX, midY - sideY, face);
+      line(c, innerX, innerY, midX, midY, shine);
     }
   }
 
@@ -1786,7 +1813,7 @@ const zoomArcade = (() => {
     SCENES[i + 1](bufB.c, t);
     const F = FOCAL[i],
       e = ease(f),
-      sA = 1 + Math.pow(f, 1.5) * 4;
+      sA = 1 + e * 2.4;
     c.save();
     c.translate(F.x, F.y);
     c.scale(sA, sA);
@@ -1795,8 +1822,8 @@ const zoomArcade = (() => {
     c.restore();
     const cx = lerp(F.x, W / 2, e),
       cy = lerp(F.y, H / 2, e),
-      rad = 5 + Math.pow(f, 1.7) * 152,
-      sB = lerp(0.32, 1, e);
+      rad = 4 + Math.pow(e, 1.2) * 154,
+      sB = lerp(0.45, 1, e);
     c.save();
     c.beginPath();
     c.arc(cx, cy, rad, 0, TAU);
@@ -1807,6 +1834,7 @@ const zoomArcade = (() => {
     c.drawImage(bufB.cv, 0, 0);
     c.restore();
     const n = Math.round(rad * 6.4);
+    dots(c, cx, cy, rad + 2, 'rgba(153,220,255,.28)', n);
     dots(c, cx, cy, rad + 1, P.k, n);
     dots(c, cx, cy, rad, '#ffffff', n);
   }
@@ -2189,8 +2217,13 @@ const zoomArcade = (() => {
       const shoot = t % 9;
       if (shoot < 0.45 && !reduced) line(c, W - shoot * 240, 34 + shoot * 70, W - shoot * 240 + 9, 31 + shoot * 70, '#ffffff');
       if (this.speed > 60 && !this.dead && !reduced) {
-        const n = Math.min(7, Math.floor((this.speed - 60) / 5));
-        for (let i = 0; i < n; i++) R(c, W - ((t * 250 + i * 61) % (W + 30)), 30 + ((i * 53 + Math.floor(t * 2) * 17) % (H - 44)), 8, 1, 'rgba(255,255,255,.22)');
+        const n = Math.min(12, Math.floor((this.speed - 56) / 3)),
+          stretch = Math.min(13, 3 + Math.floor((this.speed - 60) * 0.28));
+        for (let i = 0; i < n; i++) {
+          const x = W - ((t * (210 + this.speed * 1.4) + i * 47) % (W + 30)),
+            y = 27 + ((i * 53 + Math.floor(t * 2) * 17) % (H - 42));
+          R(c, x, y, stretch + (i % 3), 1, i % 4 ? 'rgba(255,255,255,.28)' : 'rgba(153,220,255,.4)');
+        }
       }
       if (this.planet) {
         const p = this.planet;
@@ -2282,6 +2315,7 @@ const zoomArcade = (() => {
           { x: 100, y: 164, age: 0 },
         ],
         fly: [],
+        splashes: [],
         spawnT: 0.3,
         egg: null,
         eggT: rnd(9, 13),
@@ -2357,6 +2391,8 @@ const zoomArcade = (() => {
       else {
         this.bank += p.gold ? 3 : 1;
         this.tankPulse = 0.2;
+        this.splashes.push({ x: p.x, y: p.y - 4, t: 0, gold: !!p.gold });
+        if (this.splashes.length > 10) this.splashes.shift();
         if (!reduced) this.fly.push({ x: p.x, y: p.y - 4, t: 0, gold: p.gold });
         burst(p.x, p.y - 4, p.gold ? [P.y, '#ffffff', '#fff6bf'] : ['#ffffff', '#b8e36b'], p.gold ? 10 : 4, p.gold ? 44 : 26, 0.3);
         if (p.gold) pop(p.x, p.y - 16, '+3', P.y);
@@ -2435,6 +2471,8 @@ const zoomArcade = (() => {
       this.t += dt;
       this.tankPulse = Math.max(0, this.tankPulse - dt);
       for (const f of this.fly) f.t += dt / 0.45;
+      for (const s of this.splashes) s.t += dt;
+      this.splashes = this.splashes.filter((s) => s.t < 0.42);
       for (const k of this.cr) k.hop = Math.max(0, (k.hop || 0) - dt);
       this.fly = this.fly.filter((f) => f.t < 1);
       if (this.sick) {
@@ -2656,6 +2694,22 @@ const zoomArcade = (() => {
         });
       }
       list.sort((a, b) => a.y - b.y).forEach((o) => o.f());
+      for (const s of this.splashes) {
+        const k = reduced ? 0.35 : clamp(s.t / 0.42, 0, 1),
+          r = reduced ? 4 : 2 + Math.round(k * 9),
+          col = s.gold ? '#fff6bf' : '#b8e36b';
+        dots(c, s.x, s.y, r, col, 10, Math.PI / 10);
+        for (let i = 0; i < 3; i++) {
+          const a = i * TAU / 3 + 0.2,
+            dx = Math.cos(a),
+            dy = Math.sin(a);
+          R(c, s.x + dx * (r + 1), s.y + dy * (r + 1), 2, 1, col);
+          if (!reduced) {
+            const lift = k * (5 + i * 2);
+            line(c, s.x + dx * 3, s.y - 1 - lift, s.x + dx * 5, s.y - 4 - lift, 'rgba(255,255,255,' + (0.55 * (1 - k)).toFixed(2) + ')');
+          }
+        }
+      }
       for (const f of this.fly) {
         const k = f.t,
           x = lerp(f.x, 118, k),
@@ -2749,6 +2803,8 @@ const zoomArcade = (() => {
         movedAt: -9, // when the player last steered: runs and fevers are for players, not for a Tama left standing
         lastTx: 75,
         fever: 0, // seconds of fever left: only the right food falls
+        reaction: 0,
+        comboGlow: 0,
         said: null,
       });
       this.newPet();
@@ -2791,6 +2847,8 @@ const zoomArcade = (() => {
       this.x += clamp(this.tx - this.x, -300 * dt, 300 * dt);
       this.chomp = Math.max(0, this.chomp - dt);
       this.oops = Math.max(0, this.oops - dt);
+      this.reaction = Math.max(0, this.reaction - dt);
+      this.comboGlow = Math.max(0, this.comboGlow - dt);
       this.enter = Math.max(0, this.enter - dt * 3.5);
       if (this.party > 0) {
         this.party -= dt;
@@ -2838,6 +2896,8 @@ const zoomArcade = (() => {
             const steering = this.t - this.movedAt < 3;
             this.streak = steering ? this.streak + 1 : 1;
             if (steering && this.fever <= 0) this.run++;
+            this.reaction = 0.34;
+            this.comboGlow = this.streak >= 2 ? 0.75 : 0;
             const add = 10 + Math.min(this.streak - 1, 5) + (it.gold ? 20 : 0) + (this.fever > 0 ? 5 : 0);
             const portion = LINES[this.line].ingredients[it.portion || 0];
             this.grow = Math.min(1, this.grow + portion.points / 5);
@@ -2976,6 +3036,9 @@ const zoomArcade = (() => {
         }
       }
       const hop = !reduced && this.party > 0 ? Math.abs(Math.sin(this.party * 9)) * 9 : 0;
+      if (this.reaction > 0) glow(c, this.x, PET_Y - r, r + 2, 'rgba(255,214,99,.2)');
+      if (this.comboGlow > 0 && this.streak >= 2)
+        glow(c, this.x, PET_Y - r, r + 6, this.fever > 0 ? 'rgba(255,214,99,.28)' : 'rgba(255,238,167,.18)');
       disc(c, this.x, PET_Y + 1, r + 2 - hop * 0.3, 2, 'rgba(27,42,51,.2)');
       drawTama(c, this.x, PET_Y - hop, {
         r,
@@ -3053,9 +3116,14 @@ const zoomArcade = (() => {
         friendN: 0,
         vitamin: false,
         trail: [],
+        shocks: [],
         said: null,
       });
       this.place();
+    },
+    shock(x, y, color) {
+      this.shocks.push({ x, y, color, life: 0.42, max: 0.42 });
+      if (this.shocks.length > 8) this.shocks.shift();
     },
     place() {
       this.gx = CELL.x + Math.cos(this.a) * CELL.ring;
@@ -3106,6 +3174,8 @@ const zoomArcade = (() => {
       this.chomp = Math.max(0, this.chomp - dt);
       this.perfect = Math.max(0, this.perfect - dt);
       this.comboT -= dt;
+      for (const s of this.shocks) s.life -= dt;
+      this.shocks = this.shocks.filter((s) => s.life > 0);
 
       this.trail.unshift({ x: gx, y: gy });
       if (this.trail.length > 5) this.trail.pop();
@@ -3137,6 +3207,7 @@ const zoomArcade = (() => {
         m.y = CELL.y + Math.sin(a) * m.d;
         if (dist(m.x, m.y, gx, gy) < (m.kind === 'big' ? 13.5 : 11.5)) {
           this.chomp = 0.2;
+          this.shock(m.x, m.y, '#c9a9ff');
           buzz(10);
           if (m.hp > 1) {
             // A big germ is knocked back by the first bump and beaten by the second.
@@ -3163,6 +3234,7 @@ const zoomArcade = (() => {
           if (this.vitamin) {
             this.vitamin = false;
             this.glad = 0.7;
+            this.shock(CELL.x, CELL.y, P.y);
             this.said = { str: 'VITAMIN USED', t: 1.4 };
             burst(m.x, m.y, [P.y, '#ffffff'], 10, 45, 0.45);
             beeps.good();
@@ -3241,6 +3313,7 @@ const zoomArcade = (() => {
         dots(c, CELL.x, CELL.y, 13 + beat * 15, 'rgba(255,255,255,' + (0.3 * (1 - beat)).toFixed(2) + ')', 28, t * 0.2);
       }
       cellMembrane(c, CELL.x, CELL.y, t, this.hurt, this.hurtAngle, this.glad);
+      drawCellWall(c, CELL.x, CELL.y, t, this.hurt, this.hurtAngle);
       drawCore(c, CELL.x, CELL.y, 11, this.end ? 'sick' : this.hurt > 0 ? 'hurt' : this.glad > 0 ? 'glad' : 'calm', t);
       if (this.vitamin) spr(c, S.vitamin, CELL.x + 11, CELL.y - 10);
       // A short notch marks where the next nearby germ approaches the guard's orbit.
@@ -3289,6 +3362,12 @@ const zoomArcade = (() => {
             disc(c, p.x, p.y, 3 - Math.floor(i / 2), 3 - Math.floor(i / 2), 'rgba(255,255,255,' + (0.22 - i * 0.035).toFixed(2) + ')');
         });
       drawGuard(c, this.gx, this.gy, t, this.chomp, this.a);
+      for (const s of this.shocks) {
+        const k = reduced ? 0.35 : 1 - s.life / s.max,
+          r = reduced ? 5 : 3 + Math.round(k * 14);
+        dots(c, s.x, s.y, r, s.color, 24, reduced ? 0 : t * 0.8);
+        if (!reduced) dots(c, s.x, s.y, Math.max(1, r - 2), 'rgba(255,255,255,.55)', 14, -t);
+      }
       if (this.end) {
         c.globalAlpha = Math.min(0.4, this.end * 0.5);
         R(c, 0, 0, W, H, '#5b2a86');

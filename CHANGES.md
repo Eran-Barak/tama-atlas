@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Guide and original simulator artwork · December 9, 2026
+
+The care sheet now cites Bandai's [US](https://tamagotchi-official.com/us/series/paradise/news/01_1496/) and [Japanese](https://tamagotchi-official.com/jp/news/01_1496/) Tama Star notices and distinguishes their model lists and 30-year wording. The simulator offers a one-time rescue on the six shells named in the Japanese notice; the choice of star, its consumption and the restored gauges are practice estimates. Older stars remain usable. [TamaVault's Tropical chart](https://tamavault.com/paradise/orange-tropics/growth-chart/) reports a 30% sickness rate for Tropical characters; it is identified as a community figure.
+
+The original guide graphics add morning lighting, activity near field toys, cell-view details and care effects. My Lab has refreshed room, garden, craft and docking illustrations. Zoom Arcade adds transitions and feedback to its four original games. Neon Galaxy and the My Lab North American release month were already in the guide.
+
+Issue #2 is not fully resolved: Neon travel destinations and later-shell unlocks, timings and rewards still need shell-specific sources. The requested worldwide July 10 date also needs reconciliation with Bandai's July 11 Japan date. These changes do not establish device behavior from the guide's illustrations.
+
 ## Copilot Cowork works from a OneDrive copy · December 9, 2026
 
 Copilot Cowork reported that it has no GitHub connection and that its workspace could not read the guide’s GitHub links. It also reported that a zipped copy of the guide in the owner’s OneDrive worked: its Git read the SHA-256 format, and the build and the `quick` checks ran. Its suggested changes to [COWORK.md](COWORK.md) are adopted here, lightly edited: read the OneDrive copy when GitHub doesn’t open, name the revision read, and send changed files or a patch back for a pull request. The handoff skill and the zipped copy are in Documents › Cowork in the OneDrive that Copilot uses. A daily scheduled task refreshes them when `main` has changed and names the revision in `tama-atlas-copy.txt`.
