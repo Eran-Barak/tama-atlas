@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Copilot Cowork works from a OneDrive copy · December 9, 2026
+
+Copilot Cowork reported that it has no GitHub connection and that its workspace could not read the guide’s GitHub links. It also reported that a zipped copy of the guide in the owner’s OneDrive worked: its Git read the SHA-256 format, and the build and the `quick` checks ran. Its suggested changes to [COWORK.md](COWORK.md) are adopted here, lightly edited: read the OneDrive copy when GitHub doesn’t open, name the revision read, and send changed files or a patch back for a pull request. The handoff skill and the zipped copy are in Documents › Cowork in the OneDrive that Copilot uses.
+
 ## Preview links for pull requests · December 8, 2026
 
 The owner wanted to try changes on their iPhone before they go live. Each pull request from a branch of this repository now gets a private copy of the site on Vercel, made from the same merge with `main` that the checks test. One comment on the pull request links to it and is updated after each push. Only the website files are uploaded, with the same headers as on Cloudflare. Accounts and code transfers have no server there and say so calmly. The live accounts and tamaatlas.com are never touched. Previews need the repository secret `VERCEL_TOKEN`, a Vercel token limited to the `tama-atlas` project, and a Vercel sign-in to open. Vercel’s own GitHub builds are off in `vercel.json`: they could not fetch this repository’s SHA-256 Git format, so each one failed and marked every update red. [Preview workflow](.github/workflows/preview.yml) · [How previews work](HANDOFF.md#publish-and-verify)
