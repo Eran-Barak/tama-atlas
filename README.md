@@ -8,11 +8,7 @@ Tama Atlas is an unofficial guide to Bandai’s Tamagotchi Paradise. Choose one 
 2. Read [HANDOFF.md](HANDOFF.md) for the current release, outstanding questions, code map, checks and release procedure.
 3. Read [HANDOFF-gameplay.md](HANDOFF-gameplay.md) for the shipped games and guide interactions, their sources and what was tested on phone-sized screens. [CHANGES.md](CHANGES.md) records earlier work.
 
-A new agent can start with this message. Add the actual task at the end.
-
-> Work on Tama Atlas in the public GitHub repository Eran-Barak/tama-atlas. Read AGENTS.md, HANDOFF.md and HANDOFF-gameplay.md on the current main branch, in that order. Use the handoff to see what has already shipped. My task is …
-
-[ChatGPT and Codex access notes](CHATGPT.md) explain how to use the repository from a session with or without a checkout.
+**Using GitHub Copilot?** The [Copilot quick start](COPILOT.md) walks you through starting a task from your iPhone. For ChatGPT/Codex, Claude Code, Gemini CLI, Grok Build, Devin Local or OpenCode, use the [agent list and copyable starting prompt](HANDOFF.md#choose-your-ai-agent).
 
 ## Restore an earlier guide
 
