@@ -76,10 +76,12 @@ with sync_playwright() as p:
                     # Sourced figures stay with the characters, ages and shells they apply to, and each source stays linked.
                     text, links = page.evaluate("""() => { const d = document.querySelector('dialog[open]');
                       return d ? [d.textContent, [...d.querySelectorAll('a[href]')].map(a => a.href)] : ['', []]; }""")
-                    want = ["35% chance on the 2025 shells", "30% for Tropical and Ice characters", "30 or older",
+                    want = ["35% chance for Land, Water and Sky characters", "30% for Forest characters", "Elizardotchi at 30%",
+                            "30% for Tropical and Ice characters", "lists 30% for every character", "30 or older",
                             "256–285, 512–541 or 768–797", "adds Orange Tropics and White Glacier", "Neither mentions Neon Planets"]
                     missing = [w for w in want if w not in text]
-                    missing += [u for u in ["tamavault.com/paradise/orange-tropics/", "tamavault.com/paradise/white-glacier/",
+                    missing += [u for u in ["tamavault.com/paradise/character-database/", "tamavault.com/paradise/orange-tropics/",
+                                            "tamavault.com/paradise/white-glacier/", "tamapara-wiki.com/",
                                             "tamagotchi-official.com/us/series/paradise/news/01_1496/",
                                             "tamagotchi-official.com/jp/news/01_1496/"] if not any(u in h for h in links)]
                     if missing:
