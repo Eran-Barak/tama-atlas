@@ -366,9 +366,12 @@ with sync_playwright() as p:
         # An Egg Hunt from the Field menu fills the bag with food the list promised, and a Kid fed a find gains its points.
         for line in ev("__sim.huntChain()"): bad(shell, line)
         # With guide graphics, Tamas, toys and poops keep to the band of the guide's painting.
+        # A minute of walking, as with device pictures: in 20 seconds a Tama that rested between short strolls
+        # occasionally covered under 40 pixels (31 on Purple once, December 9, 2026). In 84 one-minute walks
+        # measured that day it covered at least 125.
         ev("__sim.groundPrep(tamaSim.debug.S.field)")
-        r = ev("__sim.groundCheck(20)")
-        if r["device"] or r["off"] or r["toys"] or r["poops"] or r["x"][1] - r["x"][0] < 40: bad(shell, "the guide painting's ground:", r)
+        r = ev("__sim.groundCheck(60)")
+        if r["device"] or r["off"] or r["toys"] or r["poops"] or r["x"][1] - r["x"][0] < 60: bad(shell, "the guide painting's ground:", r)
         ev("(tamaSim.debug.labMode(), __sim.run(0.3))")
         if ev("tamaSim.debug.top && tamaSim.debug.top.kind") != "lab": bad(shell, "Lab mode did not open")
         ev("__sim.clear()")
