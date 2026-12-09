@@ -2,7 +2,7 @@
 
 ## Copilot Cowork works from a OneDrive copy · December 9, 2026
 
-Copilot Cowork reported that it has no GitHub connection and that its workspace could not read the guide’s GitHub links. It also reported that a zipped copy of the guide in the owner’s OneDrive worked: its Git read the SHA-256 format, and the build and the `quick` checks ran. Its suggested changes to [COWORK.md](COWORK.md) are adopted here, lightly edited: read the OneDrive copy when GitHub doesn’t open, name the revision read, and send changed files or a patch back for a pull request. The handoff skill and the zipped copy are in Documents › Cowork in the OneDrive that Copilot uses.
+Copilot Cowork reported that it has no GitHub connection and that its workspace could not read the guide’s GitHub links. It also reported that a zipped copy of the guide in the owner’s OneDrive worked: its Git read the SHA-256 format, and the build and the `quick` checks ran. Its suggested changes to [COWORK.md](COWORK.md) are adopted here, lightly edited: read the OneDrive copy when GitHub doesn’t open, name the revision read, and send changed files or a patch back for a pull request. The handoff skill and the zipped copy are in Documents › Cowork in the OneDrive that Copilot uses. A daily scheduled task refreshes them when `main` has changed and names the revision in `tama-atlas-copy.txt`.
 
 ## Preview links for pull requests · December 8, 2026
 
