@@ -555,7 +555,7 @@ const tamaSim = (() => {
     S.stars.slice(-6).forEach((st, i) => {
       const x = 3 + i * 11, y = 3 + ((k + i) % 4 === 0 && !motionPreference.matches ? 1 : 0);
       put(c, 'e_star', 0, x, y);
-      const shiningStar = ['pink', 'blue', 'purple', 'jade', 'orange', 'white'].includes(shell) && st.age >= 30;
+      const shiningStar = T.STAR_RESCUE.includes(shell) && st.age >= 30;
       if (ownSpace() && shiningStar && (motionPreference.matches || (k + i * 2) % 6 < 4)) {
         c.fillStyle = '#fff6c1';
         c.fillRect(x + 7, y, 3, 1);
@@ -2779,6 +2779,7 @@ const tamaSim = (() => {
           ['moon', 'Sleeps at <b>10 PM</b>, wakes at <b>10 AM</b>. While this page is closed, a Tama Sitter looks after it (Lab › Settings).'],
           ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>swipe or pinch</b> it to zoom, <b>hold</b> it for Lab mode. In games, tap, hold or slide where you play.'],
           ...(id === 'neon' ? [['planet', 'Zoom out past Space to <b>Tama Galaxy</b>. Switch planets during Baby or Kid. Galaxy progression and travel unlock levels here are simulator estimates.']] : []),
+          ...(T.STAR_RESCUE.includes(id) ? [['star', 'As Bandai describes, a Tama that dies at <b>30 or older</b> leaves a shining star, and a later Tama near death is saved once. Which star helps, what it restores and one rescue per star are estimates.']] : []),
           ['info', 'Hunger and Happy use community-reported rates where available. Other drain speeds, poop timing, and snack and toy prices are estimates.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +

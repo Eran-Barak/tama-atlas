@@ -297,19 +297,24 @@ const SOURCES = {
     'https://tamagotchi-official.com/jp/series/paradise/news/01_1552/',
   ],
   tamaStars: [
-    'Bandai US · Notice regarding Tamagotchi Paradise',
-    'The US prose says over 30 YEARS, while the training-screen diagram says 30 YEARS or older. Its eligible product list names Pink Land, Blue Water, Purple Sky and Jade Forest.',
+    'Bandai · Tama Star notice',
+    'May 20, 2026. A Tama that dies at 30 or older leaves a shining star, and a later Tama near death is saved once. A fault on Pink Land, Blue Water, Purple Sky and Jade Forest stops both for deaths at 256–285, 512–541 and 768–797. One line says “over 30 YEARS”, another “30 YEARS or older”.',
     'https://tamagotchi-official.com/us/series/paradise/news/01_1496/',
   ],
   tamaStarsJp: [
-    'Bandai JP · Notice regarding Tamagotchi Paradise',
-    'The Japanese notice explicitly says 30 years or older and lists Pink Land, Blue Water, Purple Sky, Jade Forest, Orange Tropics and White Glacier. It does not list Neon Planets.',
+    'Bandai · Tama Star notice (Japanese)',
+    'The same notice in Japanese, which says 30 or older throughout. Its list of shells with the fault adds Orange Tropics and White Glacier.',
     'https://tamagotchi-official.com/jp/news/01_1496/',
   ],
   tropicalSickness: [
     'TamaVault · Orange Tropics growth chart',
-    'Tropical characters have a 30% sickness chance after a qualifying care mistake.',
+    'Tropical characters: a 30% chance of sickness after a qualifying care mistake, against 35% on the 2025 shells.',
     'https://tamavault.com/paradise/orange-tropics/growth-chart/',
+  ],
+  iceSickness: [
+    'TamaVault · White Glacier growth chart',
+    'Ice characters: a 30% chance of sickness after a qualifying care mistake, against 35% on the original 2025 shells.',
+    'https://tamavault.com/paradise/white-glacier/growth-chart/',
   ],
   gamer: [
     'Gamerch · Community evolution tables (Japanese)',
