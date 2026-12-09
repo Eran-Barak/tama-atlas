@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Steadier simulator check · December 9, 2026
+
+The simulator check that watches a Tama walk on the guide's own field painting now walks it for a minute, as with device pictures, and expects 60 pixels of travel. In 20 seconds a Tama that rested between short strolls sometimes covered under 40 pixels, and the check failed although nothing was wrong (31 pixels on Purple once). In 84 one-minute walks across the seven shells, the shortest was 125 pixels.
+
 ## Backups wait out a GitHub delay · December 9, 2026
 
 After the merge of PR #22, **Back up versions** created the new recovery tag but read it back as missing a moment later, so the run failed. A rerun found the tag and passed. The backup now waits and reads again, for about 15 seconds in all, before it reports a version as missing. This applies to a new recovery tag and to the archive branch it uses for older revisions. A tag that never appears still fails the run, and a conflicting tag still fails at once. The version-backups check now covers a tag that appears late and one that never appears. [Recovery guide](RECOVERY.md#where-a-version-lives)
