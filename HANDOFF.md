@@ -17,7 +17,7 @@ My task is …
 
 | Agent | Where to start |
 | --- | --- |
-| GitHub Copilot | Choose the repository in a cloud-agent session. Its agent opened this SHA-256 repository in its first session on December 9, 2026 ([PR #21](https://github.com/Eran-Barak/tama-atlas/pull/21)). Its pull requests need the owner to tap **Approve and run workflows** before the checks and the preview run. Check its claims against the sources: that first draft read the product list in a Bandai fault notice as the list of shells with the feature. [Quick start](COPILOT.md) |
+| GitHub Copilot | Choose the repository in a cloud-agent session. Its agent opened this SHA-256 repository in its first session on December 9, 2026 ([PR #21](https://github.com/Eran-Barak/tama-atlas/pull/21)). Its pull requests need the owner to tap **Approve and run workflows** before the checks and the preview run. Runs left waiting for that approval end as **Failure**, with no jobs, when the pull request closes. Check its claims against the sources: that first draft read the product list in a Bandai fault notice as the list of shells with the feature. Its first commit in a session, “Initial plan”, puts its signature in the SHA-1 header (`gpgsig`) rather than `gpgsig-sha256`, so GitHub reports it unsigned and the mobile app shows **Invalid Signature**. Squash-merge its pull requests to keep such commits off `main`. [Quick start](COPILOT.md) |
 | ChatGPT or Codex | Connect the repository or open a checkout. [Access notes](CHATGPT.md) |
 | Claude Code | Open the repository folder. [Claude instructions](CLAUDE.md) |
 | Gemini CLI | Start in the repository folder. [Gemini instructions](GEMINI.md) |
