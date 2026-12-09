@@ -24,7 +24,7 @@ My task is …
 | Grok Build (formerly Cursor) | Open the repository as the project. It reads the root `AGENTS.md`. [Project rules](https://docs.grok.com/build/agents-window/rules#agentsmd) |
 | Devin Local in Devin Desktop (formerly Windsurf) | Open the repository and choose Devin Local. It reads the root `AGENTS.md`. [Project instructions](https://docs.devin.ai/desktop/devin-local/customizations#agentsmd) |
 | OpenCode | Start a session in the repository root. It reads `AGENTS.md`. [Project instructions](https://opencode.ai/docs/instructions/) |
-| Microsoft Copilot Cowork | Add the [Cowork handoff](COWORK.md) as a skill or attach it to the chat. Cowork works through websites, so it sends code changes to GitHub Copilot. |
+| Microsoft Copilot Cowork | Uses the [Cowork handoff](COWORK.md) as a skill. The owner’s OneDrive keeps it in Documents › Cowork › skills › tama-atlas, next to a zipped copy of the guide in Documents › Cowork. Cowork has no GitHub connection. It reads that copy, or GitHub through its cloud browser when allowed, and returns changed files or a patch for a pull request. Code changes go to GitHub Copilot. An agent with the owner’s Microsoft 365 connection can refresh both copies after a release. |
 
 For another tool, give it the repository and the same message. If it cannot open the project files, attach the three files named above for a read-only review. Publishing a change requires branch and pull-request access.
 

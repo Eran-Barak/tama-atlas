@@ -11,24 +11,30 @@ This file is a summary written for Cowork. The repository is the source of truth
 
 ## Before each task
 
-1. Read these files on the current `main`, in this order. The links open them as plain text.
+1. Read these files on the current `main`, in this order. The links open them as plain text. If they don’t open, read the same files from the OneDrive copy described below.
    - [AGENTS.md](https://raw.githubusercontent.com/Eran-Barak/tama-atlas/main/AGENTS.md): the owner’s rules and review requirements
    - [HANDOFF.md](https://raw.githubusercontent.com/Eran-Barak/tama-atlas/main/HANDOFF.md): the live release, open questions, where things live, checks and publishing
    - [HANDOFF-gameplay.md](https://raw.githubusercontent.com/Eran-Barak/tama-atlas/main/HANDOFF-gameplay.md): the games, simulators, phone layouts and their sources
    - [RECOVERY.md](https://raw.githubusercontent.com/Eran-Barak/tama-atlas/main/RECOVERY.md) when something needs undoing, and [CHANGES.md](https://raw.githubusercontent.com/Eran-Barak/tama-atlas/main/CHANGES.md) for what already shipped
-2. See what visitors have now. Open [tamaatlas.com](https://tamaatlas.com) and the latest [Deploy to Cloudflare](https://github.com/Eran-Barak/tama-atlas/actions/workflows/deploy.yml) run. Its `live-check` notice names the version being served.
+2. See what visitors have now. With the cloud browser, open [tamaatlas.com](https://tamaatlas.com) and the latest [Deploy to Cloudflare](https://github.com/Eran-Barak/tama-atlas/actions/workflows/deploy.yml) run. Its `live-check` notice names the version being served.
 3. Look at the [open pull requests](https://github.com/Eran-Barak/tama-atlas/pulls) so you don’t repeat or collide with work in progress.
 4. Work on the owner’s request. Open issues are research leads, not assignments.
 
 ## How Cowork can work on the guide
 
-You work through websites, OneDrive and documents. You can’t run the guide’s build and test suite. Pick the route by the kind of task.
+You work through OneDrive, documents and, when the owner has allowed it, a cloud browser. At the start of a task, check which of these you have and say so in your reply.
+
+- **No direct GitHub access.** Cowork has no GitHub connection, and its workspace may be unable to reach github.com or its raw links. If those links fail, use the copy in the owner’s OneDrive: **Documents › Cowork › tama-atlas.zip**, a recent `main` with its `.git` folder. The copy is refreshed from time to time, not after every change. Compare its newest merge (`git log -1`) with the latest merge on GitHub or what the owner says is live, and say which revision you read.
+- **What runs in the workspace.** Unpacked, the copy works with the workspace’s Git, SHA-256 included, and Node. The build (`node tools/build-offline.mjs`) and the `quick` check group run there. The browser groups (`accounts`, `site`, `games`, `ufo`, `fold`) need Playwright and Chromium, which the workspace can’t install, so leave them to the pull request’s checks.
+- **Edits made in the copy stay in the copy.** Send the changed files or a patch back through the owner’s OneDrive, with one line per file on what changed, so it can become a pull request.
+
+Pick the route by the kind of task.
 
 | Task | Route |
 | --- | --- |
 | Research, fact checks, reviews and plans | Do it yourself. Open each source during the task and cite the exact page, passage or figure for the exact shell, region and mechanic. Deliver a short report, or a Word file in OneDrive if the owner wants to keep it. |
 | Check the live site | Open tamaatlas.com in the browser, in a phone-sized window when you can. Don’t sign up or sync there: each release check already tests accounts with a throwaway account. |
-| Wording in the documentation (`.md` files) | Edit on github.com with the owner’s sign-in. Propose the change on a new branch and open a pull request. Never commit to `main`. |
+| Wording in the documentation (`.md` files) | With the cloud browser, edit on github.com with the owner’s sign-in, on a new branch, and open a pull request. Without it, edit the OneDrive copy and send back a patch. Never commit to `main`. |
 | Anything in `dist/`, `worker/`, `tools/` or `.github/` | Give it to GitHub Copilot’s cloud agent, which runs this project’s build and checks. On [github.com/copilot](https://github.com/copilot), choose `Eran-Barak/tama-atlas`, choose the **Actions** environment and paste the prompt below. [Copilot quick start](https://github.com/Eran-Barak/tama-atlas/blob/main/COPILOT.md) |
 | Cloudflare | Look in the dashboard with the owner’s sign-in. Change nothing until the owner says yes in chat. |
 
