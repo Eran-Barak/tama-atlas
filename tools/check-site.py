@@ -46,6 +46,7 @@ ROUTES = ["", "growth", "foods", "find-food", "play", "play/pink/timing", "play/
 # Sheets and games, opened by calling the site's own functions.
 OPENERS = [
     "showQuiz()", "showStickers('all')", "openDetail({id:'mametchi'})", "showAnswers()", "showTamaSearch('land')",
+    "showCare()",
     "openGame('mystery')", "openGame('match')", "openGame('trivia')", "openGame('flags')", "openGame('ufo')",
     "openGame('egg')", "openGame('you')", "openGame('you');youPick('ice');youPick('2');youPick('3')",
     "openGame('mycard')", "openGame('stickers')", "openGame('quiz')",
@@ -71,6 +72,14 @@ with sync_playwright() as p:
             def check(label):
                 global problems
                 found = page.evaluate(AUDIT)
+                if label == "showCare()":
+                    care = page.evaluate("document.querySelector('dialog[open]')?.textContent || ''")
+                    if "30% sickness chance" not in care or "Orange Tropics and White Glacier" not in care:
+                        problems += 1
+                        print(theme, width, label, "missing exact Tropical sickness evidence")
+                    if "30 YEARS or older" not in care or "Orange Tropics and White Glacier" not in care or "Neon Planets" not in care:
+                        problems += 1
+                        print(theme, width, label, "missing exact Bandai Tama Star evidence")
                 if found or errors:
                     problems += 1
                     print(theme, width, label, found[:5], errors[:5])

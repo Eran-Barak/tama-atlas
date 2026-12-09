@@ -61,6 +61,35 @@ dialog:has(.ts-wait) .sheet-top h2 {
   user-select: none;
   -webkit-touch-callout: none;
 }
+/* My Lab's guide-drawn kiosk has its own aqua enamel finish, separate from the handheld shells. */
+.ts[data-game="sim-lab"] .ts-device {
+  border-radius: 46px 46px 34px 34px;
+  background:
+    radial-gradient(ellipse 66% 25% at 50% 3%, #ffffffed, #ffffff00 76%),
+    linear-gradient(155deg, #f8fffb 4%, #d7f4ed 42%, #8dd9cf 100%);
+  box-shadow:
+    inset 0 3px 0 #ffffffd9,
+    inset 0 -7px 0 #357c7c40,
+    0 3px 0 #174c482b,
+    0 14px 26px -14px #1c5a5873;
+}
+.ts[data-game="sim-lab"] .ts-device::before {
+  top: -9px;
+  width: 34px;
+  height: 20px;
+  margin-left: -17px;
+  border: 2px solid #eafffa;
+  border-radius: 8px 8px 5px 5px;
+  background: linear-gradient(145deg, #bcebe2, #5fb9b5);
+  box-shadow: inset 0 2px 0 #ffffff9c, 0 2px 0 #174c482b;
+  -webkit-mask: none;
+  mask: none;
+  z-index: 0;
+  pointer-events: none;
+}
+.ts[data-game="sim-lab"] .ts-name {
+  color: #176f70;
+}
 /* A loop at the top for a strap, as on a key-chain toy. */
 .ts-device::before {
   content: '';
@@ -240,6 +269,14 @@ dialog:has(.ts-wait) .sheet-top h2 {
     0 0 0 9px #ffffff59;
   overflow: hidden;
 }
+.ts[data-game="sim-lab"] .ts-bezel {
+  border-radius: 10px;
+  background: #255d61;
+  box-shadow:
+    0 0 0 5px #6dbbb3,
+    0 0 0 8px #f4fffb,
+    inset 0 0 0 2px #c5f0e5;
+}
 /* Glass over the screen: a soft glare across the top corner and the screen's edge set a little in. Fingers go
    through it to the screen. */
 .ts-bezel::after {
@@ -334,6 +371,19 @@ dialog:has(.ts-wait) .sheet-top h2 {
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+.ts[data-game="sim-lab"] .ts-key {
+  border: 2px solid #f5fffb;
+  background: radial-gradient(ellipse at 34% 22%, #ffffffb3, #ffffff00 55%), linear-gradient(145deg, #e8faf3, #8bd8ce);
+  color: #176f70;
+  box-shadow:
+    inset 0 3px 0 #ffffffc9,
+    inset 0 -5px 0 #216a6538,
+    0 3px 0 #216a6538;
+}
+.ts[data-game="sim-lab"] .ts-key:nth-child(2) {
+  background: radial-gradient(ellipse at 34% 22%, #ffffffb3, #ffffff00 55%), linear-gradient(145deg, #fffdf0, #e4d99e);
+  color: #5b6141;
 }
 .ts-key:nth-child(2) {
   margin-top: 8px;

@@ -296,6 +296,21 @@ const SOURCES = {
     'The golden peach from Egg Hunt and its effect on a care-mistake cell.',
     'https://tamagotchi-official.com/jp/series/paradise/news/01_1552/',
   ],
+  tamaStars: [
+    'Bandai US · Notice regarding Tamagotchi Paradise',
+    'The US prose says over 30 YEARS, while the training-screen diagram says 30 YEARS or older. Its eligible product list names Pink Land, Blue Water, Purple Sky and Jade Forest.',
+    'https://tamagotchi-official.com/us/series/paradise/news/01_1496/',
+  ],
+  tamaStarsJp: [
+    'Bandai JP · Notice regarding Tamagotchi Paradise',
+    'The Japanese notice explicitly says 30 years or older and lists Pink Land, Blue Water, Purple Sky, Jade Forest, Orange Tropics and White Glacier. It does not list Neon Planets.',
+    'https://tamagotchi-official.com/jp/news/01_1496/',
+  ],
+  tropicalSickness: [
+    'TamaVault · Orange Tropics growth chart',
+    'Tropical characters have a 30% sickness chance after a qualifying care mistake.',
+    'https://tamavault.com/paradise/orange-tropics/growth-chart/',
+  ],
   gamer: [
     'Gamerch · Community evolution tables (Japanese)',
     'Branches and adult thresholds across all nine growing environments.',
