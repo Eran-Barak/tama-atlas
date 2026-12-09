@@ -48,7 +48,7 @@ When a site asks for a sign-in, a password or a one-time code, hand control to t
 ## Publishing a change
 
 1. Make one pull request per change, from a new branch into `main`.
-2. Wait until **Safe to merge?** is green on the pull request’s latest commit. If GitHub shows **Approve and run workflows**, ask the owner to tap it.
+2. Wait until **Safe to merge?** is green on the pull request’s latest commit. If GitHub shows **Approve and run workflows**, ask the owner to tap it. A comment from **Preview on Vercel** links to a private copy of the proposed site. It opens for someone signed in to Vercel. Ask the owner to try the change there on their phone. Accounts don’t work in a preview.
 3. Merge only when the owner says so. Otherwise send them the green pull request link with one line on what it changes.
 4. After a merge, open the runs for the merge commit. **Back up versions** must succeed, and in **Deploy to Cloudflare** both `deploy` and `live-check` must pass. The `live-check` notice must name `https://tamaatlas.com` and the expected version. A documentation-only merge keeps the same site version.
 5. Open the changed page on tamaatlas.com and try it as a visitor would.
