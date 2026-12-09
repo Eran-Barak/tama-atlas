@@ -1,6 +1,8 @@
 // Exercise the decisions and immutable-ref writes without credentials or network requests.
 import assert from 'node:assert/strict';
-import { planBackup, savePlan, saveTag } from './backup-versions.mjs';
+import { planBackup, savePlan, saveTag, settle } from './backup-versions.mjs';
+
+settle.waits = [0, 0, 0, 0]; // the same retries as on GitHub, without the pauses
 
 const sha = n => n.toString(16).padStart(64, '0');
 const commit = (n, ...parents) => ({ sha: sha(n), parents: parents.map(p => ({ sha: sha(p) })) });
@@ -147,6 +149,29 @@ tags.set(key, ref(sha(10)));
 await assert.rejects(saveTag(api, 'recovery', sha(12)), /different target/);
 assert.equal(tags.get(key).object.sha, sha(10));
 await assert.rejects(saveTag(async () => { throw issue(403); }, 'recovery', sha(12)), /403/);
+
+// GitHub can report a tag it has just created as missing for a moment (December 9, 2026).
+const lagging = (laterMisses) => {
+  const seen = [];
+  let created = false;
+  let misses = laterMisses;
+  const api = async (method) => {
+    seen.push(method);
+    if (method === 'POST') {
+      created = true;
+      return ref();
+    }
+    if (!created || misses-- > 0) throw issue(404);
+    return ref();
+  };
+  return { api, seen };
+};
+const slow = lagging(2);
+assert.equal((await saveTag(slow.api, 'recovery', sha(12))).kind, 'tag');
+assert.deepEqual(slow.seen, ['GET', 'POST', 'GET', 'GET', 'GET']);
+const never = lagging(Infinity);
+await assert.rejects(saveTag(never.api, 'recovery', sha(12)), /404/);
+assert.equal(never.seen.filter(method => method === 'GET').length, 2 + settle.waits.length);
 
 const partial = await savePlan(async (method, path) => {
   const id = path.split('/').pop();
