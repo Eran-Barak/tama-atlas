@@ -4,6 +4,8 @@
 
 The [handoff](HANDOFF.md#choose-your-ai-agent) now includes a GitHub Copilot quick start for iPhone, one prompt for all agents and links to the project instructions used by each tool.
 
+Microsoft Copilot Cowork has its own handoff, [COWORK.md](COWORK.md), written as a Cowork skill. Cowork works through websites, OneDrive and documents and can’t run the guide’s build or checks, so the handoff keeps research, reviews and documentation with Cowork and sends code changes to GitHub Copilot’s cloud agent. The handoff’s current release now names the live version from PR #14, `tama-atlas-fb50205dd697`.
+
 ## Project handoff and recovery · December 8, 2026
 
 [PR #10](https://github.com/Eran-Barak/tama-atlas/pull/10) shipped the new handoff and version recovery tools. Its deployment passed all 41 live checks for the existing visitor version, `tama-atlas-6ff187559619`. The first backup saved the current main revision (`319a3a0`), then stopped when GitHub denied native tags for older revisions. [Deployment and live check](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839817) · [First backup run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839180)
