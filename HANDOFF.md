@@ -2,6 +2,31 @@
 
 Start here with [the owner’s standing instructions](AGENTS.md). Tama Atlas is an unofficial Tamagotchi Paradise fan guide. Visitors use it to identify their shell, raise a particular character and practice controls. The public repository is [Eran-Barak/tama-atlas](https://github.com/Eran-Barak/tama-atlas). The production site is [tamaatlas.com](https://tamaatlas.com).
 
+## Choose your AI agent
+
+**GitHub Copilot on an iPhone.** Open [Copilot on GitHub](https://github.com/copilot) in Safari, select `Eran-Barak/tama-atlas` and start a cloud-agent task with the message below. The repository already includes [Copilot’s project instructions](.github/copilot-instructions.md) and [test environment setup](.github/workflows/copilot-setup-steps.yml). [Copilot quick start](COPILOT.md)
+
+**Copy this message into any agent** and replace the last line with what you want done.
+
+```text
+Work on Tama Atlas in the GitHub repository Eran-Barak/tama-atlas.
+Before editing, read AGENTS.md, HANDOFF.md and HANDOFF-gameplay.md on the current main branch, in that order.
+For edits, follow the backup and testing instructions and open a pull request. Keep your reply short for my iPhone.
+My task is …
+```
+
+| Agent | Where to start |
+| --- | --- |
+| GitHub Copilot | Choose the repository in a cloud-agent session. [Quick start](COPILOT.md) |
+| ChatGPT or Codex | Connect the repository or open a checkout. [Access notes](CHATGPT.md) |
+| Claude Code | Open the repository folder. [Claude instructions](CLAUDE.md) |
+| Gemini CLI | Start in the repository folder. [Gemini instructions](GEMINI.md) |
+| Grok Build (formerly Cursor) | Open the repository as the project. It reads the root `AGENTS.md`. [Project rules](https://docs.grok.com/build/agents-window/rules#agentsmd) |
+| Devin Local in Devin Desktop (formerly Windsurf) | Open the repository and choose Devin Local. It reads the root `AGENTS.md`. [Project instructions](https://docs.devin.ai/desktop/devin-local/customizations#agentsmd) |
+| OpenCode | Start a session in the repository root. It reads `AGENTS.md`. [Project instructions](https://opencode.ai/docs/instructions/) |
+
+For another tool, give it the repository and the same message. If it cannot open the project files, attach the three files named above for a read-only review. Publishing a change requires branch and pull-request access.
+
 ## Current release
 
 **Visitor baseline verified December 8, 2026 (afternoon).** [PR #12](https://github.com/Eran-Barak/tama-atlas/pull/12) brought the simulators closer to the owner’s own device at [`409061e`](https://github.com/Eran-Barak/tama-atlas/commit/409061eecd2706cf5f078d34cd339db2b7a4c4bc602481ddcbb00c4e288878b3). The [production run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48124644688) passed 41 live checks with site version `tama-atlas-b9ef27dd243d`. Its backup saved the version before it as `recovery/eeb20e1f145d1c6a3f5c7dd05c47a5d0028e135888e4f0e5259743df932587f6`, the illustrated guide of [PR #9](https://github.com/Eran-Barak/tama-atlas/pull/9) (`tama-atlas-6ff187559619`, [production run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018)). What changed and its sources: [gameplay notes](HANDOFF-gameplay.md).
