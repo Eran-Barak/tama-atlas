@@ -609,7 +609,7 @@ const tamaSim = (() => {
   // The ground of a field as drawn now: traced on a device picture, or the band of the guide's own painting.
   const grounds = {};
   function ground(fid = S.field) {
-    const device = !!GROUND[fid] && !A.field.map(fw, fid, 0).lite,
+    const device = !!GROUND[fid] && !A.field.map(fw, fid, 0, false, T.capacity(S, fid) === 8).lite,
       slots = T.capacity(S, fid),
       key = fw + ':' + fid + ':' + device + ':' + slots;
     if (grounds[key]) return grounds[key];
@@ -684,7 +684,7 @@ const tamaSim = (() => {
     A.live.ambient(c, fid, time, { view, layer, hz, tod: lightNow(), gloom: gloomy() });
   }
   function viewField(c, zoomOut = 0) {
-    const map = A.field.map(fw, S.field, fieldMapVariant(), morningNow()),
+    const map = A.field.map(fw, S.field, fieldMapVariant(), morningNow(), T.capacity(S, S.field) === 8),
       cam = camera();
     if (!map.src) return; // the field picture is still arriving
     if (zoomOut) c.drawImage(map.src, 0, 0, 512, 512, 0, 0, 128, 128);
@@ -1160,7 +1160,7 @@ const tamaSim = (() => {
       // What lies round the arriving view while it is still small. A field is a piece of a wider picture, so the rest
       // of that picture shows. Seen from further out a cell is one of many: the device shows a whole tissue of them
       // before it settles on one. Anything else trails its own edges outwards, like the blur of speed.
-      const map = inner === 1 ? A.field.map(fw, S.field, fieldMapVariant(), morningNow()) : null;
+      const map = inner === 1 ? A.field.map(fw, S.field, fieldMapVariant(), morningNow(), T.capacity(S, S.field) === 8) : null;
       if (map && map.src) {
         const cm = camera();
         c.drawImage(map.src, cm.x - x / si, cm.y - y / si, W / si, H / si, 0, 0, W, H);
@@ -3708,7 +3708,9 @@ const tamaSim = (() => {
       sizeWatch = new ResizeObserver(fit);
       sizeWatch.observe(sheetBody.querySelector('.sheet-top'));
     }
-    offs.push(A.onChange(() => tell(A.has(fw) ? 'Device graphics loaded.' : 'Guide graphics.')));
+    const warm = () => A.warm(fw, S.field, S.tama && S.tama.id);
+    offs.push(A.onChange(() => (warm(), tell(A.has(fw) ? 'Device graphics loaded.' : 'Guide graphics.'))));
+    warm();
     fit();
     paintDial(2);
     if (S.boot < 2) boot();

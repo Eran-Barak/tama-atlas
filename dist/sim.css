@@ -586,6 +586,66 @@ dialog:has(.ts-wait) .sheet-top h2 {
   outline: 3px solid #256dad;
   outline-offset: 3px;
 }
+/* Which of the zip's five collections this browser holds. */
+.ts-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ts-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.ts-pill span[aria-hidden] {
+  font-size: 0.85em;
+}
+.ts-pill.is-ready {
+  border-color: #3d8a5f;
+  background: #e3f5ea;
+  color: #1f5a3a;
+}
+.ts-pill.is-part {
+  border-color: #c69a3a;
+  background: #fdf3dc;
+  color: #6b4b0c;
+}
+.ts-pack-use[hidden],
+.ts-pack-progress[hidden] {
+  display: none;
+}
+/* The copy from the zip, as a bar. */
+.ts-pack-progress {
+  height: 10px;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+}
+.ts-pack-progress span {
+  display: block;
+  width: var(--pct, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5cb6ff, #6ee068 40%, #ffa347 70%, #c57cff);
+  transition: width 0.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-pack-progress span {
+    transition: none;
+  }
+}
 .ts-pack-note {
   min-height: 1.4em;
   margin: 8px 0 0;
