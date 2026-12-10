@@ -110,7 +110,11 @@ function toggleRaised(id, button) {
     button.setAttribute('aria-pressed', String(on));
   }
   if (on) celebrate();
-  if (state.view === 'characters') renderPage();
+  if (state.view === 'characters') {
+    const fromAlbum = returnFocus?.matches('[data-action="fun-stickers"]');
+    renderPage();
+    if (fromAlbum) returnFocus = guide.querySelector('[data-action="fun-stickers"]');
+  }
   broadcast(nm(id) + (on ? ' added to' : ' removed from') + ' your collection');
   if (on) announceBadges(badgesBefore);
 }
@@ -950,7 +954,7 @@ document.addEventListener('change', (e) => {
   if (key === 'raisedFilter') {
     state.raisedFilter = e.target.value;
     state.page = 0;
-    renderPage();
+    rerender();
     guide.querySelector('[data-my-change="raisedFilter"]')?.focus({ preventScroll: true });
     return;
   }
@@ -1476,6 +1480,7 @@ const BACKUP_KEYS = [
   'paradise-arcade-v1',
   'paradise-history-v1',
   'paradise-planet-v1',
+  'paradise-planets-v2',
   'paradise-codes-v1',
   'paradise-sim-v1', // the shell simulators' saved games (sim-core.js)
 ];
@@ -1561,7 +1566,7 @@ function previewBackup(parsed, source = 'Backup from ') {
       count +
       ' raised adult' +
       (count === 1 ? '' : 's') +
-      '. Restoring replaces what is saved in this browser.<div class="tama-row">' +
+      '. Restoring replaces the saved sections included in this backup.<div class="tama-row">' +
       action('my-restore-yes', 'Restore now', 'primary') +
       action('my-restore-no', 'Cancel', 'bookmark') +
       '</div></div>',

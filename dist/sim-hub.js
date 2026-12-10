@@ -215,12 +215,7 @@ const simHub = (() => {
       const selector = a.matches('.sim-edition') ? '.sim-edition' : '.sim-tile[data-game="' + id + '"]';
       sheetHistory.push({ restore() {
         picker();
-        const tile = sheetBody.querySelector(selector);
-        sheet.scrollTop = scroll;
-        tile.focus({ preventScroll: true });
-        const rect = tile.getBoundingClientRect();
-        if (rect.top < sheetBody.querySelector('.sheet-top').getBoundingClientRect().bottom || rect.bottom > sheet.getBoundingClientRect().bottom)
-          tile.scrollIntoView({ block: 'center' });
+        restoreSheetFocus(sheetBody.querySelector(selector), scroll);
       } });
       return openGame(id);
     }
