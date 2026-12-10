@@ -966,21 +966,22 @@ document.addEventListener('change', (e) => {
 setInterval(() => {
   if (!run || !run.callEnds) return;
   if (run.callDone) {
-    if (!document.title.startsWith('Tama Atlas · Time')) document.title = 'Tama Atlas · Time’s up · My Tama';
+    if (!document.title.startsWith('Time')) document.title = 'Time’s up · My Tama · Tama Atlas';
     return;
   }
   const left = run.callEnds - Date.now();
   if (left > 0) {
     const el = document.getElementById('tama-clock');
     if (el) el.textContent = clock(left);
-    document.title = 'Tama Atlas · ' + clock(left) + ' · My Tama timer';
+    // The time left comes first: a browser tab shows only the start of a title.
+    document.title = clock(left) + ' · My Tama timer · Tama Atlas';
     return;
   }
   run.callDone = true;
   saveRun();
   timerFinished();
   if (state.view === 'tama' || state.view === 'growth') renderPage();
-  document.title = 'Tama Atlas · Time’s up · My Tama';
+  document.title = 'Time’s up · My Tama · Tama Atlas';
   broadcast(run.stage === 'baby' ? 'Cell timer finished' : 'Care-call timer finished');
 }, 1000);
 

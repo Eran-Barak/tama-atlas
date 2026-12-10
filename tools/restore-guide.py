@@ -125,7 +125,17 @@ def verify(branch):
     subprocess.run(["node", "tools/build-offline.mjs"], check=True)
     git("add", "--all", "--force", "--", "dist/")
     if value("write-tree") != value("rev-parse", "HEAD^{tree}"):
-        raise ValueError("Today’s build changes the saved guide. Choose another version or review a compatibility update.")
+        # One difference is expected. The six main versions saved on December 10, 2026 from pull request 31 to
+        # pull request 44 hold a service worker with a merge collision on its generated lines, which no browser
+        # can read. Today's build settles exactly that (tools/build-guard.mjs). So such a guide is restored as it
+        # was saved and published with a service worker that works. Any other difference still stops the restore.
+        differing = [path for path in git("diff", "--cached", "--name-only", "-z", "HEAD").decode("utf-8").split("\0") if path]
+        collided = re.search(rb"^<{7} ", git("cat-file", "blob", "HEAD:dist/sw.js"), re.M)
+        if differing != ["dist/sw.js"] or not collided:
+            raise ValueError("Today’s build changes the saved guide. Choose another version or review a compatibility update.")
+        print("::notice title=The saved service worker is repaired when published::This version was saved with a merge "
+              "collision in dist/sw.js, which no browser can read. The restore keeps the saved files, and the "
+              "publishing build rewrites that file's generated lines, so offline use works again.")
     print("The merge restores the complete saved guide, reproduces its build and preserves the rest of its base.")
 
 

@@ -2,6 +2,31 @@
 
 Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
 
+## Homepage cards, December 10
+
+[Copilot’s PR #45](https://github.com/Eran-Barak/tama-atlas/pull/45) shortened the phone homepage by putting Fun zone, My Tama and New here? in one row to swipe, and collapsed New here? on every screen. It was merged before its checks had run. A review the same day found the row’s faults and kept its aim, a shorter way to the shell picker and the chart.
+
+| Screen | What the homepage shows under the banner |
+| --- | --- |
+| Up to 659 wide (outer screen, ordinary phones) | Fun zone and My Tama as a row to swipe. Both cards have the same height, the second shows 34 pixels at the right edge (26 on screens up to 374 wide), and two dots under the row mark the card in view. |
+| 660 to 1040 wide (inner screen open or upright, tablets) | The two cards side by side, each half the width and the same height. |
+| Wider (a computer) | The two cards stacked at full width, as before PR #45. |
+
+The My Tama card’s height changes with the day and the hour: its lines about the next sale, shooting stars and the Tama’s bedtime are longer on some. On December 14 at 8 AM the card is 320 tall at 382 wide, against 263 on the afternoon of December 10. The pair takes the taller card’s height. On a screen up to 640 tall (the outer screen, and the inner screen opened like a book) the Fun zone’s title, today’s puzzle and five games keep to the top of their card, so they stay in the first view on both folding screens whatever the day: they end at 571 of 580 and at 553 of 585.
+
+**New here? 3 steps** follows the cards on every screen. Up to 1040 wide it starts as one line; **Show steps** opens the three steps and **Close** shuts them. On a computer it starts open. It stays as the visitor left it while the page is redrawn (`startOpen` in `app.js`), and **Don’t show this again** puts it away for good (`paradise-start-dismissed`, as before). The card’s old **Hide** button did that with one unlabelled tap beside the title.
+
+What was wrong in PR #45, each now covered by a check:
+
+- **The page scrolled sideways** on screens 601 to 1040 wide: by 423 pixels at 951 × 585, the open inner screen. A label for screen readers inside the second card (`.sr-only`, placed out of sight with `position: absolute`) had no anchor inside the row, so it sat beyond the right edge of the page. The row is now their anchor (`position: relative`). `check-fold.py` opens the homepage at 951 × 585 and 669 × 867 and reports a page wider than the screen there; the pull request’s checks never ran.
+- **Blank space under the shorter card**, because the row took the height of the tallest card and left the others at their own. A 38-pixel New here? line sat in a 269-pixel row.
+- **New here? was the third card of the row and closed**, so a first-time visitor on a phone had to swipe twice and tap. Its **Show steps** label never changed, and on a computer the card was closed too, with the browser’s plain triangle.
+- **The care-call countdown no longer led the tab title** (“Tama Atlas · 12:34 · My Tama timer”), so a narrow tab cut it off. The time left and “Time’s up” come first again.
+
+The two dots follow the cards themselves (an `IntersectionObserver` on the row, set up again each time the page is redrawn), not scroll events: in one WebKit run the row came to rest on the second card without a scroll event, and dots driven by scrolling stayed on the first.
+
+To recheck: `python3 tools/check-fold.py light 8766 --home` (and `dark`) runs the homepage’s part of the folding check in about half a minute, against a test copy on that port. It measures the two cards at seven sizes, swipes the row, reads the dots, opens and closes New here? by tap and by Enter, redraws the page and puts the card away. Then it sets its own clock to a morning of long lines (December 14, 8 AM Eastern) and measures the pair again on the folding screens. The check runs in Chromium. On December 10 the same part also passed in Playwright’s WebKit 26.6, three runs in each theme. Nothing here was tried on an iPhone.
+
 ## The Golden Peach and Happy, December 10
 
 The owner’s instruction, after Copilot’s [PR #40](https://github.com/Eran-Barak/tama-atlas/pull/40) found a report against the Happy bonus: “Make sure to fix golden peach does not raise happy issue.” In the Orange and White simulators a Golden Peach now takes one care mistake away and changes neither gauge. It earns no sun, shows no Happy gauge after eating, and with no care mistake it is still eaten and says there was none to forgive. `T.snack` reports `forgave`.
