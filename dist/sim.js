@@ -584,8 +584,10 @@ const tamaSim = (() => {
       cam.y = Math.round(cam.y + (ty - cam.y) * k);
       return { x: cam.x, y: cam.y };
     }
-    cam.x = clamp(Math.round(clamp(cam.x, pet.x - 92, pet.x - 36)), 0, 512 - 128);
-    cam.y = clamp(Math.round(clamp(cam.y, pet.y - 104, pet.y - 60)), 0, 512 - 128);
+    // On a Ferris Wheel the picture follows the Tama round (Bandai's Sky capture); on other toys it stays put.
+    const [px, py] = (toyCtl && pet.play && pet.play.on && toyCtl.where(pet)) || [pet.x, pet.y];
+    cam.x = clamp(Math.round(clamp(cam.x, px - 92, px - 36)), 0, 512 - 128);
+    cam.y = clamp(Math.round(clamp(cam.y, py - 104, py - 60)), 0, 512 - 128);
     return { x: cam.x, y: cam.y };
   }
   // Toy spots on the guide's painting, left to right: pairs 0-1 and 2-3 can each hold one large toy. An expanded field
@@ -3019,7 +3021,7 @@ const tamaSim = (() => {
           ...(T.SHELLS[id].family === 'late' ? [['planet', 'From level 5, starting each new generation raises your level, following Paradise Tools. The Japanese Paradise Complete Guide instead counts adults. At level 10, expand a field in the Lab shop for 10,000 G.']] : []),
           ...(T.STAR_RESCUE.includes(id) ? [['star', 'As Bandai describes, a Tama that dies at <b>30 or older</b> leaves a shining star, and a later Tama near death is saved once. Which star helps, what it restores and one rescue per star are estimates.']] : []),
           ['info', 'Hunger and Happy use community-reported rates where available. Other drain speeds, poop timing and snack prices are estimates.'],
-          ['ball', 'Outside toys follow each shell’s Lab Shop list, with its prices and sizes; here every toy is in stock every day. Neon’s own toys are not in its shop here yet. How Tamas play with each toy, and where the spots are, are the guide’s estimates.'],
+          ['ball', 'Outside toys follow each shell’s Lab Shop list, with its prices and sizes; here every toy is in stock every day. Neon’s own toys are not in its shop here yet. The Balance Ball, Parasol, Hanging Tire, Punching Bag, Balloons and Ferris Wheel move as in Bandai’s own screen captures; the other toys’ play and where the spots are, are the guide’s estimates.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +
       '</div>'
