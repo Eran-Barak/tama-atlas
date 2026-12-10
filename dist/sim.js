@@ -2088,11 +2088,19 @@ const tamaSim = (() => {
           const rock = motionPreference.matches ? 0 : Math.round(Math.sin(el * 12) * (el < 0.8 ? 1 : 3));
           if (s.src) c.drawImage(s.src, frame * s.w, 0, s.w, s.h, 32 + rock, 42, 64, 64);
         } else {
-          const flash = spr('flash');
-          if (flash.lite) {
-            glints(c, 40, 60, el - 1.6); glints(c, 89, 57, el - 1.7);
-          } else if (!motionPreference.matches && el < 2.1) A.draw(c, flash, 0, 0, 0);
+          const flash = spr('flash'),
+            calm = motionPreference.matches;
+          // Guide graphics: a burst of light that fades at once, and the shell flying off in pieces.
+          if (flash.lite && !calm && el < 2.05) {
+            c.globalAlpha = clamp(1 - (el - 1.6) / 0.45, 0, 1);
+            A.draw(c, flash, 0, 0, 10);
+            c.globalAlpha = 1;
+          } else if (!flash.lite && !calm && el < 2.1) A.draw(c, flash, 0, 0, 0);
           drawPet(c, 32, 42, { pose: pose('joy') });
+          if (flash.lite) {
+            if (!calm && el < 2.3) A.draw(c, spr('shards'), Math.min(3, Math.floor((el - 1.6) * 6)), 0, 10);
+            glints(c, 40, 60, el - 1.6); glints(c, 89, 57, el - 1.7);
+          }
         }
         if (el > 1.6 && !scene.rang) ((scene.rang = true), snd.evolve());
         if (el > 4) pop(scene);
@@ -2978,7 +2986,17 @@ const tamaSim = (() => {
       T.save();
     }
   }
+  // Guide graphics show the guide's portraits. Fetch this field's whole family once, so a Tama is never a blank
+  // shape while its picture arrives at a hatch or an evolution.
+  let warmed = '';
+  function warmPortraits() {
+    if (!S || warmed === shell + '|' + S.field || !spr('cellbg').lite) return;
+    warmed = shell + '|' + S.field;
+    const f = ATLAS.fields[S.field];
+    A.preload([ATLAS.baby, ATLAS.bb, S.tama && S.tama.id, ...(f ? [f.kid, ...f.branches.flatMap((b) => [b.id, ...b.adults])] : [])].filter(Boolean));
+  }
   function render() {
+    warmPortraits();
     g.imageSmoothingEnabled = false;
     g.fillStyle = '#10202a'; // the dark of an unlit screen, while a picture is still arriving
     g.fillRect(0, 0, W, H);
