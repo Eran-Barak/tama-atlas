@@ -40,6 +40,18 @@ dialog:has(.za) .sheet-top h2 {
   user-select: none;
   -webkit-touch-callout: none;
 }
+/* A sheet of glass over the screen: a soft glare at the top corner. It never takes a touch. */
+.za-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(155deg, #ffffff2e 0, #ffffff12 22%, #ffffff00 38%),
+    radial-gradient(ellipse 70% 24% at 30% 0, #ffffff1f, #ffffff00 70%);
+  box-shadow: inset 0 0 0 1px #ffffff1a;
+  pointer-events: none;
+}
 .za-stage:focus {
   outline: none;
 }
