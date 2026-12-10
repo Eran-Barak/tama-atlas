@@ -313,10 +313,14 @@ for (const shell of M.map((m) => m.id)) {
   s.planet.level = 9;
   if (T.expandField(s, first)) fail(shell + ': early expansion');
   s.planet.level = 10;
-  if (T.expandField(s, first) !== late || s.gp !== (late ? 20000 : 30000)) fail(shell + ': expansion availability or price');
-  if (T.expandField(s, first) || T.expandField(s, 'unknown') || s.gp !== (late ? 20000 : 30000)) fail(shell + ': repeat or foreign expansion purchase');
+  // Orange, White and Neon expand at Level 10 (Bandai's FAQ, "Orange Tropics / White Glacier devices or later";
+  // the Neon manual, p. 25).
+  const wide = late || shell === 'neon';
+  if (T.canExpand(s) !== wide) fail(shell + ': wrong shells can expand');
+  if (T.expandField(s, first) !== wide || s.gp !== (wide ? 20000 : 30000)) fail(shell + ': expansion availability or price');
+  if (T.expandField(s, first) || T.expandField(s, 'unknown') || s.gp !== (wide ? 20000 : 30000)) fail(shell + ': repeat or foreign expansion purchase');
   const restored = JSON.parse(JSON.stringify(s));
-  const cap = late ? 8 : 4;
+  const cap = wide ? 8 : 4;
   if (T.capacity(restored, first) !== cap || T.capacity(restored, second) !== 4) fail(shell + ': expansion migrated to another field or was lost');
   // Observe the second field while releasing an adult who grew up in the first.
   restored.field = second;

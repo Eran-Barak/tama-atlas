@@ -821,7 +821,7 @@ const account = (() => {
       );
     }
     if (kind === 'signup' && !form.querySelector('#acct-age').checked) return say('Please tick the box about your age first.');
-    if (navigator.onLine === false) return say('You seem to be offline. This needs an internet connection.');
+    // navigator.onLine can read false while the network works (some in-app browsers and VPNs), so try anyway.
     if (!(window.crypto && crypto.subtle)) return say('This browser cannot do the secure sign-in. Try an up-to-date browser.');
     form.dataset.busy = '1';
     say(kind === 'forgot' ? 'Sending…' : 'One moment…');
@@ -876,7 +876,8 @@ const account = (() => {
         note = '';
         return open('forgot');
       }
-      say(navigator.onLine === false ? 'You seem to be offline. This needs an internet connection.' : err.message);
+      // A reply from the server (it has a status) is never an offline problem.
+      say(!err.status && navigator.onLine === false ? 'You seem to be offline. This needs an internet connection.' : err.message);
     }
   }
   function click(a) {
