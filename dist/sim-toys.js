@@ -677,7 +677,7 @@ const tamaToys = (() => {
       cy = 42,
       R = 30;
     return {
-      w: 92, h: 100, n: 1, ferris: true, cx, cy, R, seatY: 20,
+      w: 92, h: 100, n: 1, ferris: true, cx, cy, R, seatY: 16,
       back(p) {
         shadow(p, cx, 96, 76, 8);
         p.pg([18, 97, cx - 2, cy, cx + 2, cy, 26, 97], K).pg([20, 96, cx - 1, cy + 1, cx, cy + 1, 24, 96], look.leg);
@@ -701,7 +701,8 @@ const tamaToys = (() => {
             col = look.cab[i % look.cab.length],
             who = riders.find((r) => r.gondola === i);
           p.r(gx - 1, gy, 2, 3, K);
-          if (who) who.draw(gx, gy + 20);
+          // A rider sits high enough for its face to show over the basket, as in the capture.
+          if (who) who.draw(gx, gy + 16);
           else {
             // The closed lid.
             p.oo(gx - 12, gy + 2, 25, 15, K, look.lid[i % look.lid.length]);
