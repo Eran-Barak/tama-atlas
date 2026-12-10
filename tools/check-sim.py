@@ -9,6 +9,8 @@ Opens every simulator the way a visitor would, on a phone-sized screen, with gui
   - the simulator opens from its link, fits the sheet and paints its screen;
   - the first start works with the three buttons: name the planet, the Egg Bang, the egg;
   - the four zoom levels, the pop-up menus and Lab mode open, and feeding fills Hunger;
+  - the care screens that follow the device work with the buttons and the dial: the zoom gauge, the two status
+    pages, an illness of five germs, Clean Poop, Clean Tama and the Golden Peach among the snacks;
   - every Tama Play game and every Lab minigame on that shell's menus starts and always ends,
     with a simple robot pressing buttons;
   - a Tama raised with care grows into an adult, and the planet level rises.
@@ -187,6 +189,116 @@ window.__sim = {
     out.off = out.off.slice(0, 4);
     return out;
   },
+  // The care screens that follow the device (Bandai's manuals and its captures of the screen): the zoom gauge, the
+  // two status pages, an illness of five germs, Clean Poop, Clean Tama and the Golden Peach among the snacks.
+  // Driven with the buttons and the dial, from a Kid. Returns what went wrong, one line each.
+  careScreens() {
+    const D = tamaSim.debug, S = D.S, T = TSIM, t = S.tama, out = [];
+    const say = () => (D.top && D.top.describe ? D.top.describe() : '');
+    const ready = () => {
+      this.clear(); this.noon();
+      Object.assign(t, { ill: 0, squat: 0, asleep: false, poopAt: S.clock + 864e5, call: { hunger: 0, happy: 0 } });
+    };
+    // Open the menu of the view on screen and choose an entry by its name.
+    const pick = (label) => {
+      D.press('A');
+      for (let k = 0; k < 12 && D.top && D.top.kind === 'menu' && !say().startsWith('Menu: ' + label + '.'); k++) D.press('A');
+      if (!D.top || D.top.kind !== 'menu' || !say().startsWith('Menu: ' + label + '.')) { out.push('no "' + label + '" in the menu'); this.clear(); return false; }
+      D.press('B');
+      return true;
+    };
+    const until = (test, limit) => { let secs = 0; while (!test() && secs < limit) { this.run(0.25); secs += 0.25; } return test(); };
+    // How often one frame calls a drawing of the guide's own (simArt.live).
+    const calls = (name) => {
+      const real = simArt.live[name]; let n = 0;
+      simArt.live[name] = function () { n++; return real.apply(this, arguments); };
+      try { D.step(1 / 30); } finally { simArt.live[name] = real; }
+      return n;
+    };
+    ready();
+    Object.assign(t, { hunger: 10, happy: 12, washAt: S.clock });
+    // After every zoom the gauge shows the view reached, then goes.
+    for (const lv of S.shell === 'neon' ? [2, 1, 0, -1, 0, 1, 2, 3] : [2, 1, 0, 1, 2, 3]) {
+      D.goZoom(lv); this.run(0.8);
+      const g = D.zoomGauge;
+      if (D.zooming || D.zoom !== lv || !g || g.lv !== lv) out.push('zoom gauge: after zooming to ' + lv + ' it showed ' + (g ? g.lv : 'nothing'));
+      this.run(2);
+      if (D.zoomGauge) out.push('zoom gauge: still up two seconds after reaching ' + lv);
+      this.clear();
+    }
+    // Status from Cell view: Hunger in rice balls, then the species and name, then back.
+    D.press('B'); this.run(0.2);
+    if (!/Hunger 3 of 6 rice balls\. Happy 12 of 20/.test(say())) out.push('status: the first page said "' + say() + '"');
+    D.press('B'); this.run(0.2);
+    if (!D.top || D.top.kind !== 'panel' || !/-GENUS\. /.test(say())) out.push('status: the second page said "' + say() + '"');
+    D.press('B'); this.run(0.2);
+    if (D.stack.length) out.push('status: a third press did not close it');
+    this.clear();
+    // An illness: five germs wait in Cell view, each press knocks one away, and the fifth ends in a cheer.
+    t.ill = S.clock; this.run(0.3);
+    const germ = simArt.role(T.SHELLS[S.shell].fw, 'germ'),
+      waiting = () => this.drawn().filter(([s, f]) => s === germ && f === 0).length;
+    if (waiting() !== 5) out.push('illness: ' + waiting() + ' germs waiting, expected five');
+    for (let k = 1; k <= 4; k++) {
+      D.press('ABC'[k % 3]); this.run(0.8);
+      if (!t.ill || waiting() !== 5 - k) out.push('illness: after ' + k + ' presses ' + waiting() + ' germs were left');
+    }
+    D.press('B');
+    if (t.ill) out.push('illness: the fifth press did not cure it');
+    if (!until(() => /germs are gone\. Your Tama feels better/.test(say()), 6)) out.push('illness: no good news after the cure: "' + say() + '"');
+    this.clear();
+    // Clean Poop: water crosses the field, the scene ends by itself and fresh poop becomes fuel.
+    ready(); D.goZoom(1); this.run(1.2); this.clear();
+    S.poops = [[0.3, 0.4, false], [0.6, 0.6, true], [0.5, 0.5, false]].map(([x, y, dark]) => ({ field: S.field, x, y, at: S.clock, dark }));
+    const fuel = S.fuel;
+    if (pick('Clean Poop')) {
+      this.run(0.5);
+      if (!/washed clean with water/.test(say())) out.push('clean poop: the scene said "' + say() + '"');
+      if (!simArt.role(T.SHELLS[S.shell].fw, 'cleaner').lite || calls('wash') !== 1) out.push('clean poop: no water was drawn');
+      if (!until(() => !D.stack.length, 12)) out.push('clean poop: did not end by itself');
+      if (S.poops.some((p) => p.field === S.field) || S.fuel !== Math.min(100, fuel + 12)) out.push('clean poop: left ' + S.poops.length + ' poops and fuel ' + S.fuel + ' (was ' + fuel + ')');
+    }
+    // Clean Tama: a Tama unwashed for a day looks dirty; any button or the dial scrubs; C leaves; it ends clean.
+    ready(); D.goZoom(2); this.run(1.2); this.clear();
+    t.washAt = S.clock - T.TUNE.dirt * T.MIN;
+    D.press('C');
+    const spoken = document.querySelector('.ts-say').textContent;
+    if (!T.dirty(S) || !/looks dirty/.test(spoken)) out.push('clean tama: a Tama unwashed for a day was not called dirty: "' + spoken + '"');
+    if (calls('dust') !== 3) out.push('clean tama: no dust on a dirty Tama');
+    const washes = S.miss.cleaned || 0;
+    if (pick('Clean Tama')) {
+      this.run(0.3); D.press('C'); this.run(0.2);
+      if (D.stack.length || !T.dirty(S)) out.push('clean tama: C did not leave, or leaving counted as a wash');
+    }
+    if (pick('Clean Tama')) {
+      this.run(0.3);
+      ['A', 'B', 'A', 'dial', 'B', 'dial', 'A', 'B'].forEach((k, i) => {
+        if (k === 'dial') D.turn(1); else D.press(k);
+        this.run(0.2);
+        if (i < 7 && (!D.stack.length || calls('foam') < i + 1)) out.push('clean tama: scrub ' + (i + 1) + ' left no foam, or ended the wash');
+      });
+      if (!until(() => /All clean/.test(say()), 8) || T.dirty(S) || (S.miss.cleaned || 0) !== washes + 1) out.push('clean tama: eight scrubs did not end in a clean Tama: "' + say() + '"');
+    }
+    this.clear();
+    if (D.zoom !== 2 || calls('dust') !== 0) out.push('clean tama: dust left on a clean Tama');
+    // A Golden Peach is offered with the snacks, not the food. It fills Happy and forgives a care mistake.
+    ready(); S.food.peach = 1; Object.assign(t, { happy: 5, mistakes: 1 });
+    D.press('A'); D.press('B');
+    const foods = D.top && D.top.kind === 'list' ? D.top.rows.map((r) => r.key) : ['no Food list'];
+    this.clear();
+    if (pick('Snack')) {
+      const at = D.top && D.top.kind === 'list' ? D.top.rows.findIndex((r) => r.key === 'peach') : -1;
+      if (foods.includes('peach') || at < 0) out.push('peach: it should be offered with the snacks alone (food: ' + foods + ')');
+      else {
+        for (let k = 0; k < at; k++) D.press('A');
+        D.press('B'); this.run(6);
+        if (t.happy !== 20 || t.mistakes !== 0 || S.food.peach) out.push('peach: eating it left Happy ' + t.happy + ' and ' + t.mistakes + ' mistakes');
+      }
+    }
+    this.clear();
+    delete S.food.peach;
+    return out;
+  },
   // Raise the Tama with care, a minute at a time, as tools/check-sim-rules.mjs does.
   raise() {
     const S = tamaSim.debug.S; this.noon(); let guard = 0;
@@ -363,6 +475,8 @@ with sync_playwright() as p:
         if menu != ["milk"]: bad(shell, "a Baby's Food menu should hold milk alone:", menu)
         # From Kid on, the Cell view shows four field cells of the field the Tama grew up in, all inside the screen.
         check_kid_cells(page, shell, shell)
+        # The screens drawn after the device: zoom gauge, status, germs, Clean Poop, Clean Tama, the Golden Peach.
+        for line in ev("__sim.careScreens()"): bad(shell, line)
         # An Egg Hunt from the Field menu fills the bag with food the list promised, and a Kid fed a find gains its points.
         for line in ev("__sim.huntChain()"): bad(shell, line)
         # With guide graphics, Tamas, toys and poops keep to the band of the guide's painting.
