@@ -804,7 +804,7 @@ html[data-theme="dark"] .sim-screen b:not(.lit,.lit *)::after{background:#221605
 html[data-theme="dark"] .sim-screen:not(.lit,.lit *)::after{background:radial-gradient(circle at 12% 50%, #512b05 0 30%, #e9e9e900 32%), radial-gradient(circle at 50% 50%, #512b05 0 30%, #e9e9e900 32%),
     radial-gradient(circle at 88% 50%, #512b05 0 30%, #e9e9e900 32%)}
 /* account.css */
-html[data-theme="dark"] .acct-field input:not(.lit,.lit *){border:1px solid var(--line, #212c29);background:#050505;color:var(--ink, #afc7c3)}
+html[data-theme="dark"] .acct-field input:not(.lit,.lit *),html[data-theme="dark"] .acct-field select:not(.lit,.lit *){border:1px solid var(--line, #212c29);background:#050505;color:var(--ink, #afc7c3)}
 html[data-theme="dark"] .acct-field input[aria-invalid='true']:not(.lit,.lit *){border-color:#e9928b}
 html[data-theme="dark"] .acct-hint:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .acct-hint.bad:not(.lit,.lit *){color:#e9928b}

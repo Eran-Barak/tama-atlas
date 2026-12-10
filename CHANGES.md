@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Keeping both devices’ progress · December 9, 2026
+
+When two signed-in devices edit the same saved part before either sees the other’s change, the account keeps both versions and asks which one to keep. The choice is checked against the current server revision, so a newer edit arriving while the visitor is choosing stays available too. Ordinary incoming progress still waits safely for the existing reload path, including when a page opens again. The local account rules and browser walkthrough pass; this change is awaiting review and has not shipped.
+
 ## Preview links for pull requests · December 8, 2026
 
 The owner wanted to try changes on their iPhone before they go live. Each pull request from a branch of this repository now gets a private copy of the site on Vercel, made from the same merge with `main` that the checks test. One comment on the pull request links to it and is updated after each push. Only the website files are uploaded, with the same headers as on Cloudflare. Accounts and code transfers have no server there and say so calmly. The live accounts and tamaatlas.com are never touched. Previews need the repository secret `VERCEL_TOKEN`, a Vercel token limited to the `tama-atlas` project, and a Vercel sign-in to open. Vercel’s own GitHub builds are off in `vercel.json`: they could not fetch this repository’s SHA-256 Git format, so each one failed and marked every update red. [Preview workflow](.github/workflows/preview.yml) · [How previews work](HANDOFF.md#publish-and-verify)
