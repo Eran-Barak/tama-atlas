@@ -8,7 +8,7 @@ Tama Atlas is an unofficial guide to Bandai’s Tamagotchi Paradise. Choose one 
 2. Read [HANDOFF.md](HANDOFF.md) for the current release, outstanding questions, code map, checks and release procedure.
 3. Read [HANDOFF-gameplay.md](HANDOFF-gameplay.md) for the shipped games and guide interactions, their sources and what was tested on phone-sized screens. [CHANGES.md](CHANGES.md) records earlier work.
 
-**Using GitHub Copilot?** The [Copilot quick start](COPILOT.md) walks you through starting a task from your iPhone. **Using Microsoft Copilot Cowork?** Give it the [Cowork handoff](COWORK.md) as a skill or an attachment. For ChatGPT/Codex, Claude Code, Gemini CLI, Grok Build, Devin Local or OpenCode, use the [agent list and copyable starting prompt](HANDOFF.md#choose-your-ai-agent).
+**Using GitHub Copilot?** The [Copilot quick start](COPILOT.md) walks you through starting a task from your iPhone. **Using Microsoft Copilot Cowork?** Give it the [Cowork handoff](COWORK.md) as a skill or an attachment. **Using Gemini?** The [Gemini handoff](GEMINI.md) covers Antigravity from an iPhone and Gemini CLI. For ChatGPT/Codex, Claude Code, Grok Build, Devin Local or OpenCode, use the [agent list and copyable starting prompt](HANDOFF.md#choose-your-ai-agent).
 
 ## Restore an earlier guide
 
