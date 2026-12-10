@@ -1,5 +1,15 @@
 # Changes to the original guide
 
+## Guide graphics raised again · December 10, 2026
+
+More of what every visitor sees in the [shell simulators](https://tamaatlas.com/#fun/sim) without a sprite pack was redrawn.
+
+- **The Egg Bang** has a shaded, star-marked egg that cracks with light, then a burst with flying shell. **Hatching** ends in the same burst.
+- **No more blank yellow Tama** while a character’s picture loads: the simulator fetches the field’s whole family ahead of time.
+- **Mood marks** (note, Z z, heart, sweat, anger, ? and !), the status screen’s **rice balls and suns**, the **poop**, evolution **fireworks** and the six **shop meals** are drawn pixel by pixel.
+
+[Gameplay notes](HANDOFF-gameplay.md#guide-graphics-raised-again-december-10).
+
 ## Outside toys that Tamas play with · December 10, 2026
 
 Each shell simulator's Lab Shop now sells that shell's own Outside Toys, with their prices and sizes, and the Ball Pit and the rides open at planet Level 3. In Field view, **Outside Toy** → **Place** shows the free spots and puts a toy where you choose; a large toy takes two spots side by side. **Remove** puts it away. Tamas at rest walk over and play: they ride the Balance Ball until they tumble off, get bumped by the swinging Hanging Tire, ride the Ferris Wheel, kick the Ball to each other while it rolls, fish at the Icy Hole and more. Six toys move as in Bandai's own screen captures; the rest are the guide's estimates. A Tama riding the Ferris Wheel shows its face over the gondola, as in Bandai's capture. [Pink Land simulator](https://tamaatlas.com/#fun/sim-pink)
