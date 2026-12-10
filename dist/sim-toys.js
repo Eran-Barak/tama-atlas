@@ -309,32 +309,38 @@ const tamaToys = (() => {
       for (let x = 3; x < 31; x += 4) p.r(x, 6, 2, 3, RED).r(x + 2, 6, 2, 3, W);
     },
   };
-  // Punching Bag: a red bag on a chain, hanging from an upright with a foot.
+  // Punching Bag: a bag on a spring, on a round base. Bandai's Sky capture (how-to page, gif_care03.gif) shows a Tama
+  // beside a punching toy like this, side-on, hitting it: it bends away from the Tama, springs upright and swings back.
   ART.toy_punchbag = {
-    w: 30, h: 46, n: 1,
+    w: 24, h: 42, n: 1,
     back(p) {
-      shadow(p, 12, 41, 22, 6);
-      p.r(1, 40, 12, 3, K).r(2, 40, 10, 2, SLATE);
-      post(p, 5, 3, 38, SLATE, GREY2);
-      p.r(5, 2, 18, 3, K).r(6, 3, 16, 1, GREY2);
+      shadow(p, 12, 38, 22, 5);
+      p.oo(4, 34, 16, 6, K, SLATE);
+      p.ov(5, 35, 14, 3, '#8f98b8');
     },
-    // The bag swings from the arm: render paints it at the angle the play sets.
     render(p, inst) {
-      const a = inst.swing || 0,
-        ax = 20,
-        ay = 4,
-        len = 8;
-      const bx = ax + Math.sin(a) * len,
-        by = ay + Math.cos(a) * len;
-      p.ln(ax, ay, bx, by, GREY2);
+      const a = -(inst.swing || 0), // a punch from the right pushes it left
+        bx = 12,
+        by = 35,
+        len = 9,
+        ex = bx + Math.sin(a) * len,
+        ey = by - Math.cos(a) * len;
+      // The spring, bending with the bag.
+      for (let i = 0; i < 6; i++) {
+        const k = i / 6,
+          k2 = (i + 1) / 6,
+          off = i % 2 ? 2 : -2;
+        p.ln(bx + (ex - bx) * k + off * Math.cos(a), by + (ey - by) * k + off * Math.sin(a), bx + (ex - bx) * k2 - off * Math.cos(a), by + (ey - by) * k2 - off * Math.sin(a), GREY2);
+      }
       p.c.save();
-      p.c.translate(Math.round(bx), Math.round(by));
+      p.c.translate(Math.round(ex), Math.round(ey));
       p.c.rotate(a);
       const q = painter(p.c);
-      q.oo(-6, 0, 12, 26, K, RED2);
-      q.ov(-5, 1, 9, 24, RED);
-      q.r(-3, 3, 2, 17, RED3);
-      q.r(-6, 6, 12, 2, K).r(-6, 18, 12, 2, K);
+      q.oo(-6, -24, 13, 25, K, RED2);
+      q.ov(-5, -23, 10, 22, RED);
+      q.r(-3, -20, 2, 14, RED3);
+      q.r(-6, -16, 13, 2, K).r(-6, -6, 13, 2, K);
+      q.r(-3, 0, 7, 2, K);
       p.c.restore();
     },
   };
@@ -433,25 +439,50 @@ const tamaToys = (() => {
   };
   // Balance Ball: a big yellow exercise ball (Bandai's shop picture shows it yellow with a white shine).
   // render paints it rolled by inst.roll and lifted by inst.squash.
-  ART.toy_ball = {
-    w: 28, h: 30, n: 1,
-    back(p) {},
-    render(p, inst) {
-      const dx = Math.round(inst.dx || 0),
-        sq = inst.squash || 0;
-      shadow(p, 14 + dx, 26, 22, 5);
-      const h = 24 - sq,
-        y = 3 + sq;
-      p.oo(2 + dx, y, 24, h, K, YEL2);
-      p.ov(3 + dx, y + 1, 20, h - 4, YEL);
-      // A seam that turns as it rolls.
-      const a = inst.roll || 0;
-      for (let k = -9; k <= 9; k++) {
-        const x = 14 + dx + Math.sin(a) * 7 + k * 0.2 * Math.cos(a),
-          yy = y + h / 2 + k * (h / 22);
-        if (Math.abs(Math.sin(a)) < 0.95) p.d(x, yy, ORANGE);
+  // Balance Ball: a big striped ball. Bandai's Water capture (how-to page, gif_other05.gif) shows a Tama standing on
+  // top while the stripes roll under its feet: it wobbles, falls off, sits beside the ball for a while and hops back
+  // on. The ball stays where it is.
+  const ballCache = new Map();
+  function ballFrame(step) {
+    let cv = ballCache.get(step);
+    if (cv) return cv;
+    const m = A.mk(34, 34),
+      c = m.c,
+      r = 16,
+      roll = (step / 12) * Math.PI;
+    for (let y = 0; y < 34; y++)
+      for (let x = 0; x < 34; x++) {
+        const dx = x - 16.5,
+          dy = y - 16.5,
+          d = Math.hypot(dx, dy);
+        if (d > r + 0.5) continue;
+        if (d > r - 0.7) {
+          c.fillStyle = K;
+        } else {
+          // Stripes run from pole to pole; their longitude turns as the ball rolls under the Tama.
+          const lon = Math.asin(clamp(dx / Math.sqrt(Math.max(1, r * r - dy * dy)), -1, 1)) + roll,
+            band = Math.floor((lon / Math.PI) * 6 + 60) % 2,
+            dark = dx + dy > r * 0.9;
+          c.fillStyle = band ? (dark ? ORANGE2 : ORANGE) : dark ? YEL2 : YEL;
+        }
+        c.fillRect(x, y, 1, 1);
       }
-      p.ov(7 + dx, y + 3, 7, 5, W).ov(8 + dx, y + 4, 5, 3, YEL3);
+    c.fillStyle = W;
+    c.fillRect(8, 6, 5, 3);
+    c.fillRect(7, 8, 3, 3);
+    c.fillStyle = YEL3;
+    c.fillRect(10, 10, 2, 2);
+    ballCache.set(step, (cv = m.cv));
+    return cv;
+  }
+  ART.toy_ball = {
+    w: 36, h: 38, n: 1,
+    back(p) {
+      shadow(p, 18, 34, 30, 6);
+    },
+    render(p, inst) {
+      const step = ((Math.round((inst.roll || 0) * 4) % 12) + 12) % 12;
+      p.c.drawImage(ballFrame(step), 1, 1);
     },
   };
   // Ball: a bigger, panelled ball for kicking about (Orange, White and Neon).
@@ -639,43 +670,53 @@ const tamaToys = (() => {
   };
   // Ferris Wheel and Icy Ferris Wheel: render turns the wheel and keeps the cabins upright. A cabin is wide enough for
   // a Tama, whose lower half sits behind the cabin's front.
+  // Ferris Wheel: four big gondolas that stay upright as the wheel turns, a Tama sitting in each one taken, as in
+  // Bandai's Sky capture (how-to page, gif_other03.gif). An empty gondola shows its closed lid.
   function ferris(look) {
-    const cx = 43, cy = 40, R = 30;
+    const cx = 46,
+      cy = 42,
+      R = 30;
     return {
-      w: 86, h: 92, n: 1, ferris: true,
+      w: 92, h: 100, n: 1, ferris: true, cx, cy, R, seatY: 20,
       back(p) {
-        shadow(p, cx, 88, 72, 8);
-        p.pg([16, 88, cx - 2, cy, cx + 2, cy, 24, 88], K).pg([18, 87, cx - 1, cy + 1, cx, cy + 1, 22, 87], look.leg);
-        p.pg([70, 88, cx + 2, cy, cx - 2, cy, 62, 88], K).pg([68, 87, cx + 1, cy + 1, cx, cy + 1, 64, 87], look.leg);
-        p.r(10, 87, 66, 3, K).r(11, 87, 64, 2, look.base);
+        shadow(p, cx, 96, 76, 8);
+        p.pg([18, 97, cx - 2, cy, cx + 2, cy, 26, 97], K).pg([20, 96, cx - 1, cy + 1, cx, cy + 1, 24, 96], look.leg);
+        p.pg([74, 97, cx + 2, cy, cx - 2, cy, 66, 97], K).pg([72, 96, cx + 1, cy + 1, cx, cy + 1, 68, 96], look.leg);
+        p.r(10, 96, 72, 3, K).r(11, 96, 70, 2, look.base);
       },
       render(p, inst, riders) {
         const a = inst.angle || 0;
         p.ring(cx, cy, R + 1, K).ring(cx, cy, R, look.rim).ring(cx, cy, R - 1, K);
-        p.ring(cx, cy, R - 9, look.spoke);
-        for (let i = 0; i < 12; i++) {
-          const t = a + (i / 12) * TAU;
+        p.ring(cx, cy, R - 10, look.spoke);
+        for (let i = 0; i < 8; i++) {
+          const t = a + (i / 8) * TAU;
           p.ln(cx, cy, cx + Math.cos(t) * (R - 1), cy + Math.sin(t) * (R - 1), look.spoke);
-          if (i % 2 === 0) p.d(cx + Math.cos(t) * R, cy + Math.sin(t) * R, look.bulb[(i / 2 + Math.floor((inst.t || 0) * 3)) % look.bulb.length]);
+          p.d(cx + Math.cos(t + TAU / 16) * R, cy + Math.sin(t + TAU / 16) * R, look.bulb[(i + Math.floor((inst.t || 0) * 3)) % look.bulb.length]);
         }
         p.oo(cx - 5, cy - 5, 11, 11, K, look.hub).d(cx - 2, cy - 2, W);
-        for (let i = 0; i < 6; i++) {
-          const t = a + (i / 6) * TAU,
+        for (let i = 0; i < 4; i++) {
+          const t = a + (i / 4) * TAU,
             gx = Math.round(cx + Math.cos(t) * R),
             gy = Math.round(cy + Math.sin(t) * R),
-            col = look.cab[i % look.cab.length];
-          p.ln(gx, gy, gx, gy + 3, K);
-          p.r(gx - 11, gy + 3, 22, 3, K).r(gx - 10, gy + 3, 20, 2, col).r(gx - 9, gy + 3, 18, 1, W);
-          p.r(gx - 10, gy + 6, 1, 6, K).r(gx + 9, gy + 6, 1, 6, K);
-          const who = riders.find((r) => r.gondola === i);
-          if (who) who.draw(gx, gy + 18);
-          p.r(gx - 11, gy + 11, 22, 8, K).r(gx - 10, gy + 12, 20, 6, col).r(gx - 10, gy + 12, 20, 1, W).r(gx - 6, gy + 14, 12, 2, look.cabTrim);
+            col = look.cab[i % look.cab.length],
+            who = riders.find((r) => r.gondola === i);
+          p.r(gx - 1, gy, 2, 3, K);
+          if (who) who.draw(gx, gy + 20);
+          else {
+            // The closed lid.
+            p.oo(gx - 12, gy + 2, 25, 15, K, look.lid[i % look.lid.length]);
+            p.ov(gx - 9, gy + 4, 7, 3, 'rgba(255,255,255,.55)');
+          }
+          // The basket, with its stripes and rim.
+          p.oo(gx - 13, gy + 10, 27, 15, K, col);
+          for (let x = gx - 9; x < gx + 11; x += 4) p.r(x, gy + 14, 1, 8, look.cabTrim);
+          p.r(gx - 12, gy + 10, 25, 3, K).r(gx - 11, gy + 11, 23, 1, W);
         }
       },
     };
   }
-  ART.toy_ferris = ferris({ leg: W, base: '#7fa6d8', rim: PINK, spoke: '#f6d2e6', hub: YEL, bulb: [YEL, W, PINK3], cab: [RED, YEL, BLUE, GREEN, PINK, ORANGE], cabTrim: 'rgba(255,255,255,.45)' });
-  ART.toy_iceferris = ferris({ leg: ICE3, base: ICE2, rim: '#7fc7ef', spoke: ICE, hub: W, bulb: [W, SKY3, '#bfe6ff'], cab: [SKY, W, '#9db6f2', ICE2, '#8fd8e8', '#c7d3ff'], cabTrim: 'rgba(120,170,230,.5)' });
+  ART.toy_ferris = ferris({ leg: W, base: '#7fa6d8', rim: PINK, spoke: '#f6d2e6', hub: YEL, bulb: [YEL, W, PINK3], cab: [RED, '#3fc7a8', PURP, YEL2], lid: [YEL, BLUE3, PINK3, '#b99cf0'], cabTrim: 'rgba(255,255,255,.45)' });
+  ART.toy_iceferris = ferris({ leg: ICE3, base: ICE2, rim: '#7fc7ef', spoke: ICE, hub: W, bulb: [W, SKY3, '#bfe6ff'], cab: [SKY, '#9db6f2', '#8fd8e8', '#c7d3ff'], lid: [W, ICE2, '#dff3ff', '#e8ecff'], cabTrim: 'rgba(120,170,230,.5)' });
   // Big Cushion: a squashy beanbag that sinks under a Tama.
   ART.toy_bigcushion = {
     w: 60, h: 30, n: 3,
@@ -839,27 +880,41 @@ const tamaToys = (() => {
       p.erase(() => p.ov(7, 5, 16, 4, '#000'));
     },
   };
-  // Hanging Tire: a tyre on ropes from a frame. render swings it, with a Tama sitting in it.
+  // Hanging Tire: a tire on a rope from a wooden post and beam. Bandai's Land capture (how-to page, gif_care04.gif)
+  // shows it swinging by itself beside a smiling Tama, and now and then bumping it: a surprised face, a little knock
+  // back, a squint.
+  let tireSprite = null;
+  function tire() {
+    if (tireSprite) return tireSprite;
+    const m = A.mk(21, 21),
+      c = m.c;
+    for (let y = 0; y < 21; y++)
+      for (let x = 0; x < 21; x++) {
+        const d = Math.hypot(x - 10, y - 10);
+        if (d > 10.4 || d < 3.6) continue;
+        c.fillStyle = d > 9.5 || d < 4.5 ? K : x + y < 15 && d > 7 ? '#6a6a7c' : d < 6 ? '#22222c' : '#3d3d4a';
+        c.fillRect(x, y, 1, 1);
+      }
+    return (tireSprite = m.cv);
+  }
   ART.toy_tire = {
-    w: 46, h: 60, n: 1,
+    w: 40, h: 52, n: 1,
     back(p) {
-      shadow(p, 23, 56, 44, 6);
-      p.ln(2, 56, 10, 3, K).ln(3, 56, 11, 3, WOOD).ln(4, 56, 12, 3, WOOD3);
-      p.ln(44, 56, 36, 3, K).ln(43, 56, 35, 3, WOOD).ln(42, 56, 34, 3, WOOD3);
-      p.r(5, 1, 36, 5, K).r(6, 2, 34, 3, WOOD).r(6, 2, 34, 1, WOOD3);
+      shadow(p, 18, 48, 36, 6);
+      p.r(4, 2, 5, 46, K).r(5, 3, 3, 44, WOOD).r(5, 3, 1, 44, WOOD3);
+      p.r(2, 46, 12, 3, K).r(3, 46, 10, 2, WOOD2);
+      p.r(4, 2, 30, 5, K).r(5, 3, 28, 3, WOOD).r(5, 3, 28, 1, WOOD3);
+      p.ln(8, 15, 16, 7, K).ln(8, 14, 15, 7, WOOD);
     },
-    render(p, inst, riders) {
+    render(p, inst) {
       const a = inst.swing || 0,
-        len = 34,
-        tx = 23 + Math.sin(a) * len,
-        ty = 5 + Math.cos(a) * len;
-      p.ln(19, 5, tx - 7, ty, K).ln(27, 5, tx + 7, ty, K);
-      p.oo(tx - 12, ty - 2, 25, 12, K, '#3d3d4a');
-      p.ov(tx - 7, ty, 15, 5, '#17171f');
-      for (const r of riders) r.draw(tx, ty + 6);
-      p.ov(tx - 11, ty + 4, 23, 6, '#3d3d4a');
-      p.r(tx - 8, ty + 8, 17, 1, '#6a6a7c');
-      p.d(tx - 9, ty + 5, '#6a6a7c').d(tx + 9, ty + 5, '#6a6a7c');
+        px = 27,
+        py = 6,
+        len = 25,
+        tx = Math.round(px + Math.sin(a) * len),
+        ty = Math.round(py + Math.cos(a) * len);
+      p.ln(px, py, tx, ty - 10, '#b08a5a');
+      p.c.drawImage(tire(), tx - 10, ty - 10);
     },
   };
   // Swinging Vines: vines hanging from a leafy bar between two poles. render swings the one a Tama holds.
@@ -1658,7 +1713,7 @@ const tamaToys = (() => {
     toy_boxing: { kind: 'spar', seats: [[-15, -10], [15, -10]], secs: [8, 14] },
     toy_wheel: { kind: 'run', seats: [[0, -7]], secs: [6, 10] },
     toy_hurdle: { kind: 'hurdle', seats: [[-16, 0]], secs: [7, 11] },
-    toy_punchbag: { kind: 'punch', seats: [[19, 0]], secs: [6, 10], hits: 'bag' },
+    toy_punchbag: { kind: 'punch', seats: [[17, 0]], secs: [7, 11], hits: 'bag' },
     toy_punchmachine: { kind: 'punch', seats: [[-20, 1]], secs: [6, 10], hits: 'machine' },
     toy_ramen: { kind: 'soak', seats: [[0, -6]], secs: [8, 12], water: 6, mood: 'eat' },
     toy_bigball: { kind: 'kick', seats: [[-20, 0], [20, 0]], secs: [10, 16] },
@@ -1667,9 +1722,9 @@ const tamaToys = (() => {
     toy_pool: { kind: 'swim', seats: [[-12, -8], [12, -8]], secs: [9, 15], water: 7 },
     toy_tpool: { kind: 'swim', seats: [[-12, -8], [12, -8]], secs: [9, 15], water: 7 },
     toy_mat: { kind: 'lounge', seats: [[-12, -6], [12, -6]], secs: [9, 15], lie: true },
-    toy_ball: { kind: 'balance', seats: [[0, -24]], secs: [8, 12] },
-    toy_parasol: { kind: 'lounge', seats: [[-6, 0]], secs: [8, 14] },
-    toy_tparasol: { kind: 'lounge', seats: [[-6, 0]], secs: [8, 14] },
+    toy_ball: { kind: 'balance', seats: [[0, -33]], secs: [10, 16] },
+    toy_parasol: { kind: 'shade', seats: [[-6, 0]], secs: [9, 15] },
+    toy_tparasol: { kind: 'shade', seats: [[-6, 0]], secs: [9, 15] },
     toy_ring: { kind: 'float', seats: [[0, -5]], secs: [7, 11] },
     toy_flamingo: { kind: 'float', seats: [[-1, -9]], secs: [7, 11], rock: true },
     toy_blanket: { kind: 'lounge', seats: [[0, -4]], secs: [9, 15], lie: true },
@@ -1691,7 +1746,7 @@ const tamaToys = (() => {
     toy_sandbox: { kind: 'build', seats: [[-10, -9], [10, -9]], secs: [10, 16], what: 'castle' },
     toy_junglegym: { kind: 'climb', seats: [[-16, 0], [16, 0]], secs: [9, 14] },
     toy_pot: { kind: 'potpeek', seats: [[0, -5]], secs: [7, 11] },
-    toy_tire: { kind: 'tire', seats: [[0, 0]], secs: [8, 12] },
+    toy_tire: { kind: 'tire', seats: [[34, 0]], secs: [9, 14] },
     toy_stump: { kind: 'perch', seats: [[0, -13]], secs: [7, 12] },
     toy_flowerpot: { kind: 'sniff', seats: [[-15, 1]], secs: [6, 10] },
     toy_cones: { kind: 'slalom', seats: [[-22, 0]], secs: [8, 12] },
@@ -1823,24 +1878,42 @@ const tamaToys = (() => {
       }
       return { x: o.s[0], y: o.s[1], pose: o.k % 8 < 5 ? { b: 0, e: 2, m: 1 } : { b: 1, e: 0, m: 0, mark: o.k % 8 === 6 ? ['e_note', 0] : null }, flip: o.seat === 1 };
     },
+    shade(o) {
+      // Sitting under the parasol with eyes closed (Bandai's Water capture, gif_other05.gif).
+      return { x: o.s[0], y: o.s[1], pose: { b: 4, e: 7, m: 0 }, flip: o.seat === 1 };
+    },
     meditate(o) {
       const lift = still() ? 0 : Math.round((Math.sin(o.t * 1.6) + 1) * 1.5);
       return { x: o.s[0], y: o.s[1] - lift, pose: { b: 0, e: 2, m: 0, mark: o.k % 6 < 2 ? ['e_sparkle', o.k % 4] : null } };
     },
     balance(o) {
-      // Wobble on top, rolling the ball a little under the feet; now and then hop down and roll it along.
-      const T = 9,
-        ph = o.t % T;
-      if (ph < 6.5) {
-        const w = still() ? 0 : Math.sin(o.t * 3.2) * 0.22;
-        o.inst.dx = Math.round(w * 6);
-        o.inst.roll = (o.inst.roll || 0) + o.dt * w * 4;
-        return { x: o.s[0] + Math.round(w * 6), y: o.s[1], pose: Math.abs(w) > 0.15 ? { b: 2, e: 6, m: 2, mark: ['e_sweat', 0] } : JOY(o.k), rot: w, piv: [0, 0] };
+      // On top while the stripes roll, wobbling; then a fall with a surprised face, about two seconds sitting beside
+      // the ball, squinting, and a hop back on (Bandai's Water capture, gif_other05.gif).
+      const T = 7,
+        top = o.s,
+        side = [o.s[0] + 23, 0],
+        left = o.dur - o.t,
+        ph = Math.max(0, o.t - 0.45) % T,
+        riding = ph < 3.6 || still();
+      const jump = (k, from, to) => {
+        const [x, y] = hop(clamp(k, 0, 1), from[0], from[1], to[0], to[1], 9);
+        return { x: Math.round(x), y: Math.round(y), pose: JOY(o.k) };
+      };
+      if (o.t < 0.45) return jump(o.t / 0.45, side, top);
+      if (left < 0.45 && riding) return jump(1 - left / 0.45, top, side);
+      if (riding) {
+        // The Tama leans one way and the other, and the ball rolls with it.
+        const w = still() ? 0 : Math.sin(o.t * 3.1);
+        o.inst.roll = (o.inst.roll || 0) + o.dt * w * 1.6;
+        return { x: top[0] + Math.round(w * 2), y: top[1], pose: Math.abs(w) > 0.85 ? { b: 2, e: 6, m: 2, mark: ['e_sweat', 0] } : HAPPY(o.k), rot: w * 0.12, piv: [0, 0] };
       }
-      const k = (ph - 6.5) / 2.5;
-      o.inst.dx = Math.round(Math.sin(k * Math.PI) * 10);
-      o.inst.roll = (o.inst.roll || 0) + o.dt * 3;
-      return { x: o.s[0] - 15 + o.inst.dx, y: 0, pose: { b: Math.floor(o.t * 6) % 2, e: 2, m: 1 }, flip: true };
+      if (ph < 4) {
+        // It falls off the side, surprised.
+        const [x, y] = hop((ph - 3.6) / 0.4, top[0] + 4, top[1], side[0], side[1], 4);
+        return { x: Math.round(x), y: Math.round(y), pose: { b: 2, e: 3, m: 3, mark: ['e_excl', 0] }, rot: 0.3, piv: [0, -8] };
+      }
+      if (ph < T - 0.45) return { x: side[0], y: side[1], pose: { b: 4, e: 6, m: 2 } };
+      return jump((ph - (T - 0.45)) / 0.45, side, top);
     },
     float(o) {
       const s = still() ? 0 : Math.sin(o.t * 2);
@@ -1870,7 +1943,7 @@ const tamaToys = (() => {
       return { hide: true };
     },
     ferris(o) {
-      o.inst.gondolas = o.inst.gondolas || [0, 3];
+      o.inst.gondolas = o.inst.gondolas || [0, 2];
       return { gondola: o.inst.gondolas[o.seat], pose: o.k % 6 < 4 ? JOY(o.k) : WAVE(o.k) };
     },
     carousel(o) {
@@ -1890,7 +1963,9 @@ const tamaToys = (() => {
       return { x: o.s[0], y: o.s[1], pose: JOY(o.k), rot: a, piv: [1, 11], flip: true };
     },
     hold(o) {
-      const lift = still() ? 2 : Math.round(3 + Math.sin(o.t * 2.3) * 2);
+      // Hanging from the strings, floating up and down with a happy face (Bandai's Sky capture, gif_care03.gif).
+      const rise = Math.min(1, o.t / 1.2) * Math.min(1, Math.max(0, o.dur - o.t) / 1.2),
+        lift = still() ? 4 : Math.round(rise * (11 + Math.sin(o.t * 2.3) * 3));
       o.inst.lift = lift;
       o.inst.sway = Math.sin(o.t * 1.7);
       return { x: o.s[0] + Math.round(o.inst.sway), y: o.s[1] - lift, pose: o.k % 4 < 3 ? JOY(o.k) : HAPPY(o.k) };
@@ -1957,9 +2032,20 @@ const tamaToys = (() => {
       return { x: o.s[0], y: o.s[1] + (out ? 0 : 10), pose: out ? JOY(o.k) : CALM(o.k), cut: o.s[1] + 1 };
     },
     tire(o) {
-      const a = still() ? 0 : Math.sin(o.t * 2.1) * 0.45;
-      o.inst.swing = a;
-      return { onToy: true, pose: Math.abs(a) > 0.3 ? JOY(o.k) : HAPPY(o.k), rot: a * 0.8, piv: [0, -4] };
+      // The tire swings by itself beside the Tama; every third swing reaches it and bumps it (gif_care04.gif).
+      const w = 2.3,
+        cyc = TAU / w,
+        n = Math.floor(o.t / cyc),
+        ph = o.t - n * cyc,
+        big = n % 3 === 2,
+        amp = still() ? 0 : Math.min(1, o.t / 1.2) * (big ? 0.62 : 0.3);
+      o.inst.swing = amp * Math.sin(w * o.t);
+      const k = ph - cyc / 4 + 0.05; // from just before the swing's peak toward the Tama
+      if (big && !still() && k > 0 && k < 1.5) {
+        if (k < 0.5) return { x: o.s[0] + Math.round(Math.min(1, k / 0.12) * 4), y: o.s[1], pose: { b: 2, e: 3, m: 3, mark: ['e_excl', 0] } };
+        return { x: o.s[0] + 4 - Math.round(clamp((k - 1) / 0.5, 0, 1) * 4), y: o.s[1], pose: { b: 0, e: 6, m: 2 } };
+      }
+      return { x: o.s[0], y: o.s[1], pose: HAPPY(o.k) };
     },
     vine(o) {
       const a = still() ? 0 : Math.sin(o.t * 2.4) * 0.6;
@@ -2336,7 +2422,19 @@ const tamaToys = (() => {
         it.looks = [];
       }
     }
-    return { sync, offer, arrive, update, stop, busy, clear, drawables, get toys() { return sync(); } };
+    // Where a Tama riding a Ferris Wheel gondola is drawn, so Field view can follow it round as the device does
+    // (gif_other03.gif). Other toys keep the picture still while Tamas play.
+    function where(a) {
+      if (!busy(a)) return null;
+      const it = a.play.it,
+        look = (it.looks || [])[a.play.seat],
+        art = it.art;
+      if (!look || look.gondola === undefined || !art.ferris) return null;
+      const t = (it.angle || 0) + (look.gondola / 4) * TAU,
+        [ax, ay] = anchorOf(art);
+      return [Math.round(it.x - ax + art.cx + Math.cos(t) * art.R), Math.round(it.y - ay + art.cy + Math.sin(t) * art.R + art.seatY)];
+    }
+    return { sync, offer, arrive, update, stop, busy, clear, drawables, where, get toys() { return sync(); } };
   }
 
   // How a Tama on a toy looks at this moment: its kind of play, with a hop up onto a raised seat at the start of
