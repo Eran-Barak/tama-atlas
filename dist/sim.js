@@ -229,7 +229,9 @@ const tamaSim = (() => {
       },
       describe: () => 'Menu: ' + items[at][0] + '. A next, B choose, C back.',
     };
-    return push(scene);
+    push(scene);
+    tell(scene.describe()); // a screen reader hears that the menu opened, and where it starts
+    return scene;
   }
 
   // Shorten a label that would run into the number beside it.
@@ -339,7 +341,9 @@ const tamaSim = (() => {
       },
       describe: () => o.title + '. ' + (rows[at] ? rows[at].label : o.empty || 'Empty') + '. A next, B choose, C back.',
     };
-    return push(scene);
+    push(scene);
+    tell(scene.describe());
+    return scene;
   }
 
   // A text box across the bottom of the screen. Press A or B to go on.
