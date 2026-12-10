@@ -305,13 +305,13 @@ with sync_playwright() as p:
     page.keyboard.press("Space")
     if ev("__t.kind()") != "panel": bad("Space on the dial did not act as B", ev("__t.kind()"))
 
-    # The bath: rub the screen from side to side.
+    # Clean Tama: rub the screen from side to side.
     ev("(__t.clear(), __t.noon(), tamaSim.debug.goZoom(2), __t.run(1))")
     ev("(tamaSim.debug.press('A'), tamaSim.debug.turn(1), tamaSim.debug.turn(1), tamaSim.debug.press('B'))")
-    if "Bath" not in ev("__t.said()"): bad("the bath did not start", ev("__t.said()"))
+    if "rub the screen" not in ev("__t.said()"): bad("Clean Tama did not start", ev("__t.said()"))
     F.path([(20 if i % 2 == 0 else 108, 64 + (i % 3)) for i in range(10)], 700)
     ev("__t.run(5)")
-    if "All clean" not in ev("__t.said()"): bad("rubbing the screen did not finish the bath", ev("__t.said()"))
+    if "All clean" not in ev("__t.said()"): bad("rubbing the screen did not finish the wash", ev("__t.said()"))
 
     # Two fingers hold A and B; a finger stays held while a button is let go.
     ev("(__t.clear(), __t.noon(), tamaSim.games.flags())")
