@@ -1494,7 +1494,7 @@ const tamaSim = (() => {
     list(rows, {
       title: 'Snack',
       foot: (r) => {
-        if (r.key === 'peach') return 'Happy full, -1 mistake';
+        if (r.key === 'peach') return '-1 care mistake';
         const row = snacks.find((x) => x[0] === r.key);
         return '+' + row[3] + ' Happy';
       },
@@ -1513,10 +1513,11 @@ const tamaSim = (() => {
           nap: 'Sleepy… a short nap.',
           poop: 'So much ice cream… a big poop is on its way.',
           sparkle: 'Sparkling!',
-          peach: 'A Golden Peach! One care mistake is forgiven.',
+          // It forgives one care mistake and does nothing for Happy (Bandai's research note 17; Yuu's report).
+          peach: res.forgave ? 'A Golden Peach! One care mistake is forgiven.' : 'A Golden Peach! No care mistake to forgive.',
         };
         const after = said[res.fx] || (res.fx.startsWith('hue') ? 'A new colour!' : res.full ? 'Happy is full!' : '');
-        eatScene(r.icon, res.row[1], after, 'happy', res.fx === 'dance' ? 'dance' : res.fx === 'love' ? 'love' : 'joy', res.fx.startsWith('hue'));
+        eatScene(r.icon, res.row[1], after, res.fx === 'peach' ? '' : 'happy', res.fx === 'dance' ? 'dance' : res.fx === 'love' ? 'love' : 'joy', res.fx.startsWith('hue'));
       },
     });
   }
@@ -1549,7 +1550,7 @@ const tamaSim = (() => {
           bite = stage;
           stage < 3 ? snd.eat() : snd.good();
         }
-        if (el > 2.6) drawNeed(c, gaugeKey, 100);
+        if (el > 2.6 && gaugeKey) drawNeed(c, gaugeKey, 100); // a Golden Peach moves neither gauge, so it shows none
         if (el > 4.2) {
           pop(scene);
           act(cheer, 2);
@@ -1562,7 +1563,7 @@ const tamaSim = (() => {
       describe: () => charName(S.tama.id) + ' is eating ' + name + '.',
     };
     push(scene);
-    tell(charName(S.tama.id) + ' eats ' + name + '. ' + (gaugeKey === 'hunger' ? 'Hunger ' + T.riceBalls(S.tama) + ' of 6 rice balls.' : 'Happy ' + S.tama.happy + ' of 20.'));
+    tell(charName(S.tama.id) + ' eats ' + name + '.' + (gaugeKey === 'hunger' ? ' Hunger ' + T.riceBalls(S.tama) + ' of 6 rice balls.' : gaugeKey ? ' Happy ' + S.tama.happy + ' of 20.' : ''));
   }
 
   /* ---------- Clean Tama ---------- */
@@ -3364,6 +3365,7 @@ const tamaSim = (() => {
           ['food', 'Hunger is <b>six rice balls</b>, as on the device’s status screen. Milk, pellets and an ingredient fill one; a cooked meal fills all six. Shop meals filling three is an estimate.'],
           ['drop', 'An illness is <b>five germs</b> to knock away in Cell view, and <b>Clean Tama</b> scrubs with any button or the dial, as Bandai shows them. How many presses each takes, and a Tama looking dirty after a day unwashed, are estimates.'],
           ['info', 'Hunger and Happy use community-reported rates where available. Snack and toy prices are the device’s. Other drain speeds and poop timing are estimates, as are the heap after a Large Soft Serve and the hour a Sparkling Drink sparkles.'],
+          ...(T.SHELLS[id].family === 'late' ? [['heart', 'A <b>Golden Peach</b> forgives one care mistake and leaves Happy alone here. Bandai describes only the care mistake, and Yuu’s report says it is not for raising Happy; the Paradise Complete Guide and Paradise Tools list +20 Happy.']] : []),
           ['ball', 'Outside toys follow each shell’s Lab Shop list, with its prices and sizes; here every toy is in stock every day. Neon’s own toys are not in its shop here yet. The Balance Ball, Parasol, Hanging Tire, Punching Bag, Balloons and Ferris Wheel move as in Bandai’s own screen captures; the other toys’ play and where the spots are, are the guide’s estimates.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +

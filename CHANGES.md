@@ -1,5 +1,11 @@
 # Changes to the original guide
 
+## The Golden Peach leaves Happy alone · December 10, 2026
+
+In the Orange Tropics and White Glacier [simulators](https://tamaatlas.com/#fun/sim), a Golden Peach now takes one care mistake away and leaves Happy where it was. Its line in the Snack list reads “-1 care mistake”, no Happy gauge follows the last bite, and a peach eaten with no care mistake says there was none to forgive. The owner asked for this after Copilot found a report against the Happy bonus.
+
+The sources disagree, and the guide now says so where players read about the peach: under **The golden fruit** in [Growth charts](https://tamaatlas.com/#growth) › **Care thresholds**, and in each of the two simulators’ **About this simulator**. Bandai’s [research note 17](https://tamagotchi-official.com/jp/series/paradise/news/01_1552/) describes only the care mistake. [Yuu’s report](https://yuu-channel.com/%e3%80%90%e3%81%9f%e3%81%be%e3%83%91%e3%83%a9%e3%80%91%e3%80%80%e5%88%9d%e3%82%a2%e3%82%a4%e3%83%86%e3%83%a0%e3%80%8e%e3%82%bb%e3%83%a9%e3%83%94%e3%83%bc%e3%83%81%e3%80%8f%f0%9f%8d%91%e3%81%a7/) says that, unlike ordinary snacks, it is not an item for raising Happy. The [Paradise Complete Guide’s snack list](https://tamapara-wiki.com/おやつリスト/) and [Paradise Tools](https://tools.bbamorachi.us/guide) both list +20 Happy. [Gameplay notes](HANDOFF-gameplay.md#the-golden-peach-and-happy-december-10).
+
 ## Guide graphics raised again · December 10, 2026
 
 More of what every visitor sees in the [shell simulators](https://tamaatlas.com/#fun/sim) without a sprite pack was redrawn.
@@ -22,7 +28,7 @@ Seven screens of the [shell simulators](https://tamaatlas.com/#fun/sim) now foll
 
 - **Zooming** dives through a white flash, and the device’s gauge shows which view you reached: Space, Field, Tama or Cell.
 - **Hunger is six rice balls**, as on the status screen, which now has the device’s two pages. Milk, pellets and an ingredient fill one rice ball and a cooked meal fills all six. Saved games keep their Hunger.
-- **Snacks** cost what they cost on the device and do what the Japanese guide lists: a Large Soft Serve brings a heap of poop, a Sparkling Drink makes the Tama sparkle, three juices are pastel. Every snack has its own picture and is eaten in three bites. The **Golden Peach** moved to the snacks and also fills Happy.
+- **Snacks** cost what they cost on the device and do what the Japanese guide lists: a Large Soft Serve brings a heap of poop, a Sparkling Drink makes the Tama sparkle, three juices are pastel. Every snack has its own picture and is eaten in three bites. The **Golden Peach** moved to the snacks and also fills Happy (changed on December 10: it now leaves Happy alone, see the top entry).
 - **An illness is five germs** round the middle of the cell. Each press knocks one away, and the cell sparkles when the last has gone.
 - **Clean Poop** washes the field with water from the right, then shows the fuel tank with its heap.
 - **Clean Tama** scrubs with any button, the dial or a rub: foam, then sparkles. A Tama left unwashed for a day shows dust until it is cleaned.
