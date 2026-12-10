@@ -78,12 +78,15 @@ with sync_playwright() as p:
                       return d ? [d.textContent, [...d.querySelectorAll('a[href]')].map(a => a.href)] : ['', []]; }""")
                     want = ["35% chance for Land, Water and Sky characters", "30% for Forest characters", "Elizardotchi at 30%",
                             "30% for Tropical and Ice characters", "lists 30% for every character", "30 or older",
-                            "256–285, 512–541 or 768–797", "adds Orange Tropics and White Glacier", "Neither mentions Neon Planets"]
+                            "256–285, 512–541 or 768–797", "adds Orange Tropics and White Glacier", "Neither mentions Neon Planets",
+                            "the Paradise Complete Guide lists +20 Happy, while Yuu reports that the peach does not raise Happy",
+                            "treat +20 as unconfirmed and check your device"]
                     missing = [w for w in want if w not in text]
                     missing += [u for u in ["tamavault.com/paradise/character-database/", "tamavault.com/paradise/orange-tropics/",
                                             "tamavault.com/paradise/white-glacier/", "tamapara-wiki.com/",
                                             "tamagotchi-official.com/us/series/paradise/news/01_1496/",
-                                            "tamagotchi-official.com/jp/news/01_1496/"] if not any(u in h for h in links)]
+                                            "tamagotchi-official.com/jp/news/01_1496/", "tamapara-wiki.com/%E3%81%8A%E3%82%84%E3%81%A4%E3%83%AA%E3%82%B9%E3%83%88/",
+                                            "yuu-channel.com/"] if not any(u in h for h in links)]
                     if missing:
                         problems += 1
                         print(theme, width, label, "the care sheet lost sourced details:", missing)

@@ -4,8 +4,8 @@
 // Asks a running copy of the site two things from outside, the way browsers would:
 //   1. Is it serving this commit? (the version line in sw.js; run node tools/build-offline.mjs first)
 //   2. Does the account server work from start to finish? One throwaway account is walked through it
-//      on two "devices": sign up, save, sign in elsewhere and find the save there, two devices saving
-//      at once, change the password, change the address, sign out, delete.
+//      on two "devices": sign up, save, sign in elsewhere and find the save there, preserve and resolve
+//      a same-key edit conflict, change the password, change the address, sign out, delete.
 // The throwaway account uses a made-up address at example.com (a domain kept for tests) and random
 // passwords. It is deleted again before the check ends, whatever happens on the way. No mail is sent: the server
 // never mails an example.com address (it would bounce), and the check makes sure of that too.
@@ -249,6 +249,48 @@ try {
   check(
     'two devices saving at once: the later value wins and nothing is lost',
     r.status === 200 && r.body.rev === 3 && e['paradise-live-check']?.v === 'two' && e['paradise-live-check-2']?.v === '{"n":1}' && e['paradise-live-check-3']?.v === 'only-on-A',
+    show(r),
+  );
+
+  const conflictKey = 'paradise-live-conflict',
+    conflictBase = Date.now() - 30000;
+  r = await A('/sync', { rev: 3, entries: { [conflictKey]: { v: 'shared', t: conflictBase, base: null } } });
+  check('the first device saves a shared conflict baseline', r.status === 200 && r.body.rev === 4, show(r));
+  r = await B('/sync', { rev: 2, entries: {} });
+  check(
+    'the second device receives the shared conflict baseline',
+    r.status === 200 && r.body.rev === 4 && r.body.entries?.[conflictKey]?.v === 'shared',
+    show(r),
+  );
+  r = await A('/sync', { rev: 4, entries: { [conflictKey]: { v: 'device A', t: conflictBase + 1000, base: conflictBase } } });
+  check('the first device edits from the shared baseline', r.status === 200 && r.body.rev === 5, show(r));
+  r = await B('/sync', { rev: 4, entries: { [conflictKey]: { v: 'device B', t: conflictBase + 2000, base: conflictBase } } });
+  const competing = r.body.entries?.[conflictKey]?.versions || [];
+  check(
+    'a same-key edit from the other device preserves both versions',
+    r.status === 200 &&
+      r.body.rev === 6 &&
+      competing.some((version) => version.v === 'device A') &&
+      competing.some((version) => version.v === 'device B'),
+    show(r),
+  );
+  r = await A('/sync', { rev: 5, entries: {} });
+  const seenConflict = r.body.entries?.[conflictKey]?.versions || [];
+  check(
+    'the first device is shown both competing versions',
+    r.status === 200 && r.body.rev === 6 && seenConflict.some((version) => version.v === 'device A') && seenConflict.some((version) => version.v === 'device B'),
+    show(r),
+  );
+  r = await A('/sync', { rev: 6, entries: {}, resolve: { [conflictKey]: 'device B' } });
+  check(
+    'a device explicitly resolves the conflict',
+    r.status === 200 && r.body.rev === 7 && r.body.entries?.[conflictKey]?.v === 'device B' && !r.body.entries?.[conflictKey]?.versions,
+    show(r),
+  );
+  r = await B('/sync', { rev: 6, entries: {} });
+  check(
+    'the other device receives the selected version',
+    r.status === 200 && r.body.rev === 7 && r.body.entries?.[conflictKey]?.v === 'device B' && !r.body.entries?.[conflictKey]?.versions,
     show(r),
   );
 

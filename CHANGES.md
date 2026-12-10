@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Source disagreements and a live sync conflict · December 10, 2026
+
+The Care thresholds sheet now distinguishes Bandai’s confirmed Golden Peach care-mistake effect from the disputed Happy effect: the Paradise Complete Guide lists +20, while Yuu reports no increase. The simulator labels its +20 behavior as one reading, not confirmed device behavior. The live account check now uses its disposable account and two devices to create a same-key conflict, verify both versions survive, choose one and confirm the other device receives it.
+
 ## Outside toys that Tamas play with · December 10, 2026
 
 Each shell simulator's Lab Shop now sells that shell's own Outside Toys, with their prices and sizes, and the Ball Pit and the rides open at planet Level 3. In Field view, **Outside Toy** → **Place** shows the free spots and puts a toy where you choose; a large toy takes two spots side by side. **Remove** puts it away. Tamas at rest walk over and play: they ride the Balance Ball until they tumble off, get bumped by the swinging Hanging Tire, ride the Ferris Wheel, kick the Ball to each other while it rolls, fish at the Icy Hole and more. Six toys move as in Bandai's own screen captures; the rest are the guide's estimates. [Pink Land simulator](https://tamaatlas.com/#fun/sim-pink)

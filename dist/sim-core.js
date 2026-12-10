@@ -726,8 +726,8 @@ const TSIM = (() => {
     bump(s, 'fed-food');
     return { ok: true, info, full };
   }
-  // The Golden Peach is a snack: it fills Happy and takes one care mistake away (Bandai's research note 17; the
-  // Paradise Complete Guide's snack list gives +20 Happy). A saved game keeps peaches with the food, as before.
+  // The simulator follows the snack list's +20 Happy reading; Yuu reports no Happy increase. Bandai's research note
+  // confirms the care-mistake effect, not the Happy effect. A saved game keeps peaches with the food, as before.
   const PEACH = ['peach', 'Golden Peach', 0, MAX, 0, 'peach'];
   function snack(s, key) {
     const t = s.tama,
