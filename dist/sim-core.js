@@ -727,9 +727,12 @@ const TSIM = (() => {
     bump(s, 'fed-food');
     return { ok: true, info, full };
   }
-  // The Golden Peach is a snack: it fills Happy and takes one care mistake away (Bandai's research note 17; the
-  // Paradise Complete Guide's snack list gives +20 Happy). A saved game keeps peaches with the food, as before.
-  const PEACH = ['peach', 'Golden Peach', 0, MAX, 0, 'peach'];
+  // The Golden Peach is a snack that takes one care mistake away and leaves Happy alone. Bandai's research note 17:
+  // eating it clears the haze from a Tama cell at once. Yuu's report: "unlike ordinary snacks, it is not an item for
+  // raising Happy". The Paradise Complete Guide's snack list and Paradise Tools both give it Happy +20; the simulators
+  // do not follow that reading (the owner's instruction, December 10, 2026), and the guide's care sheet shows both.
+  // A saved game keeps peaches with the food, as before.
+  const PEACH = ['peach', 'Golden Peach', 0, 0, 0, 'peach'];
   function snack(s, key) {
     const t = s.tama,
       row = key === 'peach' ? PEACH : snacksFor(s).find((r) => r[0] === key);
@@ -741,8 +744,9 @@ const TSIM = (() => {
       if (!(s.snack[key] > 0)) return { ok: false, why: 'none' };
       s.snack[key]--;
     }
-    let full = fill(s, 'happy', row[3]),
+    let full = key === 'peach' ? false : fill(s, 'happy', row[3]),
       fx = row[5] || '';
+    const forgave = fx === 'peach' && t.mistakes > 0; // whether there was a care mistake for the peach to take away
     if (fx === 'random') {
       // Random Boba (from Jade Forest on) gives the effect of Happy Pancakes, Love-Love Ice Cream or Cheerful Popcorn
       // (the guide). Random Jelly's list says only "a random effect": choosing among the other special snacks is a stand-in.
@@ -766,7 +770,7 @@ const TSIM = (() => {
       checkMissions(s);
     }
     bump(s, 'fed-snacks');
-    return { ok: true, row, full, fx };
+    return { ok: true, row, full, fx, forgave };
   }
   // "Keep your Tamagotchi character's body clean. If you fail to do so, they will become dirty." (Bandai's manual,
   // Clean Tama.) Here it only changes how the Tama looks; what else it does on the device is not known.

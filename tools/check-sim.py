@@ -284,19 +284,44 @@ window.__sim = {
     }
     this.clear();
     if (D.zoom !== 2 || calls('dust') !== 0) out.push('clean tama: dust left on a clean Tama');
-    // A Golden Peach is offered with the snacks, not the food. It fills Happy and forgives a care mistake.
-    ready(); S.food.peach = 1; Object.assign(t, { happy: 5, mistakes: 1 });
+    // A Golden Peach is offered with the snacks, not the food. It forgives a care mistake and leaves Happy alone:
+    // no Happy gauge follows it, and a spare one says there was nothing to forgive.
+    // How often one frame draws the Happy gauge.
+    const gauges = () => {
+      const real = simArt.draw, meter = tamaSim.kit.spr('meter'); let n = 0;
+      simArt.draw = function (c, sp) { if (sp === meter) n++; return real.apply(this, arguments); };
+      try { D.step(1 / 30); } finally { simArt.draw = real; }
+      return n;
+    };
+    // Choose a snack from the Snack list. Returns what was announced, whether the gauge came up and the message after.
+    const eatSnack = (key) => {
+      if (!pick('Snack')) return null;
+      const at = D.top && D.top.kind === 'list' ? D.top.rows.findIndex((r) => r.key === key) : -1;
+      if (at < 0) { this.clear(); return null; }
+      for (let k = 0; k < at; k++) D.press('A');
+      D.press('B');
+      const spoken = document.querySelector('.ts-say').textContent;
+      this.run(3.2);
+      const shown = gauges();
+      this.run(2.8);
+      return { spoken, shown, after: say() };
+    };
+    ready(); S.food.peach = 2; Object.assign(t, { happy: 5, mistakes: 1 });
     D.press('A'); D.press('B');
     const foods = D.top && D.top.kind === 'list' ? D.top.rows.map((r) => r.key) : ['no Food list'];
     this.clear();
-    if (pick('Snack')) {
-      const at = D.top && D.top.kind === 'list' ? D.top.rows.findIndex((r) => r.key === 'peach') : -1;
-      if (foods.includes('peach') || at < 0) out.push('peach: it should be offered with the snacks alone (food: ' + foods + ')');
-      else {
-        for (let k = 0; k < at; k++) D.press('A');
-        D.press('B'); this.run(6);
-        if (t.happy !== 20 || t.mistakes !== 0 || S.food.peach) out.push('peach: eating it left Happy ' + t.happy + ' and ' + t.mistakes + ' mistakes');
-      }
+    const peach = eatSnack('peach');
+    if (foods.includes('peach') || !peach) out.push('peach: it should be offered with the snacks alone (food: ' + foods + ')');
+    else {
+      if (t.happy !== 5 || t.mistakes !== 0 || S.food.peach !== 1) out.push('peach: eating it left Happy ' + t.happy + ' (it was 5), ' + t.mistakes + ' mistakes and ' + S.food.peach + ' peaches');
+      if (!/eats Golden Peach\.$/.test(peach.spoken) || peach.shown || !/One care mistake is forgiven\./.test(peach.after)) out.push('peach: it should say the mistake is forgiven and show no Happy gauge: "' + peach.spoken + '" / "' + peach.after + '" / gauge drawn ' + peach.shown);
+      this.clear();
+      const spare = eatSnack('peach');
+      if (!spare || spare.shown || t.happy !== 5 || t.mistakes !== 0 || S.food.peach || !/No care mistake to forgive\./.test(spare.after)) out.push('peach: a spare one should be eaten, change nothing and say so in full: "' + (spare && spare.after) + '", Happy ' + t.happy);
+      // An ordinary snack still raises Happy and shows its gauge, which also proves the probe above sees one.
+      this.clear();
+      const jelly = eatSnack('jelly');
+      if (!jelly || !jelly.shown || !/Happy \d+ of 20\.$/.test(jelly.spoken) || t.happy <= 5) out.push('snack: a Jelly Stick should raise Happy and show its gauge: "' + (jelly && jelly.spoken) + '", Happy ' + t.happy);
     }
     this.clear();
     delete S.food.peach;
