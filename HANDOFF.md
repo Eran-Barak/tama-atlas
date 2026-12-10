@@ -6,6 +6,8 @@ Start here with [the owner’s standing instructions](AGENTS.md). Tama Atlas is 
 
 **GitHub Copilot on an iPhone.** Open [Copilot on GitHub](https://github.com/copilot) in Safari, select `Eran-Barak/tama-atlas` and start a cloud-agent task with the message below. The repository already includes [Copilot’s project instructions](.github/copilot-instructions.md) and [test environment setup](.github/workflows/copilot-setup-steps.yml). [Copilot quick start](COPILOT.md)
 
+**Gemini on an iPhone.** Open [Antigravity](https://antigravity.google.com) in Safari, attach `Eran-Barak/tama-atlas` to a new project and choose Gemini 4 Carbon. Antigravity loads [the Gemini handoff](GEMINI.md) and AGENTS.md by itself, and [its setup file](.agents/environment.json) installs the test tools. The handoff explains how GitHub, Cloudflare and Claude are connected, the one step at a time Gemini may ask of the owner, and the analysis the owner asked for. [Gemini handoff](GEMINI.md)
+
 **Copy this message into any agent** and replace the last line with what you want done.
 
 ```text
@@ -20,7 +22,7 @@ My task is …
 | GitHub Copilot | Choose the repository in a cloud-agent session. Its agent opened this SHA-256 repository in its first session on December 9, 2026 ([PR #21](https://github.com/Eran-Barak/tama-atlas/pull/21)). Its pull requests need the owner to tap **Approve and run workflows** before the checks and the preview run. Runs left waiting for that approval end as **Failure**, with no jobs, when the pull request closes. Check its claims against the sources: that first draft read the product list in a Bandai fault notice as the list of shells with the feature. Its first commit in a session, “Initial plan”, puts its signature in the SHA-1 header (`gpgsig`) rather than `gpgsig-sha256`, so GitHub reports it unsigned and the mobile app shows **Invalid Signature**. Squash-merge its pull requests to keep such commits off `main`. [Quick start](COPILOT.md) |
 | ChatGPT or Codex | Connect the repository or open a checkout. [Access notes](CHATGPT.md) |
 | Claude Code | Open the repository folder. [Claude instructions](CLAUDE.md) |
-| Gemini CLI | Start in the repository folder. [Gemini instructions](GEMINI.md) |
+| Gemini | Gemini 4 Carbon in Antigravity: attach the repository to a remote project at antigravity.google.com, or open the folder in the Antigravity app. Gemini CLI: start in the repository folder. Both load `GEMINI.md`. The Gemini app gets a read-only snapshot, and only from a computer. [Gemini handoff](GEMINI.md) |
 | Grok Build (formerly Cursor) | Open the repository as the project. It reads the root `AGENTS.md`. [Project rules](https://docs.grok.com/build/agents-window/rules#agentsmd) |
 | Devin Local in Devin Desktop (formerly Windsurf) | Open the repository and choose Devin Local. It reads the root `AGENTS.md`. [Project instructions](https://docs.devin.ai/desktop/devin-local/customizations#agentsmd) |
 | OpenCode | Start a session in the repository root. It reads `AGENTS.md`. [Project instructions](https://opencode.ai/docs/instructions/) |
@@ -90,7 +92,7 @@ The [original claim-by-claim audit](https://github.com/Eran-Barak/tama-atlas/blo
 
 ## Publish and verify
 
-Use Node 22.13 or later and Python Playwright with Chromium for the full suite. Start `node tools/dev-server.mjs 8766` for manual testing. It serves both the site and a local account API. The test data and mail stay local. The test runner can start and stop its own server.
+Use Node 22.13 or later and Python Playwright with Chromium for the full suite. In a fresh cloud workspace, `bash tools/agent-setup.sh` installs whichever of them is missing and reports which checks can run; Antigravity runs it by itself through `.agents/environment.json`. Start `node tools/dev-server.mjs 8766` for manual testing. It serves both the site and a local account API. The test data and mail stay local. The test runner can start and stop its own server.
 
 ```sh
 node tools/check-all.mjs --list
