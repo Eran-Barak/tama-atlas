@@ -480,6 +480,12 @@ with sync_playwright() as p:
         check_kid_cells(page, shell, shell)
         # The screens drawn after the device: zoom gauge, status, germs, Clean Poop, Clean Tama, the Golden Peach.
         for line in ev("__sim.careScreens()"): bad(shell, line)
+        # Guide graphics fetch the whole family of the field's portraits ahead of need, so a Tama is never a blank
+        # shape at a hatch or an evolution. Give the pictures a few seconds to arrive.
+        wanted = """(() => { const f = ATLAS.fields[tamaSim.debug.S.field];
+          return [ATLAS.baby, f.kid, ...f.branches.flatMap((b) => [b.id, ...b.adults])].filter((id) => ATLAS.names[id] && !simArt.hasPortrait(id)); })()"""
+        try: page.wait_for_function("(" + wanted + ").length === 0", timeout=8000)
+        except Exception: bad(shell, "portraits not fetched ahead of need", ev(wanted)[:3])
         # An Egg Hunt from the Field menu fills the bag with food the list promised, and a Kid fed a find gains its points.
         for line in ev("__sim.huntChain()"): bad(shell, line)
         # With guide graphics, Tamas, toys and poops keep to the band of the guide's painting.

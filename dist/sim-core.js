@@ -5,8 +5,9 @@
 // Growth, food cells, care levels, unlocks, missions, minigame patterns and sleep times are read from
 // the guide's own data (ATLAS, FOOD_CELLS, TIERS, PLANET_STEPS, MISSIONS, PLAY_MENUS, DAY_WINDOWS, NEEDS),
 // so a correction to the guide corrects the simulators too. Numbers the guide cannot source (how fast a
-// Baby, Kid or Young gets hungry, how often a Tama poops, shop prices for snacks and toys) are stand-ins,
-// kept together in TUNE below and listed as such on the simulator's "About" fold.
+// Baby, Kid or Young without a reported rate gets hungry, how often a Tama poops, how long until it looks
+// dirty) are stand-ins, kept together in TUNE below and listed as such on the simulator's "About" fold.
+// Snack and toy prices are the device's, with their sources beside each table.
 const TSIM = (() => {
   const SAVE_KEY = 'paradise-sim-v1';
   const MAX = 20; // the Happy gauge has 20 steps, and a saved game keeps both gauges out of 20

@@ -45,6 +45,10 @@ For another tool, give it the repository and the same message. If it cannot open
 
 [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4) completed the old “First task.” [PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) introduced the Arcade and simulator improvements, including Neon Galaxy. [PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) and [PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) fixed folding and replay. [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) added device controls, My Lab activities and phone layout improvements. Use the [gameplay handoff](HANDOFF-gameplay.md) for supporting sources and repeatable visitor journeys.
 
+### Guide graphics raised again, December 10
+
+Without a sprite pack, the simulators now open on a redrawn Egg Bang, hatch in a burst of light, never show a blank yellow Tama while a portrait loads, and draw the mood marks, rice balls, suns, poop, fireworks and shop meals pixel by pixel. [What changed and what was left](HANDOFF-gameplay.md#guide-graphics-raised-again-december-10)
+
 ### Outside toys, December 10
 
 Each shell's Lab Shop sells its own Outside Toys with their prices and sizes. Field view → **Outside Toy** → **Place** puts one at a chosen spot, and **Remove** puts it away. Tamas at rest walk over and play with each toy in its own way; the Ball rolls between two of them. In My Lab, the Garden places crafted toys as the manual shows, and its guests play with them. The motions and spot positions are estimates. [Sources, checks and open questions](HANDOFF-gameplay.md#outside-toys-and-the-garden-december-10) · [Pull request #31](https://github.com/Eran-Barak/tama-atlas/pull/31)
