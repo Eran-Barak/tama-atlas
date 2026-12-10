@@ -854,6 +854,11 @@ html[data-theme="dark"] .acct-banner:not(.lit,.lit *){border:1px solid var(--lin
 @media (hover: none){
 html[data-theme="dark"] .arc-tile:hover:not(.lit,.lit *),html[data-theme="dark"] .fun-mini:hover .arc-art:not(.lit,.lit *){box-shadow:none}
 }
+@media (max-width: 1040px){
+html[data-theme="dark"] .home-shortcuts:focus-visible:not(.lit,.lit *){outline:3px solid #5a9bd4;outline-offset:3px}
+html[data-theme="dark"] .start-head:focus-visible:not(.lit,.lit *){outline:3px solid #5a9bd4;outline-offset:3px}
+html[data-theme="dark"] .start-head span:not(.lit,.lit *){color:var(--accent)}
+}
 @media (orientation: landscape) and (max-height: 700px) and (min-width: 560px){
 html[data-theme="dark"] #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) > .sheet-top:not(.lit,.lit *){border-bottom-color:transparent}
 html[data-theme="dark"] .ts-device > .ts-bezel:not(.lit,.lit *){background:linear-gradient(165deg, var(--ts-a), var(--ts-b));box-shadow:inset 0 3px 0 #05050573,
