@@ -21,9 +21,11 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 env:
   PR: ${{ github.event.pull_request.number }}
+  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
   checks:
@@ -50,12 +52,29 @@ jobs:
       TZ: America/New_York
     steps:
       - name: Get the code as it would be after merging
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
           # refs/pull/N/merge is main with this pull request merged in. GitHub only makes it when the two fit together.
           if ! git fetch --depth 2 origin "refs/pull/$PR/merge"; then
-            echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files. Ask the assistant that made it to update its branch from main."
-            exit 1
+            # GitHub removes that ref as soon as a pull request is merged, even if a queued job
+            # has not started yet. In that case, test the actual merge commit, but only for the
+            # exact head that triggered this run.
+            pr_info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+              --jq '[.merged, .head.sha, (.merge_commit_sha // "")] | @tsv') || {
+                echo "::error title=Cannot load pull request result::GitHub no longer provides the merge ref and its pull request details could not be read."
+                exit 1
+              }
+            IFS=$'\t' read -r merged current_head merge_sha <<< "$pr_info"
+            if [ "$merged" != true ] || [ "$current_head" != "$PR_HEAD_SHA" ] || [ -z "$merge_sha" ]; then
+              echo "::error title=Cannot safely load pull request result::GitHub no longer provides the merge ref, and there is no recorded merge commit for the exact pull request head that triggered this run."
+              exit 1
+            fi
+            if ! git fetch --depth 2 origin "$merge_sha" || [ "$(git rev-parse FETCH_HEAD)" != "$merge_sha" ]; then
+              echo "::error title=Cannot load merged pull request::The recorded merge commit could not be fetched and verified."
+              exit 1
+            fi
           fi
           git checkout --quiet FETCH_HEAD
           git log -1 --format='%H %s'
