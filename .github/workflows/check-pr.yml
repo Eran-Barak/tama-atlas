@@ -21,9 +21,11 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 env:
   PR: ${{ github.event.pull_request.number }}
+  BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
 
 jobs:
   checks:
@@ -50,14 +52,30 @@ jobs:
       TZ: America/New_York
     steps:
       - name: Get the code as it would be after merging
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
           # refs/pull/N/merge is main with this pull request merged in. GitHub only makes it when the two fit together.
           if ! git fetch --depth 2 origin "refs/pull/$PR/merge"; then
-            echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files. Ask the assistant that made it to update its branch from main."
-            exit 1
+            # A queued matrix job can start after the pull request has merged and GitHub removes this synthetic ref.
+            if ! merged=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.merged'); then
+              echo "::error title=Cannot verify pull request state::GitHub's pull-request merge ref is missing and its current state could not be checked."
+              exit 1
+            fi
+            if [ "$merged" != "true" ]; then
+              echo "::error title=Pull-request merge ref unavailable::GitHub did not provide the merge ref and this pull request is not merged. Check whether it conflicts with the current base branch."
+              exit 1
+            fi
+            if ! merge_commit=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.merge_commit_sha') || [ -z "$merge_commit" ] || [ "$merge_commit" = "null" ]; then
+              echo "::error title=Cannot find merged pull-request commit::GitHub reports this pull request as merged but has no merge commit SHA."
+              exit 1
+            fi
+            git fetch --unshallow origin "$BASE_BRANCH"
+            git checkout --quiet "$merge_commit"
+          else
+            git checkout --quiet FETCH_HEAD
           fi
-          git checkout --quiet FETCH_HEAD
           git log -1 --format='%H %s'
 
       - name: Node 22
