@@ -14,8 +14,8 @@
 // Signed in means a random token in an HttpOnly cookie; the database holds only its SHA-256.
 //
 // Saved progress is a map: storage key -> { v: text or null, t: when it last changed }. Devices send
-// what changed; the server keeps, for each key, the entry with the latest time, and hands back the
-// whole map when the device is behind. Merging this way gives the same answer in any order.
+// the time of the value they last saw as well. If that value changed on another device first, both
+// versions are kept until the visitor chooses one.
 
 const COOKIE = 'ta_s';
 const SESSION_DAYS = 180;
@@ -137,20 +137,44 @@ export function cleanEntries(raw, now) {
     const t = Math.floor(Number(e.t));
     if (v === undefined || !Number.isFinite(t) || t <= 0) continue;
     if (++count > MAX_KEYS) return null;
-    out[key] = { v, t: Math.min(t, now + 5 * 60000) };
+    const entry = { v, t: Math.min(t, now + 5 * 60000) };
+    if (Object.hasOwn(e, 'base')) {
+      const base = e.base === null ? null : Math.floor(Number(e.base));
+      if (base !== null && (!Number.isFinite(base) || base <= 0)) continue;
+      entry.base = base;
+    }
+    out[key] = entry;
   }
   return out;
 }
-// For each key the entry with the later time wins. Equal times: the same rule on every device, so they agree.
+const versionsOf = (entry) => (Array.isArray(entry.versions) && entry.versions.length > 1 ? entry.versions : [{ v: entry.v, t: entry.t }]);
+function keepVersions(versions) {
+  const byValue = new Map();
+  for (const version of versions) {
+    const previous = byValue.get(version.v);
+    if (!previous || version.t > previous.t) byValue.set(version.v, { v: version.v, t: version.t });
+  }
+  const all = [...byValue.values()].sort((a, b) => a.t - b.t || (String(a.v) < String(b.v) ? -1 : String(a.v) > String(b.v) ? 1 : 0));
+  return all.length > 1 ? { ...all[0], versions: all } : all[0];
+}
+// Old clients still use the timestamp rule. New clients send the time they based an edit on, so
+// edits made from the same older value become a conflict instead of silently discarding either one.
 export function mergeEntries(base, incoming) {
   const out = { ...base };
   let changed = false;
   for (const [key, e] of Object.entries(incoming)) {
     const cur = out[key];
-    if (!cur || e.t > cur.t || (e.t === cur.t && e.v !== cur.v && String(e.v) > String(cur.v))) {
-      out[key] = e;
-      changed = true;
+    if (!cur) out[key] = { v: e.v, t: e.t };
+    else if (e.v === cur.v) {
+      const next = keepVersions([...versionsOf(cur), { v: e.v, t: e.t }]);
+      if (e.t > cur.t && !cur.versions) next.t = e.t;
+      out[key] = next;
+    } else if (cur.versions || (Object.hasOwn(e, 'base') && e.base !== cur.t)) {
+      out[key] = keepVersions([...versionsOf(cur), { v: e.v, t: e.t }]);
+    } else if (Object.hasOwn(e, 'base') ? e.base === cur.t : e.t > cur.t || (e.t === cur.t && String(e.v) > String(cur.v))) {
+      out[key] = { v: e.v, t: e.t };
     }
+    if (JSON.stringify(out[key]) !== JSON.stringify(cur)) changed = true;
   }
   return { out, changed };
 }
@@ -196,24 +220,46 @@ async function login(request, env, body, now, ip) {
 async function sync(env, user, body, now) {
   const incoming = cleanEntries(body.entries, now);
   if (!incoming) return fail('That saved data is not in the right shape.');
+  const resolve = body.resolve === undefined ? {} : body.resolve;
+  if (!resolve || typeof resolve !== 'object' || Array.isArray(resolve) || Object.entries(resolve).some(([key, value]) => !STORE_KEY.test(key) || (value !== null && typeof value !== 'string'))) {
+    return fail('That conflict choice is not in the right shape.');
+  }
   if (!(await allow(env.DB, 'sync:' + user.id, 600, 3600, now))) return fail(TOO_MANY, 429);
   const have = Number(body.rev) || 0;
   for (let tries = 0; tries < 4; tries++) {
     const row = await env.DB.prepare('SELECT data, rev FROM saves WHERE user_id = ?1').bind(user.id).first();
-    const { out, changed } = mergeEntries(row ? JSON.parse(row.data) : {}, incoming);
+    const base = row ? JSON.parse(row.data) : {};
+    const out = { ...base };
+    const resolved = new Set();
+    let changed = false;
+    if (have === (row ? row.rev : 0)) {
+      for (const [key, value] of Object.entries(resolve)) {
+        const current = out[key];
+        if (!current || !current.versions || !current.versions.some((version) => version.v === value)) continue;
+        out[key] = { v: value, t: now };
+        resolved.add(key);
+        changed = true;
+      }
+    }
+    const remaining = Object.fromEntries(Object.entries(incoming).filter(([key]) => !resolved.has(key)));
+    const merged = mergeEntries(out, remaining);
+    const final = merged.out;
+    changed = changed || merged.changed;
     let rev = row ? row.rev : 0;
     if (changed) {
-      const text = JSON.stringify(out);
-      if (Object.keys(out).length > MAX_KEYS || text.length > MAX_SAVE) return fail('That is more than an account can hold.', 413);
+      const text = JSON.stringify(final);
+      if (Object.keys(final).length > MAX_KEYS || text.length > MAX_SAVE) return fail('That is more than an account can hold.', 413);
       const res = row
         ? await env.DB.prepare('UPDATE saves SET data = ?1, rev = rev + 1, updated = ?2 WHERE user_id = ?3 AND rev = ?4').bind(text, now, user.id, row.rev).run()
         : await env.DB.prepare('INSERT INTO saves (user_id, data, rev, updated) VALUES (?1, ?2, 1, ?3) ON CONFLICT(user_id) DO NOTHING').bind(user.id, text, now).run();
       if (!res.meta.changes) continue; // another device saved in between: read again and merge again
       rev += 1;
     }
-    // A device that was up to date before this call already has everything it just sent. Others get the whole map.
+    // Omit the map only when this device was current and every submitted value was accepted unchanged.
     const upToDate = (row ? row.rev : 0) === have;
-    return json({ rev, now, entries: upToDate ? undefined : out });
+    const hasConflicts = Object.values(final).some((entry) => entry.versions && entry.versions.length > 1);
+    const sentAccepted = Object.entries(incoming).every(([key, entry]) => final[key] && final[key].v === entry.v && final[key].t === entry.t && !final[key].versions);
+    return json({ rev, now, entries: upToDate && sentAccepted && !hasConflicts && !Object.keys(resolve).length ? undefined : final });
   }
   return fail('The server is busy. Your progress is safe on this device and will be sent again.', 503);
 }

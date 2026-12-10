@@ -5,8 +5,9 @@
    What does not: a loaded simulator sprite pack, and this file's own notes below.
 
    How syncing works. For each key this device remembers a fingerprint of the value it last saw and when that
-   value last changed ("seen"). A look every few seconds stamps keys whose value changed. Changed keys are sent;
-   the server keeps the later entry for each key and, when this device is behind, sends the whole map back.
+   value last changed ("seen"). A look every few seconds stamps keys whose value changed and the server time it
+   was based on. If another device has changed that key since, the server keeps both versions for the visitor
+   to choose from. When this device is behind, the server sends the whole map back.
    Newer values from another device are NOT written into the running page (the page holds older copies in
    memory and would write them straight back). They wait in "pending" until a safe moment, then are handed to
    account-boot.js through storage and the page reloads, starting from them.
@@ -83,7 +84,9 @@ const account = (() => {
     resetToken = '',
     resetEmail = '', // the account a reset link belongs to, once the server has said so
     resetState = '', // '' (the form), 'checking' (asking the server about the link) or 'gone' (the link no longer works)
-    choice = null; // { entries } while asking which side wins after signing in
+    choice = null, // { entries } while asking which side wins after signing in
+    conflictChoices = {},
+    conflictSnapshot = {};
 
   // What an account carries: everything a backup file does, except the light or dark theme, which belongs to the device.
   const keys = () => (typeof BACKUP_KEYS !== 'undefined' ? BACKUP_KEYS.filter((k) => k !== 'paradise-theme') : []);
@@ -112,7 +115,7 @@ const account = (() => {
         s = meta.seen[k];
       if (!s && m === 'none') continue;
       if (!s || s.h !== m || stampAll !== undefined) {
-        meta.seen[k] = { h: m, t: stampAll !== undefined ? stampAll : now() };
+        meta.seen[k] = { h: m, t: stampAll !== undefined ? stampAll : now(), b: dirty.has(k) ? (s.b ?? s.t) : s ? s.t : null };
         dirty.add(k);
         changed = true;
       }
@@ -206,16 +209,25 @@ const account = (() => {
     const newer = {};
     for (const [k, e] of Object.entries(map)) {
       if (!keys().includes(k) || !e || typeof e.t !== 'number') continue;
+      if (Array.isArray(e.versions) && e.versions.length > 1) {
+        newer[k] = e;
+        continue;
+      }
       const s = meta.seen[k];
+      if (s && mark(e.v) === s.h && mark(store.get(k)) === s.h) {
+        s.t = e.t;
+        s.b = e.t;
+        continue;
+      }
       if (s && e.t <= s.t) continue;
-      if (s && mark(e.v) === s.h && mark(store.get(k)) === s.h)
-        s.t = e.t; // the same value: only the time moves on
-      else newer[k] = e;
+      newer[k] = e;
     }
     if (!Object.keys(newer).length) return false;
     pending = Object.assign(pending || {}, newer);
     return true;
   }
+  const hasConflicts = (entries) =>
+    Object.values(entries || {}).some((entry) => Array.isArray(entry.versions) && entry.versions.length > 1);
   // Send what changed and take in what is newer. One exchange at a time: a second call gets the one on its way.
   function sync() {
     if (!live()) return Promise.resolve();
@@ -230,14 +242,18 @@ const account = (() => {
     try {
       scan();
       const sent = {};
-      for (const k of dirty) sent[k] = { v: store.get(k), t: meta.seen[k].t };
+      for (const k of dirty) sent[k] = { v: store.get(k), t: meta.seen[k].t, base: meta.seen[k].b ?? null };
       const res = await api('/sync', { rev: meta.rev, entries: sent });
-      for (const k of Object.keys(sent)) if (meta.seen[k] && meta.seen[k].t === sent[k].t) dirty.delete(k);
+      for (const k of Object.keys(sent))
+        if (meta.seen[k] && meta.seen[k].t === sent[k].t) {
+          dirty.delete(k);
+          if (!res.entries) meta.seen[k].b = sent[k].t;
+        }
       meta.offset = res.now - Date.now();
       meta.last = Date.now();
-      // While newer values are still waiting to be loaded, the old rev is kept so the server sends them again after a restart.
+      // The server returns a complete map whenever this device is behind or a conflict is waiting.
       const waiting = res.entries ? receive(res.entries) : Boolean(pending);
-      if (!waiting) meta.rev = res.rev;
+      if (!waiting || hasConflicts(pending)) meta.rev = res.rev;
       save();
       note = '';
       if (waiting) offer();
@@ -251,10 +267,18 @@ const account = (() => {
   function load() {
     if (!pending) return;
     scan(); // a change made in the last few seconds still counts
-    const incoming = {};
-    for (const [k, e] of Object.entries(pending)) if (!meta.seen[k] || e.t > meta.seen[k].t) incoming[k] = e;
-    pending = null;
-    if (!Object.keys(incoming).length) return hideBanner();
+    const incoming = {},
+      conflicts = {};
+    for (const [k, e] of Object.entries(pending)) {
+      if (Array.isArray(e.versions) && e.versions.length > 1) conflicts[k] = e;
+      else if (!meta.seen[k] || e.t > meta.seen[k].t) incoming[k] = e;
+    }
+    pending = Object.keys(conflicts).length ? conflicts : null;
+    if (!Object.keys(incoming).length) {
+      if (pending) offer();
+      else hideBanner();
+      return;
+    }
     if (!store.set(INCOMING, JSON.stringify(incoming))) return;
     const [count, last] = restarts();
     try {
@@ -280,8 +304,9 @@ const account = (() => {
   // the page is left alone. A guard against starting again in a loop: after three in quick succession, ask too.
   function offer() {
     const [count, last] = restarts();
-    const quiet = !using() && !(count >= 3 && Date.now() - last < 20000);
-    if (quiet) return load();
+    const conflict = pending && Object.values(pending).some((entry) => Array.isArray(entry.versions) && entry.versions.length > 1),
+      quiet = !using() && !(count >= 3 && Date.now() - last < 20000);
+    if (quiet && !conflict) return load();
     let bar = document.getElementById('acct-banner');
     if (!bar) {
       bar = document.createElement('div');
@@ -290,7 +315,9 @@ const account = (() => {
       bar.setAttribute('role', 'status');
       document.body.appendChild(bar);
     }
-    bar.innerHTML = '<span>Newer progress from your account is ready.</span>' + action('acct-load', 'Load it', 'primary') + action('acct-later', 'Later', 'bookmark');
+    bar.innerHTML = conflict
+      ? '<span>Two devices changed the same saved progress. Choose which version to keep.</span>' + action('acct-conflict-review', 'Review choices', 'primary') + action('acct-later', 'Later', 'bookmark')
+      : '<span>Newer progress from your account is ready.</span>' + action('acct-load', 'Load it', 'primary') + action('acct-later', 'Later', 'bookmark');
     bar.hidden = false;
   }
   function hideBanner() {
@@ -304,7 +331,7 @@ const account = (() => {
     store.del(APPLIED);
     try {
       for (const [k, t] of Object.entries(JSON.parse(raw))) {
-        meta.seen[k] = { h: mark(store.get(k)), t };
+        meta.seen[k] = { h: mark(store.get(k)), t, b: t };
         dirty.delete(k);
       }
       save();
@@ -399,6 +426,12 @@ const account = (() => {
   // After signing in: 'account' means the account's values win over this device's; 'device' the other way round.
   async function settle(winner, entries) {
     choice = null;
+    if (winner === 'device') {
+      for (const k of keys()) {
+        const entry = entries[k];
+        if (entry && typeof entry.t === 'number') meta.seen[k] = { h: mark(store.get(k)), t: entry.t, b: entry.t };
+      }
+    }
     scan(winner === 'account' ? 1 : now());
     receive(entries);
     delete meta.hold;
@@ -432,6 +465,52 @@ const account = (() => {
     note = message;
   }
 
+  async function resolveConflicts() {
+    if (running) await running;
+    const resolve = {};
+    for (const [key, entry] of Object.entries(pending || {})) {
+      if (!Array.isArray(entry.versions) || entry.versions.length < 2) continue;
+      if (JSON.stringify(entry.versions) !== conflictSnapshot[key]) {
+        note = 'Another device saved a version while you were choosing. Review the updated choices.';
+        return open('conflict');
+      }
+      const version = entry.versions.find((candidate) => candidate.v === conflictChoices[key]) || entry.versions[0];
+      resolve[key] = version.v;
+    }
+    if (!Object.keys(resolve).length) return open('home');
+    const task = (async () => {
+      const previous = Object.assign({}, pending || {});
+      for (const key of Object.keys(resolve)) delete pending[key];
+      if (!Object.keys(pending).length) pending = null;
+      say('Saving your choices…');
+      try {
+        const res = await api('/sync', { rev: meta.rev, entries: {}, resolve });
+        meta.offset = res.now - Date.now();
+        meta.last = Date.now();
+        if (res.entries) receive(res.entries);
+        if (!pending || hasConflicts(pending)) meta.rev = res.rev;
+        save();
+        const stillConflicted = hasConflicts(pending);
+        note = stillConflicted ? 'Another device saved a version while you were choosing. Review the updated choices.' : 'Your choices are saved.';
+        view = stillConflicted ? 'conflict' : 'home';
+        if (stillConflicted) open('conflict');
+        else if (pending) load();
+        else {
+          hideBanner();
+          open();
+        }
+      } catch (err) {
+        pending = Object.assign(pending || {}, previous);
+        say(err.message);
+      }
+    })();
+    running = task.finally(() => {
+      running = null;
+      paint();
+    });
+    return running;
+  }
+
   /* ---- the sheet ---- */
   const field = (id, label, type, auto, extra = '') =>
     '<label class="acct-field" for="' +
@@ -449,6 +528,48 @@ const account = (() => {
     '" required ' +
     extra +
     '></label>';
+  function conflictBody() {
+    const entries = Object.entries(pending || {}).filter(([, entry]) => Array.isArray(entry.versions) && entry.versions.length > 1);
+    if (!entries.length) return '<p class="sheet-p">There are no saved-progress conflicts to review.</p>';
+    conflictChoices = {};
+    conflictSnapshot = {};
+    return (
+      '<p class="sheet-p">Both versions are safe. Choose which one to keep for each saved part. Your choice is saved to your account and this device.</p>' +
+      entries
+        .map(([key, entry]) => {
+          const current = store.get(key),
+            versions = entry.versions,
+            selected = Math.max(0, versions.findIndex((version) => version.v === (Object.hasOwn(conflictChoices, key) ? conflictChoices[key] : current)));
+          conflictChoices[key] = versions[selected].v;
+          conflictSnapshot[key] = JSON.stringify(versions);
+          const label = key.replace(/^paradise-/, '').replace(/-v\d+$/, '').replace(/-/g, ' ');
+          return (
+            '<label class="acct-field acct-conflict" for="acct-conflict-' +
+            esc(key) +
+            '"><span>' +
+            esc(label) +
+            '</span><select id="acct-conflict-' +
+            esc(key) +
+            '" data-conflict-key="' +
+            esc(key) +
+            '">' +
+            versions
+              .map((version, index) => {
+                const source = version.v === current ? 'This device' : index === 0 ? 'Account copy' : 'Other saved version';
+                return '<option value="' + index + '"' + (index === selected ? ' selected' : '') + '>' + esc(source + ' · ' + new Date(version.t).toLocaleString()) + '</option>';
+              })
+              .join('') +
+            '</select></label>'
+          );
+        })
+        .join('') +
+      '<div class="tama-row"><button type="button" class="primary" data-action="acct-conflict-resolve">Keep selected versions</button>' +
+      action('acct-later', 'Later', 'bookmark') +
+      '</div><div id="acct-msg" class="acct-msg" role="status">' +
+      (note ? '<p class="note">' + esc(note) + '</p>' : '') +
+      '</div>'
+    );
+  }
   // "username" on the sign-in form lets a password manager offer the saved account; "email" elsewhere offers the
   // visitor's own address.
   const emailField = (value = '', auto = 'email', label = 'Email') =>
@@ -480,6 +601,7 @@ const account = (() => {
   }
   const back = () => (meta.email ? 'home' : 'login'); // where Back leads from the forgotten-password screens
   function body() {
+    if (view === 'conflict') return conflictBody();
     if (view === 'privacy')
       return (
         '<p class="sheet-p">Tama Atlas works fully without an account. An account is only for keeping your progress on more than one device.</p>' +
@@ -610,6 +732,7 @@ const account = (() => {
   const TITLES = {
     privacy: 'Accounts and privacy',
     choose: 'Which progress to keep',
+    conflict: 'Resolve saved progress',
     signup: 'Create an account',
     login: 'Sign in',
     forgot: 'Forgot your password',
@@ -639,7 +762,7 @@ const account = (() => {
   // forms: a save finishing in the background (or coming back from another app) must not empty the boxes.
   function paint() {
     lines();
-    if (!(shown && typeof sheet !== 'undefined' && sheet.open && sheetBody.querySelector('[data-acct-root]'))) return;
+    if (view === 'conflict' || !(shown && typeof sheet !== 'undefined' && sheet.open && sheetBody.querySelector('[data-acct-root]'))) return;
     if ([...sheetBody.querySelectorAll('form[data-acct] input:not([hidden]):not([type=checkbox])')].some((input) => input.value)) return;
     open();
   }
@@ -844,6 +967,8 @@ const account = (() => {
       settle(d.winner, choice.entries).then(() => open());
     } else if (d.action === 'acct-load') load();
     else if (d.action === 'acct-later') hideBanner();
+    else if (d.action === 'acct-conflict-review') open('conflict');
+    else if (d.action === 'acct-conflict-resolve') resolveConflicts();
   }
 
   /* ---- start ---- */
@@ -865,6 +990,11 @@ const account = (() => {
   document.addEventListener('change', (e) => {
     const form = e.target.closest && e.target.closest('form[data-acct]');
     if (form && e.target.id === 'acct-email') hintEmail(form);
+    if (e.target.matches && e.target.matches('[data-conflict-key]')) {
+      const entry = pending && pending[e.target.dataset.conflictKey],
+        version = entry && entry.versions && entry.versions[Number(e.target.value)];
+      if (version) conflictChoices[e.target.dataset.conflictKey] = version.v;
+    }
   });
   document.addEventListener('submit', (e) => {
     if (e.target.matches && e.target.matches('form[data-acct]')) {
@@ -1002,7 +1132,7 @@ const account = (() => {
       scan();
       if (!dirty.size || running || leaving) return;
       const sent = {};
-      for (const k of dirty) sent[k] = { v: store.get(k), t: meta.seen[k].t };
+      for (const k of dirty) sent[k] = { v: store.get(k), t: meta.seen[k].t, base: meta.seen[k].b ?? null };
       const text = JSON.stringify({ rev: meta.rev, entries: sent });
       fetch('/api/account/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: text, keepalive: text.length < 60000 }).catch(() => {});
     } else sync(); // back again: fetch what other devices saved meanwhile (and confirm what was sent on leaving)

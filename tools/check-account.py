@@ -200,6 +200,35 @@ with sync_playwright() as p:
     check("progress arrives on the second device", get(B, "paradise-arcade-v1") == '{"best":{"blast":1234}}' and get(B, "paradise-quiz-best-v1") == "7")
     check("the theme stays the device's own", get(B, "paradise-theme") == "dark" and get(A, "paradise-theme") == "light")
 
+    # ---- simultaneous edits to the same saved part are kept for the visitor to choose
+    A.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    CONFLICT = "paradise-history-v1"
+    use(A); use(B)
+    put(A, CONFLICT, "shared starting version")
+    sync(A)
+    check("the second device receives the version both edits will start from", arrive(B, CONFLICT, "shared starting version"))
+    use(A); use(B)
+    put(B, CONFLICT, "tablet version")
+    sync(B)
+    put(A, CONFLICT, "phone version")
+    sync(A)
+    check("both same-part edits are offered for a choice", A.locator("#acct-banner").is_visible() and "Two devices changed" in A.locator("#acct-banner").inner_text())
+    A.clock.fast_forward(61000)
+    sync(A)
+    check("an idle page asks the visitor instead of choosing a version automatically", A.locator("#acct-banner").is_visible() and A.locator('[data-action="acct-conflict-review"]').is_visible())
+    A.evaluate("document.querySelector('#acct-banner [data-action=acct-conflict-review]').click()")
+    versions = A.locator("[data-conflict-key='%s']" % CONFLICT)
+    options = versions.locator("option").evaluate_all("(items) => items.map((item) => item.textContent)")
+    shown = A.locator("[data-acct-root]").inner_text()
+    debug = A.evaluate("({pending: Object.keys(account.debug.pending || {})})")
+    check("the conflict sheet presents both saved versions", versions.count() == 1 and len(options) == 2, json.dumps({"options": options, "sheet": shown, "debug": debug})[:800])
+    other_index = next((index for index, label in enumerate(options) if not label.startswith("This device")), 0)
+    if versions.count() == 1 and len(options) == 2:
+        versions.select_option(value=str(other_index))
+    A.locator('[data-action="acct-conflict-resolve"]').click()
+    selected_loaded = waits(A, "localStorage.getItem(%s) === 'tablet version'" % json.dumps(CONFLICT) + LIVE, 15000)
+    check("choosing the account copy loads that version on this device", selected_loaded and held(B).get(CONFLICT) == "tablet version")
+
     # ---- B makes progress while A is in use too: A is offered it, not handed it
     A.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
     use(A)
@@ -225,9 +254,9 @@ with sync_playwright() as p:
     # Otherwise a freshly opened page that nobody is using takes newer progress by itself.
     B.evaluate("sessionStorage.removeItem('ta-account-reload')")
     B.reload()
-    B.wait_for_function("localStorage.getItem('paradise-arcade-v1') === '{\"best\":{\"blast\":2000}}'", timeout=15000)
+    arcade_loaded = waits(B, "localStorage.getItem('paradise-arcade-v1') === '{\"best\":{\"blast\":2000}}'", 15000)
+    check("a freshly opened page picks up newer progress by itself", arcade_loaded)
     B.wait_for_function("typeof account !== 'undefined' && account.signedIn()", timeout=15000)
-    check("a freshly opened page picks up newer progress by itself", True)
 
     # ---- a page that is in use is asked; a page left alone for a minute loads newer progress by itself
     use(A)
