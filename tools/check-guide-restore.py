@@ -10,7 +10,9 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name("restore-guide.py").resolve()
 run_env = dict(os.environ, GIT_AUTHOR_NAME="Local test", GIT_COMMITTER_NAME="Local test",
                GIT_AUTHOR_EMAIL="test@example.invalid", GIT_COMMITTER_EMAIL="test@example.invalid",
-               GITHUB_SERVER_URL="https://github.com", GITHUB_REPOSITORY="test/guide")
+               GITHUB_SERVER_URL="https://github.com", GITHUB_REPOSITORY="test/guide",
+               # The scratch repositories take plain commits. A workspace that signs every commit refuses this author.
+               GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="commit.gpgsign", GIT_CONFIG_VALUE_0="false")
 
 
 def command(cwd, *args, ok=True, stdin=None):

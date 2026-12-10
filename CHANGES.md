@@ -1,8 +1,12 @@
 # Changes to the original guide
 
+## Checks that start after a merge · December 10, 2026
+
+GitHub removes a pull request’s test merge as soon as it is merged. A check that was still waiting for a machine then found no code to test and turned **Safe to merge?** red, as on [PR #34](https://github.com/Eran-Barak/tama-atlas/pull/34), where no check had failed. **Check a pull request** now tests the merge commit GitHub recorded, only when the pull request is merged and its head is the one that started the run ([PR #37](https://github.com/Eran-Barak/tama-atlas/pull/37)). **Preview on Vercel** says the pull request is already merged and makes no preview. A pull request that is still open and can’t be merged fails as before. The restore check (`guide-restore`) now makes unsigned commits in its scratch repositories, so it also passes in a workspace that signs every commit, such as Copilot’s. The site itself didn’t change.
+
 ## Keeping both devices’ progress · December 9, 2026
 
-When two signed-in devices edit the same saved part before either sees the other’s change, the account keeps both versions and asks which one to keep. The choice is checked against the current server revision, so a newer edit arriving while the visitor is choosing stays available too. Ordinary incoming progress still waits safely for the existing reload path, including when a page opens again. The local account rules and browser walkthrough pass; this change is awaiting review and has not shipped.
+When two signed-in devices edit the same saved part before either sees the other’s change, the account keeps both versions and asks which one to keep. The choice is checked against the current server revision, so a newer edit arriving while the visitor is choosing stays available too. Ordinary incoming progress still waits safely for the existing reload path, including when a page opens again. The local account rules and browser walkthrough pass. It shipped on December 10 in [PR #34](https://github.com/Eran-Barak/tama-atlas/pull/34) as `tama-atlas-7611e7bd8695`, with 41 passing live checks; the live check doesn’t make a conflict.
 
 ## A handoff for Gemini 4 Carbon · December 9, 2026
 
