@@ -181,7 +181,15 @@ const slugView = {
 };
 const sourceLink = (url, label) => '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>';
 const refs = (...keys) =>
-  '<div class="source-links">' + keys.map((key) => sourceLink(SOURCES[key][2], SOURCES[key][0])).join('') + '</div>';
+  '<div class="source-links">' +
+  keys
+    .map((key) => {
+      if (SOURCES[key]) return sourceLink(SOURCES[key][2], SOURCES[key][0]);
+      console.error('Unknown source: ' + key);
+      return '';
+    })
+    .join('') +
+  '</div>';
 const choice = (value, label, active) =>
   '<option value="' + esc(value) + '"' + (active ? ' selected' : '') + '>' + esc(label) + '</option>';
 function broadcast(message) {
@@ -1451,6 +1459,11 @@ function listSources(keys) {
     keys
       .map((k) => {
         const e = SOURCES[k];
+        // A name with no entry in meta.js must not stop the whole sheet from opening. The checks report it.
+        if (!e) {
+          console.error('Unknown source: ' + k);
+          return '';
+        }
         return '<li>' + sourceLink(e[2], e[0]) + '<small>' + esc(e[1]) + '</small></li>';
       })
       .join('') +
@@ -1464,8 +1477,8 @@ function showSources(modelOnly = false) {
   }
   showSheet(
     'Sources & credits',
-    '<p class="sheet-p"><b>An unofficial fan guide.</b> It is free, has no ads, and is not affiliated with or endorsed by Bandai. Tamagotchi, Tamagotchi Paradise and their characters, names, game graphics, screenshots and product photos are trademarks and copyrights of BANDAI. The guide shows them only to identify the characters, foods, screens and models it describes. Charts and solution sheets made by players belong to them: they are credited below, and the guide links to them where they are published instead of keeping copies. The words, tables, icons and arcade games are the guide’s own. There is no tracking. An account is optional; without one, your tracker, collection and settings stay in your browser.</p><h3>Contact</h3><p class="sheet-p">Spotted a mistake, or hold the rights to something here and want it credited differently or taken down? Write to <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a>.</p><p class="sheet-p">Checked December 9, 2026. Bandai supplies model specifications, character names, artwork, and the My Lab instructions. The care thresholds and gene mappings come from player charts and published tables.</p><h3>Care and character references</h3>' +
-      listSources(['neo', 'gamer', 'bbNeeds', 'careMaximum', 'ratchiWiki', 'babyWiki']) +
+    '<p class="sheet-p"><b>An unofficial fan guide.</b> It is free, has no ads, and is not affiliated with or endorsed by Bandai. Tamagotchi, Tamagotchi Paradise and their characters, names, game graphics, screenshots and product photos are trademarks and copyrights of BANDAI. The guide shows them only to identify the characters, foods, screens and models it describes. Charts and solution sheets made by players belong to them: they are credited below, and the guide links to them where they are published instead of keeping copies. The words, tables, icons and arcade games are the guide’s own. There is no tracking. An account is optional; without one, your tracker, collection and settings stay in your browser.</p><h3>Contact</h3><p class="sheet-p">Spotted a mistake, or hold the rights to something here and want it credited differently or taken down? Write to <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a>.</p><p class="sheet-p">Checked December 9, 2026. Bandai supplies model specifications, character names, artwork, and the My Lab instructions. The care thresholds and gene mappings come from player charts and published tables.</p><h3>What the guide counts</h3><p class="sheet-p">Seven handheld gameplay versions cover six fields and three planets. Each environment has 16 standard adult routes, giving 144 chart slots. Some characters occupy several slots. The index groups the same character across its routes and keeps field-specific Young forms separate.</p><h3>Care and character references</h3>' +
+      listSources(['neo', 'gamer', 'bbNeeds', 'careMaximum', 'ratchiWiki']) +
       '<ul class="source-list"><li>' +
       sourceLink(ATLAS.neonSources['neon-firmware'], 'Neon Planets community firmware chart') +
       '<small>Three planet charts, gene branches, and the connection secret.</small></li><li>' +
