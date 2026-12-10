@@ -1421,17 +1421,42 @@ const tamaToys = (() => {
         }
       },
     },
+    // The manual's Homemade Pole (My Lab manual, p. 17): a pole on a round foot, with arms from its top. Here the
+    // arms carry swing seats that fly out as the pole turns.
     'Swing pole': {
-      w: 36, h: 44, play: 'craftswing',
+      w: 48, h: 48, play: 'polespin',
       back(p, c) {
-        shadow(p, 18, 40, 34, 6);
-        p.ln(4, 40, 16, 3, K).ln(5, 40, 17, 3, GREY2).ln(32, 40, 20, 3, K).ln(31, 40, 19, 3, GREY2);
-        p.ln(18, 40, 18, 3, K).ln(19, 40, 19, 3, GREY);
-        p.oo(14, 0, 9, 6, K, c);
-        p.r(10, 38, 17, 3, K).r(11, 38, 15, 2, shade(c, -0.3));
+        shadow(p, 24, 44, 44, 6);
+        p.oo(13, 39, 22, 7, K, shade(c, -0.3));
+        p.ov(15, 40, 18, 3, shade(c, 0.25));
       },
       render(p, inst, riders, c) {
-        swingSeat(p, inst, riders, 22, 18, 5, c);
+        const a = inst.spin || 0,
+          fly = Math.min(1, inst.fly || 0),
+          cx = 24,
+          top = 7,
+          R = 9 + Math.round(fly * 9),
+          drop = 26 - Math.round(fly * 6),
+          seats = [0, 1, 2, 3].map((i) => {
+            const t = a + (i * TAU) / 4;
+            return { i, x: Math.round(cx + Math.cos(t) * R), y: top + drop + Math.round(Math.sin(t) * 2), z: Math.sin(t) };
+          }),
+          // Riders take every other seat, so two Tamas sit across from each other.
+          rider = (i) => riders.find((r) => (r.seat || 0) * 2 === i);
+        const seat = (s) => {
+          p.ln(cx + Math.sign(s.x - cx) * 2, top + 2, s.x, s.y - 1, GREY2);
+          const r = rider(s.i);
+          if (r) r.draw(s.x, s.y + 3);
+          p.r(s.x - 4, s.y, 8, 3, K).r(s.x - 3, s.y, 6, 2, c).r(s.x - 3, s.y, 6, 1, shade(c, 0.5));
+        };
+        seats.filter((s) => s.z < 0).sort((u, v) => u.z - v.z).forEach(seat);
+        // The pole: striped in the spray colour, with a cap and four short arms.
+        p.r(cx - 2, top, 5, 34, K);
+        for (let y = top + 1; y < top + 33; y++) p.r(cx - 1, y, 3, 1, Math.floor((y + Math.round(a * 4)) / 3) % 2 ? W : c);
+        p.ln(cx - 8, top + 4, cx + 8, top + 4, K).ln(cx - 7, top + 3, cx + 7, top + 3, shade(c, -0.2));
+        p.oo(cx - 4, top - 5, 9, 7, K, c);
+        p.d(cx - 1, top - 3, W);
+        seats.filter((s) => s.z >= 0).sort((u, v) => u.z - v.z).forEach(seat);
       },
     },
     'Balloon ride': {
@@ -1732,6 +1757,7 @@ const tamaToys = (() => {
   const LAB_PLAY = {
     splash: { kind: 'splash', seats: [[-17, 1]], secs: [6, 10] },
     craftswing: { kind: 'craftswing', seats: [[0, 0]], secs: [8, 12] },
+    polespin: { kind: 'polespin', seats: [[-14, 2], [14, 2]], secs: [9, 13] },
     balloonride: { kind: 'balloonride', seats: [[0, 0]], secs: [8, 12] },
     slide: { kind: 'slide', seats: [[-15, 0]], secs: [9, 13] },
     teacup: { kind: 'teacup', seats: [[0, -9]], secs: [8, 12] },
@@ -2066,6 +2092,19 @@ const tamaToys = (() => {
       o.inst.swing = a;
       return { onToy: true, pose: Math.abs(a) > 0.3 ? JOY(o.k) : HAPPY(o.k), rot: a * 0.8, piv: [0, -2] };
     },
+    polespin(o) {
+      // Round and round on a swing seat; the seats fly out as the pole speeds up, and settle at the end.
+      const it = o.inst;
+      if (it.spinAt !== it.t) {
+        const left = o.dur - o.t,
+          go = still() ? 0 : Math.min(1, o.t / 2.5) * Math.min(1, Math.max(0, left) / 1.5);
+        it.spinAt = it.t;
+        it.fly = go;
+        it.spin = (it.spin || 0) + o.dt * 2.6 * go;
+      }
+      // Facing the way the seat is going.
+      return { onToy: true, pose: it.fly > 0.6 ? JOY(o.k) : HAPPY(o.k), flip: Math.sin((it.spin || 0) + o.seat * Math.PI) < 0 };
+    },
     balloonride(o) {
       // Up a little way on the tether and down again.
       o.inst.lift = still() ? 2 : Math.round((1 - Math.cos(Math.min(1, o.t / 4) * Math.PI)) * 5 + Math.sin(o.t * 1.8) * 1.5);
@@ -2344,7 +2383,7 @@ const tamaToys = (() => {
 
   // How a Tama on a toy looks at this moment: its kind of play, with a hop up onto a raised seat at the start of
   // its turn and a hop down at the end.
-  const NO_HOP_ON = ['hide', 'flop', 'potpeek', 'hurdle', 'slalom', 'cross', 'balance', 'ferris', 'carousel', 'train', 'slide'];
+  const NO_HOP_ON = ['hide', 'flop', 'potpeek', 'hurdle', 'slalom', 'cross', 'balance', 'ferris', 'carousel', 'train', 'slide', 'polespin'];
   function lookOf(it, who, seat, dt) {
     const p = who.play,
       s = it.play.seats[seat],

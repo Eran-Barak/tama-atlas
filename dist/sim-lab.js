@@ -208,11 +208,12 @@ const tamaLab = (() => {
     if (i >= 0) stack.splice(i, 1);
     describe();
   }
+  // o.ask: a question shown above the choices (the device's "PLACE HERE?" with YES and NO).
   function menu(items, o = {}) {
     let at = 0;
     // Where the box sits on the screen.
     const place = () => {
-      const w = Math.min(W - 6, Math.max(...items.map((it) => txtW(it[0]))) + 22),
+      const w = Math.min(W - 6, Math.max(...items.map((it) => txtW(it[0])), o.ask ? txtW(o.ask) - 8 : 0) + 22),
         h = items.length * 14 + 9;
       return { x: W - w - 3, y: H - h - 3, w, h };
     };
@@ -230,6 +231,10 @@ const tamaLab = (() => {
       },
       draw(c) {
         const { x, y, w, h } = place();
+        if (o.ask) {
+          box(c, x, y - 21, w, 20, 'box24');
+          txt(c, o.ask, x + 7, y - 19, NAVY);
+        }
         box(c, x, y, w, h);
         items.forEach((it, i) => {
           const yy = y + 4 + i * 14;
@@ -258,7 +263,7 @@ const tamaLab = (() => {
         snd.key();
         tell(items[at][0]);
       },
-      describe: () => 'Menu: ' + items[at][0] + '. A next, B choose, C back.',
+      describe: () => (o.ask ? o.ask + ' ' : 'Menu: ') + items[at][0] + '. A next, B choose, C back.',
     };
     push(scene);
     tell(scene.describe());
@@ -866,7 +871,8 @@ const tamaLab = (() => {
       line: () => true,
       toys: toySpots.map((x) => [x + 16, 86]),
     };
-  let gardenToys = null;
+  let gardenToys = null,
+    gardenScene = null; // the Garden as it is drawn, under the spot picker
   const gardenField = () => gardenToys || (gardenToys = tamaToys.field({ ground: () => lawn, layout: () => toySpots.map((_, i) => (L.outsideToys || [])[i] || null) }));
   function settle() {
     if (gardenToys) gardenToys.clear();
@@ -885,7 +891,7 @@ const tamaLab = (() => {
   }
   function garden() {
     settle();
-    const scene = {
+    const scene = (gardenScene = {
       kind: 'full',
       update(dt) {
         if (motion.matches) return;
@@ -980,42 +986,94 @@ const tamaLab = (() => {
           title: 'Garden', empty: 'No residents yet', foot: () => 'B: invite over', onPick: (r) => inviteRoom(r.t, scene),
         });
         if (b === 'A') return residents();
-        menu([['Outside Toy', gardenToy], ['Invite over', residents]]);
+        menu([['Outside Toy', gardenToy], ['Lab Invite', residents]]);
       },
       describe: () =>
         'The Garden. ' +
         (L.garden.length ? L.garden.map((t) => charName(t.id)).join(', ') + '. Press B for outside toys or to invite a guest.' : 'Empty: a Tama Search brings a Tama here.') +
         ' C goes back.',
-    };
+    });
     push(scene);
     tell(scene.describe());
   }
   function inviteRoom(t, gardenScene) {
     menu([
-      ['Invite over', () => {
+      ['Yes', () => {
         L.garden.forEach(resident => { resident.visiting = resident === t; });
         T.save(); stack.splice(stack.indexOf(gardenScene)); snd.good(); describe();
       }],
-      ['Cancel', describe],
-    ]);
+      ['No', describe],
+    ], { ask: 'Invite to your Room?' });
   }
+  // My Lab manual, p. 19: OUTSIDE TOY, then PLACE, then a toy, then a spot, then YES. A toy placed on a spot that
+  // has one swaps with it.
   function gardenToy() {
     const toys = L.items.filter(it => it.kind === 'toy');
     if (!toys.length) return message('Make an Outside Toy in the Craft Room to place it here.');
-    list(toys.map(it => ({ label: it.name, key: it.key, icon: () => craftSprite(it.key) })), {
+    menu([['Place', () => list(toys.map(it => ({ label: it.name, key: it.key, icon: () => craftSprite(it.key), right: (L.outsideToys || []).includes(it.key) ? 'out' : '' })), {
       title: 'Outside Toy', foot: () => 'B: choose a spot',
-      onPick(r, i, sc) {
-        menu(toySpots.map((x, spot) => [['Left', 'Middle', 'Right'][spot], () => menu([
-          ['Place here', () => {
-            if (!L.outsideToys) L.outsideToys = [];
-            const previous = L.outsideToys.indexOf(r.key);
-            if (previous >= 0 && previous !== spot) L.outsideToys[previous] = L.outsideToys[spot] || null;
-            L.outsideToys[spot] = r.key;
-            T.save(); pop(sc); tell(r.label + ' placed in the Garden.');
-          }], ['Cancel', describe],
-        ])]));
+      onPick: (r, i, sc) => gardenSpot(r, sc),
+    })]]);
+  }
+  const SPOT_NAMES = ['left', 'middle', 'right'];
+  function gardenSpot(r, listScene) {
+    let at = 0;
+    const out = () => L.outsideToys || [],
+      nameAt = (i) => (L.items.find((it) => it.key === out()[i]) || {}).name;
+    const scene = {
+      kind: 'full',
+      axis: 'x', // slide the marker sideways
+      stepPx: 40,
+      draw(c) {
+        if (gardenScene) gardenScene.draw(c);
+        const x = toySpots[at] + 16,
+          y = lawn.toys[at][1];
+        if (out()[at] !== r.key) tamaToys.drawGhost(c, r.key, x, y, 0.55);
+        // The marker over the spot, and the arrows to move it.
+        const bob = motion.matches ? 0 : Math.floor(time * 3) % 2,
+          my = Math.max(26, y - 52) + bob;
+        c.fillStyle = NAVY;
+        for (let i = 0; i < 6; i++) c.fillRect(x - 6 + i, my + i, 13 - i * 2, 1);
+        c.fillStyle = '#f06ea9';
+        for (let i = 0; i < 4; i++) c.fillRect(x - 4 + i, my + 1 + i, 9 - i * 2, 1);
+        put(c, 'arrows', 2, 1, 56);
+        put(c, 'arrows', 3, W - 17, 56);
+        const head = fitLabel(r.label, W - 30);
+        box(c, 2, 2, txtW(head) + 12, 20, 'box24');
+        txt(c, head, 7, 4, NAVY);
       },
-    });
+      press(b) {
+        if (b === 'A') return scene.turn(1);
+        if (b === 'C') return (snd.back(), pop(scene));
+        if (b !== 'B') return;
+        snd.ok();
+        menu([['Yes', () => {
+          if (!L.outsideToys) L.outsideToys = [];
+          const previous = L.outsideToys.indexOf(r.key);
+          if (previous >= 0 && previous !== at) L.outsideToys[previous] = L.outsideToys[at] || null;
+          L.outsideToys[at] = r.key;
+          T.save(); snd.good(); pop(scene); pop(listScene); tell(r.label + ' placed in the Garden.');
+        }], ['No', () => tell(scene.describe())]], { ask: 'Place here?' });
+      },
+      turn(d) {
+        at = (at + d + toySpots.length) % toySpots.length;
+        snd.key();
+        tell(scene.describe());
+      },
+      // Touch: tap a spot to move the marker there; tap it again to choose it.
+      tap(x, y) {
+        if (y < 22) return false;
+        const i = clamp(Math.floor((x - 8) / 48), 0, toySpots.length - 1);
+        if (i === at) scene.press('B');
+        else ((at = i), snd.key(), tell(scene.describe()));
+        return true;
+      },
+      describe: () =>
+        'Choose a spot for the ' + r.label + ': the ' + SPOT_NAMES[at] + ' spot' + (out()[at] && out()[at] !== r.key ? ', where the ' + nameAt(at) + ' stands (they swap)' : out()[at] === r.key ? ', where it stands now' : '') +
+        '. A or the dial: next spot. B: choose. C: back.',
+    };
+    push(scene);
+    tell(scene.describe());
   }
   // Deco Item silhouettes drawn for the guide. k is the edge, p the spray colour, w a glint and n the hardware.
   // (Outside Toys are drawn in sim-toys.js.) The same item appears on the workbench and on the researcher card.

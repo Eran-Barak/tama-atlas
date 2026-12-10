@@ -788,8 +788,9 @@ with sync_playwright() as p:
       function make(kind, design) {
         D.clear(); D.craftRoom(); D.press('B'); D.turn(kind); D.press('B'); D.turn(design); D.press('B'); D.press('B'); D.clear();
       }
+      // Garden > Outside Toy > Place > the toy > the spot > Place here? Yes (My Lab manual, p. 19).
       function place(which, spot) {
-        D.clear(); D.garden(); D.press('B'); D.press('B'); D.turn(which); D.press('B'); D.turn(spot); D.press('B'); D.press('B');
+        D.clear(); D.garden(); D.press('B'); D.press('B'); D.press('B'); D.turn(which); D.press('B'); D.turn(spot); D.press('B'); D.press('B');
       }
       make(0, 1); place(0, 0); place(1, 1); place(0, 1);
       if (L.outsideToys[1] !== L.items[0].key || L.outsideToys[0] !== L.items[1].key) return 'placing a toy over another should swap their spots';
