@@ -427,6 +427,7 @@ html[data-theme="dark"] .badge-icon:not(.lit,.lit *){background:#131510;color:#7
 html[data-theme="dark"] .badge.earned:not(.lit,.lit *){border-style:solid;border-color:#5a3c05;background:#120c05;color:var(--ink)}
 html[data-theme="dark"] .badge.earned .badge-icon:not(.lit,.lit *){background:linear-gradient(145deg, #492705, #844505);color:#cdaf80;box-shadow:0 1px 0 rgb(233 233 233 / 0.12)}
 html[data-theme="dark"] .sticker-group h3 small:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .sticker-badges summary small:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .sticker-track:not(.lit,.lit *){background:#151a14}
 html[data-theme="dark"] .sticker-track i:not(.lit,.lit *){background:linear-gradient(90deg, #185a43, #357d65)}
 html[data-theme="dark"] .sticker:not(.lit,.lit *){border:0;background:none;color:var(--muted)}
@@ -571,8 +572,10 @@ html[data-theme="dark"] .mission-list small:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .family-line li:not(.lit,.lit *){background:#0e130b}
 html[data-theme="dark"] .family-line li + li:not(.lit,.lit *)::before{color:var(--muted)}
 html[data-theme="dark"] .diary li:not(.lit,.lit *){border:1px solid var(--line);background:#050505}
-html[data-theme="dark"] .diary-art:not(.lit,.lit *){border:0;background:none}
-html[data-theme="dark"] .diary small:not(.lit,.lit *),html[data-theme="dark"] .diary span:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .diary-art:not(.lit,.lit *){color:var(--ink);text-decoration:none}
+html[data-theme="dark"] .diary-details small:not(.lit,.lit *),html[data-theme="dark"] .diary-details > span:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .diary-details strong:not(.lit,.lit *){color:var(--ink)}
+html[data-theme="dark"] a.diary-art strong:not(.lit,.lit *){text-decoration:underline}
 html[data-theme="dark"] .evo:not(.lit,.lit *){background:rgb(181 204 200 / 0.6)}
 html[data-theme="dark"] .evo-card:not(.lit,.lit *){background:#050505;box-shadow:0 18px 50px rgb(233 233 233 / 0.3)}
 html[data-theme="dark"] .evo-stage:not(.lit,.lit *){background:var(--tile)}

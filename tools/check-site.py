@@ -10,6 +10,7 @@ broken pictures. Then tries the forgiving search with misspelt names and a quest
 Ends with "problems: 0" when all is well. Takes about eight minutes.
 Needs Python Playwright with Chromium.
 """
+import json
 import sys
 from playwright.sync_api import expect, sync_playwright
 
@@ -58,6 +59,47 @@ OPENERS = [
 ]
 
 problems = 0
+def check_sticker_album(browser):
+    page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+    try:
+        page.goto(URL + "#fun/stickers")
+        scope = page.locator("[data-fun-sticker-scope]")
+        scope.select_option("all")
+        counts = page.locator(".sticker-group:has(.habitat-preview)").evaluate_all(
+            "sections => sections.map(s => s.querySelectorAll('.sticker').length)")
+        if counts != [16] * 9:
+            raise AssertionError("missing shared adult routes in the sticker book: " + str(counts))
+        scope.select_option("white")
+        sticker = page.locator('.sticker[data-id="lessapantchi"]')
+        sticker.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator('[data-action="copy-route"]')).to_have_attribute("data-path", "#characters/white/lessapantchi/forest")
+        expect(page.locator(".food-link").first).to_have_attribute("href", "#foods/white/forest/1/lessapantchi")
+        page.locator('[data-action="my-raised"]').click()
+        page.set_viewport_size({"width": 951, "height": 585})
+        page.locator(".sheet-back").click()
+        expect(sticker).to_be_focused()
+        expect(sticker.locator(".sticker-check")).to_have_count(1)
+        expect(scope).to_have_value("white")
+        expect(page.locator(".sticker-total b")).to_have_text("1")
+        expect(page.locator(".badge.earned").first).to_contain_text("First adult")
+        scope.select_option("all")
+        # The eleven exclusive routes on Tamagotchi Planet used to award Field master by themselves.
+        progress = page.evaluate("""() => {
+          raised.clear();
+          for (const [id, routes] of groups) {
+            const adults = routes.filter(r => r.kind === 'Adult');
+            if (adults.length && adults.every(r => r.field === 'tama')) raised.add(id);
+          }
+          const s = collectionStats();
+          return [s.bestField, s.bestFieldTotal, earnedBadges(s).includes('Field master')];
+        }""")
+        if progress != [11, 16, False]:
+            raise AssertionError("incomplete habitat earned Field master: " + str(progress))
+    finally:
+        page.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for theme in ("light", "dark"):
@@ -187,6 +229,51 @@ with sync_playwright() as p:
     if page.locator('[data-change="indexModel"]').input_value() != "all":
         problems += 1
         print("Browsing all characters kept a shell filter from an earlier search")
+    # Keep the list, route and return focus separate. Saved is a bookmark; Raised tracks completed adults.
+    index_context = browser.new_context(viewport={"width": 382, "height": 580})
+    index_page = index_context.new_page()
+    index_page.goto(URL + "#characters/pink")
+    index_page.fill('[data-input="query"]', "tchi")
+    index_page.click(".index-filters summary")
+    index_page.select_option('[data-change="indexField"]', "land")
+    index_page.select_option('[data-change="indexStage"]', "Adult")
+    index_page.select_option('[data-my-change="raisedFilter"]', "todo")
+    index_page.get_by_role("button", name="Next", exact=True).press("Enter")
+    list_url = URL + "#characters/pink?q=tchi&field=land&stage=Adult&raised=todo&page=2"
+    if index_page.url != list_url:
+        problems += 1
+        print("Filtered index address lost a filter or page:", index_page.url)
+    first = index_page.locator(".character-card").first
+    first_id = first.get_attribute("data-id")
+    index_page.reload()
+    if first.get_attribute("data-id") != first_id or index_page.input_value('[data-input="query"]') != "tchi":
+        problems += 1
+        print("Reload did not restore the filtered character page")
+    first.press("Enter")
+    index_page.click('dialog [data-action="save"]')
+    index_page.click('dialog [data-action="show-route"]')
+    index_page.go_back()
+    index_page.wait_for_url(list_url)
+    if not first.evaluate("card => card === document.activeElement") or first.get_attribute("data-id") != first_id:
+        problems += 1
+        print("Back from the growth chart did not restore focus to the chosen index card")
+    index_page.click('[data-action="only-saved"]')
+    if index_page.locator(".character-card").count() != 1 or "saved=1&raised=todo" not in index_page.url:
+        problems += 1
+        print("Saved and not-raised index filters did not remain independent")
+    first.press("Enter")
+    index_page.click('dialog [data-action="my-raised"]')
+    index_page.locator("dialog .close").press("Enter")
+    index_page.wait_for_function("!document.querySelector('dialog[open]') && location.hash.includes('saved=1')")
+    if index_page.locator(".character-card").count() or not index_page.locator('[data-input="query"]').evaluate("input => input === document.activeElement"):
+        problems += 1
+        print("Closing a removed card did not return focus to the empty filtered index")
+    index_page.select_option('[data-my-change="raisedFilter"]', "done")
+    index_page.reload()
+    if first.get_attribute("data-id") != first_id or index_page.locator('[data-action="only-saved"]').get_attribute("aria-pressed") != "true":
+        problems += 1
+        print("Saved and raised filters or collection membership changed on reload")
+    index_context.close()
     # The footer's own link opens the credits sheet. (The sheets above are opened by calling the site's functions.)
     page.goto(URL + "#growth")
     page.locator('[data-action="sources"]').first.click()
@@ -258,9 +345,83 @@ with sync_playwright() as p:
         print("Neon level sheet has an original-shell goal or is missing its source")
     page.select_option("[data-jr-level-model]", "orange")
     expect_text("Orange level sheet", page.inner_text(".levels"), "Start another new generation")
+    expect(page.locator('.level-ladder > li.done')).to_have_count(0)
     page.select_option("[data-jr-level-model]", "pink")
     expect_text("Pink level sheet", page.inner_text(".levels"), "Raise your second adult")
     page.click("dialog .close")
+    # Shell records stay separate. A backup made before shell tracking asks where its progress belongs.
+    worlds = browser.new_context(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+    pink, blue = worlds.new_page(), worlds.new_page()
+    for tab, shell in [(pink, 'pink'), (blue, 'blue')]:
+        tab.goto(URL + '#tama')
+        tab.select_option('[data-my-change="model"]', shell)
+    up = blue.get_by_role('button', name="Planet level up")
+    up.click()
+    expect(up).to_be_focused()
+    pink.get_by_role('button', name="Planet level up").click()
+    up.click()
+    blue.click('[data-action="jr-missions"]')
+    blue.check('[data-jr-mission="sleep"]')
+    blue.click('dialog .close')
+    expect(blue.locator('[data-action="jr-missions"]')).to_be_focused()
+
+    def restore_worlds(data):
+        blue.locator('.tama-data summary').click()
+        payload = json.dumps({'app': 'tama-atlas', 'version': 1, 'data': data}).encode()
+        blue.locator('[data-my-file]').set_input_files({'name': 'progress.json', 'mimeType': 'application/json', 'buffer': payload})
+        blue.click('[data-action="my-restore-yes"]')
+        blue.wait_for_load_state()
+
+    older = {'paradise-planet-v1': json.dumps({'level': 4, 'missions': {'field-1': True}})}
+    restore_worlds(older)
+    earlier_shell = blue.locator('[data-jr-assign-model]')
+    expect(earlier_shell).to_have_value('')
+    expect(blue.locator('[data-action="jr-assign"]')).to_be_disabled()
+    blue.select_option('[data-my-change="model"]', 'blue')
+    expect(blue.locator('.planet-panel output')).to_have_text('2')
+    earlier_shell.select_option('blue')
+    blue.click('[data-action="jr-assign"]')
+    expect(blue.locator('[data-action="jr-levels"]')).to_be_focused()
+    expect(blue.locator('.planet-panel output')).to_have_text('4')
+    expect(blue.locator('[data-action="jr-missions"]')).to_contain_text('2 / 22')
+    blue.click('[data-action="jr-missions"]')
+    expect(blue.locator('[data-jr-mission="field-1"]')).to_be_checked()
+    expect(blue.locator('[data-jr-mission="sleep"]')).to_be_checked()
+    blue.click('dialog .close')
+    restore_worlds(older)
+    # Two older devices can have identical totals. A second explicitly restored file can belong to another shell.
+    expect(earlier_shell).to_have_value('')
+    earlier_shell.select_option('white')
+    # Interrupted destination writes leave a recoverable source with the chosen shell.
+    blue.evaluate("""() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key === 'paradise-planets-v2') throw new Error('Test storage failure');
+        return write.call(this, key, value);
+      };
+    }""")
+    blue.click('[data-action="jr-assign"]')
+    expect(blue.get_by_role('button', name='Finish saving')).to_be_focused()
+    blue.reload()
+    expect(blue.locator('.planet-panel .note')).to_contain_text('White Glacier')
+    blue.get_by_role('button', name='Finish saving').click()
+    blue.select_option('[data-my-change="model"]', 'white')
+    expect(blue.locator('.planet-panel output')).to_have_text('4')
+    expect(blue.locator('[data-action="jr-missions"]')).to_contain_text('1 / 22')
+    pink.reload()
+    pink.select_option('[data-my-change="model"]', 'pink')
+    expect(pink.locator('.planet-panel output')).to_have_text('1')
+    expect(pink.locator('[data-action="jr-missions"]')).to_contain_text('0 / 22')
+    # A modern backup replaces its whole shell map. Backup keys not present keep their previous values.
+    restore_worlds(older)
+    restore_worlds({'paradise-planets-v2': json.dumps({'neon': {'level': 3, 'missions': {}}})})
+    expect(earlier_shell).to_have_value('')
+    blue.select_option('[data-my-change="model"]', 'blue')
+    expect(blue.locator('.planet-panel output')).to_have_text('0')
+    blue.select_option('[data-my-change="model"]', 'neon')
+    expect(blue.locator('.planet-panel output')).to_have_text('3')
+    expect(blue.locator('.planet-panel h3')).to_contain_text('Neon Planets')
+    worlds.close()
     # Forest planners keep separate ingredients and point sources across shells and reloads.
     planner = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
     planner.goto(URL + '#foods/orange/forest/1')
@@ -300,6 +461,22 @@ with sync_playwright() as p:
     planner.click('[data-action="my-result"][data-id="kuchipatchi"]')
     planner.reload()
     expect_text("recorded evolution", planner.inner_text('.tama-now'), "Kuchipatchi")
+    # The exported picture must identify the shell where this adult was recorded.
+    planner.goto(URL + '#fun/mycard')
+    card = planner.locator('dialog .card-img')
+    expect(card).to_be_visible()
+    alt = card.get_attribute('alt')
+    for phrase in ('Kuchipatchi', 'Neon Planets', 'Tamagotchi Planet'):
+        expect_text('collector card', alt, phrase)
+    expect(planner.locator('dialog .sheet-credit')).to_have_count(1)
+    with planner.expect_download() as downloaded:
+        planner.locator('.card-save').click()
+    with open(downloaded.value.path(), 'rb') as png:
+        header = png.read(24)
+    if (header[:8] != bytes.fromhex('89504e470d0a1a0a') or
+            (int.from_bytes(header[16:20], 'big'), int.from_bytes(header[20:24], 'big')) != (1080, 1350)):
+        problems += 1
+        print("Collector card did not download a full-size PNG")
     planner.close()
     # Track a Blue Water goal from a browser that last viewed Pink Land.
     page.goto(URL + "#growth/pink/land/0/guided")
@@ -375,6 +552,8 @@ with sync_playwright() as p:
     if page.locator(".field-tab.active").get_attribute("data-id") != "newtama":
         problems += 1
         print("Comparison did not open the selected planet")
+
+    check_sticker_album(browser)
 
     # The illustrated picker uses the saved field for each shell. Just visiting a title screen doesn't start a save.
     page.evaluate("""async () => {
