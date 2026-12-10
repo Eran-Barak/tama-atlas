@@ -2237,7 +2237,8 @@ const tamaLab = (() => {
     // The screen answers touch (and a mouse), as well as the buttons.
     offs.push(simTouch.attach(view, touch));
     on(el.querySelector('.ts-coach'), 'click', unCoach);
-    offs.push(A.onChange(() => tell(A.has(FW) ? 'Device graphics loaded.' : 'Guide graphics.')));
+    offs.push(A.onChange(() => (A.warm(FW), tell(A.has(FW) ? 'Device graphics loaded.' : 'Guide graphics.'))));
+    A.warm(FW);
     fit();
     if (!L.boot) boot();
     else describe();
