@@ -2042,6 +2042,9 @@ const zoomArcade = (() => {
 
   /* ---------- Menu controls drawn on the screen ---------- */
   const LV_NAMES = ['SPACE', 'FIELD', 'TAMA', 'CELL'];
+  // One colour per magnification for the level markers round the dial, in the order of the device's zoom gauge
+  // (GAUGE, below): the Arcade's own lighter blue, green, orange and violet, bright enough on its dark screens.
+  const LV_COLS = ['#5cb6ff', '#6ee068', '#ffa347', '#c57cff'];
   const DIAL = { x: 75, y: 196, r: 18 };
   const markerPos = (i) => {
     const a = ((-67.5 + 45 * i) * Math.PI) / 180;
@@ -2056,10 +2059,29 @@ const zoomArcade = (() => {
       const a = ang + (i * TAU) / 18;
       R(c, x + Math.cos(a) * (r - 1.8) - 0.5, y + Math.sin(a) * (r - 1.8) - 0.5, 2, 2, '#b67c10');
     }
+    // A clear window on the grip, as on the device's Zoom Dial: the screen shows through, with two curved arrows
+    // pointing opposite ways (one for each way to turn) that turn with the grip.
     disc(c, x, y, r - 4, r - 4, P.k);
-    disc(c, x, y, r - 5, r - 5, P.y);
-    disc(c, x - 3, y - 5, 6, 3, '#ffe27a');
+    disc(c, x, y, r - 5, r - 5, '#d9eef7');
+    disc(c, x, y, r - 6, r - 6, '#eef8fc');
     const a = ang - Math.PI / 2;
+    [
+      [a + 0.55, '#f58fb0'],
+      [a + 0.55 + Math.PI, '#6ee068'],
+    ].forEach(([from, col]) => {
+      const to = from + 1.9,
+        rr = r - 10;
+      for (let k = 0; k <= 10; k++) {
+        const b = from + ((to - from) * k) / 10;
+        R(c, x + Math.cos(b) * rr - 1, y + Math.sin(b) * rr - 1, 2, 2, col);
+      }
+      const hx = x + Math.cos(to) * rr,
+        hy = y + Math.sin(to) * rr,
+        tx = -Math.sin(to),
+        ty = Math.cos(to);
+      triO(c, hx + tx * 4, hy + ty * 4, hx + Math.cos(to) * 3 - tx, hy + Math.sin(to) * 3 - ty, hx - Math.cos(to) * 3 - tx, hy - Math.sin(to) * 3 - ty, col);
+    });
+    disc(c, x - 4, y - 6, 4, 2, 'rgba(255,255,255,.75)');
     blob(c, x + Math.cos(a) * (r - 9), y + Math.sin(a) * (r - 9), 2, 2, '#ffffff');
     if (pulse) {
       const rr = r + 3 + ((t * 9) % 7);
@@ -2134,9 +2156,12 @@ const zoomArcade = (() => {
         up = on ? 1 : 0;
       if (on) {
         const a = ((-67.5 + 45 * i) * Math.PI) / 180;
-        line(c, DIAL.x + 19 * Math.sin(a), DIAL.y - 19 * Math.cos(a), m.x, m.y, P.y);
+        line(c, DIAL.x + 19 * Math.sin(a), DIAL.y - 19 * Math.cos(a), m.x, m.y, LV_COLS[i]);
       }
-      blob(c, m.x, m.y - up, on ? 8 : 7, on ? 8 : 7, on ? P.y : P.c);
+      // Each marker wears its level's colour: a full disc when it is the level shown, a ring otherwise.
+      blob(c, m.x, m.y - up, on ? 8 : 7, on ? 8 : 7, on ? LV_COLS[i] : P.c);
+      if (!on) dots(c, m.x, m.y, 6, LV_COLS[i], 36);
+      else dots(c, m.x, m.y - up, 10, '#ffffff', 48);
       spr(c, S.icon[i], m.x, m.y - up);
     }
     blob(c, 20, 199, 8, 8, lv > 0 ? P.c : '#a7b4b9');
