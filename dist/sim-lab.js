@@ -42,7 +42,7 @@ const tamaLab = (() => {
   const LEVEL_AT = [0, 5, 12, 24, 40]; // Tamas found for researcher level 1 to 5
   const ROOMS = ['Lab', 'Sweet', 'Science', 'Greenhouse', 'Diner', 'Space', 'Cyber', 'Palace', 'Pop'];
   const SPRAYS = ['Silver', 'Red', 'Pink', 'Purple', 'Blue', 'Aqua', 'Green', 'Yellow', 'Orange', 'White'];
-  const PAINT = ['#a6b9c8', '#ed5466', '#ef85b1', '#b98ce1', '#5d9ddb', '#55cec4', '#83be68', '#f2cf60', '#f29952', '#eef3f7'];
+  const PAINT = tamaToys.SPRAY; // the Craft Room's spray colours, shared with the toy pictures (sim-toys.js)
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const fresh = () => ({ v: 1, boot: 0, gp: 500, log: [], garden: [], basket: {}, items: [], room: 0, rooms: [0], level: 1, jobs: 0, searches: 0 });
   const levelOf = (n) => LEVEL_AT.filter((v) => n >= v).length;
@@ -208,11 +208,12 @@ const tamaLab = (() => {
     if (i >= 0) stack.splice(i, 1);
     describe();
   }
+  // o.ask: a question shown above the choices (the device's "PLACE HERE?" with YES and NO).
   function menu(items, o = {}) {
     let at = 0;
     // Where the box sits on the screen.
     const place = () => {
-      const w = Math.min(W - 6, Math.max(...items.map((it) => txtW(it[0]))) + 22),
+      const w = Math.min(W - 6, Math.max(...items.map((it) => txtW(it[0])), o.ask ? txtW(o.ask) - 8 : 0) + 22),
         h = items.length * 14 + 9;
       return { x: W - w - 3, y: H - h - 3, w, h };
     };
@@ -230,6 +231,10 @@ const tamaLab = (() => {
       },
       draw(c) {
         const { x, y, w, h } = place();
+        if (o.ask) {
+          box(c, x, y - 21, w, 20, 'box24');
+          txt(c, o.ask, x + 7, y - 19, NAVY);
+        }
         box(c, x, y, w, h);
         items.forEach((it, i) => {
           const yy = y + 4 + i * 14;
@@ -258,7 +263,7 @@ const tamaLab = (() => {
         snd.key();
         tell(items[at][0]);
       },
-      describe: () => 'Menu: ' + items[at][0] + '. A next, B choose, C back.',
+      describe: () => (o.ask ? o.ask + ' ' : 'Menu: ') + items[at][0] + '. A next, B choose, C back.',
     };
     push(scene);
     tell(scene.describe());
@@ -856,28 +861,60 @@ const tamaLab = (() => {
 
   /* ---------- Garden ---------- */
   const walkers = [];
+  // The Garden's three Outside Toy spots, where the toy stands, and the lawn the guests walk on. The guests walk over
+  // and play with the toys, as Tamas do in a shell's field (sim-toys.js).
+  const toySpots = [16, 64, 112];
+  const LAWN = { x0: 12, x1: 148, y0: 80, y1: 120 },
+    lawn = {
+      on: (x, y) => x >= LAWN.x0 && x <= LAWN.x1 && y >= LAWN.y0 && y <= LAWN.y1,
+      near: (x, y) => [clamp(x, LAWN.x0, LAWN.x1), clamp(y, LAWN.y0, LAWN.y1)],
+      line: () => true,
+      toys: toySpots.map((x) => [x + 16, 86]),
+    };
+  let gardenToys = null,
+    gardenScene = null; // the Garden as it is drawn, under the spot picker
+  const gardenField = () => gardenToys || (gardenToys = tamaToys.field({ ground: () => lawn, layout: () => toySpots.map((_, i) => (L.outsideToys || [])[i] || null) }));
   function settle() {
+    if (gardenToys) gardenToys.clear();
     walkers.length = 0;
     L.garden.forEach((t, i) => walkers.push({ t, x: 20 + i * 24, y: 84 + (i % 3) * 12, tx: 20 + i * 24, ty: 84 + (i % 3) * 12, dir: 1, wait: i * 0.7 }));
   }
+  // A guest with its feet at (x, y), in the pose a toy gives it.
+  function drawGuest(c, w, x, y, look) {
+    tama(c, w.t.id, look.pose, x - 16, y - 30, { small: true, flip: look.flip });
+    if (w.t.wear) drawWear(c, w.t.wear, x - 16, y - 44);
+    const mk = look.pose && look.pose.mark;
+    if (mk) {
+      const s = spr(mk[0]);
+      A.draw(c, s, mk[1], x + 8, y - 34 + (s.h > 16 ? -8 : 0));
+    }
+  }
   function garden() {
     settle();
-    const scene = {
+    const scene = (gardenScene = {
       kind: 'full',
       update(dt) {
         if (motion.matches) return;
+        const toys = gardenField();
+        tamaToys.fw = FW;
         for (const w of walkers) {
+          if (toys.busy(w)) continue;
           const dx = w.tx - w.x,
             dy = w.ty - w.y,
             d = Math.hypot(dx, dy);
           if (d < 2) {
-            if ((w.wait -= dt) <= 0) ((w.tx = rnd(14, 146)), (w.ty = rnd(82, 118)), (w.wait = rnd(1, 5)));
+            if (!toys.arrive(w) && (w.wait -= dt) <= 0) {
+              const go = !w.play && toys.offer(w, 0.5);
+              [w.tx, w.ty] = go || [rnd(14, 146), rnd(82, 118)];
+              w.wait = rnd(1, 5);
+            }
           } else {
             w.x += (dx / d) * 11 * dt;
             w.y += (dy / d) * 11 * dt;
             if (Math.abs(dx) > 1) w.dir = dx > 0 ? 1 : -1;
           }
         }
+        toys.update(dt, walkers);
       },
       draw(c) {
         put(c, 'l_garden', 0, 0, 0);
@@ -909,19 +946,25 @@ const tamaLab = (() => {
           c.fillRect(134 - spray % 2, 78 - Math.floor(spray / 2), 2, 2);
           c.fillRect(139 + spray % 2, 77 - Math.floor(spray / 2), 2, 2);
         }
-        (L.outsideToys || []).forEach((key, i) => { if (key && i < toySpots.length) drawWear(c, key, toySpots[i], 52); });
-        walkers
-          .slice()
-          .sort((p, q) => p.y - q.y)
-          .forEach((w) => {
-            if (own) {
-              c.fillStyle = 'rgba(28,52,59,.24)';
-              c.fillRect(Math.round(w.x) - 7, Math.round(w.y), 14, 2);
-              c.fillRect(Math.round(w.x) - 4, Math.round(w.y) + 2, 8, 1);
-            }
-            tama(c, w.t.id, { b: Math.abs(w.tx - w.x) > 2 ? tick2() % 2 : 0, e: 0, m: 1 }, w.x - 16, w.y - 30, { small: true, flip: w.dir > 0 });
-            if (w.t.wear) drawWear(c, w.t.wear, w.x - 16, w.y - 44);
+        // The toys, with the guests playing on them, and the other guests, nearest last.
+        const toys = gardenField();
+        tamaToys.fw = FW;
+        const things = toys.drawables({ x: 0, y: 0 }, drawGuest);
+        for (const w of walkers) {
+          if (toys.busy(w)) continue;
+          things.push({
+            y: w.y,
+            draw: () => {
+              if (own) {
+                c.fillStyle = 'rgba(28,52,59,.24)';
+                c.fillRect(Math.round(w.x) - 7, Math.round(w.y), 14, 2);
+                c.fillRect(Math.round(w.x) - 4, Math.round(w.y) + 2, 8, 1);
+              }
+              drawGuest(c, w, Math.round(w.x), Math.round(w.y), { pose: { b: Math.abs(w.tx - w.x) > 2 ? tick2() % 2 : 0, e: 0, m: 1 }, flip: w.dir > 0 });
+            },
           });
+        }
+        things.sort((p, q) => p.y - q.y).forEach((t) => t.draw(c));
         if (own) life('front');
         const head = 'Garden ' + L.garden.length + '/6';
         box(c, 2, 2, txtW(head) + 12, 20, 'box24');
@@ -943,57 +986,98 @@ const tamaLab = (() => {
           title: 'Garden', empty: 'No residents yet', foot: () => 'B: invite over', onPick: (r) => inviteRoom(r.t, scene),
         });
         if (b === 'A') return residents();
-        menu([['Outside Toy', gardenToy], ['Invite over', residents]]);
+        menu([['Outside Toy', gardenToy], ['Lab Invite', residents]]);
       },
       describe: () =>
         'The Garden. ' +
         (L.garden.length ? L.garden.map((t) => charName(t.id)).join(', ') + '. Press B for outside toys or to invite a guest.' : 'Empty: a Tama Search brings a Tama here.') +
         ' C goes back.',
-    };
+    });
     push(scene);
     tell(scene.describe());
   }
   function inviteRoom(t, gardenScene) {
     menu([
-      ['Invite over', () => {
+      ['Yes', () => {
         L.garden.forEach(resident => { resident.visiting = resident === t; });
         T.save(); stack.splice(stack.indexOf(gardenScene)); snd.good(); describe();
       }],
-      ['Cancel', describe],
-    ]);
+      ['No', describe],
+    ], { ask: 'Invite to your Room?' });
   }
-  const toySpots = [16, 64, 112];
+  // My Lab manual, p. 19: OUTSIDE TOY, then PLACE, then a toy, then a spot, then YES. A toy placed on a spot that
+  // has one swaps with it.
   function gardenToy() {
     const toys = L.items.filter(it => it.kind === 'toy');
     if (!toys.length) return message('Make an Outside Toy in the Craft Room to place it here.');
-    list(toys.map(it => ({ label: it.name, key: it.key, icon: () => craftSprite(it.key) })), {
+    menu([['Place', () => list(toys.map(it => ({ label: it.name, key: it.key, icon: () => craftSprite(it.key), right: (L.outsideToys || []).includes(it.key) ? 'out' : '' })), {
       title: 'Outside Toy', foot: () => 'B: choose a spot',
-      onPick(r, i, sc) {
-        menu(toySpots.map((x, spot) => [['Left', 'Middle', 'Right'][spot], () => menu([
-          ['Place here', () => {
-            if (!L.outsideToys) L.outsideToys = [];
-            const previous = L.outsideToys.indexOf(r.key);
-            if (previous >= 0 && previous !== spot) L.outsideToys[previous] = L.outsideToys[spot] || null;
-            L.outsideToys[spot] = r.key;
-            T.save(); pop(sc); tell(r.label + ' placed in the Garden.');
-          }], ['Cancel', describe],
-        ])]));
-      },
-    });
+      onPick: (r, i, sc) => gardenSpot(r, sc),
+    })]]);
   }
-  // Workshop silhouettes drawn for the guide. k is the edge, p the spray colour, w a glint and n the hardware.
-  // The same item appears on the workbench, in the Garden and after it is sent to a shell.
+  const SPOT_NAMES = ['left', 'middle', 'right'];
+  function gardenSpot(r, listScene) {
+    let at = 0;
+    const out = () => L.outsideToys || [],
+      nameAt = (i) => (L.items.find((it) => it.key === out()[i]) || {}).name;
+    const scene = {
+      kind: 'full',
+      axis: 'x', // slide the marker sideways
+      stepPx: 40,
+      draw(c) {
+        if (gardenScene) gardenScene.draw(c);
+        const x = toySpots[at] + 16,
+          y = lawn.toys[at][1];
+        if (out()[at] !== r.key) tamaToys.drawGhost(c, r.key, x, y, 0.55);
+        // The marker over the spot, and the arrows to move it.
+        const bob = motion.matches ? 0 : Math.floor(time * 3) % 2,
+          my = Math.max(26, y - 52) + bob;
+        c.fillStyle = NAVY;
+        for (let i = 0; i < 6; i++) c.fillRect(x - 6 + i, my + i, 13 - i * 2, 1);
+        c.fillStyle = '#f06ea9';
+        for (let i = 0; i < 4; i++) c.fillRect(x - 4 + i, my + 1 + i, 9 - i * 2, 1);
+        put(c, 'arrows', 2, 1, 56);
+        put(c, 'arrows', 3, W - 17, 56);
+        const head = fitLabel(r.label, W - 30);
+        box(c, 2, 2, txtW(head) + 12, 20, 'box24');
+        txt(c, head, 7, 4, NAVY);
+      },
+      press(b) {
+        if (b === 'A') return scene.turn(1);
+        if (b === 'C') return (snd.back(), pop(scene));
+        if (b !== 'B') return;
+        snd.ok();
+        menu([['Yes', () => {
+          if (!L.outsideToys) L.outsideToys = [];
+          const previous = L.outsideToys.indexOf(r.key);
+          if (previous >= 0 && previous !== at) L.outsideToys[previous] = L.outsideToys[at] || null;
+          L.outsideToys[at] = r.key;
+          T.save(); snd.good(); pop(scene); pop(listScene); tell(r.label + ' placed in the Garden.');
+        }], ['No', () => tell(scene.describe())]], { ask: 'Place here?' });
+      },
+      turn(d) {
+        at = (at + d + toySpots.length) % toySpots.length;
+        snd.key();
+        tell(scene.describe());
+      },
+      // Touch: tap a spot to move the marker there; tap it again to choose it.
+      tap(x, y) {
+        if (y < 22) return false;
+        const i = clamp(Math.floor((x - 8) / 48), 0, toySpots.length - 1);
+        if (i === at) scene.press('B');
+        else ((at = i), snd.key(), tell(scene.describe()));
+        return true;
+      },
+      describe: () =>
+        'Choose a spot for the ' + r.label + ': the ' + SPOT_NAMES[at] + ' spot' + (out()[at] && out()[at] !== r.key ? ', where the ' + nameAt(at) + ' stands (they swap)' : out()[at] === r.key ? ', where it stands now' : '') +
+        '. A or the dial: next spot. B: choose. C: back.',
+    };
+    push(scene);
+    tell(scene.describe());
+  }
+  // Deco Item silhouettes drawn for the guide. k is the edge, p the spray colour, w a glint and n the hardware.
+  // (Outside Toys are drawn in sim-toys.js.) The same item appears on the workbench and on the researcher card.
   const craftPatterns = {
-    Fountain: ['...w.w...', '..w.p.w..', '.w.wp.ww.', '....p....', '.kpppppk.', '..kpppk..', '....n....', '..kpppk..'],
-    'Swing pole': ['.kkkkkkk.', '.n..n..n.', '.n..n..n.', '.n.ppp.n.', '.n.kpk.n.', '.n.....n.', 'knk...knk'],
-    'Balloon ride': ['..kpppk..', '.kpwpppk.', '.kpppppk.', '..kpppk..', '...knk...', '...n.n...', '...ppp...', '...kpk...'],
-    Slide: ['..kpp....', '..nnpk...', '..n.npk..', '..nn.npk.', '..n...npk', '..nn...pk', '.knk...kk'],
-    'Teacup ride': ['..ww...w.', 'kppppp.kk', 'kpppppknk', '.kppppkk.', '..kppk...', '...nn....', '.kpppppk.'],
-    'Ferris wheel': ['...ppp...', '.pn.n.np.', '.n.n.n.n.', 'pnnnknnnp', '.n.n.n.n.', '.pn.n.np.', '...npn...', '..kn.nk..', '.kkkkkkk.'],
-    'Astronaut doll': ['..kpppk..', '.kpwwwpk.', '.kwnnnwk.', '..kwwwk..', 'kpppwpppk', 'k..ppp..k', '..kpkpk..', '..kk.kk..'],
-    Panda: ['.kk...kk.', 'kwwpppwwk', 'kwkpwpkwk', 'kwwwkwwwk', '.kwwwwwk.', '..kpppk..', '.kkwpwkk.', '..kk.kk..'],
-    Waterfall: ['.knnnnnk.', '.npwppwn.', '.npwppwn.', '.npwppwn.', '.npwppwn.', '.nppwpwn.', 'kppwwwppk', '.kpppppk.'],
-    'Swing set': ['.kkkkkkk.', '.n.p.p.n.', '.n.p.p.n.', '.n.p.p.n.', '.n.kpk.n.', 'nn.....nn', 'kk.....kk'],
     Bonnet: ['..kpppk..', '.kpwpppk.', 'kpwpppppk', 'kpppppppk', '.kwpppwk.', '..n...n..', '...n.n...'],
     'Knit hat': ['...kkk...', '...ppp...', '..kpppk..', '.kpwpwpk.', '.kpppppk.', 'kwwpwpwwk', 'kpppppppk'],
     'Hair bow': ['kk.....kk', 'kpkk.kkpk', 'kpppkpppk', '.kpppppk.', 'kpppkpppk', 'kpkk.kkpk', 'kk.....kk'],
@@ -1011,6 +1095,8 @@ const tamaLab = (() => {
       const key = pack + ':' + id + ':' + pal;
       if (craftArt.has(key)) return craftArt.get(key);
       const catalog = SIM_DATA.fw.mylab.craft.find((item) => item[1] === pack && item[2] === id);
+      // Outside Toys: the guide's finer pictures, also used in the Garden and on the shells (sim-toys.js).
+      if (catalog && catalog[3] === 'toy' && tamaToys.CRAFT[catalog[0]]) return tamaToys.craftCard(catalog[0], pal);
       const rows = catalog && craftPatterns[catalog[0]];
       if (!rows) return A.liteIcon('gift', 64, 64, 1);
       const m = A.mk(64, 64), inks = { k: '#33445b', p: PAINT[pal] || PAINT[0], w: '#fff4ce', n: '#94a3ab' };
@@ -2107,7 +2193,7 @@ const tamaLab = (() => {
     // For tools/check-sim.py.
     debug: {
       get open() { return !!root; }, get L() { return L; }, get top() { return top(); }, get stack() { return stack; }, press, turn, held,
-      meet, eggHunt, huntPicker, flight, garden, craftRoom, job, jobPicker, clear() { stack = []; },
+      meet, eggHunt, huntPicker, flight, garden, craftRoom, job, jobPicker, clear() { stack = []; }, get walkers() { return walkers; },
       step(dt, paint = true) { update(dt); if (root && paint) render(); },
     }, // prettier-ignore
   };

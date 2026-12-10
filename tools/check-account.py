@@ -420,8 +420,12 @@ with sync_playwright() as p:
     account_now = held(D)
     check("after a reset the same question is asked, and nothing is exchanged before the answer", came and get(D, "paradise-quiz-best-v1") == "1" and account_now.get("paradise-quiz-best-v1") == "3" and "new password is saved" in msg(D), json.dumps([account_now.get("paradise-quiz-best-v1"), msg(D)]))
     if came:
+        D.evaluate("window.__settling = true")  # gone once the page has started again with the account's progress
         D.locator('[data-action="acct-settle"][data-winner="account"]').click()
-    check("after a reset this device is signed in and has the progress", waits(D, "localStorage.getItem('paradise-quiz-best-v1') === '3'" + LIVE, 15000))
+    # Choosing the account's progress loads it by starting the page again. Wait for the new page, not only for the
+    # saved value: a restart still on its way would land after the old link below and drop it (seen 2 runs in 5).
+    check("after a reset this device is signed in and has the progress", waits(D, "!window.__settling && document.readyState === 'complete' && localStorage.getItem('paradise-quiz-best-v1') === '3'" + LIVE, 15000))
+    settled(D)
     D.goto(link)
     check("a link that was used already says so at once, and offers a new one", waits(D, "/does not work any more/.test((document.querySelector('.acct') || {}).textContent || '') && !!document.querySelector('.acct [data-view=\"forgot\"]')", 8000), D.locator(".acct").inner_text()[:160])
     D.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")

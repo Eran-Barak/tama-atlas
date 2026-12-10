@@ -229,7 +229,9 @@ const tamaSim = (() => {
       },
       describe: () => 'Menu: ' + items[at][0] + '. A next, B choose, C back.',
     };
-    return push(scene);
+    push(scene);
+    tell(scene.describe()); // a screen reader hears that the menu opened, and where it starts
+    return scene;
   }
 
   // Shorten a label that would run into the number beside it.
@@ -339,7 +341,9 @@ const tamaSim = (() => {
       },
       describe: () => o.title + '. ' + (rows[at] ? rows[at].label : o.empty || 'Empty') + '. A next, B choose, C back.',
     };
-    return push(scene);
+    push(scene);
+    tell(scene.describe());
+    return scene;
   }
 
   // A text box across the bottom of the screen. Press A or B to go on.
@@ -569,14 +573,29 @@ const tamaSim = (() => {
   // The Field view slides along with the Tama, as on the owner's device, and the Tama can walk about the screen:
   // the picture moves only to keep the Tama's feet inside the middle of the screen.
   const cam = { x: -1, y: -1 };
+  // While a toy's spot is being chosen the picture slides to that spot instead (camFocus: a point on the field).
+  let camFocus = null;
   function camera() {
     if (cam.x < 0) ((cam.x = pet.x - 64), (cam.y = pet.y - 84));
-    cam.x = clamp(Math.round(clamp(cam.x, pet.x - 92, pet.x - 36)), 0, 512 - 128);
-    cam.y = clamp(Math.round(clamp(cam.y, pet.y - 104, pet.y - 60)), 0, 512 - 128);
+    if (camFocus) {
+      const tx = clamp(camFocus[0] - 64, 0, 512 - 128),
+        ty = clamp(camFocus[1] - 84, 0, 512 - 128),
+        k = motionPreference.matches ? 1 : 0.3;
+      cam.x = Math.round(cam.x + (tx - cam.x) * k);
+      cam.y = Math.round(cam.y + (ty - cam.y) * k);
+      return { x: cam.x, y: cam.y };
+    }
+    // On a toy the picture keeps the Tama's seat in sight: it follows a Ferris Wheel gondola round (Bandai's Sky
+    // capture) and otherwise stays put.
+    const [px, py] = (toyCtl && pet.play && pet.play.on && toyCtl.where(pet)) || [pet.x, pet.y];
+    cam.x = clamp(Math.round(clamp(cam.x, px - 92, px - 36)), 0, 512 - 128);
+    cam.y = clamp(Math.round(clamp(cam.y, py - 104, py - 60)), 0, 512 - 128);
     return { x: cam.x, y: cam.y };
   }
+  // Toy spots on the guide's painting, left to right: pairs 0-1 and 2-3 can each hold one large toy. An expanded field
+  // spreads eight spots evenly across the ground in four pairs. Where the device puts its spots is an estimate.
   const TOY_SPOTS = [[96, 262], [208, 300], [330, 258], [436, 304]]; // prettier-ignore
-  const EXTRA_TOY_SPOTS = [[150, 308], [267, 263], [383, 304], [60, 317]]; // original map's extra toy sites
+  const EXTRA_TOY_SPOTS = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [Math.round(WALK.x0 + ((WALK.x1 - WALK.x0) * (k + 0.5)) / 8), k % 2 ? 302 : 264]);
   // The ground of a field as drawn now: traced on a device picture, or the band of the guide's own painting.
   const grounds = {};
   function ground(fid = S.field) {
@@ -613,32 +632,19 @@ const tamaSim = (() => {
         if (!placed.has(k)) placed.set(k, near(box.x0 + nx * (box.x1 - box.x0), box.y0 + ny * (box.y1 - box.y0)));
         return placed.get(k);
       };
-    // Toy locations are estimates. Keep the first four sites when a visitor expands the field.
-    let toys = slots === 8 ? TOY_SPOTS.concat(EXTRA_TOY_SPOTS) : TOY_SPOTS;
+    // Toy locations are estimates: spread evenly across the ground, back and front in turn.
+    let toys = slots === 8 ? EXTRA_TOY_SPOTS : TOY_SPOTS;
     if (device) {
       const room = spots.filter(([x, y]) => on(x - 20, y + 8) && on(x, y + 8) && on(x + 20, y + 8)),
         pool = room.length >= 4 ? room : spots,
         midY = pool.map((s) => s[1]).sort((a, b) => a - b)[pool.length >> 1],
         lo = Math.min(...pool.map((s) => s[0])),
         hi = Math.max(...pool.map((s) => s[0]));
-      toys = [0.125, 0.375, 0.625, 0.875].map((fraction, k) => {
-        const tx = lo + (hi - lo) * fraction,
+      toys = Array.from({ length: slots }, (_, k) => {
+        const tx = lo + ((hi - lo) * (k + 0.5)) / slots,
           ty = midY + (k % 2 ? 14 : -14);
         return pool.reduce((b, s) => (Math.hypot(s[0] - tx, s[1] - ty) < Math.hypot(b[0] - tx, b[1] - ty) ? s : b));
       });
-      // An expanded field keeps those four sites. Its outline can be narrow or have a pond or
-      // statue, so place each extra toy where it has the most clearance from the existing toys.
-      while (toys.length < slots) {
-        let best = pool[0], bestDistance = -1;
-        for (const candidate of pool) {
-          const distance = Math.min(...toys.map(([x, y]) => Math.hypot(candidate[0] - x, candidate[1] - y)));
-          if (distance > bestDistance) {
-            best = candidate;
-            bestDistance = distance;
-          }
-        }
-        toys.push(best);
-      }
     }
     return (grounds[key] = { device, inside, on, near, line, at, toys });
   }
@@ -676,38 +682,49 @@ const tamaSim = (() => {
     if (zoomOut) return;
     if (map.lite) life(c, S.field, 'field', 'back');
     const things = [],
-      g = ground();
-    (S.placed[S.field] || []).forEach((key, i) => {
-      const spot = g.toys[i % g.toys.length];
-      things.push({ y: spot[1], draw: () => drawToy(c, key, spot[0] - 32 - cam.x, spot[1] - 56 - cam.y) });
-    });
+      g = ground(),
+      toys = toyField();
+    tamaToys.fw = fw;
+    // Toys, with the Tamas playing on them (sim-toys.js).
+    things.push(...toys.drawables(cam, drawTamaAt));
     S.poops
       .filter((p) => p.field === S.field)
       .forEach((p) => {
         const [x, y] = g.at(p.x, p.y);
         things.push({ y, draw: () => A.draw(c, spr('poop', p.dark ? 1 : 0), tick2() % 4, x - 8 - cam.x, y - 14 - cam.y) });
       });
-    wanderers.forEach((wd) =>
-      things.push({
-        y: wd.y,
-        draw: () => {
-          const playing = wd.rest && (S.placed[S.field] || []).some((_, i) => {
-            const [x, y] = g.toys[i % g.toys.length];
-            return Math.hypot(wd.x - x, wd.y - y) < 32;
-          });
-          A.drawChar(c, fw, wd.id, { b: playing && !motionPreference.matches ? (tick2() % 2 ? 3 : 0) : wd.rest ? 0 : tick2() % 2, e: 0, m: playing ? 1 : 0 }, wd.x - 16 - cam.x, wd.y - 30 - cam.y, { small: true, flip: wd.dir > 0, eyesFrom: wd.eyes });
-        },
-      }),
-    );
-    if (S.tama && S.tama.stage !== 'dead') things.push({ y: pet.y, draw: () => drawPet(c, pet.x - 16 - cam.x, pet.y - 30 - cam.y, { small: true, flip: pet.dir > 0 }) });
-    things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
+    wanderers.forEach((wd) => {
+      if (toys.busy(wd)) return;
+      things.push({ y: wd.y, draw: () => drawTamaAt(c, wd, Math.round(wd.x - cam.x), Math.round(wd.y - cam.y), { pose: { b: wd.rest ? 0 : tick2() % 2, e: 0, m: 0 }, flip: wd.dir > 0, shadow: true }) });
+    });
+    if (S.tama && S.tama.stage !== 'dead' && !toys.busy(pet)) things.push({ y: pet.y, draw: () => drawPet(c, pet.x - 16 - cam.x, pet.y - 30 - cam.y, { small: true, flip: pet.dir > 0 }) });
+    things.sort((a, b) => a.y - b.y).forEach((t) => t.draw(c));
     if (map.lite) life(c, S.field, 'field', 'front');
   }
-  const toySprite = (key) => key.startsWith('lab:') ? tamaLab.craftSprite(key) : spr(key);
-  function drawToy(c, key, x, y) {
-    const s = toySprite(key);
-    A.draw(c, s, 0, x + (64 - s.w) / 2, y + (64 - s.h));
+  // A Tama in the field with its feet at (x, y) on the screen: this shell's own Tama or one released into the field.
+  // look: { pose, flip, shadow } — the toys choose the pose while a Tama plays.
+  function drawTamaAt(c, who, x, y, look) {
+    if (who === pet) return drawPet(c, x - 16, y - 30, { small: true, flip: look.flip, pose: look.pose, noShadow: !look.shadow });
+    if (look.shadow) {
+      c.fillStyle = 'rgba(20,30,90,.18)';
+      c.fillRect(x - 9, y - 1, 18, 2);
+      c.fillRect(x - 6, y - 2, 12, 4);
+    }
+    // A released Tama keeps the colour a Be Juice gave it.
+    const dyed = (who.hue || who.pastel) && 'filter' in c;
+    if (dyed) c.filter = (who.pastel ? 'saturate(55%) brightness(112%) ' : '') + (who.hue ? 'hue-rotate(' + who.hue + 'deg)' : '');
+    A.drawChar(c, fw, who.id, look.pose, x - 16, y - 30, { small: true, flip: look.flip, eyesFrom: who.eyes });
+    if (dyed) c.filter = 'none';
+    const mk = look.pose && look.pose.mark;
+    if (mk) {
+      const s = spr(mk[0]);
+      A.draw(c, s, mk[1], x + 8, y - 34 + (s.h > 16 ? -8 : 0));
+    }
   }
+  // The toys out in the field now, and the Tamas playing with them (sim-toys.js).
+  let toyCtl = null;
+  const toyField = () => toyCtl || (toyCtl = tamaToys.field({ ground: () => ground(), layout: () => T.toyLayout(S, S.field) }));
+  const toySprite = (key) => (key.startsWith('lab:') ? tamaLab.craftSprite(key) : tamaToys.icon(fw, key));
   function walk(dt) {
     const t = S.tama;
     const moving = t && !['egg', 'dead'].includes(t.stage) && !t.asleep && !t.ill && !t.squat;
@@ -729,21 +746,25 @@ const tamaSim = (() => {
     const g = ground();
     if (g !== walkGround) {
       walkGround = g;
+      if (toyCtl) toyCtl.clear();
       for (const o of [pet, ...wanderers]) {
         if (!g.on(o.x, o.y)) [o.x, o.y] = g.near(o.x, o.y);
         [o.tx, o.ty] = [o.x, o.y];
       }
     }
-    if (moving) {
+    // Outside toys: Tamas at a loose end walk over and play (sim-toys.js). The shell's own Tama only does so while it
+    // needs nothing; it stops the moment it calls, falls ill, needs the toilet or goes to sleep.
+    const toys = toyField(),
+      free = moving && ['idle', 'joy', 'look', 'wave'].includes(mood());
+    if (pet.play && !free) toys.stop(pet);
+    if (moving && !toys.busy(pet)) {
       const dx = pet.tx - pet.x,
         dy = pet.ty - pet.y,
         d = Math.hypot(dx, dy);
       if (d < 2) {
-        if ((pet.rest = (pet.rest || 0) - dt) <= 0) {
-          const toys = (S.placed[S.field] || []).map((_, i) => g.toys[i % g.toys.length]);
-          const goToy = toys.length && Math.random() < 0.4 ? pick(toys) : null,
-            toy = goToy && g.near(goToy[0] + rnd(-14, 14), goToy[1] + rnd(2, 10));
-          [pet.tx, pet.ty] = toy && g.line(pet.x, pet.y, toy[0], toy[1]) ? toy : stroll(g, pet.x, pet.y, 140);
+        if (!toys.arrive(pet) && (pet.rest = (pet.rest || 0) - dt) <= 0) {
+          const go = free && !pet.play && toys.offer(pet, 0.4);
+          [pet.tx, pet.ty] = go || stroll(g, pet.x, pet.y, 140);
           pet.rest = rnd(1, 4);
         }
       } else {
@@ -754,16 +775,18 @@ const tamaSim = (() => {
       }
     }
     for (const wd of wanderers) {
+      if (toys.busy(wd)) {
+        wd.rest = true;
+        continue;
+      }
       const dx = wd.tx - wd.x,
         dy = wd.ty - wd.y,
         d = Math.hypot(dx, dy);
       wd.rest = d < 2;
       if (d < 2) {
-        if ((wd.wait -= dt) <= 0) {
-          const toys = (S.placed[S.field] || []).map((_, i) => g.toys[i % g.toys.length]),
-            goToy = toys.length && Math.random() < 0.4 ? pick(toys) : null,
-            toy = goToy && g.near(goToy[0] + rnd(-14, 14), goToy[1] + rnd(2, 10));
-          [wd.tx, wd.ty] = toy && g.line(wd.x, wd.y, toy[0], toy[1]) ? toy : stroll(g, wd.x, wd.y, 110);
+        if (!toys.arrive(wd) && (wd.wait -= dt) <= 0) {
+          const go = !wd.play && toys.offer(wd, 0.6);
+          [wd.tx, wd.ty] = go || stroll(g, wd.x, wd.y, 110);
           wd.wait = rnd(2, 7);
         }
       } else {
@@ -773,13 +796,16 @@ const tamaSim = (() => {
         if (Math.abs(dx) > 1) wd.dir = dx > 0 ? 1 : -1;
       }
     }
+    tamaToys.fw = fw;
+    toys.update(dt, S.tama && S.tama.stage !== 'dead' ? [pet, ...wanderers] : wanderers);
   }
   function settleWanderers() {
+    if (toyCtl) toyCtl.clear();
     wanderers.length = 0;
     const g = ground();
     (S.released[S.field] || []).forEach((r, i) => {
       const [x, y] = g.at(((i * 131 + 60) % 432) / 432, ((i * 47 + 20) % 80) / 80);
-      wanderers.push({ id: r.id, eyes: r.eyes, x, y, tx: x, ty: y, dir: 1, wait: i, rest: true });
+      wanderers.push({ id: r.id, eyes: r.eyes, hue: r.hue, pastel: r.pastel, x, y, tx: x, ty: y, dir: 1, wait: i, rest: true });
     });
   }
   function viewTama(c, o = {}) {
@@ -1194,7 +1220,7 @@ const tamaSim = (() => {
             ? null
             : { off: 'The Shirotamas are resting. Egg Hunt is once a day, and again after each evolution.' },
       ],
-      ['Outside Toys', toyMenu, S.planet.level < 2 ? { off: 'Outside toys open at planet level 2.' } : null],
+      ['Outside Toy', toyMenu, S.planet.level < 2 ? { off: 'Outside toys open at planet level 2.' } : null],
       ...(shell === 'neon' ? [] : [['Fields', fieldsMenu, S.fields.length < 2 ? { off: 'Another field opens at planet level 4.' } : null]]),
     ]);
   }
@@ -1709,23 +1735,163 @@ const tamaSim = (() => {
   }
   const TOY_NAMES = () => Object.fromEntries(T.TOYS.map((r) => [r[0], r[1]]));
   const toyName = (key) => (key.startsWith('lab:') ? key.split(':')[4] || 'My Lab toy' : TOY_NAMES()[key] || key);
+  const sizeWords = (key) => (T.toySize(key) === 2 ? 'Large: takes 2 spots' : 'Small: takes 1 spot');
+  // Outside Toy, as on the device: Place (choose a toy, then its spot, then "Place here?") or Remove
+  // (Bandai's Paradise manual, p. 11; My Lab manual, p. 19).
   function toyMenu() {
-    const placed = (S.placed[S.field] = S.placed[S.field] || []),
-      slots = T.capacity(S);
-    const rows = () => S.toys.map((key) => ({ key, label: toyName(key), right: placed.includes(key) ? 'out' : '', icon: () => toySprite(key) }));
-    list(rows(), {
-      title: 'Outside Toys',
-      empty: 'Buy toys in the Lab shop',
-      foot: (r) => (placed.includes(r.key) ? 'B: put away' : placed.length >= slots ? 'Field is full (' + slots + ')' : 'B: put out'),
-      onPick(r, i, scene) {
-        const at = placed.indexOf(r.key);
-        if (at >= 0) placed.splice(at, 1);
-        else if (placed.length < slots) placed.push(r.key);
-        else return snd.no();
-        scene.set(rows());
-        tell(toyName(r.key) + (at >= 0 ? ' put away.' : ' is out on the field.'));
+    menu([
+      ['Place', toyPlaceList, S.toys.length ? null : { off: 'Buy outside toys in the Lab shop first.' }],
+      ['Remove', toyRemove, T.toyLayout(S, S.field).some(Boolean) ? null : { off: 'No toys are out on this field.' }],
+    ]);
+  }
+  function toyPlaceList() {
+    const out = T.toyLayout(S, S.field);
+    const rows = S.toys.filter((key) => !out.includes(key)).map((key) => ({ key, label: toyName(key), right: T.toySize(key) === 2 ? 'L' : 'S', icon: () => toySprite(key) }));
+    if (!rows.length) return message('Every toy you have is out on this field. Buy more in the Lab shop.');
+    list(rows, {
+      title: 'Outside Toy',
+      foot: (r) => sizeWords(r.key),
+      onPick(r) {
+        const n = T.toySize(r.key),
+          free = T.toyFree(S, S.field, n);
+        if (!free.length)
+          return message(n === 2 ? 'A large toy needs two free spots side by side: the two on the left or the two on the right. Remove a toy first.' : 'Every spot is taken. Remove a toy first.');
+        spotPicker({
+          mode: 'place',
+          key: r.key,
+          n,
+          spots: free,
+          pick(i) {
+            ask('Place here?', () => {
+              if (!T.placeToy(S, S.field, r.key, i)) return snd.no();
+              snd.good();
+              toysDone(toyName(r.key) + ' is out on the field.');
+            });
+          },
+        });
       },
     });
+  }
+  function toyRemove() {
+    const out = T.toyLayout(S, S.field),
+      spots = out.map((key, i) => (key ? i : -1)).filter((i) => i >= 0);
+    spotPicker({
+      mode: 'remove',
+      spots,
+      size: (i) => T.toySize(out[i]),
+      pick(i) {
+        ask('Put the ' + toyName(out[i]) + ' away?', () => {
+          T.removeToy(S, S.field, out[i]);
+          snd.ok();
+          toysDone(toyName(out[i]) + ' put away.');
+        });
+      },
+    });
+  }
+  // Back to the Field view once a toy is placed or put away.
+  function toysDone(line) {
+    camFocus = null;
+    clearScenes();
+    T.save();
+    tell(line);
+  }
+  // Choose a spot on the field: the picture slides to each one in turn. Yellow marks show the free spots (a large
+  // toy's mark covers its pair), the pink arrow the one chosen, as in the manuals' pictures. A or the dial moves on,
+  // B chooses, C goes back; a tap on a mark chooses it.
+  function spotPicker(o) {
+    let at = 0;
+    const sizeAt = (i) => (o.size ? o.size(i) : o.n),
+      where = (i) => {
+        const s = ground().toys;
+        return sizeAt(i) === 2 && s[i + 1] ? [(s[i][0] + s[i + 1][0]) / 2, (s[i][1] + s[i + 1][1]) / 2] : s[i];
+      };
+    camFocus = where(o.spots[0]);
+    const scene = {
+      kind: 'panel', // it fills the screen: nothing under it is drawn
+      axis: 'x',
+      stepPx: 30,
+      draw(c) {
+        camFocus = where(o.spots[at]);
+        viewField(c);
+        const cv = camera(),
+          blink = motionPreference.matches || tick2() % 2;
+        o.spots.forEach((i, k) => {
+          const [x, y] = where(i),
+            w = sizeAt(i) === 2 ? 40 : 18;
+          c.fillStyle = k === at ? 'rgba(255,214,64,.95)' : 'rgba(255,226,120,.75)';
+          c.beginPath();
+          c.ellipse(Math.round(x - cv.x), Math.round(y - cv.y), w / 2, 3.5, 0, 0, Math.PI * 2);
+          c.fill();
+        });
+        const [fx, fy] = where(o.spots[at]),
+          sx = Math.round(fx - cv.x),
+          sy = Math.round(fy - cv.y);
+        if (o.mode === 'place') tamaToys.drawGhost(c, o.key, sx, sy, blink ? 0.75 : 0.5);
+        // The pink arrow over the chosen spot, bobbing.
+        const top = sy - (o.mode === 'place' ? tamaToys.artOf(o.key).h : 30) - 6 - (blink ? 0 : 2);
+        c.fillStyle = NAVY;
+        c.beginPath();
+        c.moveTo(sx - 6, top - 1);
+        c.lineTo(sx + 6, top - 1);
+        c.lineTo(sx, top + 7);
+        c.fill();
+        c.fillStyle = '#ff7ab6';
+        c.beginPath();
+        c.moveTo(sx - 4, top);
+        c.lineTo(sx + 4, top);
+        c.lineTo(sx, top + 5);
+        c.fill();
+        // Arrows at the edges when there are more spots that way.
+        const xs = o.spots.map((i) => where(i)[0]);
+        if (blink && xs.some((x) => x < fx - 1)) put(c, 'arrows', 2, 1, 56);
+        if (blink && xs.some((x) => x > fx + 1)) put(c, 'arrows', 3, W - 17, 56);
+        const count = (at + 1) + '/' + o.spots.length,
+          head = o.mode === 'place' ? toyName(o.key) : 'Remove';
+        box(c, 2, 2, W - 4, 20, 'box24');
+        txt(c, fitLabel(head, W - 22 - txtW(count)), 8, 4, NAVY);
+        txt(c, count, W - 8, 4, '#b0306a', { align: 'right' });
+      },
+      press(b) {
+        if (b === 'A') return scene.turn(1);
+        if (b === 'C') {
+          snd.back();
+          camFocus = null;
+          pop(scene);
+          return;
+        }
+        if (b === 'B') {
+          snd.ok();
+          o.pick(o.spots[at]);
+        }
+      },
+      turn(d) {
+        at = (at + d + o.spots.length) % o.spots.length;
+        snd.key();
+        tell(scene.describe());
+      },
+      tap(x, y) {
+        const cv = camera();
+        let best = -1,
+          bd = 22;
+        o.spots.forEach((i, k) => {
+          const [sx, sy] = where(i),
+            dd = Math.hypot(sx - cv.x - x, (sy - cv.y - y) * 1.5);
+          if (dd < bd) ((bd = dd), (best = k));
+        });
+        if (best < 0) return true;
+        if (best === at) scene.press('B');
+        else scene.turn(best - at);
+        return true;
+      },
+      leave() {
+        camFocus = null;
+      },
+      describe: () =>
+        (o.mode === 'place' ? 'Choose a spot for the ' + toyName(o.key) + ': ' : 'Choose a toy to put away: ' + toyName(T.toyLayout(S, S.field)[o.spots[at]]) + '. ') +
+        'spot ' + (at + 1) + ' of ' + o.spots.length + '. A or the dial: next spot. B: choose. C: back.',
+    };
+    push(scene);
+    tell(scene.describe());
   }
   function fieldsMenu() {
     const order = modelsById[shell].fields;
@@ -2275,7 +2441,7 @@ const tamaSim = (() => {
       right: () => S.gp + 'G',
       empty: 'Sold out',
       foot: (r) =>
-        T.saleToday(S.clock) === kind ? '50% off today!' : tab === 'food' ? 'You have ' + (S.food[r.key] || 0) : tab === 'snack' ? 'You have ' + (S.snack[r.key] || 0) : '',
+        T.saleToday(S.clock) === kind ? '50% off today!' : tab === 'food' ? 'You have ' + (S.food[r.key] || 0) : tab === 'snack' ? 'You have ' + (S.snack[r.key] || 0) : sizeWords(r.key),
       onPick(r, i, scene) {
         if (!T.buy(S, r)) return snd.no();
         snd.coin();
@@ -3179,7 +3345,8 @@ const tamaSim = (() => {
           ...(T.STAR_RESCUE.includes(id) ? [['star', 'As Bandai describes, a Tama that dies at <b>30 or older</b> leaves a shining star, and a later Tama near death is saved once. Which star helps, what it restores and one rescue per star are estimates.']] : []),
           ['food', 'Hunger is <b>six rice balls</b>, as on the device’s status screen. Milk, pellets and an ingredient fill one; a cooked meal fills all six. Shop meals filling three is an estimate.'],
           ['drop', 'An illness is <b>five germs</b> to knock away in Cell view, and <b>Clean Tama</b> scrubs with any button or the dial, as Bandai shows them. How many presses each takes, and a Tama looking dirty after a day unwashed, are estimates.'],
-          ['info', 'Hunger and Happy use community-reported rates where available. Snack prices are the device’s. Other drain speeds, poop timing and toy prices are estimates, as are the heap after a Large Soft Serve and the hour a Sparkling Drink sparkles.'],
+          ['info', 'Hunger and Happy use community-reported rates where available. Snack and toy prices are the device’s. Other drain speeds and poop timing are estimates, as are the heap after a Large Soft Serve and the hour a Sparkling Drink sparkles.'],
+          ['ball', 'Outside toys follow each shell’s Lab Shop list, with its prices and sizes; here every toy is in stock every day. Neon’s own toys are not in its shop here yet. The Balance Ball, Parasol, Hanging Tire, Punching Bag, Balloons and Ferris Wheel move as in Bandai’s own screen captures; the other toys’ play and where the spots are, are the guide’s estimates.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +
       '</div>'
@@ -3223,7 +3390,10 @@ const tamaSim = (() => {
     zoom = 2;
     pet.x = pet.tx = 256;
     pet.y = pet.ty = 290;
+    pet.play = null;
     cam.x = -1;
+    camFocus = null;
+    toyCtl = null;
     settleWanderers();
     const gifts = T.collectGifts(S);
     on(document, 'keydown', onKey);
@@ -3365,7 +3535,7 @@ const tamaSim = (() => {
     debug: {
       get open() { return !!root; }, get S() { return S; }, get zoom() { return zoom; }, get top() { return top(); }, get stack() { return stack; }, get queue() { return queue; },
       get time() { return time; }, get held() { return held; }, get touchy() { return touchy; }, press, turn, labMode, goZoom,
-      get pet() { return pet; }, get wanderers() { return wanderers; }, ground, camera, GROUND,
+      get pet() { return pet; }, get wanderers() { return wanderers; }, ground, camera, GROUND, get toys() { return toyField(); }, set focus(v) { camFocus = v; },
       step(dt) { update(dt); if (root) render(); },
       get zooming() { return zt; }, get zoomGauge() { return zoomGauge; },
     }, // prettier-ignore
