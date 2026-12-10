@@ -3019,7 +3019,7 @@ const tamaSim = (() => {
           ...(T.SHELLS[id].family === 'late' ? [['planet', 'From level 5, starting each new generation raises your level, following Paradise Tools. The Japanese Paradise Complete Guide instead counts adults. At level 10, expand a field in the Lab shop for 10,000 G.']] : []),
           ...(T.STAR_RESCUE.includes(id) ? [['star', 'As Bandai describes, a Tama that dies at <b>30 or older</b> leaves a shining star, and a later Tama near death is saved once. Which star helps, what it restores and one rescue per star are estimates.']] : []),
           ['info', 'Hunger and Happy use community-reported rates where available. Other drain speeds, poop timing and snack prices are estimates.'],
-          ['ball', 'Outside toys follow each shell’s Lab Shop list, with its prices and sizes. The device changes the shelf daily; here every toy is in stock. How Tamas play with each toy, and where the spots are, are the guide’s estimates.'],
+          ['ball', 'Outside toys follow each shell’s Lab Shop list, with its prices and sizes; here every toy is in stock every day. Neon’s own toys are not in its shop here yet. How Tamas play with each toy, and where the spots are, are the guide’s estimates.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +
       '</div>'

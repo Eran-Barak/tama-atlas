@@ -5,11 +5,12 @@
 //
 // What the device does. "You can arrange the things you get in the field! … They might even play with what you put
 // there!" (Bandai's Paradise manual, p. 15, with a Tama standing on a tree stump under a music note). Field view's
-// Outside Toy menu has Place and Remove (p. 11). A toy goes on a chosen spot, with a cursor over yellow marks, then
-// "Place here?" (My Lab manual, p. 19). Each field has four spots, eight once expanded; a large toy takes two, the two
-// left-most or the two right-most (Tamagotchi Wiki, Tama Field). Tamas in the field use the toys by themselves, and a
-// second Tama can join one on a large toy (Mimitchi's logs, November 15, 2025: Mametchi joined Mimitchi in the boxing
-// ring). The motions below are the guide's own: how each toy moves on the device is a simulator estimate.
+// Outside Toy menu has Place and Remove (p. 11). A toy goes on a chosen spot, with a pink cursor over yellow marks
+// (p. 15), then "Place here?" (My Lab manual, p. 19). Each field has four spots, eight once expanded; a large toy takes
+// two, the two left-most or the two right-most (Tamagotchi Wiki, Tama Field, read through search results). Tamas in
+// the field use the toys by themselves, and a second Tama can join one on a large toy (Mimitchi's logs, November 15,
+// 2025: Mametchi joined Mimitchi in the boxing ring). The motions below are the guide's own: how each toy moves on the
+// device is a simulator estimate.
 const tamaToys = (() => {
   const A = simArt;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -1322,44 +1323,6 @@ const tamaToys = (() => {
       p.ln(21, 1, 17, 8, K).r(20, 0, 4, 2, PINK);
     },
   };
-  // Tama Train Set (Neon): an oval track with a little train going round; Tamas ride in its two cars.
-  ART.toy_train = {
-    w: 88, h: 34, n: 1,
-    back(p) {
-      shadow(p, 44, 30, 88, 7);
-      p.oo(2, 7, 84, 24, K, '#8d6a4c');
-      p.ov(6, 9, 76, 19, '#7fd07f');
-      p.ov(11, 12, 66, 13, '#5bbf6a');
-      for (let i = 0; i < 34; i++) {
-        const t = (i / 34) * TAU;
-        p.d(44 + Math.cos(t) * 40, 19 + Math.sin(t) * 10, '#c7a27c');
-      }
-      p.r(36, 14, 7, 7, K).r(37, 15, 5, 5, RED).pg([35, 14, 39, 10, 44, 14], RED2);
-      p.r(50, 15, 3, 6, K).r(48, 13, 7, 3, GREEN2);
-    },
-    render(p, inst, riders) {
-      const a = inst.angle || 0;
-      const cars = [0, -0.5, -1.0].map((d, k) => ({ k, t: a + d }));
-      const draw = (car) => {
-        const x = Math.round(44 + Math.cos(car.t) * 40),
-          y = Math.round(19 + Math.sin(car.t) * 10),
-          col = [RED, YEL, BLUE][car.k];
-        if (car.k === 0) {
-          p.r(x - 8, y - 12, 16, 12, K).r(x - 7, y - 11, 14, 10, col).r(x - 7, y - 11, 14, 2, RED3);
-          p.r(x - 5, y - 17, 4, 6, K).r(x - 4, y - 16, 2, 5, SLATE);
-          p.r(x + 1, y - 9, 5, 3, YEL3);
-        } else {
-          p.r(x - 9, y - 8, 18, 3, K).r(x - 8, y - 8, 16, 2, col);
-          const r = riders.find((rr) => rr.seat === car.k - 1);
-          if (r) r.draw(x, y - 1);
-          p.r(x - 9, y - 6, 18, 6, K).r(x - 8, y - 5, 16, 4, col).r(x - 8, y - 5, 16, 1, W);
-        }
-        p.oo(x - 6, y - 1, 4, 4, K, SLATE).oo(x + 2, y - 1, 4, 4, K, SLATE);
-      };
-      cars.filter((c) => Math.sin(c.t) < 0).forEach(draw);
-      cars.filter((c) => Math.sin(c.t) >= 0).forEach(draw);
-    },
-  };
   // Toy Piano (kept for saves that own the old simulator's piano). A Tama plays it from behind.
   const piano = (p, f) => {
     p.r(2, 4, 24, 18, K).r(3, 5, 22, 16, '#d94a6a');
@@ -1725,7 +1688,6 @@ const tamaToys = (() => {
     toy_bear: { kind: 'hug', seats: [[-13, 1]], secs: [6, 10] },
     toy_gong: { kind: 'strike', seats: [[-21, 1]], secs: [6, 10] },
     toy_rink: { kind: 'glide', seats: [[0, -4], [0, -4]], secs: [10, 16] },
-    toy_train: { kind: 'train', seats: [[0, 0], [0, 0]], secs: [12, 18] },
     toy_sandbox: { kind: 'build', seats: [[-10, -9], [10, -9]], secs: [10, 16], what: 'castle' },
     toy_junglegym: { kind: 'climb', seats: [[-16, 0], [16, 0]], secs: [9, 14] },
     toy_pot: { kind: 'potpeek', seats: [[0, -5]], secs: [7, 11] },
@@ -1913,9 +1875,6 @@ const tamaToys = (() => {
     },
     carousel(o) {
       return { seat: o.seat * 2, pose: JOY(o.k) };
-    },
-    train(o) {
-      return { seat: o.seat, pose: o.k % 4 < 2 ? JOY(o.k) : WAVE(o.k) };
     },
     flop(o) {
       if (o.t < 0.9) {
@@ -2229,7 +2188,6 @@ const tamaToys = (() => {
         // Toys that move whether or not anyone is on them.
         if (kind === 'ferris') it.angle = (it.angle || 0) + dt * (users ? 0.42 : 0.12) * (still() ? 0 : 1);
         if (kind === 'carousel') it.angle = (it.angle || 0) + dt * (users ? 0.9 : 0) * (still() ? 0 : 1);
-        if (kind === 'train') it.angle = (it.angle || 0) + dt * (users ? 1.1 : 0.35) * (still() ? 0 : 1);
         if (kind === 'punch' && it.play.hits === 'bag') {
           // A swinging bag: pushed by punches, pulled back by its chain.
           it.sv = ((it.sv || 0) + (it.kick || 0) * 2 - (it.swing || 0) * dt * 30) * Math.pow(0.3, dt);
@@ -2383,7 +2341,7 @@ const tamaToys = (() => {
 
   // How a Tama on a toy looks at this moment: its kind of play, with a hop up onto a raised seat at the start of
   // its turn and a hop down at the end.
-  const NO_HOP_ON = ['hide', 'flop', 'potpeek', 'hurdle', 'slalom', 'cross', 'balance', 'ferris', 'carousel', 'train', 'slide', 'polespin'];
+  const NO_HOP_ON = ['hide', 'flop', 'potpeek', 'hurdle', 'slalom', 'cross', 'balance', 'ferris', 'carousel', 'slide', 'polespin'];
   function lookOf(it, who, seat, dt) {
     const p = who.play,
       s = it.play.seats[seat],

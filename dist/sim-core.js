@@ -84,10 +84,11 @@ const TSIM = (() => {
   const EXPANSION_PRICE = 10000;
   // Outside toys in each shell's Lab Shop: key, name, price, field spots (1 small, 2 large), day group, the shells
   // that stock it (b Pink, Blue and Purple; j Jade; l Orange and White; n Neon) and the planet level it appears at.
-  // Names, prices, sizes and day groups: GMMan's item list read from the firmware
+  // Names, prices, sizes (SmallOutsideToy or LargeOutsideToy) and day groups: GMMan's item list read from the firmware
   // (https://github.com/GMMan/tama-paradise-items-list). Which shell stocks which toy, and the five that wait for
-  // level 3: the Tamagotchi Wiki's Paradise item list (https://tamagotchi.fandom.com/wiki/Tamagotchi_Paradise/Item_list).
-  // Neon also sells ten toys of its own whose prices and sizes have no source yet; they are not stocked here.
+  // level 3: the Tamagotchi Wiki's Paradise item list (https://tamagotchi.fandom.com/wiki/Tamagotchi_Paradise/Item_list),
+  // read through search results because the page turns away automated readers; recheck it in a browser.
+  // Neon also sells toys of its own whose prices and sizes have no source yet; they are not stocked here.
   // Toys sold only through shop codes stay out of this shop (the guide keeps its Shop-code list empty); the old
   // simulator's piano is kept so a save that owns one can still place it.
   // prettier-ignore
@@ -111,7 +112,6 @@ const TSIM = (() => {
     ['toy_bear', 'Plush', 500, 1, 3, 'bjln', 2], ['toy_gong', 'Gong', 600, 1, 3, 'jln', 2],
     ['toy_rink', 'Ice Skating Rink', 2000, 2, 3, 'ln', 2], ['toy_icecastle', 'Ice Castle', 4600, 2, 3, 'ln', 2],
     ['toy_iceferris', 'Icy Ferris Wheel', 2000, 2, 3, 'ln', 3], ['toy_bigbed', 'Big Bed', 1300, 2, 3, 'ln', 2],
-    ['toy_train', 'Tama Train Set', 2000, 2, 3, 'n', 2],
     ['toy_sandbox', 'Sandbox', 1400, 2, 4, 'bjln', 2], ['toy_junglegym', 'Jungle Gym', 1600, 2, 4, 'bjln', 2],
     ['toy_pot', 'Pot', 2000, 1, 4, 'bj', 2], ['toy_tire', 'Hanging Tire', 900, 1, 4, 'bjln', 2],
     ['toy_stump', 'Tree Stump', 300, 1, 4, 'bjln', 2], ['toy_flowerpot', 'Flower Pot', 700, 1, 4, 'bj', 2],

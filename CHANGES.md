@@ -1,5 +1,11 @@
 # Changes to the original guide
 
+## Outside toys that Tamas play with · December 10, 2026
+
+Each shell simulator's Lab Shop now sells that shell's own Outside Toys, with their prices and sizes, and the Ball Pit and the rides open at planet Level 3. In Field view, **Outside Toy** → **Place** shows the free spots and puts a toy where you choose; a large toy takes two spots side by side. **Remove** puts it away. Tamas at rest walk over and play: they bounce on the Trampoline, swim in the Pool, ride the Ferris Wheel, kick the Ball to each other while it rolls, fish at the Icy Hole and more. How each toy moves is the guide's estimate. [Pink Land simulator](https://tamaatlas.com/#fun/sim-pink)
+
+In [My Lab](https://tamaatlas.com/#fun/sim-lab), the Garden places a crafted toy at a marked spot after “Place here?”, as the manual shows, and the Garden's guests play with it. The ten crafted designs have new pictures in their spray colour. Shell menus and lists now tell a screen reader when they open. [Sources and open questions](HANDOFF-gameplay.md#outside-toys-and-the-garden-december-10)
+
 ## A handoff for Gemini 4 Carbon · December 9, 2026
 
 `GEMINI.md` is now a full handoff for Gemini. It explains how GitHub, Cloudflare, Vercel and Claude are connected, and that Gemini needs only its own write access to the repository to work as Claude does: publishing already runs inside GitHub with the secrets saved there, so no agent handles a Cloudflare credential. It lists each step Gemini may ask of the owner, with a link to the page where it happens, and the in-depth analysis the owner asked Gemini for. Google Antigravity’s remote agents, which run from Safari on an iPhone, load it with `AGENTS.md` by themselves, and the new `.agents/environment.json` runs `tools/agent-setup.sh`. That script installs Node 22.13 or newer, Python Playwright and Chromium where they are missing, never stops a session, and reports which checks can run. It was tried here as root, as a user without Node and as a user with sudo. The site itself didn’t change. [Gemini handoff](GEMINI.md)
