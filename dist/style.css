@@ -2906,6 +2906,23 @@ body:has(dialog[open]) {
   color: #204e3e;
   box-shadow: 0 1px 3px #203d2526;
 }
+.guide-tabs .finder-plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.finder-plan img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.finder-plan small {
+  display: block;
+  font-size: .78rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
 .finder-panel .chart-head {
   align-items: flex-end;
 }

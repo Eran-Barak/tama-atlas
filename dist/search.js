@@ -7,6 +7,17 @@ function characterSearchNames(id) {
   const item = ATLAS.names[id];
   return [item.name, item.jp, CHARACTER_ALIASES[id], id];
 }
+function otherCharacterModels(query, scope) {
+  if (!query || scope === 'all') return '';
+  const key = searchKey(query);
+  const exact = allIds.filter((id) => matchRank(key, characterSearchNames(id)) === 0);
+  if (!exact.length) return '';
+  const models = MODELS.filter((m) => exact.some((id) => groups.get(id).some((r) => compatible(r, m.id))));
+  if (!models.length || models.some((m) => m.id === scope)) return '';
+  const links = models.map((m) => '<a href="' + esc(searchAddress(m.id, query)) + '">' + esc(m.name) + '</a>');
+  return '<div class="lookup-start"><h2>Raise ' + esc(nm(exact[0])) + ' on another shell</h2>' +
+    '<div class="browse-links">' + links.join('') + '</div></div>';
+}
 function foodSearchNames(item) {
   return [item.name, item.chartName, item.menuSpelling, item.overviewName, ...(item.searchAliases || [])];
 }
@@ -117,6 +128,7 @@ function searchSections(query, scope) {
       title,
       detail: where + ' · ' + r.kind + (availableRoutes.length > 1 ? ' · ' + availableRoutes.length + ' routes' : ''),
       image: nimg(id),
+      href: characterAddress(id, r, scope),
       attr: cardAttr(id, r.field, r.branch, r.tier),
     });
   }
@@ -197,7 +209,7 @@ function guideResult(entry) {
     esc(entry.detail) +
     '</small></span>';
   return entry.href
-    ? '<a class="lookup-result" href="' + entry.href + '">' + content + '</a>'
+    ? '<a class="lookup-result" href="' + esc(entry.href) + '"' + (entry.attr ? ' ' + entry.attr : '') + '>' + content + '</a>'
     : '<button class="lookup-result" type="button" ' + entry.attr + '>' + content + '</button>';
 }
 function renderLookupResults() {
@@ -210,7 +222,7 @@ function renderLookupResults() {
       '<div class="lookup-start"><h2>Browse ' +
       esc(scopeName) +
       '</h2><div class="browse-links">' +
-      guideLink(scope === 'all' ? 'characters' : 'characters/' + mid, 'Character index') +
+      guideLink('characters/' + scope, 'Character index') +
       guideLink('find-food/' + mid + '/all/all', 'Ingredient locations · ' + modelsById[mid].name) +
       guideLink('play/' + mid + '/games', 'Minigames · ' + modelsById[mid].name) +
       guideLink('codes', 'Codes') +
@@ -246,11 +258,13 @@ function renderLookupResults() {
   }
   const total = groupsFound.reduce((s, [, l]) => s + l.length, 0);
   const allLink = scope !== 'all' ? '<a class="food-link" href="' + esc(searchAddress('all', raw)) + '">Search all seven models</a>' : '';
+  const otherModels = otherCharacterModels(raw, scope);
   if (!total)
     return (
       '<div class="lookup-empty"><h2>No matches on ' +
       esc(scopeName) +
-      '</h2><p>Try a shorter name or another spelling.</p>' +
+      '</h2>' +
+      (otherModels || '<p>Try a shorter name or another spelling.</p>') +
       allLink +
       '</div>'
     );
@@ -288,6 +302,7 @@ function renderLookupResults() {
     ' on ' +
     esc(scopeName) +
     '</p>' +
+    otherModels +
     sections +
     (allLink ? '<div class="lookup-wider">' + allLink + '</div>' : '')
   );
