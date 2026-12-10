@@ -585,7 +585,8 @@ const tamaSim = (() => {
       cam.y = Math.round(cam.y + (ty - cam.y) * k);
       return { x: cam.x, y: cam.y };
     }
-    // On a Ferris Wheel the picture follows the Tama round (Bandai's Sky capture); on other toys it stays put.
+    // On a toy the picture keeps the Tama's seat in sight: it follows a Ferris Wheel gondola round (Bandai's Sky
+    // capture) and otherwise stays put.
     const [px, py] = (toyCtl && pet.play && pet.play.on && toyCtl.where(pet)) || [pet.x, pet.y];
     cam.x = clamp(Math.round(clamp(cam.x, px - 92, px - 36)), 0, 512 - 128);
     cam.y = clamp(Math.round(clamp(cam.y, py - 104, py - 60)), 0, 512 - 128);
