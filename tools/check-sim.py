@@ -833,6 +833,19 @@ with sync_playwright() as p:
     page.wait_for_timeout(600)
     if errors: bad("pink after gift", errors[:4])
     print("lab ok")
+    # A direct link has only Close. Picker launches return to the exact tile with fresh progress.
+    if page.locator(".sheet-top .sheet-back").count(): bad("direct shell link acquired a picker Back button")
+    page.goto(URL + "#fun/sim")
+    for selector in ('.sim-tile[data-game="sim-pink"]', '.sim-tile[data-game="sim-lab"]', '.sim-edition'):
+        tile = page.locator(selector)
+        tile.click()
+        page.locator("dialog[open] .ts-screen").wait_for()
+        if "sim-pink" in selector:
+            ev("tamaSim.debug.S.planet.level = 9")
+        page.get_by_role("button", name="Back", exact=True).click()
+        if not tile.evaluate("e => e === document.activeElement") or ev("tamaSim.debug.open || tamaLab.debug.open"):
+            bad("picker Back did not stop the device and restore focus", selector)
+        if "sim-pink" in selector and "Lv. 9" not in tile.inner_text(): bad("picker Back showed stale handheld progress")
     ctx.close()
     browser.close()
 print("problems:", problems)

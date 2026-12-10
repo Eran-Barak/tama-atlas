@@ -25,6 +25,7 @@ const state = {
   sourceQuery: '',
   sourceMethod: 'all',
   sourceAll: false,
+  sourcePlan: '',
   query: '',
   indexModel: 'all',
   indexStage: 'all',
@@ -130,6 +131,7 @@ const packed = (a, k, v, label, classes = '', extra = '') =>
 const ACTION_ICONS = {
   care: 'info',
   'show-route': 'growth',
+  'copy-route': 'share',
   predict: 'target',
   'my-track': 'target',
   'my-pick-goal': 'target',
@@ -216,6 +218,11 @@ ATLAS.genes.forEach((g) =>
 );
 function compatible(r, mid) {
   return !mid || mid === 'all' || (r.lockedModel ? r.lockedModel === mid : !r.field || modelsById[mid].fields.includes(r.field));
+}
+function characterAddress(id, route, scope) {
+  const preferred = Object.hasOwn(modelsById, scope) ? scope : state.model;
+  const model = route.lockedModel || (compatible(route, preferred) ? preferred : available(route.field)[0].id);
+  return '#characters/' + model + '/' + id + (route.field ? '/' + route.field : '');
 }
 function routeMatches(r, mid, fid, kind) {
   return compatible(r, mid) && (fid === 'all' || r.field === fid || !r.field) && (kind === 'all' || r.kind === kind);
@@ -451,9 +458,10 @@ function disputeNote(b) {
         esc(b.note) +
         '<div class="source-links">' +
         sourceLink(chartImageUrl('tama'), 'Illustrated Tamagotchi Planet chart') +
-        sourceLink(ATLAS.neonSources['neon-firmware'], 'Firmware-derived chart') +
+        sourceLink(ATLAS.neonSources['neon-firmware-tama'], 'Firmware-derived chart') +
+        sourceLink(ATLAS.neonSources['neon-tamapara-tama'], 'Tamapara Wiki · Tama Young') +
         sourceLink(ATLAS.neonSources['neon-gamerch'], 'Gamerch chart (Japanese)') +
-        sourceLink(ATLAS.neonSources[b.id === 'fluffy-young' ? 'neon-tamapara' : 'neon-tamayuu'], 'Japanese care table') +
+        sourceLink(ATLAS.neonSources['neon-tamayuu'], 'Yuu · Tamagotchi Planet') +
         '</div></div>'
     : '';
 }
@@ -876,23 +884,28 @@ function searchKey(s) {
   return s
     .normalize('NFKC')
     .toLowerCase()
+    .replace(/[ァ-ヶ]/g, (kana) => String.fromCharCode(kana.charCodeAt(0) - 0x60))
     .replace(/[\s\-’']/g, '');
 }
 function characterResults() {
   const q = searchKey(state.query.trim());
   const pick = () =>
     allIds
-      .map((id) => [id, groups.get(id).filter((r) => routeMatches(r, state.indexModel, state.indexField, state.indexStage))])
-      .filter(([id, rs]) => {
-        if (!rs.length || (state.savedOnly && !saved.has(id))) return false;
+      .map((id) => ({
+        id,
+        routes: groups.get(id).filter((r) => routeMatches(r, state.indexModel, state.indexField, state.indexStage)),
+        rank: q ? matchRank(q, characterSearchNames(id)) : 0,
+      }))
+      .filter(({ id, routes, rank }) => {
+        if (!routes.length || rank === 3 || (state.savedOnly && !saved.has(id))) return false;
         if (
           state.raisedFilter !== 'all' &&
-          (!rs.some((r) => COLLECT_KINDS.includes(r.kind)) || raised.has(id) !== (state.raisedFilter === 'done'))
+          (!routes.some((r) => COLLECT_KINDS.includes(r.kind)) || raised.has(id) !== (state.raisedFilter === 'done'))
         )
           return false;
-        return !q || matchRank(q, characterSearchNames(id)) < 3;
+        return true;
       })
-      .sort(([idA], [idB]) => nm(idA).localeCompare(nm(idB), 'en') || idA.localeCompare(idB));
+      .sort((a, b) => a.rank - b.rank || nm(a.id).localeCompare(nm(b.id), 'en') || a.id.localeCompare(b.id));
   // A name that finds nothing as typed is tried again with forgiving spelling (search.js), unless the name is
   // right and only the other filters hide it.
   let filtered = pick(),
@@ -905,10 +918,10 @@ function characterResults() {
   state.page = Math.max(0, Math.min(state.page, pages - 1));
   const list = filtered
     .slice(state.page * PAGE_SIZE, (state.page + 1) * PAGE_SIZE)
-    .map(([id, rs]) => {
-      const r = rs[0],
+    .map(({ id, routes }) => {
+      const r = routes[0],
         tone = r.field ? HABITATS[r.field].tone : '#ededd7',
-        extra = rs.length > 1 ? ' · +' + (rs.length - 1) + ' more' : '';
+        extra = routes.length > 1 ? ' · +' + (routes.length - 1) + ' more' : '';
       const detail = r.field
         ? HABITATS[r.field].short + ' · ' + r.kind + extra
         : r.kind === 'Alternate'
@@ -955,7 +968,7 @@ function characterResults() {
           ? 'Mark an adult as raised on its route card to see it here.'
           : state.savedOnly
             ? 'Save a character from its route card to find it here.'
-            : 'No matching characters. Try a shorter name or clear a filter.') +
+            : otherCharacterModels(state.query.trim(), state.indexModel) || 'No matching characters. Try a shorter name or clear a filter.') +
         '</div>') +
     (pages > 1
       ? '<div class="page-bar">' +
@@ -1077,14 +1090,17 @@ function applyHash() {
     state.branch = /^[0-3]$/.test(branch || '') ? Number(branch) : 0;
     if (view === 'growth') state.layout = layout === 'full' ? 'full' : 'guided';
     state.foodTarget = view === 'foods' && ATLAS.fields[state.field].branches[state.branch].adults.includes(layout) ? layout : '';
-  } else if (view === 'find-food' && Object.hasOwn(modelsById, model)) {
-    state.model = model;
+  } else if (view === 'find-food') {
+    if (Object.hasOwn(modelsById, model)) state.model = model;
+    const [method, query = ''] = (branch || '').split('?');
+    const params = new URLSearchParams(query);
     state.sourceAll = field === 'all';
-    state.field = modelsById[model].fields.includes(field) ? field : modelsById[model].start;
-    state.sourceMethod = Object.hasOwn(FIND_METHODS, branch) ? branch : 'all';
+    state.field = modelsById[state.model].fields.includes(field) ? field : modelsById[state.model].start;
+    state.sourceMethod = Object.hasOwn(FIND_METHODS, method) ? method : 'all';
+    state.sourcePlan = readFinderPlan(state.model, params.get('plan'));
     state.branch = 0;
     state.foodTarget = '';
-    state.sourceQuery = '';
+    state.sourceQuery = params.get('q') || '';
   } else if (view === 'search') {
     state.searchScope = model === 'all' ? 'all' : Object.hasOwn(modelsById, model) ? model : state.model;
     if (Object.hasOwn(modelsById, model) && model !== state.model) selectModel(model);
@@ -1093,7 +1109,7 @@ function applyHash() {
     } catch {
       state.searchQuery = field || '';
     }
-  } else if (view === 'characters' && Object.hasOwn(modelsById, model)) {
+  } else if (view === 'characters' && (model === 'all' || Object.hasOwn(modelsById, model))) {
     Object.assign(state, {
       indexModel: model,
       indexField: 'all',
@@ -1113,6 +1129,13 @@ function applyHash() {
     state.right = field;
   }
   renderPage();
+  if (view === 'characters' && Object.hasOwn(modelsById, model) && groups.has(field)) {
+    const index = groups.get(field).findIndex((r) => compatible(r, model) && (!branch || r.field === branch));
+    if (index >= 0) {
+      routeDetail(field, index);
+      returnFocus = guide.querySelector('[data-input="query"]');
+    }
+  }
   // #fun/<game> opens that game straight away.
   if (view === 'fun' && GAMES.some((g) => g[0] === model)) openGame(model);
 }
@@ -1120,10 +1143,11 @@ function rememberHash() {
   let h = state.view;
   if (h === 'growth') h += '/' + [state.model, state.field, state.branch, state.layout].join('/');
   if (h === 'foods') h += '/' + [state.model, state.field, state.branch, ...(state.foodTarget ? [state.foodTarget] : [])].join('/');
-  if (h === 'find-food') h += '/' + [state.model, state.sourceAll ? 'all' : state.field, state.sourceMethod].join('/');
+  if (h === 'find-food') h = currentFinderAddress().slice(1);
   if (h === 'play') h += '/' + playPath();
   if (h === 'codes') h += '/' + codesPath();
   if (h === 'search') h = searchAddress(state.searchScope, state.searchQuery).slice(1);
+  if (h === 'characters' && state.indexModel !== 'all') h += '/' + state.indexModel;
   if (h === 'compare') h += '/' + [state.left, state.right].join('/');
   history.replaceState(null, '', '#' + h);
 }
@@ -1132,11 +1156,12 @@ function rerender() {
   renderPage();
 }
 function selectModel(id) {
+  if (id !== state.model) state.sourcePlan = '';
   state.model = id;
   state.field = modelsById[id].start;
   state.branch = 0;
   state.foodTarget = '';
-  state.sourceQuery = '';
+  if (state.view !== 'find-food') state.sourceQuery = '';
   if (state.view === 'play') setPlayRoute(id, playState.section, playState.item);
 }
 function rememberModel(id) {
@@ -1379,6 +1404,7 @@ function routeDetail(id, routeIndex) {
     (r.field ? action('show-route', 'Open growth chart', 'primary') : '') +
     (COLLECT_KINDS.includes(r.kind) ? raisedButton(id) : '') +
     (r.kind === 'Adult' ? action('my-track', 'Track this goal', 'bookmark') : '') +
+    action('copy-route', 'Copy route link', 'bookmark', 'data-path="' + esc(characterAddress(id, r, scope)) + '"') +
     '</div>';
   body +=
     actions +
@@ -1436,7 +1462,11 @@ function showSources(modelOnly = false) {
       sourceLink(ATLAS.neonSources['neon-firmware'], 'Neon Planets community firmware chart') +
       '<small>Three planet charts, gene branches, and the connection secret.</small></li><li>' +
       sourceLink(ATLAS.neonSources['neon-tamapara'], 'Japanese Complete Guide · Fluffy Young') +
-      '<small>Alternative Neliatchi and Milktchi care order.</small></li><li>' +
+      '<small>The December 7 correction puts Neliatchi at perfect care and Milktchi at zero or one mistake below perfect care. The illustrated and firmware-derived charts agree.</small></li><li>' +
+      sourceLink('https://tamavault.com/paradise/neon-planets/evolution-chart/', 'TamaVault · Neon evolution chart') +
+      '<small>This November 30 compilation still lists the older Fluffy Young order.</small></li><li>' +
+      sourceLink(ATLAS.neonSources['neon-tamapara-tama'], 'Japanese Complete Guide · Tama Young') +
+      '<small>Kuchipatchi at two to five mistakes and Pochitchi at six.</small></li><li>' +
       sourceLink(ATLAS.neonSources['neon-tamayuu'], 'Yuu · Tamagotchi Planet') +
       '<small>Alternative Pochitchi and Kuchipatchi care order.</small></li></ul>' +
       listSources(['collection', 'sprites', 'wiki', 'levels']) +
@@ -1694,6 +1724,7 @@ document.addEventListener('click', (e) => {
     case 'sheet-back': {
       const previous = sheetHistory.pop();
       if (!previous) return;
+      if (previous.restore) return previous.restore();
       sheetBody.innerHTML = previous.html;
       state.detail = previous.id;
       state.detailRoute = previous.route;
@@ -1805,8 +1836,37 @@ document.addEventListener('click', (e) => {
       changeServing(d.action, d.id, a);
       return;
     case 'detail':
+      if (a.tagName === 'A') {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+      }
       openDetail(d);
       return;
+    case 'copy-route': {
+      const url = new URL(d.path, document.querySelector('link[rel="canonical"]').href).href;
+      const selectLink = () => {
+        if (!a.isConnected) return;
+        let input = a.parentElement.querySelector('.share-box');
+        if (!input) {
+          input = document.createElement('input');
+          input.className = 'share-box';
+          input.type = 'url';
+          input.readOnly = true;
+          input.setAttribute('aria-label', 'Character route link to copy');
+          a.after(input);
+        }
+        input.value = url;
+        input.focus();
+        input.select();
+      };
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          a.textContent = 'Link copied';
+          broadcast('Character route link copied');
+        }, selectLink);
+      } else selectLink();
+      return;
+    }
     case 'detail-route':
       routeDetail(state.detail, Number(d.index));
       return;
@@ -1950,6 +2010,8 @@ document.addEventListener('input', (e) => {
   }
   if (e.target.dataset.input === 'source-query') {
     state.sourceQuery = e.target.value;
+    rememberHash();
+    guide.querySelector('.guide-tabs [aria-current="page"]').href = currentFinderAddress();
     const results = document.getElementById('finder-results');
     if (results) results.innerHTML = finderResults();
     return;
@@ -2001,12 +2063,16 @@ sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet();
 });
 sheet.addEventListener('close', () => {
+  if (sheet.open) return;
+  if (state.view === 'characters' && location.hash.split('/').length > 2) rememberHash();
   if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
   returnFocus = null;
 });
 window.addEventListener('hashchange', () => {
+  const fromFeedingTab = document.activeElement?.closest('.guide-tabs');
   closeSheet();
   applyHash();
+  if (fromFeedingTab) guide.querySelector('.guide-tabs [aria-current="page"]')?.focus({ preventScroll: true });
   if (location.hash !== '#content') window.scrollTo(0, 0);
 });
 applyHash();
