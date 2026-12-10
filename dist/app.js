@@ -1035,7 +1035,7 @@ const startDismissed = () => {
 const startCard = () =>
   startDismissed()
     ? ''
-    : '<section class="start-card" aria-labelledby="start-title"><div class="start-head"><h2 id="start-title">New here? 3 steps</h2><button type="button" class="text-link" data-action="dismiss-start">Hide</button></div><ol class="steps"><li>' +
+    : '<details class="start-card" aria-labelledby="start-title"><summary class="start-head"><h2 id="start-title">New here? 3 steps</h2><span>Show steps</span></summary><button type="button" class="text-link" data-action="dismiss-start">Hide</button><ol class="steps"><li>' +
       ic('egg') +
       '<b>Pick your shell</b><small>It sets your first field.</small></li><li>' +
       ic('food') +
@@ -1050,7 +1050,7 @@ const startCard = () =>
       ic('pencil') +
       ' Track my Tama</a><button type="button" class="text-link" data-action="my-answers">' +
       ic('help') +
-      ' Quick answers</button></div></section>';
+      ' Quick answers</button></div></details>';
 function renderPage() {
   const pages = {
     fun: funPage,
@@ -1067,7 +1067,15 @@ function renderPage() {
   guide.innerHTML = pages[state.view]();
   if (state.view === 'growth') {
     const h = guide.querySelector('.hero');
-    if (h) h.insertAdjacentHTML('afterend', funStrip() + homeTamaCard() + startCard());
+    if (h)
+      h.insertAdjacentHTML(
+        'afterend',
+        '<div class="home-shortcuts" role="region" aria-label="Homepage shortcuts" tabindex="0">' +
+          funStrip() +
+          homeTamaCard() +
+          startCard() +
+          '</div>',
+      );
     decorateHero();
   } else if (state.view === 'fun') markFunSeen();
   else if (state.view !== 'search') guide.insertAdjacentHTML('beforeend', funPromo());
