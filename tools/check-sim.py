@@ -176,6 +176,9 @@ window.__sim = {
     };
     for (let i = 0; i < secs * 10; i++) {
       Object.assign(S.tama, { hunger: 20, happy: 20, asleep: false, squat: 0 });
+      // This walk is about roaming: the shell's own Tama keeps walking rather than stopping to play on a toy
+      // (the released Tamas still play; the toy checks below cover play).
+      if (D.pet.play) D.toys.stop(D.pet);
       D.step(0.1);
       const p = D.pet, c = D.camera();
       for (const o of [p, ...D.wanderers]) if (!g.inside(o.x, o.y) || !traced(o.x, o.y)) out.off.push([Math.round(o.x), Math.round(o.y)]);
