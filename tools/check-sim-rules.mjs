@@ -212,11 +212,11 @@ for (const shell of ['neon', 'pink']) {
   s.snack.s_soda = 1;
   T.snack(s, 's_soda');
   if (!(t.sparkle > s.clock)) fail('snacks: Sparkling Drink left no sparkle');
-  // The Golden Peach is a snack: Happy to the top and one care mistake fewer. It is kept with the food, as before.
+  // The simulator follows the disputed +20 Happy snack-list reading and removes one care mistake. It stays with the food.
   Object.assign(t, { happy: 3, mistakes: 2, hunger: 7 });
   s.food.peach = 2;
   const ate = T.snack(s, 'peach');
-  if (!ate.ok || t.happy !== 20 || t.mistakes !== 1 || s.food.peach !== 1 || t.hunger !== 7) fail('peach: as a snack it should fill Happy, take one mistake away and leave Hunger alone');
+  if (!ate.ok || t.happy !== 20 || t.mistakes !== 1 || s.food.peach !== 1 || t.hunger !== 7) fail('peach: its +20 estimate should take one mistake away and leave Hunger alone');
   t.happy = 3;
   if (!T.feed(s, 'peach').ok || t.happy !== 20 || t.mistakes !== 0 || s.food.peach !== 0) fail('peach: an older menu entry that feeds it should still work');
   if (T.snack(s, 'peach').ok) fail('peach: ate one that was not there');

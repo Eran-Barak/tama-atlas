@@ -1100,7 +1100,7 @@ const ANSWERS = [
       [
         'mistake',
         'What counts as a care mistake?',
-        'A call from an empty Hunger or Happy meter that goes unanswered for about 15 minutes. Mistakes add up from Kid through Young and cannot be undone, except with a Golden Peach on Orange Tropics and White Glacier.',
+        'A call from an empty Hunger or Happy meter that goes unanswered for about 15 minutes. Mistakes add up from Kid through Young and cannot be undone, except with a Golden Peach on Orange Tropics and White Glacier. Its Happy effect is disputed: one Japanese snack list says +20, while Yuu reports no increase.',
         ['care mistake', 'call', '15 minutes', 'golden peach'],
         true,
       ],

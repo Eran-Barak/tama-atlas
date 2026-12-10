@@ -284,7 +284,7 @@ window.__sim = {
     }
     this.clear();
     if (D.zoom !== 2 || calls('dust') !== 0) out.push('clean tama: dust left on a clean Tama');
-    // A Golden Peach is offered with the snacks, not the food. It fills Happy and forgives a care mistake.
+    // A Golden Peach is offered with the snacks, not the food. The simulator follows one disputed +20 Happy reading.
     ready(); S.food.peach = 1; Object.assign(t, { happy: 5, mistakes: 1 });
     D.press('A'); D.press('B');
     const foods = D.top && D.top.kind === 'list' ? D.top.rows.map((r) => r.key) : ['no Food list'];
@@ -295,7 +295,7 @@ window.__sim = {
       else {
         for (let k = 0; k < at; k++) D.press('A');
         D.press('B'); this.run(6);
-        if (t.happy !== 20 || t.mistakes !== 0 || S.food.peach) out.push('peach: eating it left Happy ' + t.happy + ' and ' + t.mistakes + ' mistakes');
+        if (t.happy !== 20 || t.mistakes !== 0 || S.food.peach) out.push('peach: the +20 estimate left Happy ' + t.happy + ' and ' + t.mistakes + ' mistakes');
       }
     }
     this.clear();

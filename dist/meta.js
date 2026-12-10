@@ -311,6 +311,16 @@ const SOURCES = {
     'The golden peach from Egg Hunt and its effect on a care-mistake cell.',
     'https://tamagotchi-official.com/jp/series/paradise/news/01_1552/',
   ],
+  peachHappy: [
+    'Paradise Complete Guide · Snacks (Japanese)',
+    'The セラピーチ row lists ごきげんup 20 and says it reduces care mistakes by one.',
+    'https://tamapara-wiki.com/おやつリスト/',
+  ],
+  peachReport: [
+    'Yuu Channel · Therapeach (Japanese)',
+    'Reports that the Golden Peach removes one care mistake but does not raise Happy.',
+    'https://yuu-channel.com/%e3%80%90%e3%81%9f%e3%81%be%e3%83%91%e3%83%a9%e3%80%91%e3%80%80%e5%88%9d%e3%82%a2%e3%82%a4%e3%83%86%e3%83%a0%e3%80%8e%e3%82%bb%e3%83%a9%e3%83%94%e3%83%bc%e3%83%81%e3%80%8f%f0%9f%8d%91%e3%81%a7/',
+  ],
   tamaStars: [
     'Bandai · Tama Star notice',
     'May 20, 2026. A Tama that dies at 30 or older leaves a shining star, and a later Tama near death is saved once. A fault on Pink Land, Blue Water, Purple Sky and Jade Forest stops both for deaths at 256–285, 512–541 and 768–797. One line says “over 30 YEARS”, another “30 YEARS or older”.',

@@ -1494,7 +1494,7 @@ const tamaSim = (() => {
     list(rows, {
       title: 'Snack',
       foot: (r) => {
-        if (r.key === 'peach') return 'Happy full, -1 mistake';
+        if (r.key === 'peach') return '+20? Happy · -1 mistake';
         const row = snacks.find((x) => x[0] === r.key);
         return '+' + row[3] + ' Happy';
       },
@@ -1513,7 +1513,7 @@ const tamaSim = (() => {
           nap: 'Sleepy… a short nap.',
           poop: 'So much ice cream… a big poop is on its way.',
           sparkle: 'Sparkling!',
-          peach: 'A Golden Peach! One care mistake is forgiven.',
+          peach: 'One care mistake is forgiven. Happy +20 follows one guide; another reports no increase. See About this simulator.',
         };
         const after = said[res.fx] || (res.fx.startsWith('hue') ? 'A new colour!' : res.full ? 'Happy is full!' : '');
         eatScene(r.icon, res.row[1], after, 'happy', res.fx === 'dance' ? 'dance' : res.fx === 'love' ? 'love' : 'joy', res.fx.startsWith('hue'));
@@ -3345,7 +3345,7 @@ const tamaSim = (() => {
           ...(T.STAR_RESCUE.includes(id) ? [['star', 'As Bandai describes, a Tama that dies at <b>30 or older</b> leaves a shining star, and a later Tama near death is saved once. Which star helps, what it restores and one rescue per star are estimates.']] : []),
           ['food', 'Hunger is <b>six rice balls</b>, as on the device’s status screen. Milk, pellets and an ingredient fill one; a cooked meal fills all six. Shop meals filling three is an estimate.'],
           ['drop', 'An illness is <b>five germs</b> to knock away in Cell view, and <b>Clean Tama</b> scrubs with any button or the dial, as Bandai shows them. How many presses each takes, and a Tama looking dirty after a day unwashed, are estimates.'],
-          ['info', 'Hunger and Happy use community-reported rates where available. Snack and toy prices are the device’s. Other drain speeds and poop timing are estimates, as are the heap after a Large Soft Serve and the hour a Sparkling Drink sparkles.'],
+          ['info', 'Hunger and Happy use community-reported rates where available. Snack and toy prices are the device’s. The Golden Peach Happy effect is disputed: this simulator follows the +20 reading in one Japanese snack list; Yuu reports no increase. Other drain speeds and poop timing are estimates, as are the heap after a Large Soft Serve and the hour a Sparkling Drink sparkles.'],
           ['ball', 'Outside toys follow each shell’s Lab Shop list, with its prices and sizes; here every toy is in stock every day. Neon’s own toys are not in its shop here yet. The Balance Ball, Parasol, Hanging Tire, Punching Bag, Balloons and Ferris Wheel move as in Bandai’s own screen captures; the other toys’ play and where the spots are, are the guide’s estimates.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +
