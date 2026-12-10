@@ -966,21 +966,21 @@ document.addEventListener('change', (e) => {
 setInterval(() => {
   if (!run || !run.callEnds) return;
   if (run.callDone) {
-    if (!document.title.startsWith('Time')) document.title = 'Time’s up · My Tama';
+    if (!document.title.startsWith('Tama Atlas · Time')) document.title = 'Tama Atlas · Time’s up · My Tama';
     return;
   }
   const left = run.callEnds - Date.now();
   if (left > 0) {
     const el = document.getElementById('tama-clock');
     if (el) el.textContent = clock(left);
-    document.title = clock(left) + ' · My Tama timer';
+    document.title = 'Tama Atlas · ' + clock(left) + ' · My Tama timer';
     return;
   }
   run.callDone = true;
   saveRun();
   timerFinished();
   if (state.view === 'tama' || state.view === 'growth') renderPage();
-  document.title = 'Time’s up · My Tama';
+  document.title = 'Tama Atlas · Time’s up · My Tama';
   broadcast(run.stage === 'baby' ? 'Cell timer finished' : 'Care-call timer finished');
 }, 1000);
 
@@ -1391,7 +1391,7 @@ try {
   alertOn = localStorage.getItem(ALERT_KEY) === '1';
 } catch {}
 function restoreTitle() {
-  document.title = slugView[state.view] + ' · Tamagotchi Paradise Field Guide';
+  document.title = 'Tama Atlas · Tamagotchi Paradise ' + slugView[state.view];
 }
 function unlockAudio() {
   try {
