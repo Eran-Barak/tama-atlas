@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Every check in one command, with the test copy of the site started and stopped around them:
 //   node tools/check-all.mjs                every check, about 25 minutes
-//   node tools/check-all.mjs quick          the three that need no browser, a few seconds
+//   node tools/check-all.mjs quick          the ones that need no browser, a few seconds
 //   node tools/check-all.mjs games site     only the named groups or checks
 //   node tools/check-all.mjs --list         the groups and the checks in each
 // Options: --port 8766 (where the test copy runs), --no-build (leave dist/ as it is), --verbose (show every line).
@@ -30,6 +30,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // [name, group, program, script, arguments]. "PORT" becomes the test copy's port. Keep this order: quick ones first.
 const CHECKS = [
+  ['files', 'quick', 'node', 'check-build.mjs'],
   ['codes', 'quick', 'node', 'check-codes.mjs'],
   ['version-backups', 'quick', 'node', 'check-version-backups.mjs'],
   ['guide-restore', 'quick', 'python', 'check-guide-restore.py'],

@@ -3,9 +3,12 @@
 //
 // Asks a running copy of the site two things from outside, the way browsers would:
 //   1. Is it serving this commit? (the version line in sw.js; run node tools/build-offline.mjs first)
+//      And can a browser read that service worker? One with a syntax error is never installed, so new
+//      visitors get no offline copy and returning ones keep an old one, while every page still opens.
 //   2. Does the account server work from start to finish? One throwaway account is walked through it
 //      on two "devices": sign up, save, sign in elsewhere and find the save there, two devices saving
-//      at once, change the password, change the address, sign out, delete.
+//      at once, two devices changing the same thing from the same starting point (both versions are kept
+//      until one is chosen), change the password, change the address, sign out, delete.
 // The throwaway account uses a made-up address at example.com (a domain kept for tests) and random
 // passwords. It is deleted again before the check ends, whatever happens on the way. No mail is sent: the server
 // never mails an example.com address (it would bounce), and the check makes sure of that too.
@@ -20,6 +23,7 @@ import { promises as dns } from 'node:dns';
 import { randomBytes, webcrypto } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generatedCounts, scriptFault } from './build-guard.mjs';
 
 const base = (process.argv[2] || 'https://tamaatlas.com').replace(/\/+$/, '');
 const origin = new URL(base).origin;
@@ -153,17 +157,28 @@ const show = (r) => r.status + ' ' + r.text.replace(/\s+/g, ' ').slice(0, 220);
 /* ---- 1. is the site serving this commit? ---- */
 const versionOf = (text) => (/VERSION\s*=\s*"(tama-atlas-[0-9a-f]+)"/.exec(text) || [])[1] || '';
 const mine = versionOf(readFileSync(join(root, 'dist', 'sw.js'), 'utf8'));
-let theirs = '';
+let theirs = '',
+  served = '';
 for (let tries = 0; tries < 12 && (!theirs || theirs !== mine); tries++) {
   if (tries) await sleep(5000); // a new deploy can take a few seconds to reach every Cloudflare location
   try {
     const res = await fetch(base + '/sw.js?check=' + Date.now(), { headers: { 'user-agent': AGENT, 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(30000) });
-    theirs = versionOf(await res.text()) || 'no version line (status ' + res.status + ')';
+    served = res.ok ? await res.text() : '';
+    theirs = versionOf(served) || 'no version line (status ' + res.status + ')';
   } catch (err) {
+    served = '';
     theirs = 'no answer: ' + (err.cause?.code || err.message);
   }
 }
 check('the site serves this commit', Boolean(mine) && theirs === mine, 'this commit is ' + (mine || 'unknown') + ', the site says ' + theirs);
+// The version line alone was found in a file no browser could read (December 10, 2026: a merge collision left in sw.js).
+const workerFault = served ? scriptFault(served, 'sw.js') : 'no file was received',
+  workerLines = generatedCounts(served);
+check(
+  'a browser can read the service worker it is given (offline use, Add to Home Screen)',
+  !workerFault && Object.values(workerLines).every((count) => count === 1),
+  workerFault || Object.entries(workerLines).map(([name, count]) => name + ' × ' + count).join(', '),
+);
 
 /* ---- 2. one throwaway account, from sign-up to deletion ---- */
 const email = 'live-check-' + randomBytes(8).toString('hex') + '@example.com',
@@ -251,6 +266,28 @@ try {
     r.status === 200 && r.body.rev === 3 && e['paradise-live-check']?.v === 'two' && e['paradise-live-check-2']?.v === '{"n":1}' && e['paradise-live-check-3']?.v === 'only-on-A',
     show(r),
   );
+
+  // Two devices change the same saved thing, each starting from the same older value. Neither change may be
+  // dropped: the server keeps both until a device says which one to keep. (A new browser sends, with each change,
+  // the time of the value it was made from; that is "base". First written for pull request #40.)
+  const both = 'paradise-live-conflict',
+    t1 = Date.now() - 30000;
+  const versionsOf = (reply) => reply.body.entries?.[both]?.versions || [];
+  const holds = (reply, value) => versionsOf(reply).some((version) => version.v === value);
+  r = await A('/sync', { rev: 3, entries: { [both]: { v: 'shared', t: t1, base: null } } });
+  check('the first device saves a value both will start from', r.status === 200 && r.body.rev === 4, show(r));
+  r = await B('/sync', { rev: 2, entries: {} });
+  check('the second device receives that value', r.status === 200 && r.body.rev === 4 && r.body.entries?.[both]?.v === 'shared', show(r));
+  r = await A('/sync', { rev: 4, entries: { [both]: { v: 'device A', t: t1 + 1000, base: t1 } } });
+  check('the first device changes it', r.status === 200 && r.body.rev === 5, show(r));
+  r = await B('/sync', { rev: 4, entries: { [both]: { v: 'device B', t: t1 + 2000, base: t1 } } });
+  check('the second device changes it too, from the same start: both versions are kept', r.status === 200 && r.body.rev === 6 && holds(r, 'device A') && holds(r, 'device B'), show(r));
+  r = await A('/sync', { rev: 5, entries: {} });
+  check('the first device is shown both versions', r.status === 200 && r.body.rev === 6 && holds(r, 'device A') && holds(r, 'device B'), show(r));
+  r = await A('/sync', { rev: 6, entries: {}, resolve: { [both]: 'device B' } });
+  check('a device chooses one, and only that one stays', r.status === 200 && r.body.rev === 7 && r.body.entries?.[both]?.v === 'device B' && !versionsOf(r).length, show(r));
+  r = await B('/sync', { rev: 6, entries: {} });
+  check('the other device receives the chosen version', r.status === 200 && r.body.rev === 7 && r.body.entries?.[both]?.v === 'device B' && !versionsOf(r).length, show(r));
 
   r = await A('/password', { key: key2, newKey: key2 });
   check('changing the password needs the current one', r.status === 401, show(r));
@@ -353,7 +390,7 @@ if (process.env.GITHUB_ACTIONS) {
             base +
             '. It serves ' +
             mine +
-            '. A throwaway account was created, used on two devices and deleted. Reset by email is ' +
+            '. Its service worker can be read. A throwaway account was created, used on two devices (two competing saves were both kept, then one chosen) and deleted. Reset by email is ' +
             (resetOn ? 'on' : 'off') +
             '; mail records for sending from this domain: ' +
             (records === 'yes' ? 'in place' : records === 'no' ? 'not there yet' : 'not looked up') +

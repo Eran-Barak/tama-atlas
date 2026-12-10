@@ -3741,15 +3741,68 @@ body:has(dialog[open]) {
   border-radius: 16px;
   background: var(--white);
 }
+/* Its title line opens and closes the three steps. */
 .start-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 36px;
+  cursor: pointer;
+  list-style: none;
+}
+.start-head::-webkit-details-marker {
+  display: none;
+}
+.start-head:focus-visible {
+  outline: 3px solid #256dad;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.start-card[open] > .start-head {
   margin-bottom: 8px;
 }
 .start-head h2 {
   font-size: 1.15rem;
+}
+.start-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #246254;
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.start-toggle::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.start-card[open] .start-toggle::after {
+  margin-bottom: -3px;
+  transform: rotate(225deg);
+}
+.start-hide,
+.start-card[open] .start-show {
+  display: none;
+}
+.start-card[open] .start-hide {
+  display: inline;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .start-toggle::after {
+    transition: transform 160ms ease-out;
+  }
+}
+@media (pointer: coarse) {
+  .start-head {
+    min-height: 44px;
+  }
 }
 .start-card ol {
   margin: 0;

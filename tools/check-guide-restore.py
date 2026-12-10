@@ -121,9 +121,13 @@ with tempfile.TemporaryDirectory() as tmp:
     (dist / "old picture.bin").write_bytes(bytes(range(256)))
     (source / "worker.js").write_text("old Worker")
     (source / "tools").mkdir()
+    # A stand-in for the builder. Like the real one, it settles a merge collision in the offline cache's file by
+    # writing it afresh. Two markers let a version ask it for another file or another cache.
     (source / "tools" / "build-offline.mjs").write_text(
-        "import { existsSync, writeFileSync } from 'node:fs';"
-        "if (existsSync('dist/needs-new-cache')) writeFileSync('dist/generated.js', 'different');")
+        "import { existsSync, readFileSync, writeFileSync } from 'node:fs';"
+        "if (existsSync('dist/needs-new-cache')) writeFileSync('dist/generated.js', 'different');"
+        "if (/^<{7} /m.test(readFileSync('dist/sw.js', 'utf8'))) writeFileSync('dist/sw.js', 'settled offline cache');"
+        "if (existsSync('dist/rewrites-cache')) writeFileSync('dist/sw.js', 'another offline cache');")
     (source / "tools" / "check-all.mjs").write_text("saved checks")
     (source / "tools" / "early-check.py").write_text("a check removed later")
     saved = commit(source, "Early guide")
@@ -211,6 +215,30 @@ with tempfile.TemporaryDirectory() as tmp:
     git(source, "fetch", "--quiet", "origin", f"refs/heads/{branch}:refs/heads/{branch}")
     merged(source, base, branch)
     restore(source, "verify", branch, ok=False)
+    # One difference is allowed: a version saved with a merge collision in its offline cache's file (six main
+    # versions of December 10, 2026) is restored as saved, and the builder repairs that file when it is published.
+    # A cache the builder changes for any other reason, or a collision together with another changed file, is refused.
+    collision = "<<<<<<< HEAD\nold offline cache\n=======\nolder offline cache\n>>>>>>> origin/main\n"
+    for label, files, passes in (("a collision in the offline cache", {"sw.js": collision}, True),
+                                 ("a cache the builder rewrites", {"rewrites-cache": "x"}, False),
+                                 ("a collision and another changed file", {"sw.js": collision, "needs-new-cache": "x"}, False)):
+        git(source, "reset", "--quiet", "--hard")
+        git(source, "checkout", "--quiet", "--detach", base)
+        for name, text in files.items():
+            (dist / name).write_text(text)
+        snapshot = commit(source, "Snapshot with " + label)
+        tag = "recovery/" + snapshot
+        git(source, "tag", tag)
+        git(source, "push", "--quiet", "origin", "refs/tags/" + tag)
+        restore(runner, "prepare", tag)
+        branch = f"restore-guide/{tag}/{base}"
+        git(source, "fetch", "--quiet", "origin", f"refs/heads/{branch}:refs/heads/{branch}")
+        merged(source, base, branch)
+        report = restore(source, "verify", branch, ok=passes)
+        assert ("repaired when published" in report) == passes, report
+        # The restore itself still holds the saved file, collision and all: only publishing repairs it.
+        assert git(origin, "rev-parse", branch + ":dist") == git(source, "rev-parse", snapshot + ":dist")
+    git(source, "reset", "--quiet", "--hard")
     # A main-branch version saved before tools/check-all.mjs existed keeps today's checks. Saved checks with a
     # symbolic link are refused.
     git(source, "checkout", "--quiet", "--detach", base)

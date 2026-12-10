@@ -247,6 +247,9 @@ html[data-theme="dark"] .needs div:not(.lit,.lit *){border:1px solid var(--line)
 html[data-theme="dark"] .needs b:not(.lit,.lit *){color:var(--deep)}
 html[data-theme="dark"] .needs span:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .start-card:not(.lit,.lit *){border:1px solid var(--line);background:var(--white)}
+html[data-theme="dark"] .start-head:focus-visible:not(.lit,.lit *){outline:3px solid #5a9bd4;outline-offset:3px}
+html[data-theme="dark"] .start-toggle:not(.lit,.lit *){color:#73ab9e}
+html[data-theme="dark"] .start-toggle:not(.lit,.lit *)::after{border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor}
 html[data-theme="dark"] .start-card ol:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .start-card li b:not(.lit,.lit *){color:var(--ink)}
 html[data-theme="dark"] .lab-row h3 small:not(.lit,.lit *){color:var(--muted, #82908b)}
@@ -854,10 +857,10 @@ html[data-theme="dark"] .acct-banner:not(.lit,.lit *){border:1px solid var(--lin
 @media (hover: none){
 html[data-theme="dark"] .arc-tile:hover:not(.lit,.lit *),html[data-theme="dark"] .fun-mini:hover .arc-art:not(.lit,.lit *){box-shadow:none}
 }
-@media (max-width: 1040px){
-html[data-theme="dark"] .home-shortcuts:focus-visible:not(.lit,.lit *){outline:3px solid #5a9bd4;outline-offset:3px}
-html[data-theme="dark"] .start-head:focus-visible:not(.lit,.lit *){outline:3px solid #5a9bd4;outline-offset:3px}
-html[data-theme="dark"] .start-head span:not(.lit,.lit *){color:var(--accent)}
+html[data-theme="dark"] .start-dismiss:not(.lit,.lit *){color:var(--muted)}
+@media (max-width: 659px){
+html[data-theme="dark"] .home-dots i:not(.lit,.lit *){background:#2a352c}
+html[data-theme="dark"] .home-dots i.on:not(.lit,.lit *){background:#8abab6}
 }
 @media (orientation: landscape) and (max-height: 700px) and (min-width: 560px){
 html[data-theme="dark"] #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) > .sheet-top:not(.lit,.lit *){border-bottom-color:transparent}
