@@ -106,7 +106,7 @@ const simHub = (() => {
     const field = m.fields?.includes(game?.field) ? game.field : m.start;
     const caption = game?.boot >= 2 && field ? HABITATS[field].name : '';
     return packed(
-      'arc-open',
+      'sim-choose',
       'game',
       'sim-' + m.id,
       '<span class="sim-shot" style="' +
@@ -124,6 +124,9 @@ const simHub = (() => {
     );
   }
   function picker() {
+    // Flush the device before reading its card. Back replaces the sheet without firing dialog.close.
+    if (typeof tamaSim !== 'undefined') tamaSim.unmount();
+    if (typeof tamaLab !== 'undefined') tamaLab.unmount();
     const save = saved();
     showSheet(
       'Shell simulators',
@@ -131,7 +134,7 @@ const simHub = (() => {
         '<div class="sim-grid">' +
         shells().map((m) => tile(m, save)).join('') +
         '</div>' +
-        packed('arc-open', 'game', 'sim-purple',
+        packed('sim-choose', 'game', 'sim-purple',
           '<img src="art/models/purple-sky-takepara-shinako.webp" alt="" width="40" height="40">' +
           '<span><strong>TAKEPARA &amp; SHINAKO</strong><small>Play with your Purple Sky save</small></span>' + ic('play'), 'sim-edition') +
         packPanel() +
@@ -207,6 +210,20 @@ const simHub = (() => {
       .finally(() => (input.value = ''));
   });
   function click(a) {
+    if (a.dataset.action === 'sim-choose') {
+      const id = a.dataset.game, scroll = sheet.scrollTop;
+      const selector = a.matches('.sim-edition') ? '.sim-edition' : '.sim-tile[data-game="' + id + '"]';
+      sheetHistory.push({ restore() {
+        picker();
+        const tile = sheetBody.querySelector(selector);
+        sheet.scrollTop = scroll;
+        tile.focus({ preventScroll: true });
+        const rect = tile.getBoundingClientRect();
+        if (rect.top < sheetBody.querySelector('.sheet-top').getBoundingClientRect().bottom || rect.bottom > sheet.getBoundingClientRect().bottom)
+          tile.scrollIntoView({ block: 'center' });
+      } });
+      return openGame(id);
+    }
     if (a.dataset.action === 'sim-pack-clear')
       load()
         .then(() => simArt.clearPacks())

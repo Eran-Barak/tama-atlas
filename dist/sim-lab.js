@@ -2102,6 +2102,7 @@ const tamaLab = (() => {
 
   return {
     open,
+    unmount,
     craftSprite,
     // For tools/check-sim.py.
     debug: {
