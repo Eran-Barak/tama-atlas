@@ -11,7 +11,7 @@ Ends with "problems: 0" when all is well. Takes about eight minutes.
 Needs Python Playwright with Chromium.
 """
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else "8766"
 URL = "http://localhost:%s/" % PORT
@@ -308,9 +308,8 @@ with sync_playwright() as p:
         problems += 1
         print("Reloading the finder lost the search, area or source")
     tabs.get_by_role('link', name='Food cells').press('Enter')
-    if not tabs.get_by_role('link', name='Food cells').evaluate("link => link === document.activeElement"):
-        problems += 1
-        print("Keyboard focus left the feeding tabs after returning to the plan")
+    # Wait for the destination tab. The labelled portrait link belongs to the outgoing view.
+    expect(tabs.get_by_role('link', name='Food cells', exact=True)).to_be_focused()
     if page.locator('[data-change="foodTarget"]').input_value() != 'irukatchi':
         problems += 1
         print("Returning from the finder lost the selected adult")
