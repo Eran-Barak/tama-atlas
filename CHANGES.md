@@ -1,5 +1,27 @@
 # Changes to the original guide
 
+## Homepage cards side by side, and guards against unchecked merges · December 10, 2026
+
+On the [homepage](https://tamaatlas.com/), Fun zone and My Tama are now a pair of equal height. On an opened folding phone or a tablet they sit side by side. The Fun zone’s puzzle and five games are in the first view of both screens of a folding phone. On a narrower phone they are a row to swipe: the next card shows at the right edge and two dots under the row mark the one in view. On a computer they are stacked, as before. **New here? 3 steps** follows them as one line that opens (it starts open on a computer); **Don’t show this again** puts it away. The care-call countdown leads the browser tab’s title again. [Sizes, what was wrong before and how to recheck](HANDOFF-gameplay.md#homepage-cards-december-10)
+
+Behind the scenes, four guards answer the day’s two unnoticed faults (below, and in the handoff under Operations and recovery):
+
+- **The build refuses what must not be published**: a file in `dist/` with a merge collision left in it, or a script no browser can read. The publishing workflow runs the build first, so the version already live stays. A collision on the generated lines of `dist/sw.js`, or in `dist/dark.css`, is settled by the build, which writes them afresh (`tools/build-guard.mjs`).
+- **`files`, a new quick check** (`tools/check-build.mjs`): no collision left in any file of the repository, every script of the site, the server and the tools can be read, the offline list matches the files, and every source a page asks for by name exists.
+- **The site check opens the guide offline**: the service worker must install and save every file it lists, and the homepage, the Fun zone and the simulators must open with the network off. It also opens **Sources & credits** from the footer and checks its notices.
+- **The live check reads the published service worker** as a browser would, and has two devices change the same saved value from the same start: both versions are kept, one is chosen, the other device receives it. That walk comes from Copilot’s [PR #40](https://github.com/Eran-Barak/tama-atlas/pull/40). It makes 49 checks, up from 41.
+
+A version of the guide saved while `dist/sw.js` held the collision (six main versions of December 10) can still be restored: the restore check allows that one difference, and publishing repairs the file. [Recovery guide](RECOVERY.md)
+
+## Credits sheet and sideways scrolling repaired · December 10, 2026
+
+Two faults went out with Copilot’s [PR #45](https://github.com/Eran-Barak/tama-atlas/pull/45), which was merged before its checks had run. Both were repaired the same evening in [PR #46](https://github.com/Eran-Barak/tama-atlas/pull/46).
+
+- **Sources & credits** in the footer opened nothing. The sheet asked for a source named `babyWiki`, which was never added to the list of sources, and stopped with a script error. The name is gone, the paragraph **What the guide counts** that the same change had dropped is back, and a missing source name is now skipped and reported instead of stopping the sheet.
+- **The homepage scrolled sideways** on screens 601 to 1040 pixels wide, by 423 pixels on the open inner screen of an iPhone Duo (951 × 585). A label for screen readers inside the new row of cards was anchored to the page instead of the row.
+
+PR #45 itself put **Tama Atlas** first in every page title, named six care mistakes as the maximum with two sources ([TamaVault’s FAQ](https://tamavault.com/paradise/faq/): “What’s the maximum number of care mistakes? Six.”; the [Tamagotchi Wiki’s Ratchi page](https://tamagotchi.fandom.com/wiki/Ratchi): from a Roar Young with 6+ care mistakes), and shortened the phone homepage. TamaVault’s page was opened again on December 10. The wiki refuses this workspace, so its page was read in a search engine’s copy. Both say what the guide credits them with. It also repaired `dist/sw.js`, which had been unreadable since that morning’s merge of PR #31.
+
 ## The Golden Peach leaves Happy alone · December 10, 2026
 
 In the Orange Tropics and White Glacier [simulators](https://tamaatlas.com/#fun/sim), a Golden Peach now takes one care mistake away and leaves Happy where it was. Its line in the Snack list reads “-1 care mistake”, no Happy gauge follows the last bite, and a peach eaten with no care mistake says there was none to forgive. The owner asked for this after Copilot found a report against the Happy bonus.

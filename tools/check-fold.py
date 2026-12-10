@@ -22,7 +22,14 @@ computer, where nothing should have changed. dist/fold.css holds the layouts thi
   - the Mystery Tama box for typing a name stays in the top half of a sideways screen, clear of a keyboard;
   - on an ordinary phone and an ordinary computer window the games still open in one column;
   - a game left open while the phone is unfolded, turned and folded again lays itself out afresh each time,
-    with its screen as large as if it had just been opened.
+    with its screen as large as if it had just been opened;
+  - the homepage's two cards, Fun zone and My Tama, are a pair of equal height: side by side on the open inner
+    screen, a row to swipe on a narrow phone (the next card showing at the right edge, two dots under the row),
+    stacked on a computer; the page is never wider than the screen; the Fun zone's games are in the first view
+    of both folding screens, also on a day when the My Tama card's lines are long; and the New here? card under
+    them is one line that opens and closes, stays as it was left, and can be put away for good.
+
+    python3 tools/check-fold.py light 8766 --home   looks at the homepage's cards only (a few seconds).
 
 It runs in Chromium, which lays these pages out as Safari does; nothing here can stand in for a look
 at a real phone. Ends with "problems: 0" when all is well. Takes about four minutes.
@@ -37,6 +44,7 @@ PORT = ARGS[1] if len(ARGS) > 1 else "8766"
 URL = "http://localhost:%s/" % PORT
 # python3 tools/check-fold.py --sizes   also prints how large each play screen came out, for setting the floors below.
 SHOW = "--sizes" in sys.argv
+HOME_ONLY = "--home" in sys.argv
 
 # name: (width, height, layout). Layout: 'short' = short and upright, 'pages' = two pages, 'plain' = neither.
 SIZES = {
@@ -125,8 +133,130 @@ def bad(*line):
     problems += 1
     print("PROBLEM", *line)
 
+# Where the homepage's cards are, in screen pixels.
+HOME = r"""() => {
+  const page = document.documentElement, row = document.querySelector('.home-shortcuts');
+  if (!row) return null;
+  const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+  const start = document.querySelector('.start-card'), dots = document.querySelector('.home-dots');
+  return { vw: innerWidth, vh: innerHeight, pageWide: page.scrollWidth - page.clientWidth,
+    cards: [...row.children].map((c) => ({ kind: c.className.split(' ')[0], ...box(c) })),
+    swipe: row.scrollWidth - row.clientWidth,
+    dots: !dots || getComputedStyle(dots).display === 'none' ? null : [...dots.children].map((d) => d.classList.contains('on')),
+    games: box(row.querySelector('.fun-minis')), gameCount: row.querySelectorAll('.fun-mini').length,
+    start: start && { open: start.open, ...box(start), head: box(start.querySelector('summary')),
+      label: [...start.querySelectorAll('.start-toggle span')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.textContent).join('|'),
+      steps: [...start.querySelectorAll('.steps li')].filter((li) => li.checkVisibility()).length } };
+}"""
+# size: how the two cards are laid out there.
+HOME_SHAPES = {"outer screen, upright": "swipe", "small phone": "swipe", "ordinary phone": "swipe", "outer screen, sideways": "swipe",
+               "inner screen, upright": "pair", "inner screen, open": "pair", "ordinary computer": "stack"}
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
+    # The homepage's two cards and the New here? card, as a first-time visitor finds them.
+    for name, shape in HOME_SHAPES.items():
+        width, height, _ = SIZES[name]
+        ctx = browser.new_context(viewport={"width": width, "height": height}, has_touch=True, is_mobile=width < 1000)
+        ctx.add_init_script("try{localStorage.setItem('paradise-theme','%s')}catch(e){}" % THEME)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append("script error " + str(e)[:200]))
+        page.goto(URL)
+        page.wait_for_timeout(400)
+        label = "homepage, " + name
+        at = page.evaluate(HOME)
+        if not at or [c["kind"] for c in at["cards"]] != ["fun-banner", "tama-home-wrap"] or at["gameCount"] != 5:
+            bad(label, "expected the Fun zone card with its five games, then the My Tama card", at and at["cards"])
+            ctx.close()
+            continue
+        fun, tama = at["cards"]
+        if at["pageWide"] > 1: bad(label, "the page is wider than the screen by", at["pageWide"])
+        if shape != "stack" and (abs(fun["h"] - tama["h"]) > 1 or abs(fun["t"] - tama["t"]) > 1): bad(label, "the two cards should be a pair of equal height", fun, tama)
+        if shape == "pair":
+            if at["swipe"] > 1 or fun["l"] < 0 or tama["r"] > at["vw"] + 1 or tama["l"] < fun["r"]: bad(label, "the two cards should sit side by side inside the screen", fun, tama)
+            if abs(fun["w"] - tama["w"]) > 1 or fun["w"] < 300: bad(label, "the two cards should share the width, each at least 300 wide", fun["w"], tama["w"])
+            if at["dots"] is not None: bad(label, "no dots are needed when both cards are in view", at["dots"])
+            if name == "inner screen, open" and at["games"]["b"] > at["vh"]: bad(label, "the Fun zone's five games should be in the first view of the open inner screen", round(at["games"]["b"]))
+        if shape == "swipe":
+            if at["swipe"] < 50: bad(label, "the row should swipe sideways", at["swipe"])
+            if fun["l"] < 0 or fun["r"] > at["vw"] or not (fun["r"] < tama["l"] <= at["vw"] - 16): bad(label, "the first card should be whole, with the next one showing at the right edge", fun, tama)
+            if at["dots"] != [True, False]: bad(label, "two dots belong under the row, the first one lit", at["dots"])
+            if name == "outer screen, upright" and at["games"]["b"] > at["vh"]: bad(label, "the Fun zone's five games should be in the first view of the outer screen", round(at["games"]["b"]))
+            page.evaluate("document.querySelector('.home-shortcuts').scrollLeft = 9999")
+            page.wait_for_timeout(500)
+            end = page.evaluate(HOME)
+            if end["dots"] != [False, True] or end["cards"][1]["l"] < 0 or end["cards"][1]["r"] > end["vw"] + 1 or end["pageWide"] > 1:
+                bad(label, "after a swipe the second card should be whole and the second dot lit", end["dots"], end["cards"][1])
+            page.evaluate("document.querySelector('.home-shortcuts').scrollLeft = 0")
+            page.wait_for_timeout(300)
+        if shape == "stack" and (tama["t"] < fun["b"] or at["dots"] is not None): bad(label, "on a computer the cards are stacked, with no dots", fun, tama, at["dots"])
+        # The New here? card: one line on a phone, open on a computer. Its title line opens and closes it.
+        start, roomy = at["start"], shape == "stack"
+        if not start:
+            bad(label, "a first-time visitor should see the New here? card")
+            ctx.close()
+            continue
+        if start["open"] != roomy or (start["steps"] == 3) != roomy or start["label"] != ("Close" if roomy else "Show steps"):
+            bad(label, "the New here? card should start " + ("open" if roomy else "as one line"), start)
+        if start["t"] < max(fun["b"], tama["b"]) - 1 or start["l"] < 0 or start["r"] > at["vw"] + 1: bad(label, "the New here? card belongs under the two cards, inside the screen", start)
+        if not roomy and start["head"]["h"] < 43.9: bad(label, "the New here? title line should be fingertip-sized", start["head"]["h"])
+        page.locator(".start-card > summary").click()
+        page.wait_for_timeout(250)
+        now = page.evaluate(HOME)["start"]
+        if now["open"] == roomy or (now["steps"] == 3) == roomy or now["label"] != ("Show steps" if roomy else "Close"):
+            bad(label, "a tap on the title line should " + ("close" if roomy else "open") + " the three steps", now)
+        # Choosing a shell or a field draws the whole page again. The card stays as the visitor left it.
+        page.evaluate("renderPage()")
+        page.wait_for_timeout(250)
+        again = page.evaluate(HOME)["start"]
+        if again["open"] != now["open"]: bad(label, "the New here? card should stay as it was left when the page is drawn again", again)
+        page.locator(".start-card > summary").focus()
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(250)
+        if page.evaluate(HOME)["start"]["open"] != roomy: bad(label, "Enter on the title line should open or close the three steps")
+        if not roomy:
+            page.locator(".start-card > summary").click()
+            page.wait_for_timeout(200)
+        page.locator('.start-card [data-action="dismiss-start"]').click()
+        page.wait_for_timeout(200)
+        page.reload()
+        page.wait_for_timeout(400)
+        after = page.evaluate(HOME)
+        if after["start"] is not None or len(after["cards"]) != 2: bad(label, "Don’t show this again should put the New here? card away for good", after["start"])
+        if errors: bad(label, errors[:3])
+        ctx.close()
+    # The My Tama card is taller on some days and hours: its lines about the next sale, shooting stars and the
+    # Tama's bedtime grow. On December 14 at 8 in the morning all of them are long. The pair must stay a pair, and
+    # the Fun zone's games must stay in the first view of both folding screens. (A check that depends on the hour
+    # it runs at has passed here only in the morning before; this one sets its own clock.)
+    import datetime
+    for name in ("outer screen, upright", "inner screen, open", "inner screen, upright"):
+        width, height, _ = SIZES[name]
+        ctx = browser.new_context(viewport={"width": width, "height": height}, has_touch=True, is_mobile=True, timezone_id="America/New_York")
+        ctx.add_init_script("try{localStorage.setItem('paradise-theme','%s')}catch(e){}" % THEME)
+        page = ctx.new_page()
+        page.clock.install(time=datetime.datetime(2026, 12, 14, 13, 0, tzinfo=datetime.timezone.utc))
+        page.goto(URL)
+        page.wait_for_timeout(400)
+        label = "homepage on a day of long lines, " + name
+        at = page.evaluate(HOME)
+        lines = page.evaluate("[document.querySelector('.tama-today').textContent, document.querySelector('.tama-time-row').textContent].join(' | ')")
+        if "Shooting stars" not in lines or "wake it now" not in lines: bad(label, "the clock was not set to the long lines this looks at", lines)
+        if not at or len(at["cards"]) != 2:
+            bad(label, "expected the Fun zone card and the My Tama card", at and at["cards"])
+            ctx.close()
+            continue
+        fun, tama = at["cards"]
+        if at["pageWide"] > 1: bad(label, "the page is wider than the screen by", at["pageWide"])
+        if abs(fun["h"] - tama["h"]) > 1 or abs(fun["t"] - tama["t"]) > 1: bad(label, "the two cards should be a pair of equal height", fun, tama)
+        if name != "inner screen, upright" and at["games"]["b"] > at["vh"]: bad(label, "the Fun zone's five games should be in the first view", round(at["games"]["b"]))
+        ctx.close()
+    if HOME_ONLY:
+        browser.close()
+        print("problems:", problems)
+        sys.exit(1 if problems else 0)
+
     for name, (width, height, kind) in SIZES.items():
         ctx = browser.new_context(viewport={"width": width, "height": height}, has_touch=True, is_mobile=width < 1000)
         ctx.add_init_script("try{localStorage.setItem('paradise-theme','%s');localStorage.setItem('paradise-start-dismissed','1')}catch(e){}" % THEME)

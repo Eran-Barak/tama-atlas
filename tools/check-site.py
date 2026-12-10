@@ -405,6 +405,55 @@ with sync_playwright() as p:
         print("The glitter edition did not open the existing Purple Sky save")
 
     context.close()
+
+    # Offline use. The service worker must install, save every file it lists and take over the page; then, with the
+    # network off, the guide, the Fun zone and the simulators (fetched only when one is opened) must still open,
+    # with their pictures. On December 10, 2026 a merge left sw.js unreadable for hours and no check noticed.
+    offline = browser.new_context(viewport={"width": 390, "height": 844})
+    page = offline.new_page()
+    script_errors = []
+    page.on("pageerror", lambda e: script_errors.append(str(e)[:200]))
+    page.goto(URL)
+    saved = page.evaluate("""async () => {
+      if (!('serviceWorker' in navigator)) return 'this browser has no service workers';
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((done) => setTimeout(() => done(null), 20000))]);
+      if (!reg) return 'the service worker was not installed within 20 seconds (can sw.js be read?)';
+      const text = await fetch('sw.js', { cache: 'no-store' }).then((r) => r.text());
+      const list = (name) => JSON.parse(new RegExp('^const ' + name + '=(.*);$', 'm').exec(text)[1]);
+      const version = list('VERSION'), want = list('SHELL').length + list('ART').length;
+      for (let tries = 0; tries < 300; tries++) {
+        const names = await caches.keys();
+        const count = names.includes(version) ? (await (await caches.open(version)).keys()).length : 0;
+        if (count >= want && navigator.serviceWorker.controller) return { names, count, want };
+        await new Promise((done) => setTimeout(done, 100));
+      }
+      return 'the offline copy was not complete after 30 seconds';
+    }""")
+    if not isinstance(saved, dict) or len(saved["names"]) != 1:
+        problems += 1
+        print("offline: the service worker did not save the guide:", saved)
+    else:
+        offline.set_offline(True)
+        page.reload()
+        page.wait_for_timeout(700)
+        seen = page.evaluate("""() => ({ hero: document.querySelectorAll('.hero').length, cards: document.querySelectorAll('.home-shortcuts > *').length,
+          fields: document.querySelectorAll('.field-tab').length, pictures: document.querySelectorAll('img').length,
+          broken: [...document.querySelectorAll('img')].filter((img) => img.complete && img.naturalWidth === 0 && img.offsetParent !== null).map((img) => img.getAttribute('src')) })""")
+        if not seen["hero"] or seen["cards"] != 2 or seen["fields"] < 3 or seen["pictures"] < 20 or seen["broken"]:
+            problems += 1
+            print("offline: the homepage did not open whole from the saved copy:", seen)
+        page.goto(URL + "#fun")
+        page.wait_for_timeout(500)
+        games = page.locator(".arc-tile").count()
+        simulators = page.evaluate("simHub.load().then(() => typeof TSIM !== 'undefined' ? 'ok' : 'no simulator', (err) => 'failed: ' + err)")
+        if games < 10 or simulators != "ok":
+            problems += 1
+            print("offline: the Fun zone or the simulators did not open from the saved copy:", games, simulators)
+        if script_errors:
+            problems += 1
+            print("offline: script errors", script_errors[:3])
+        offline.set_offline(False)
+    offline.close()
     browser.close()
 print("problems:", problems)
 sys.exit(1 if problems else 0)

@@ -1040,10 +1040,17 @@ const startDismissed = () => {
     return false;
   }
 };
+// Where there is room (a computer window) the three steps are open from the start. On a phone or a folding screen
+// the card starts as one line, so the shell picker and the chart stay near the top; a tap opens it. After that it
+// stays as the visitor left it while they move around the guide (the page is redrawn on every choice).
+const START_ROOMY = '(min-width: 1041px)';
+let startOpen = null;
 const startCard = () =>
   startDismissed()
     ? ''
-    : '<details class="start-card" aria-labelledby="start-title"><summary class="start-head"><h2 id="start-title">New here? 3 steps</h2><span>Show steps</span></summary><button type="button" class="text-link" data-action="dismiss-start">Hide</button><ol class="steps"><li>' +
+    : '<details class="start-card" aria-labelledby="start-title"' +
+      ((startOpen === null ? matchMedia(START_ROOMY).matches : startOpen) ? ' open' : '') +
+      '><summary class="start-head"><h2 id="start-title">New here? 3 steps</h2><span class="start-toggle"><span class="start-show">Show steps</span><span class="start-hide">Close</span></span></summary><ol class="steps"><li>' +
       ic('egg') +
       '<b>Pick your shell</b><small>It sets your first field.</small></li><li>' +
       ic('food') +
@@ -1058,7 +1065,38 @@ const startCard = () =>
       ic('pencil') +
       ' Track my Tama</a><button type="button" class="text-link" data-action="my-answers">' +
       ic('help') +
-      ' Quick answers</button></div></details>';
+      ' Quick answers</button><button type="button" class="text-link start-dismiss" data-action="dismiss-start">Don’t show this again</button></div></details>';
+// Fun zone and My Tama: side by side on a wide phone, a row to swipe on a narrow one (fold.css), with two dots
+// under the row that show which card is in view.
+const homeShortcuts = () =>
+  '<div class="home-shortcuts">' +
+  funStrip() +
+  homeTamaCard() +
+  '</div><div class="home-dots" aria-hidden="true"><i class="on"></i><i></i></div>' +
+  startCard();
+// The dots follow the card that fills the row, however it got there: a swipe, a key, or the row settling on a
+// card by itself. (Safari can move the row that last step without telling the page it scrolled, so the cards are
+// watched, not the scrolling.) The page is redrawn often, so the cards are found again each time.
+let homeWatch = null;
+function watchHomeCards() {
+  if (homeWatch) homeWatch.disconnect();
+  homeWatch = null;
+  const row = guide.querySelector('.home-shortcuts'),
+    dots = row && row.nextElementSibling;
+  if (!row || !dots || row.children.length !== 2 || dots.children.length !== 2 || !('IntersectionObserver' in window)) return;
+  homeWatch = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const second = entry.target === row.children[1];
+        dots.children[0].classList.toggle('on', !second);
+        dots.children[1].classList.toggle('on', second);
+      }
+    },
+    { root: row, threshold: 0.6 },
+  );
+  for (const card of row.children) homeWatch.observe(card);
+}
 function renderPage() {
   const pages = {
     fun: funPage,
@@ -1075,18 +1113,11 @@ function renderPage() {
   guide.innerHTML = pages[state.view]();
   if (state.view === 'growth') {
     const h = guide.querySelector('.hero');
-    if (h)
-      h.insertAdjacentHTML(
-        'afterend',
-        '<div class="home-shortcuts" role="region" aria-label="Homepage shortcuts" tabindex="0">' +
-          funStrip() +
-          homeTamaCard() +
-          startCard() +
-          '</div>',
-      );
+    if (h) h.insertAdjacentHTML('afterend', homeShortcuts());
     decorateHero();
   } else if (state.view === 'fun') markFunSeen();
   else if (state.view !== 'search') guide.insertAdjacentHTML('beforeend', funPromo());
+  watchHomeCards();
   paintFunDot();
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === (state.view === 'find-food' ? 'foods' : state.view)) a.setAttribute('aria-current', 'page');
@@ -2080,6 +2111,15 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   location.hash = searchAddress(state.model, e.target.querySelector('input').value.trim());
 });
+// The New here? card is kept as the visitor left it. (This event does not travel up the page, so it is caught on
+// the way down.)
+document.addEventListener(
+  'toggle',
+  (e) => {
+    if (e.target.matches?.('.start-card')) startOpen = e.target.open;
+  },
+  true,
+);
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet();
 });
