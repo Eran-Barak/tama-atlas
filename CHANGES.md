@@ -1,5 +1,11 @@
 # Changes to the original guide
 
+## Outside toys that Tamas play with · December 10, 2026
+
+Each shell simulator's Lab Shop now sells that shell's own Outside Toys, with their prices and sizes, and the Ball Pit and the rides open at planet Level 3. In Field view, **Outside Toy** → **Place** shows the free spots and puts a toy where you choose; a large toy takes two spots side by side. **Remove** puts it away. Tamas at rest walk over and play: they ride the Balance Ball until they tumble off, get bumped by the swinging Hanging Tire, ride the Ferris Wheel, kick the Ball to each other while it rolls, fish at the Icy Hole and more. Six toys move as in Bandai's own screen captures; the rest are the guide's estimates. [Pink Land simulator](https://tamaatlas.com/#fun/sim-pink)
+
+In [My Lab](https://tamaatlas.com/#fun/sim-lab), the Garden places a crafted toy at a marked spot after “Place here?”, as the manual shows, and the Garden's guests play with it. The ten crafted designs have new pictures in their spray colour. Shell menus and lists now tell a screen reader when they open. [Sources and open questions](HANDOFF-gameplay.md#outside-toys-and-the-garden-december-10)
+
 ## The device’s own screens in the simulators · December 9, 2026
 
 Seven screens of the [shell simulators](https://tamaatlas.com/#fun/sim) now follow Bandai’s pictures of the device, and two of the guide’s own drawings were redone.

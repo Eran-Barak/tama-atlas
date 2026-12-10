@@ -97,17 +97,105 @@ const TSIM = (() => {
   const snacksFor = (s) => lateShell(s) ? lateSnacks : s.shell === 'jade' ? jadeSnacks : SNACKS;
   const cookingLevel = (s) => lateShell(s) ? 3 : 5;
   const EXPANSION_PRICE = 10000;
+  // Outside toys in each shell's Lab Shop: key, name, price, field spots (1 small, 2 large), day group, the shells
+  // that stock it (b Pink, Blue and Purple; j Jade; l Orange and White; n Neon) and the planet level it appears at.
+  // Names, prices, sizes (SmallOutsideToy or LargeOutsideToy) and day groups: GMMan's item list read from the firmware
+  // (https://github.com/GMMan/tama-paradise-items-list). Which shell stocks which toy, and the five that wait for
+  // level 3: the Tamagotchi Wiki's Paradise item list (https://tamagotchi.fandom.com/wiki/Tamagotchi_Paradise/Item_list),
+  // read through search results because the page turns away automated readers; recheck it in a browser.
+  // Neon also sells toys of its own whose prices and sizes have no source yet; they are not stocked here.
+  // Toys sold only through shop codes stay out of this shop (the guide keeps its Shop-code list empty); the old
+  // simulator's piano is kept so a save that owns one can still place it.
+  // prettier-ignore
   const TOYS = [
-    ['toy_ball', 'Ball', 300],
-    ['toy_balloon', 'Balloons', 400],
-    ['toy_parasol', 'Parasol', 500],
-    ['toy_bear', 'Teddy Bear', 700],
-    ['toy_horse', 'Rocking Horse', 800],
-    ['toy_tramp', 'Trampoline', 1200],
-    ['toy_piano', 'Piano', 1500],
-    ['toy_pool', 'Pool', 2000],
-    ['toy_house', 'Big House', 3000],
+    ['toy_tramp', 'Trampoline', 1500, 2, 1, 'bjln', 2], ['toy_ballpit', 'Ball Pit', 1400, 2, 1, 'bjln', 3],
+    ['toy_boxing', 'Boxing Ring', 2600, 2, 1, 'bjln', 2], ['toy_wheel', 'Exercise Wheel', 1200, 1, 1, 'bjln', 2],
+    ['toy_hurdle', 'Hurdle', 800, 1, 1, 'bj', 2], ['toy_punchbag', 'Punching Bag', 1000, 1, 1, 'bjln', 2],
+    ['toy_punchmachine', 'Punching Machine', 390, 1, 1, 'bj', 2], ['toy_ramen', 'Ramen Bowl', 300, 1, 1, 'jln', 2],
+    ['toy_bigball', 'Ball', 1800, 2, 1, 'ln', 2], ['toy_vines', 'Swinging Vines', 1300, 1, 1, 'ln', 2],
+    ['toy_skate', 'Skateboard', 1080, 1, 1, 'ln', 2],
+    ['toy_pool', 'Pool', 1300, 2, 2, 'bj', 2], ['toy_mat', 'Mat', 1000, 2, 2, 'bj', 2],
+    ['toy_ball', 'Balance Ball', 200, 1, 2, 'bj', 2], ['toy_parasol', 'Parasol', 700, 1, 2, 'bj', 2],
+    ['toy_ring', 'Swim Ring', 500, 1, 2, 'bj', 2], ['toy_blanket', 'Blanket', 200, 1, 2, 'bjln', 2],
+    ['toy_cattoy', 'Cat Toy', 220, 1, 2, 'bj', 2], ['toy_bridge', 'Bridge', 2000, 2, 2, 'jln', 2],
+    ['toy_stage', 'Stage', 2000, 2, 2, 'ln', 2], ['toy_banana', 'Banana Tree', 877, 1, 2, 'ln', 2],
+    ['toy_campfire', 'Campfire', 550, 1, 2, 'ln', 2], ['toy_tpool', 'Tropical Pool', 2060, 2, 2, 'ln', 2],
+    ['toy_tparasol', 'Tropical Parasol', 700, 1, 2, 'ln', 2], ['toy_flamingo', 'Flamingo Swim Ring', 600, 1, 2, 'ln', 2],
+    ['toy_house', 'Big House', 2000, 2, 3, 'bj', 2], ['toy_ferris', 'Ferris Wheel', 2000, 2, 3, 'bj', 3],
+    ['toy_bigcushion', 'Big Cushion', 1300, 2, 3, 'bj', 2], ['toy_horse', 'Rocking Horse', 400, 1, 3, 'bjln', 2],
+    ['toy_balloon', 'Balloons', 800, 1, 3, 'bjln', 2], ['toy_mirror', 'Mirror', 360, 1, 3, 'bj', 2],
+    ['toy_bear', 'Plush', 500, 1, 3, 'bjln', 2], ['toy_gong', 'Gong', 600, 1, 3, 'jln', 2],
+    ['toy_rink', 'Ice Skating Rink', 2000, 2, 3, 'ln', 2], ['toy_icecastle', 'Ice Castle', 4600, 2, 3, 'ln', 2],
+    ['toy_iceferris', 'Icy Ferris Wheel', 2000, 2, 3, 'ln', 3], ['toy_bigbed', 'Big Bed', 1300, 2, 3, 'ln', 2],
+    ['toy_sandbox', 'Sandbox', 1400, 2, 4, 'bjln', 2], ['toy_junglegym', 'Jungle Gym', 1600, 2, 4, 'bjln', 2],
+    ['toy_pot', 'Pot', 2000, 1, 4, 'bj', 2], ['toy_tire', 'Hanging Tire', 900, 1, 4, 'bjln', 2],
+    ['toy_stump', 'Tree Stump', 300, 1, 4, 'bjln', 2], ['toy_flowerpot', 'Flower Pot', 700, 1, 4, 'bj', 2],
+    ['toy_cones', 'Safety Cones', 880, 1, 4, 'bjln', 2], ['toy_steamer', 'Bamboo Steamer', 1600, 2, 4, 'jln', 2],
+    ['toy_snowman', 'Snowman Kit', 1400, 1, 4, 'ln', 2], ['toy_shavedice', 'Shaved Ice Object', 800, 1, 4, 'ln', 2],
+    ['toy_hotspring', 'Hot Spring', 1126, 2, 5, 'bjln', 2], ['toy_carousel', 'Merry-Go-Round', 2000, 2, 5, 'bj', 3],
+    ['toy_drum', 'Drum', 600, 1, 5, 'bj', 2], ['toy_cushion', 'Cushion', 600, 1, 5, 'bj', 2],
+    ['toy_strawhouse', 'Straw House', 500, 1, 5, 'bjln', 2], ['toy_aquarium', 'Aquarium', 500, 1, 5, 'bj', 2],
+    ['toy_hammock', 'Hammock', 800, 1, 5, 'bjln', 2], ['toy_lotus', 'Lotus Cushion', 500, 1, 5, 'jln', 2],
+    ['toy_igloo', 'Igloo', 1100, 2, 5, 'ln', 2], ['toy_icyhole', 'Icy Hole', 2140, 1, 5, 'ln', 2],
+    ['toy_tcarousel', 'Tropical Merry-Go-Round', 2000, 2, 5, 'ln', 3], ['toy_chillydrum', 'Chilly Drum', 500, 1, 5, 'ln', 2],
+    ['toy_piano', 'Toy Piano', 300, 1, 0, '', 2],
   ];
+  const LINE = { base: 'b', jade: 'j', late: 'l', neon: 'n' };
+  const toyRow = (key) => TOYS.find((r) => r[0] === key);
+  // Field spots a toy takes. A My Lab toy sent to the shell is small.
+  const toySize = (key) => (toyRow(key) || [])[3] || 1;
+  const toysFor = (s) => TOYS.filter((r) => r[5].includes(LINE[SHELLS[s.shell].family]));
+  // Where each toy stands in a field: one entry per spot, a toy's key or null. A large toy sits on the left spot of a
+  // pair (0-1, 2-3, and on an expanded field 4-5, 6-7) and leaves the right one empty, as the device lets large toys
+  // take only the two left-most or the two right-most spots of a row. An older save listed its toys in a row with no
+  // gaps: each keeps its place where it still fits, and one that no longer fits is put away (still owned).
+  function toyLayout(s, fid) {
+    const slots = capacity(s, fid),
+      old = (s.placed[fid] || []).filter((key, i, a) => key && a.indexOf(key) === i),
+      out = Array(slots).fill(null),
+      taken = Array(slots).fill(false),
+      fits = (i, n) => i + n <= slots && (n === 1 || i % 2 === 0) && !taken[i] && (n === 1 || !taken[i + 1]);
+    const was = s.placed[fid] || [];
+    const keep = (key, i) => {
+      const n = toySize(key);
+      out[i] = key;
+      taken[i] = true;
+      if (n === 2) taken[i + 1] = true;
+    };
+    const later = [];
+    for (const key of old) {
+      const i = was.indexOf(key);
+      if (fits(i, toySize(key))) keep(key, i);
+      else later.push(key);
+    }
+    for (const key of later) {
+      const n = toySize(key);
+      for (let i = 0; i < slots; i++) if (fits(i, n)) { keep(key, i); break; }
+    }
+    return out;
+  }
+  // Free spots for a toy of size n: the spots where it could stand.
+  const toyFree = (s, fid, n) => {
+    const at = toyLayout(s, fid),
+      taken = at.map(() => false);
+    at.forEach((key, i) => { if (key) { taken[i] = true; if (toySize(key) === 2) taken[i + 1] = true; } });
+    return at.map((_, i) => i).filter((i) => i + n <= at.length && (n === 1 || i % 2 === 0) && !taken[i] && (n === 1 || !taken[i + 1]));
+  };
+  function placeToy(s, fid, key, i) {
+    if (!s.toys.includes(key)) return false;
+    const n = toySize(key);
+    s.placed[fid] = toyLayout(s, fid);
+    if (s.placed[fid].includes(key) || !toyFree(s, fid, n).includes(i)) return false;
+    s.placed[fid][i] = key;
+    return true;
+  }
+  function removeToy(s, fid, key) {
+    s.placed[fid] = toyLayout(s, fid);
+    const i = s.placed[fid].indexOf(key);
+    if (i < 0) return false;
+    s.placed[fid][i] = null;
+    return true;
+  }
   const HUNT_SITES = ['volcano', 'spring'];
 
   /* ---------- Saved games (one per shell, in this browser) ---------- */
@@ -812,8 +900,10 @@ const TSIM = (() => {
     }
     if (tab === 'snack') return snacksFor(s).filter((r) => r[2] > 0 && lv >= r[4]).map(([key, name, price]) => ({ key, name, price, kind: 'snack' }));
     if (tab === 'toys') {
-      const downloads = Object.values(s.labShop).map((key) => [key, key.split(':')[4], TUNE.labToyPrice]);
-      return [...TOYS, ...downloads].filter(([key]) => !s.toys.includes(key)).map(([key, name, price]) => ({ key, name, price, kind: 'toys' }));
+      const downloads = Object.values(s.labShop).map((key) => [key, key.split(':')[4], TUNE.labToyPrice, 1]);
+      return [...toysFor(s).filter((r) => lv >= r[6]), ...downloads]
+        .filter(([key]) => !s.toys.includes(key))
+        .map(([key, name, price, spots]) => ({ key, name, price, spots, kind: 'toys' }));
     }
     return [];
   }
@@ -920,16 +1010,17 @@ const TSIM = (() => {
       // in the Shop and on toys already placed. This also handles toys acquired directly in older saves.
       const pattern = giftPattern(gift.key);
       s.labShop[pattern] = gift.key;
-      const replace = (keys) => [...new Set(keys.map((key) => key.startsWith(pattern + ':') ? gift.key : key))];
-      s.toys = replace(s.toys);
-      for (const field of Object.keys(s.placed)) s.placed[field] = replace(s.placed[field]);
+      const swap = (key) => (key && key.startsWith(pattern + ':') ? gift.key : key);
+      s.toys = [...new Set(s.toys.map(swap))];
+      // A placed toy keeps its spot; a second copy of the same design is put away.
+      for (const field of Object.keys(s.placed)) s.placed[field] = s.placed[field].map(swap).map((key, i, a) => (key && a.indexOf(key) !== i ? null : key));
     }
     save(); // keep the catalogue, any placed recolours and the emptied delivery queue together
     return list;
   }
 
   return {
-    MAX, BALLS, riceBalls, TUNE, SHELLS, STAR_RESCUE, SNACKS, snacksFor, TOYS, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
+    MAX, BALLS, riceBalls, TUNE, SHELLS, STAR_RESCUE, SNACKS, snacksFor, TOYS, toyRow, toySize, toysFor, toyLayout, toyFree, placeToy, removeToy, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
     get store() { return store; },
     save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
     dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,

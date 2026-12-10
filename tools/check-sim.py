@@ -178,6 +178,9 @@ window.__sim = {
     };
     for (let i = 0; i < secs * 10; i++) {
       Object.assign(S.tama, { hunger: 20, happy: 20, asleep: false, squat: 0 });
+      // This walk is about roaming: the shell's own Tama keeps walking rather than stopping to play on a toy
+      // (the released Tamas still play; the toy checks below cover play).
+      if (D.pet.play) D.toys.stop(D.pet);
       D.step(0.1);
       const p = D.pet, c = D.camera();
       for (const o of [p, ...D.wanderers]) if (!g.inside(o.x, o.y) || !traced(o.x, o.y)) out.off.push([Math.round(o.x), Math.round(o.y)]);
@@ -899,8 +902,9 @@ with sync_playwright() as p:
       function make(kind, design) {
         D.clear(); D.craftRoom(); D.press('B'); D.turn(kind); D.press('B'); D.turn(design); D.press('B'); D.press('B'); D.clear();
       }
+      // Garden > Outside Toy > Place > the toy > the spot > Place here? Yes (My Lab manual, p. 19).
       function place(which, spot) {
-        D.clear(); D.garden(); D.press('B'); D.press('B'); D.turn(which); D.press('B'); D.turn(spot); D.press('B'); D.press('B');
+        D.clear(); D.garden(); D.press('B'); D.press('B'); D.press('B'); D.turn(which); D.press('B'); D.turn(spot); D.press('B'); D.press('B');
       }
       make(0, 1); place(0, 0); place(1, 1); place(0, 1);
       if (L.outsideToys[1] !== L.items[0].key || L.outsideToys[0] !== L.items[1].key) return 'placing a toy over another should swap their spots';
