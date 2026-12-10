@@ -136,7 +136,7 @@ const simHub = (() => {
         '</div>' +
         packed('sim-choose', 'game', 'sim-purple',
           '<img src="art/models/purple-sky-takepara-shinako.webp" alt="" width="40" height="40">' +
-          '<span><strong>TAKEPARA &amp; SHINAKO</strong><small>Play with your Purple Sky save</small></span>' + ic('play'), 'sim-edition') +
+          '<span><strong>TAKEPARA &amp; SHINAKO</strong><small>Play with your Purple Sky save</small></span>' + ic('play'), 'sim-edition', 'data-edition="shinako"') +
         packPanel() +
         more(
           'About the simulators',
@@ -217,7 +217,7 @@ const simHub = (() => {
         picker();
         restoreSheetFocus(sheetBody.querySelector(selector), scroll);
       } });
-      return openGame(id);
+      return openGame(id, a.dataset.edition);
     }
     if (a.dataset.action === 'sim-pack-clear')
       load()
@@ -230,18 +230,19 @@ const simHub = (() => {
   }
 
   /* ---------- Opening ---------- */
-  function open(id) {
+  // edition: a special-edition case on its shell's save, such as 'shinako' on Purple Sky.
+  function open(id, edition = '') {
     if (id === 'sim') return picker();
     const m = shellOf(id);
     if (!m) return;
     // The sheet opens at once; the simulator moves in when its files have arrived.
-    showSheet(m.name + ' simulator', '<div class="arc ts-wait" data-game="' + id + '"><p class="arc-status" role="status">Starting the simulator…</p></div>');
+    showSheet((edition === 'shinako' ? 'TAKEPARA & SHINAKO' : m.name) + ' simulator', '<div class="arc ts-wait" data-game="' + id + '"><p class="arc-status" role="status">Starting the simulator…</p></div>');
     const pending = sheetBody.querySelector('.ts-wait');
     load()
       .then(() => {
         if (!sheet.open || !pending.isConnected) return;
         if (m.id === 'lab') tamaLab.open();
-        else tamaSim.open(m.id);
+        else tamaSim.open(m.id, edition || '');
         paintPacks();
       })
       .catch(() => {
