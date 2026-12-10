@@ -168,16 +168,16 @@ const action = (a, label, classes = '', extra = '') =>
   '</button>';
 const selected = (on) => ' aria-pressed="' + Boolean(on) + '"';
 const slugView = {
-  fun: 'Fun zone',
+  fun: 'Fun Zone',
   tama: 'My Tama',
-  play: 'Play & care',
-  growth: 'Growth charts',
-  foods: 'Food cells',
-  'find-food': 'Find food',
-  compare: 'Compare models',
+  play: 'Play & Care',
+  growth: 'Growth Charts',
+  foods: 'Food Cells',
+  'find-food': 'Find Food',
+  compare: 'Compare Models',
   characters: 'Characters',
   codes: 'Codes',
-  search: 'Search the guide',
+  search: 'Search the Guide',
 };
 const sourceLink = (url, label) => '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>';
 const refs = (...keys) =>
@@ -1076,7 +1076,7 @@ function renderPage() {
     if (a.dataset.nav === (state.view === 'find-food' ? 'foods' : state.view)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  document.title = slugView[state.view] + ' · Tamagotchi Paradise Field Guide';
+  document.title = 'Tama Atlas · Tamagotchi Paradise ' + slugView[state.view];
 }
 function applyHash() {
   const tokens = location.hash.replace(/^#/, '').split('/');
