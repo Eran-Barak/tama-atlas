@@ -140,6 +140,23 @@ export async function planBackup(api, eventName, event, workflowSha) {
 const storeRef = 'git/ref/heads/recovery-store';
 const storeUpdate = 'git/refs/heads/recovery-store';
 
+// Right after a ref is created or moved, GitHub can still answer 404 or the old value for a few
+// seconds (seen on December 9, 2026: a new recovery tag read back as missing, then appeared).
+// Reads that confirm our own write wait and try again before failing. The checks shorten the waits.
+export const settle = { waits: [1000, 2000, 4000, 8000] };
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function readSoon(read) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read();
+    } catch (err) {
+      if (err.status !== 404 || attempt >= settle.waits.length) throw err;
+      await pause(settle.waits[attempt]);
+    }
+  }
+}
+
 async function missingAsNull(api, path) {
   try {
     return await api('GET', path);
@@ -178,7 +195,7 @@ async function openStore(api) {
       if (attempt || main === commitId(await api('GET', 'git/ref/heads/main'), 'main')) throw err;
       continue;
     }
-    return commitId(await api('GET', storeRef), 'recovery-store');
+    return commitId(await readSoon(() => api('GET', storeRef)), 'recovery-store');
   }
   throw new Error('Could not initialize the recovery store.');
 }
@@ -245,10 +262,13 @@ export function archiveStore(api) {
           head = moved;
           continue;
         }
-        const actual = commitId(await api('GET', storeRef), 'recovery-store');
-        const confirmed = await findAt(api, root, sha, actual, tree);
-        if (!confirmed) throw new Error('Checkpoint missing after store update: ' + root);
-        return confirmed;
+        for (let wait = 0; ; wait++) {
+          const actual = commitId(await readSoon(() => api('GET', storeRef)), 'recovery-store');
+          const confirmed = await findAt(api, root, sha, actual, tree);
+          if (confirmed) return confirmed;
+          if (wait >= settle.waits.length) throw new Error('Checkpoint missing after store update: ' + root);
+          await pause(settle.waits[wait]);
+        }
       }
       throw new Error('The recovery store is busy. Rerun this backup to retain its remaining versions.');
     },
@@ -283,7 +303,7 @@ export async function saveTag(api, prefix, sha, archive) {
         }
       } else if (![409, 422].includes(collision.status)) throw collision;
     }
-    if (!result) result = await read();
+    if (!result) result = await readSoon(read);
   }
   if (result.ref !== 'refs/' + ref || result.object?.type !== 'commit' || result.object.sha !== sha) {
     throw new Error('Existing recovery tag has a different target: ' + ref);

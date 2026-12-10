@@ -302,6 +302,51 @@ with sync_playwright() as p:
         # Hatch, then look at the four views and the menus.
         ev("(__sim.noon(), TSIM.advance(tamaSim.debug.S, 3, false), __sim.run(5), __sim.clear())")
         if ev("tamaSim.debug.S.tama.stage") != "baby": bad(shell, "egg did not hatch")
+        if shell == "pink":
+            # Guide-only morning lighting must differ from day, dusk and night without changing the saved clock.
+            lighting = ev("""() => {
+              const A = simArt, fw = TSIM.SHELLS.pink.fw, fid = 'land';
+              const pixel = s => [...s.src.getContext('2d').getImageData(5, 5, 1, 1).data];
+              return {
+                tama: [pixel(A.field.bg(fw, fid, 1, true)), pixel(A.field.bg(fw, fid, 1)),
+                  pixel(A.field.bg(fw, fid, 3)), pixel(A.field.bg(fw, fid, 5))],
+                field: [pixel(A.field.map(fw, fid, 0, true)), pixel(A.field.map(fw, fid, 0)),
+                  pixel(A.field.map(fw, fid, 4)), pixel(A.field.map(fw, fid, 5))],
+                brightMorning: pixel(A.field.map(fw, fid, 2, true))
+              };
+            }""")
+            for view in ("tama", "field"):
+                if len({tuple(p) for p in lighting[view]}) != 4: bad(shell, view, "lighting stages are not distinct", lighting[view])
+            if lighting["brightMorning"] != lighting["field"][0]: bad(shell, "bright field lost morning lighting", lighting)
+            clock_lighting = ev("""() => {
+              const D = tamaSim.debug, S = D.S, A = simArt, oldBg = A.field.bg, oldMap = A.field.map, clock = S.clock, seen = [];
+              A.field.bg = (...args) => { seen.push(['tama', args[3]]); return oldBg(...args); };
+              A.field.map = (...args) => { if (args.length > 3) seen.push(['field', args[3]]); return oldMap(...args); };
+              try {
+                for (const [lv, hour] of [[2, 8], [2, 12], [1, 8], [1, 12]]) {
+                  const d = new Date(clock); d.setHours(hour, 0, 0, 0); S.clock = d.getTime();
+                  D.goZoom(lv); __sim.run(1.2); __sim.clear();
+                }
+                return ['tama', 'field'].map(view => [true, false].every(morning => seen.some(x => x[0] === view && x[1] === morning)));
+              } finally { A.field.bg = oldBg; A.field.map = oldMap; S.clock = clock; __sim.clear(); }
+            }""")
+            if clock_lighting != [True, True]: bad(shell, "clock did not select morning/day in both views", clock_lighting)
+            page.emulate_media(reduced_motion="reduce")
+            steady = ev("""() => {
+              const a = simArt.mk(128, 128), b = simArt.mk(128, 128);
+              simArt.live.cell(a.c, 0); simArt.live.cell(b.c, 4);
+              const x = a.c.getImageData(0, 0, 128, 128).data, y = b.c.getImageData(0, 0, 128, 128).data;
+              return x.every((v, i) => v === y[i]);
+            }""")
+            page.emulate_media(reduced_motion="no-preference")
+            if not steady: bad(shell, "reduced-motion cell view moved")
+            rescue_message = ev("""() => {
+              const D = tamaSim.debug, S = D.S;
+              __sim.clear(); S.notes.push({ kind: 'star-rescue', id: S.tama.id });
+              __sim.run(1); const text = D.top && D.top.describe();
+              __sim.clear(); return text;
+            }""")
+            if not rescue_message or "rescued your Tama" not in rescue_message: bad(shell, "Tama Star rescue was not announced", rescue_message)
         levels = page.locator(".ts-zoom [data-ts-level]")
         if levels.count() != (5 if shell == "neon" else 4): bad(shell, "wrong number of zoom stops", levels.count())
         for lv in ((-1, 0, 1, 3, 2) if shell == "neon" else (0, 1, 3, 2)):
@@ -321,9 +366,12 @@ with sync_playwright() as p:
         # An Egg Hunt from the Field menu fills the bag with food the list promised, and a Kid fed a find gains its points.
         for line in ev("__sim.huntChain()"): bad(shell, line)
         # With guide graphics, Tamas, toys and poops keep to the band of the guide's painting.
+        # A minute of walking, as with device pictures: in 20 seconds a Tama that rested between short strolls
+        # occasionally covered under 40 pixels (31 on Purple once, December 9, 2026). In 84 one-minute walks
+        # measured that day it covered at least 125.
         ev("__sim.groundPrep(tamaSim.debug.S.field)")
-        r = ev("__sim.groundCheck(20)")
-        if r["device"] or r["off"] or r["toys"] or r["poops"] or r["x"][1] - r["x"][0] < 40: bad(shell, "the guide painting's ground:", r)
+        r = ev("__sim.groundCheck(60)")
+        if r["device"] or r["off"] or r["toys"] or r["poops"] or r["x"][1] - r["x"][0] < 60: bad(shell, "the guide painting's ground:", r)
         ev("(tamaSim.debug.labMode(), __sim.run(0.3))")
         if ev("tamaSim.debug.top && tamaSim.debug.top.kind") != "lab": bad(shell, "Lab mode did not open")
         ev("__sim.clear()")
@@ -447,6 +495,16 @@ with sync_playwright() as p:
             # A Baby with two field cells and a rice ball: the picture behind them keeps one frame.
             dv("(Object.assign(tamaSim.debug.S.tama, { cells: { [tamaSim.debug.S.field]: 2 }, rice: 1 }), tamaSim.debug.goZoom(3), __sim.run(1.2), __sim.clear())")
             dpage.wait_for_timeout(500)
+            dpage.wait_for_function("""() => {
+              const A = simArt, S = tamaSim.debug.S, fw = TSIM.SHELLS[S.shell].fw;
+              return A.field.bg(fw, S.field, 0).src && A.field.map(fw, S.field, 0).src;
+            }""")
+            same_sprites = dv("""() => {
+              const A = simArt, S = tamaSim.debug.S, fw = TSIM.SHELLS[S.shell].fw;
+              return A.field.bg(fw, S.field, 0, true) === A.field.bg(fw, S.field, 0, false)
+                && A.field.map(fw, S.field, 0, true) === A.field.map(fw, S.field, 0, false);
+            }""")
+            if not same_sprites: bad(label, "morning changed the device sprite selection")
             baby = dv("__sim.cellView(TSIM.SHELLS[tamaSim.debug.S.shell].fw)")
             if baby["frames"] != [0]: bad(label, "the device's cell picture changed frames:", baby["frames"])
             if baby["small"] != 3 or baby["x"][0] < 0 or baby["x"][1] > 112 or baby["y"][0] < 14 or baby["y"][1] > 96: bad(label, "a Baby's cells:", baby)
@@ -491,6 +549,51 @@ with sync_playwright() as p:
     ev("tamaLab.debug.clear()")
     if ev("tamaLab.debug.L.boot") != 1: bad("lab", "first start")
     if ev("__sim.painted('.ts-screen')") < 4: bad("lab", "screen not painted")
+    room_motion = ev("""() => {
+      const D = tamaLab.debug, screen = document.querySelector('.ts-screen');
+      D.clear(); D.step(0.1);
+      const first = screen.toDataURL();
+      D.step(1);
+      return first !== screen.toDataURL();
+    }""")
+    if not room_motion: bad("lab", "room monitor, clock or window light did not animate")
+    page.emulate_media(reduced_motion="reduce")
+    room_still = ev("""() => {
+      const D = tamaLab.debug, screen = document.querySelector('.ts-screen');
+      D.clear(); D.step(0);
+      const first = screen.toDataURL();
+      D.step(1);
+      return first === screen.toDataURL();
+    }""")
+    if not room_still: bad("lab", "room animation ignored reduced motion")
+    previews = ev("""() => {
+      const D = tamaLab.debug, L = D.L, screen = document.querySelector('.ts-screen');
+      const saved = { gp: L.gp, room: L.room, rooms: L.rooms, log: L.log };
+      try {
+        Object.assign(L, { gp: 500, room: 0, rooms: [0] });
+        D.press('A'); D.turn(5); D.press('B'); D.press('B'); D.step(0);
+        const roomPicture = () => screen.getContext('2d').getImageData(0, 25, 160, 75).data.join(',');
+        const original = roomPicture();
+        D.press('C'); D.turn(5); D.press('B'); D.step(0);
+        if (original === roomPicture() || !D.top.describe().includes('Need 300G')) return 'Space room preview or missing-point amount';
+        D.press('B'); D.press('C');
+        if (L.gp !== 500 || L.room !== 0 || L.rooms.length !== 1) return 'unaffordable preview changed the room or wallet';
+        L.gp = 1000; D.press('B'); D.press('C');
+        if (L.gp !== 1000 || L.room !== 0) return 'backing out of a preview made a purchase';
+        D.press('B'); D.press('B');
+        if (L.room !== 5 || L.gp !== 200 || !L.rooms.includes(5)) return 'buying the previewed room';
+        D.press('B'); D.press('B');
+        if (L.gp !== 200 || L.rooms.length !== 2) return 'owned room charged again';
+        const last = Object.keys(LAB_SEARCH_INDEX).at(-1);
+        L.log = [last]; D.clear(); D.press('A'); D.turn(4); D.press('B'); D.turn(2); D.press('B');
+        if (!D.top.describe().includes(ATLAS.names[last].name)) return 'recorded character missing from the first page of the Lab Log';
+        D.press('B'); D.step(0);
+        if (!D.top.describe().includes(HABITATS[LAB_SEARCH_INDEX[last][0].field].short)) return 'field missing from discovery detail';
+        return '';
+      } finally { D.clear(); Object.assign(L, saved); TSIM.save(); }
+    }""")
+    if previews: bad("lab", previews)
+    page.emulate_media(reduced_motion="no-preference")
     # Egg Hunt with real presses: nine calls, any answer, must end with food in the basket.
     ev("tamaLab.debug.eggHunt('land')")
     for _ in range(40):
@@ -660,8 +763,25 @@ with sync_playwright() as p:
         page.wait_for_timeout(120)
     if ev("(TSIM.store.gifts.pink || []).length") != 1: bad("lab", "the toy was not sent to Pink Land")
     if ev("tamaLab.debug.L.items.length") != made: bad("lab", "sending a toy removed it from My Lab")
+    docking = ev("""() => {
+      const D = tamaLab.debug, screen = document.querySelector('.ts-screen');
+      if (!D.top || !D.top.describe().startsWith('Docking Simulation')) return ['missing docking scene'];
+      const first = screen.toDataURL();
+      D.step(0.5);
+      const moving = first !== screen.toDataURL();
+      D.step(2);
+      return [moving, D.top && D.top.kind, document.querySelector('.ts-say').textContent];
+    }""")
+    if not docking[0]: bad("lab", "three-tube docking mix did not animate")
+    if docking[1] != "message" or "Sent the" not in docking[2]: bad("lab", "docking did not return to the sent-item message", docking[1:])
     crafts = ev("""() => {
       const D = tamaLab.debug, L = D.L;
+      D.clear(); D.craftRoom(); D.press('B'); D.press('B'); D.press('B'); D.step(0);
+      const screen = document.querySelector('.ts-screen'), first = screen.toDataURL();
+      D.turn(1); D.step(0);
+      const colorPreview = first !== screen.toDataURL();
+      D.clear();
+      if (!colorPreview) return ['Craft Room colour preview did not change'];
       function make(kind, design) {
         D.clear(); D.craftRoom(); D.press('B'); D.turn(kind); D.press('B'); D.turn(design); D.press('B'); D.press('B'); D.clear();
       }
@@ -713,6 +833,19 @@ with sync_playwright() as p:
     page.wait_for_timeout(600)
     if errors: bad("pink after gift", errors[:4])
     print("lab ok")
+    # A direct link has only Close. Picker launches return to the exact tile with fresh progress.
+    if page.locator(".sheet-top .sheet-back").count(): bad("direct shell link acquired a picker Back button")
+    page.goto(URL + "#fun/sim")
+    for selector in ('.sim-tile[data-game="sim-pink"]', '.sim-tile[data-game="sim-lab"]', '.sim-edition'):
+        tile = page.locator(selector)
+        tile.click()
+        page.locator("dialog[open] .ts-screen").wait_for()
+        if "sim-pink" in selector:
+            ev("tamaSim.debug.S.planet.level = 9")
+        page.get_by_role("button", name="Back", exact=True).click()
+        if not tile.evaluate("e => e === document.activeElement") or ev("tamaSim.debug.open || tamaLab.debug.open"):
+            bad("picker Back did not stop the device and restore focus", selector)
+        if "sim-pink" in selector and "Lv. 9" not in tile.inner_text(): bad("picker Back showed stale handheld progress")
     ctx.close()
     browser.close()
 print("problems:", problems)

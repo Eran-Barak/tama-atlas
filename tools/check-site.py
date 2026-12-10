@@ -11,7 +11,7 @@ Ends with "problems: 0" when all is well. Takes about eight minutes.
 Needs Python Playwright with Chromium.
 """
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else "8766"
 URL = "http://localhost:%s/" % PORT
@@ -46,6 +46,7 @@ ROUTES = ["", "growth", "foods", "find-food", "play", "play/pink/timing", "play/
 # Sheets and games, opened by calling the site's own functions.
 OPENERS = [
     "showQuiz()", "showStickers('all')", "openDetail({id:'mametchi'})", "showAnswers()", "showTamaSearch('land')",
+    "showCare()",
     "openGame('mystery')", "openGame('match')", "openGame('trivia')", "openGame('flags')", "openGame('ufo')",
     "openGame('egg')", "openGame('you')", "openGame('you');youPick('ice');youPick('2');youPick('3')",
     "openGame('mycard')", "openGame('stickers')", "openGame('quiz')",
@@ -71,6 +72,21 @@ with sync_playwright() as p:
             def check(label):
                 global problems
                 found = page.evaluate(AUDIT)
+                if label == "showCare()":
+                    # Sourced figures stay with the characters, ages and shells they apply to, and each source stays linked.
+                    text, links = page.evaluate("""() => { const d = document.querySelector('dialog[open]');
+                      return d ? [d.textContent, [...d.querySelectorAll('a[href]')].map(a => a.href)] : ['', []]; }""")
+                    want = ["35% chance for Land, Water and Sky characters", "30% for Forest characters", "Elizardotchi at 30%",
+                            "30% for Tropical and Ice characters", "lists 30% for every character", "30 or older",
+                            "256–285, 512–541 or 768–797", "adds Orange Tropics and White Glacier", "Neither mentions Neon Planets"]
+                    missing = [w for w in want if w not in text]
+                    missing += [u for u in ["tamavault.com/paradise/character-database/", "tamavault.com/paradise/orange-tropics/",
+                                            "tamavault.com/paradise/white-glacier/", "tamapara-wiki.com/",
+                                            "tamagotchi-official.com/us/series/paradise/news/01_1496/",
+                                            "tamagotchi-official.com/jp/news/01_1496/"] if not any(u in h for h in links)]
+                    if missing:
+                        problems += 1
+                        print(theme, width, label, "the care sheet lost sourced details:", missing)
                 if found or errors:
                     problems += 1
                     print(theme, width, label, found[:5], errors[:5])
@@ -102,18 +118,52 @@ with sync_playwright() as p:
     context = browser.new_context(viewport={"width": 390, "height": 844})
     page = context.new_page()
     for route, want in (("search/all/kuchipachi", "Kuchipatchi"), ("search/all/how%20to%20get%20mametchi", "Mametchi"),
-                        ("search/all/carots", "Carrot"), ("search/all/xyzzy", "No matches")):
+                        ("search/all/carots", "Carrot"), ("search/all/xyzzy", "No matches"),
+                        ("search/neon/ﾌﾗﾜｯﾁ", "Violetchi")):
         page.goto(URL + "#" + route)
         page.wait_for_timeout(350)
         expect_text("#" + route, page.inner_text("#lookup-results"), want)
     for route, box, typed, want in (("characters", '[data-input="query"]', "meowchi", "Meowtchi"),
                                     ("codes", '[data-input="code-query"]', "lovelychi", "Lovelitchi"),
-                                    ("find-food", '[data-input="source-query"]', "carots", "Carrot")):
+                                    ("find-food/pink/land/all", '[data-input="source-query"]', "carots", "Carrot")):
         page.goto(URL + "#" + route)
         page.wait_for_timeout(350)
         page.fill(box, typed)
         page.wait_for_timeout(400)
         expect_text("#" + route + " " + typed, page.inner_text("main"), want)
+    page.goto(URL + "#characters")
+    page.fill('[data-input="query"]', "Mametchi")
+    if page.locator(".character-card").first.get_attribute("data-id") != "mametchi":
+        problems += 1
+        print("A partial name appeared ahead of an exact character name")
+    page.goto(URL + "#search/white/Chodracotchi")
+    page.locator(".lookup-count").wait_for()
+    if page.locator('.lookup-start a').evaluate_all("links => links.map(link => link.hash)") != ["#search/pink/Chodracotchi"]:
+        problems += 1
+        print("A character unavailable on White Glacier did not point to its Pink Land raising route")
+    # A chart alias opens different routes on different shells. A copied character link must keep the habitat.
+    page.goto(URL + "#search/neon/Violetchi")
+    result = page.locator('.lookup-result[data-id="furawatchi"]')
+    path = result.get_attribute("href")
+    result.click()
+    if path != "#characters/neon/furawatchi/tama" or page.locator('[data-action="copy-route"]').get_attribute("data-path") != path:
+        problems += 1
+        print("Searching Violetchi did not produce the Neon character route link")
+    page.goto(URL + "#characters/neon/furawatchi/tama")
+    page.reload()
+    expect_text("direct character link", page.inner_text(".route-cover"), "Tamagotchi Planet")
+    if page.locator(".route-cover h3").text_content() != "Furawatchi" or page.locator("dialog .sheet-credit").count() != 1:
+        problems += 1
+        print("A direct character route lost the character or its picture credit")
+    page.click('dialog [data-action="show-route"]')
+    if not page.url.endswith("#growth/neon/tama/0/guided"):
+        problems += 1
+        print("Opening the growth chart from the linked character lost the shell or branch:", page.url)
+    page.goto(URL + "#search/all")
+    page.get_by_role("link", name="Character index", exact=True).click()
+    if page.locator('[data-change="indexModel"]').input_value() != "all":
+        problems += 1
+        print("Browsing all characters kept a shell filter from an earlier search")
     page.goto(URL + "#growth")
     page.wait_for_timeout(300)
     page.evaluate("openGame('mystery')")
@@ -133,8 +183,10 @@ with sync_playwright() as p:
         problems += 1
         print("The unopened egg should have no character picture credit")
     page.evaluate("openGame('you');youPick('tama');youPick('2');youPick('0')")
+    expect_text("Fluffy Young perfect care", page.inner_text(".quiz-route"), "Perfect care")
+    page.evaluate("openGame('you');youPick('tama');youPick('3');youPick('2')")
     expect_text("Tamagotchi Planet disputed care tier", page.inner_text(".quiz-route"), "disagree")
-    expect_text("Silhouette quiz disputed route", page.evaluate("routeLine({kind:'Adult',field:'tama',branch:2,tier:0})"), "disputed")
+    expect_text("Silhouette quiz disputed route", page.evaluate("routeLine({kind:'Adult',field:'tama',branch:3,tier:2})"), "disputed")
     page.evaluate("openGame('flags', 2)")
     if page.locator('.flags .route-tabs .active').get_attribute('data-set') != '2':
         problems += 1
@@ -159,6 +211,65 @@ with sync_playwright() as p:
             problems += 1
             print("Shell-secret route has the wrong Young portraits:", secret["model"], portraits)
         page.click("dialog .close")
+    # Neon's device tracker must not borrow the practice simulator's later adult goals.
+    page.goto(URL + "#growth/neon/cosmic/0/guided")
+    page.goto(URL + "#tama")
+    for _ in range(5):
+        page.get_by_role("button", name="Galaxy level up").click()
+    expect_text("Neon tracker", page.inner_text(".planet-next"), "Check the next goal under Galaxy Lv.")
+    page.click('[data-action="jr-levels"]')
+    ladder = page.inner_text(".levels")
+    for phrase in ("Raise your first Kid", "Raise your first Young", "Raise your first adult",
+                   "Galaxy Levels 4–9", "eight released Tamas and eight outside toys"):
+        expect_text("Neon level sheet", ladder, phrase)
+    if "Raise your second adult" in ladder or not page.locator('.levels a[href*="/neon-planets/galaxy-level/"]').count():
+        problems += 1
+        print("Neon level sheet has an original-shell goal or is missing its source")
+    page.select_option("[data-jr-level-model]", "orange")
+    expect_text("Orange level sheet", page.inner_text(".levels"), "Start another new generation")
+    page.select_option("[data-jr-level-model]", "pink")
+    expect_text("Pink level sheet", page.inner_text(".levels"), "Raise your second adult")
+    page.click("dialog .close")
+    # Forest planners keep separate ingredients and point sources across shells and reloads.
+    planner = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+    planner.goto(URL + '#foods/orange/forest/1')
+    planner.click('[data-action="food-add"][data-id="5059"]')
+    planner.goto(URL + '#foods/jade/forest/1')
+    planner.click('[data-action="food-reading"][data-id="other"]')
+    planner.click('[data-action="food-add"][data-id="5059"]')
+    planner.click('[data-action="food-add"][data-id="5063"]')
+    planner.reload()
+    expect_text("Jade saved plan", planner.inner_text('.planner-hint'), "6 points")
+    planner.click('[data-action="food-undo"]')
+    for model, reading, points in [('orange', 'chart', '1'), ('jade', 'other', '2')]:
+        planner.goto(URL + '#foods/' + model + '/forest/1')
+        planner.reload()
+        expect_text(model + " serving", planner.inner_text('.portion-log'), 'Sesame Leaves × 1')
+        if (planner.locator('[data-action="food-reading"][aria-pressed="true"]').get_attribute('data-id') != reading or
+                planner.get_by_role('progressbar').get_attribute('aria-valuenow') != points):
+            problems += 1
+            print(model, "lost its food point source or serving count")
+    # Keep the tracked goal when the two Tama Young care charts allow different results.
+    planner.goto(URL + '#tama')
+    for key, value in [('model', 'neon'), ('field', 'tama'), ('target', 'kuchipatchi'), ('stage', 'young')]:
+        planner.select_option('[data-my-change="' + key + '"]', value)
+    planner.click('[data-action="my-start"]')
+    planner.click('[data-action="my-branch"][data-index="3"]')
+    for _ in range(6):
+        planner.click('[data-action="my-inc"][data-key="mistakes"]')
+    planner.reload()
+    results = planner.locator('.predicted-result').all_inner_texts()
+    if (planner.locator('.tama-goal.lost').count() or len(results) != 2 or
+            'Pochitchi' not in results[0] or 'Kuchipatchi' not in results[1]):
+        problems += 1
+        print("The reloaded Tama Young tracker lost its possible outcomes:", results)
+    planner.get_by_text('Compare care charts', exact=True).click()
+    expect_text("care sources", planner.inner_text('.tama-panel details[open]'), "Gamerch")
+    planner.click('[data-action="my-advance"]')
+    planner.click('[data-action="my-result"][data-id="kuchipatchi"]')
+    planner.reload()
+    expect_text("recorded evolution", planner.inner_text('.tama-now'), "Kuchipatchi")
+    planner.close()
     # Track a Blue Water goal from a browser that last viewed Pink Land.
     page.goto(URL + "#growth/pink/land/0/guided")
     page.goto(URL + "#tama")
@@ -171,6 +282,45 @@ with sync_playwright() as p:
         problems += 1
         print('Tracker food link lost its shell, branch or adult:', page.url)
     expect_text("tracked food target", page.inner_text(".food-target-route"), "Irukatchi")
+    mismatched = page.locator(".food-families .branch").evaluate_all("""buttons => buttons.flatMap(button => {
+      const index = Number(button.dataset.index);
+      const young = ATLAS.fields.water.branches[index].id;
+      const family = familyAt('water', index);
+      const portrait = button.querySelector('.branch-portrait > img')?.getAttribute('src');
+      const cell = button.querySelector('.branch-cell-badge img')?.getAttribute('src');
+      return portrait === ATLAS.names[young].img && (family ? cell === 'art/foods/' + family.icon + '.png' : !cell) ? [] : [young];
+    })""")
+    if page.locator(".food-families .branch").count() != 4 or mismatched:
+        problems += 1
+        print("Food choices have missing or incorrect Young and cell pictures:", mismatched)
+    # Browsing ingredients in another habitat must retain the original feeding goal.
+    tabs = page.get_by_role('navigation', name='Feeding tools')
+    tabs.get_by_role('link', name='Find food').click()
+    page.click('[data-action="source-area"][data-id="all"]')
+    page.click('[data-action="source-method"][data-id="shop"]')
+    food_search = page.locator('[data-input="source-query"]')
+    query = 'Shrimp & rice / 海?'
+    food_search.fill(query)
+    page.reload()
+    if (food_search.input_value() != query or
+            page.locator('[data-action="source-method"].active').get_attribute('data-id') != 'shop' or
+            page.locator('[data-action="source-area"].active').get_attribute('data-id') != 'all'):
+        problems += 1
+        print("Reloading the finder lost the search, area or source")
+    tabs.get_by_role('link', name='Food cells').press('Enter')
+    # Wait for the destination tab. The labelled portrait link belongs to the outgoing view.
+    expect(tabs.get_by_role('link', name='Food cells', exact=True)).to_be_focused()
+    if page.locator('[data-change="foodTarget"]').input_value() != 'irukatchi':
+        problems += 1
+        print("Returning from the finder lost the selected adult")
+    page.go_back()
+    if food_search.input_value() != query:
+        problems += 1
+        print("Browser Back lost the food search")
+    page.goto(URL + '#find-food/blue/water/shop?plan=forest%2F0%2Firukatchi')
+    if food_search.input_value() or tabs.get_by_role('link', name='Food cells').get_attribute('href') != '#foods/blue/water/0':
+        problems += 1
+        print("An incompatible plan or previous query leaked into a fresh finder link")
     # An environment picture should open that exact shell's chart from either layout.
     page.goto(URL + "#compare")
     page.click('[data-action="compare-layout"][data-id="all"]')
@@ -182,10 +332,46 @@ with sync_playwright() as p:
         if actual != expected:
             problems += 1
             print("Comparison has incorrect chart links at", width)
+        if width == 951:
+            wrong_order = chart_links.evaluate_all("""links => links.filter(link => {
+              const [, model, field] = link.hash.split('/');
+              return link.textContent.trim() !== String(modelsById[model].fields.indexOf(field) + 1);
+            }).map(link => link.hash)""")
+            if wrong_order:
+                problems += 1
+                print("Comparison pictures have the wrong unlock number:", wrong_order)
     page.click('.desktop-coverage a[href="#growth/neon/newtama/0/guided"]')
     if page.locator(".field-tab.active").get_attribute("data-id") != "newtama":
         problems += 1
         print("Comparison did not open the selected planet")
+
+    # The illustrated picker uses the saved field for each shell. Just visiting a title screen doesn't start a save.
+    page.evaluate("""async () => {
+      await simHub.load();
+      const purple = TSIM.start('purple');
+      purple.boot = 2;
+      purple.fields.push('water');
+      purple.field = 'water';
+      purple.planet.level = 4;
+      TSIM.newEgg(purple);
+      TSIM.start('blue');
+      TSIM.start('white').boot = 1;
+      TSIM.save();
+    }""")
+    page.goto(URL + "#fun/sim")
+    picker = page.locator(".sim-grid")
+    purple = picker.locator('[data-game="sim-purple"]')
+    if (picker.locator(".sim-tile").count() != 8 or not purple.locator(".hp-water").count()
+            or "Lv. 4 · Egg · Water" not in purple.inner_text()
+            or "Continue Egg Bang" not in picker.locator('[data-game="sim-white"]').inner_text()
+            or page.evaluate("simHub.stat('sim')") != "2 of 8 started"):
+        problems += 1
+        print("Picker lost a saved habitat, an unfinished Egg Bang or the started-shell count")
+    page.locator(".sim-edition").click()
+    page.locator('.ts[data-game="sim-purple"] canvas').wait_for()
+    if page.evaluate("tamaSim.debug.S.field") != "water":
+        problems += 1
+        print("The glitter edition did not open the existing Purple Sky save")
 
     context.close()
     browser.close()

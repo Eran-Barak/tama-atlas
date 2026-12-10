@@ -133,54 +133,79 @@ const PLANET_STEPS = [
   ['Raise your first Young', ['Outdoor toys in the Lab shop']],
   ['Raise your first adult', ['Breed and New Egg in the Help menu']],
   ['Start a new generation with Breed or New Egg', []],
-  ['Switch fields for the first time', []],
+  // Paradise Tools, TamaVault and the Japanese Paradise Complete Guide put cooking here; the Tamagotchi Wiki lists cooked meals at Level 6.
+  ['Switch fields for the first time', ['Cooking meals']],
   ['Raise your second adult', ['A third Egg Hunt Shirotama', 'Normal difficulty in Lab minigames', 'Selling items', 'Cooked meals in the Food menu', 'The first special snacks']],
   ['Raise your third adult', ['More special snacks']],
   ['Raise your fourth adult', ['More special snacks']],
   ['Raise your fifth adult', ['Hard difficulty in Lab minigames', 'More special snacks']],
   ['Raise your sixth adult', ['A fourth Egg Hunt Shirotama', 'The Lab Staff credits', 'A fully populated planet']],
 ];
+// Orange Tropics and White Glacier keep their own schedule (Paradise Tools, “Shell progression”). Fields, space travel
+// and Lab minigames come from the shared tables; these are the other unlocks. The Japanese Paradise Complete Guide gives the
+// first shells’ goals for Levels 6 to 10 and confirms the Level 10 field expansion, which doubles a field’s Tamas and toys.
+const LATE_STEPS = [
+  null,
+  ['Raise your first Kid', ['Food and snacks in the Lab shop', 'Egg Hunt with two Shirotamas', 'Easy difficulty in Lab minigames']],
+  ['Raise your first Young', ['Outdoor toys in the Lab shop']],
+  ['Raise your first adult', ['Breed and New Egg in the Help menu', 'Cooking meals', 'Selling items', 'Deco items and planet accessories', 'Special snacks: Be Vivid Juice, Be Pastel Juice, Love-Love Ice Cream and Random Boba']],
+  ['Start a new generation with Breed or New Egg', ['Special snacks: Happy Pancakes and Cheerful Popcorn']],
+  ['Switch fields for the first time', ['Special snacks: Be Red, Be Blue and Be Dark Green Juice, Large Soft Serve, Sleepy Herbal Tea, Sunsun Orange and White Slushy']],
+  ['Start another new generation', ['A third Egg Hunt Shirotama', 'Normal difficulty in Lab minigames', 'Special snacks: Be Pink, Be Sky Blue and Be Purple Juice, Dancing Cotton Candy and Sparkling Drink']],
+  ['Start another new generation', []],
+  ['Start another new generation', []],
+  ['Start another new generation', ['Hard difficulty in Lab minigames']],
+  ['Start another new generation', ['Field expansion in the Lab shop: 10,000 G per field, for twice the Tamas and toys', 'A fourth Egg Hunt Shirotama', 'The Lab Staff credits']],
+];
 function planetLadder(mid) {
   const m = modelsById[mid],
     book = bookForModel(mid),
-    documented = book === 'base' || book === 'jade',
     travel = TRAVEL_LEVELS[book] || {},
     games = GAME_UNLOCKS[book] || {};
-  return PLANET_STEPS.map((step, level) => {
+  if (book === 'neon') {
+    // TamaVault documents the three opening goals and the Level 10 reward. Its
+    // later generation and planet-switch goals have no published level-by-level mapping.
+    return PLANET_STEPS.map((step, level) => step && {
+      req: level <= 3 ? step[0] : null,
+      unlocks: level === 10 ? ['Field expansion in the Lab shop. Each expanded field holds eight released Tamas and eight outside toys.'] : [],
+    });
+  }
+  return (book === 'late' ? LATE_STEPS : PLANET_STEPS).map((step, level) => {
     if (!step) return null;
     const unlocks = [];
-    if (mid !== 'neon' && level === 4) unlocks.push('Your second field: ' + titleField(m.fields[1]));
-    if (mid !== 'neon' && level === 6) unlocks.push('Your third field: ' + titleField(m.fields[2]));
+    if (level === 4) unlocks.push('Your second field: ' + titleField(m.fields[1]));
+    if (level === 6) unlocks.push('Your third field: ' + titleField(m.fields[2]));
     const trips = Object.entries(travel)
       .filter(([, l]) => l === level)
       .map(([id]) => TRAVEL_PAIRS[id][0]);
     if (trips.length) unlocks.push('Space travel to ' + trips.join(' and '));
     const lab = (games[level] || []).map((id) => (PLAY_GAMES[id] ? PLAY_GAMES[id][0] : id));
     if (lab.length) unlocks.push('Lab minigames: ' + lab.join(', '));
-    if (documented) {
-      unlocks.push(...step[1]);
-      if (level === (book === 'jade' ? 3 : 6)) unlocks.push('Deco items and planet accessories');
-      if (book === 'jade' && level === 6) unlocks.push('Random Boba replaces Random Jelly in the Lab shop');
-    }
+    unlocks.push(...step[1]);
+    if (book !== 'late' && level === (book === 'jade' ? 3 : 6)) unlocks.push('Deco items and planet accessories');
+    if (book === 'jade' && level === 6) unlocks.push('Random Boba replaces Random Jelly in the Lab shop');
     return { req: step[0], unlocks };
   });
 }
 const planetModel = () => (run ? run.model : state.model);
 function planetNext(mid) {
-  if (planet.level >= 10) return '<b>Level 10.</b> Your planet is fully grown.';
+  if (planet.level >= 10) return mid === 'neon' ? '<b>Galaxy Level 10.</b> Field expansion is available in the Lab shop.' : '<b>Level 10.</b> Your planet is fully grown.';
   const next = planetLadder(mid)[planet.level + 1];
+  if (!next.req) return '<b>Galaxy Level ' + (planet.level + 1) + '.</b> Check the next goal under Galaxy Lv. on your device.' + (next.unlocks.length ? ' This level opens field expansion.' : '');
   return '<b>To reach Level ' + (planet.level + 1) + ':</b> ' + esc(next.req) + '.' + (next.unlocks.length ? ' Opens ' + esc(next.unlocks[0].replace(/^Your /, 'your ').replace(/^[A-Z]/, (c) => c.toLowerCase())) + (next.unlocks.length > 1 ? ' and more.' : '.') : '');
 }
 const missionsDone = () => MISSIONS.filter((m) => planet.missions[m[0]]).length;
 function planetPanel() {
-  const mid = planetModel();
+  const mid = planetModel(),
+    galaxy = mid === 'neon',
+    label = galaxy ? 'Galaxy level' : 'Planet level';
   return (
-    '<section class="tama-panel planet-panel"><h3>My planet</h3><div class="tama-counter"><span class="tama-counter-label"><span class="planet-globe lit" aria-hidden="true"></span><span>Planet level<small class="tama-max">Shown on your device under Planet Lv.</small></span></span><div class="tama-stepper">' +
-    packed('jr-level', 'step', -1, '−', '', 'aria-label="Planet level down"' + (planet.level ? '' : ' disabled')) +
-    '<output aria-label="Planet level">' +
+    '<section class="tama-panel planet-panel"><h3>' + (galaxy ? 'My galaxy' : 'My planet') + '</h3><div class="tama-counter"><span class="tama-counter-label"><span class="planet-globe lit" aria-hidden="true"></span><span>' + label + '<small class="tama-max">Shown on your device under ' + (galaxy ? 'Galaxy Lv.' : 'Planet Lv.') + '</small></span></span><div class="tama-stepper">' +
+    packed('jr-level', 'step', -1, '−', '', 'aria-label="' + label + ' down"' + (planet.level ? '' : ' disabled')) +
+    '<output aria-label="' + label + '">' +
     planet.level +
     '</output>' +
-    packed('jr-level', 'step', 1, '+', '', 'aria-label="Planet level up"' + (planet.level < 10 ? '' : ' disabled')) +
+    packed('jr-level', 'step', 1, '+', '', 'aria-label="' + label + ' up"' + (planet.level < 10 ? '' : ' disabled')) +
     '</div></div><p class="planet-next">' +
     planetNext(mid) +
     '</p><div class="tama-row">' +
@@ -194,7 +219,9 @@ function levelsBody(mid) {
     book = bookForModel(mid);
   const rows = ladder
     .map((step, level) =>
-      step
+      book === 'neon' && level >= 4 && level <= 9
+        ? (level === 4 ? '<li><span class="level-num" aria-hidden="true">4–9</span><div><strong>Galaxy Levels 4–9</strong><p>New generations and planet switches count toward later goals. Check Galaxy Lv. on your device for the exact next step.</p></div></li>' : '')
+        : step
         ? '<li class="' +
           (level <= planet.level ? 'done' : level === planet.level + 1 ? 'next' : '') +
           '"><span class="level-num" aria-hidden="true">' +
@@ -202,35 +229,41 @@ function levelsBody(mid) {
           '</span><div><strong><span class="sr-only">Level ' +
           level +
           ': </span>' +
-          esc(step.req) +
+          esc(step.req || 'Galaxy Level 10') +
           (level <= planet.level ? ' <span class="level-check">✓ reached</span>' : level === planet.level + 1 ? ' <span class="level-check">next</span>' : '') +
           '</strong>' +
-          (step.unlocks.length ? '<ul>' + step.unlocks.map((u) => '<li>' + esc(u) + '</li>').join('') + '</ul>' : '<p class="muted">No new unlock recorded.</p>') +
+          (step.unlocks.length ? '<ul>' + step.unlocks.map((u) => '<li>' + esc(u) + '</li>').join('') + '</ul>' : (book === 'neon' ? '' : '<p class="muted">No new unlock recorded.</p>')) +
           '</div></li>'
         : '',
     )
     .join('');
+  const cooking =
+    '<p class="note">Paradise Tools, TamaVault and the Japanese Paradise Complete Guide put cooking at Level 5. The Tamagotchi Wiki lists cooked meals at Level 6.</p>';
   const note =
     book === 'base'
-      ? ''
+      ? cooking
       : book === 'jade'
-        ? '<p class="note">Jade Forest follows the same steps as the first three shells, with Deco items and space travel arriving earlier.</p>'
-        : '<p class="note">The steps below are documented for the first four shells. On ' +
-          esc(modelsById[mid].name) +
-          ', only the unlocks listed here have been confirmed' +
-          (mid === 'neon' ? '. New Tamagotchi Planet opens first, then Tamagotchi Planet.' : '.') +
-          '</p>';
+        ? '<p class="note">Jade Forest follows the same steps as the first three shells, with Deco items and space travel arriving earlier.</p>' + cooking
+        : book === 'late'
+          ? '<p class="note">Orange Tropics and White Glacier have their own schedule, from Paradise Tools: from Level 6, each level asks for a new generation rather than another adult. The Japanese Paradise Complete Guide’s level table, which adds the field expansion for these two shells, asks for another adult at each of those levels instead.</p>'
+          : '<p class="note">Neon starts on Cosmic Planet, then opens New Tamagotchi Planet and Tamagotchi Planet. TamaVault records the first three goals and the Level 10 expansion. The exact goals for Levels 4–10 are still unconfirmed.</p>';
   return (
     '<div class="levels" data-model="' +
     esc(mid) +
-    '"><p class="sheet-p">Your planet grows as you raise Tamas. Each level opens something new.</p><label class="control quiz-scope"><span>Shell</span><select data-jr-level-model>' +
+    '"><p class="sheet-p">' + (book === 'neon' ? 'Your galaxy grows as you raise Tamas.' : 'Your planet grows as you raise Tamas.') + '</p><label class="control quiz-scope"><span>Shell</span><select data-jr-level-model>' +
     MODELS.map((m) => choice(m.id, m.name, m.id === mid)).join('') +
     '</select></label>' +
     note +
     '<ol class="level-ladder">' +
     rows +
     '</ol>' +
-    (book === 'jade' ? refs('levels', 'faq', 'menuLevels') : refs('levels', 'faq')) +
+    (book === 'late'
+      ? refs('menuLevels', 'faqjp', 'jpLevels', 'jpLateChanges')
+      : book === 'neon'
+        ? '<div class="source-links">' + sourceLink('https://tamavault.com/paradise/neon-planets/galaxy-level/', 'TamaVault · Neon Galaxy levels') +
+          sourceLink('https://tamavault.com/paradise/neon-planets/shop-and-sale-days/', 'TamaVault · Neon shop') +
+          sourceLink(PLAY_BOOKS.neon + '#page=25', 'Bandai · Neon field expansion, p. 25') + sourceLink(SOURCES.faq[2], SOURCES.faq[0]) + '</div>'
+        : refs('levels', 'faq', 'menuLevels', 'vaultLevels', 'jpLevels')) +
     '</div>'
   );
 }
@@ -462,11 +495,11 @@ function journeyClick(a) {
         renderPage();
         guide.querySelector('[data-action="jr-level"][data-step="' + d.step + '"]:not(:disabled), [data-action="jr-level"]:not(:disabled)')?.focus({ preventScroll: true });
       }
-      broadcast('Planet level ' + planet.level);
+      broadcast((planetModel() === 'neon' ? 'Galaxy level ' : 'Planet level ') + planet.level);
       if (d.step === '1') sfx('good');
       return;
     case 'jr-levels':
-      showSheet('Planet levels', levelsBody(planetModel()));
+      showSheet('Shell levels', levelsBody(planetModel()));
       return;
     case 'jr-missions':
       showSheet('Missions', missionsBody(planetModel()));

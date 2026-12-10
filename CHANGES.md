@@ -4,9 +4,65 @@
 
 When two signed-in devices edit the same saved part before either sees the other’s change, the account keeps both versions and asks which one to keep. The choice is checked against the current server revision, so a newer edit arriving while the visitor is choosing stays available too. Ordinary incoming progress still waits safely for the existing reload path, including when a page opens again. The local account rules and browser walkthrough pass; this change is awaiting review and has not shipped.
 
+## A handoff for Gemini 4 Carbon · December 9, 2026
+
+`GEMINI.md` is now a full handoff for Gemini. It explains how GitHub, Cloudflare, Vercel and Claude are connected, and that Gemini needs only its own write access to the repository to work as Claude does: publishing already runs inside GitHub with the secrets saved there, so no agent handles a Cloudflare credential. It lists each step Gemini may ask of the owner, with a link to the page where it happens, and the in-depth analysis the owner asked Gemini for. Google Antigravity’s remote agents, which run from Safari on an iPhone, load it with `AGENTS.md` by themselves, and the new `.agents/environment.json` runs `tools/agent-setup.sh`. That script installs Node 22.13 or newer, Python Playwright and Chromium where they are missing, never stops a session, and reports which checks can run. It was tried here as root, as a user without Node and as a user with sudo. The site itself didn’t change. [Gemini handoff](GEMINI.md)
+
+## Return to a shell, feeding plan or character · December 9, 2026
+
+The [simulator picker](https://tamaatlas.com/#fun/sim) now has a way back from all seven handhelds, My Lab and the Shinako edition. It saves the session, updates the card and restores focus to the shell you were playing.
+
+[Find food](https://tamaatlas.com/#foods/blue/water/0/irukatchi) carries your target adult into an ingredient search. Its portrait takes you back to the feeding plan. Searches, source filters and field filters survive reloads. Servings and the chosen Forest point source now survive closing the browser, with separate plans for each shell and branch.
+
+A [character route](https://tamaatlas.com/#characters/neon/furawatchi/tama) can be copied and reopened on the same shell and habitat. Searching for a character on another shell shows where to raise it, even when an item code also matches the name. The index also recognizes hiragana, katakana and half-width kana.
+
+[My Tama](https://tamaatlas.com/#tama) now uses the corrected Fluffy Young care table for Neliatchi and Milktchi. For Tama Young, the current sources still reverse Kuchipatchi and Pochitchi. The tracker shows both portraits at the disputed counts and lets you record the adult you raised. [Chart readings and sources](HANDOFF-gameplay.md#returning-to-a-shell-meal-plan-or-character)
+
+## Illustrated shell picker, field toys and My Lab rooms · December 9, 2026
+
+The shell picker pairs each device photo with its starting habitat or its saved field. The TAKEPARA & SHINAKO edition opens the same Purple Sky save. All seven handhelds have revised finishes and dial controls. Closing the simulator after naming a planet now resumes the Egg Bang. The screen and its spoken status say when to accept the egg, including with reduced motion enabled. [Shell simulators](https://tamaatlas.com/#fun/sim)
+
+The guide’s nine original habitats have distinct terrain. The toy shop shows individual silhouettes for the piano, rocking horse, balloons and other toys that can be placed outside. Growth and Foods pair the Young portrait with its food-cell picture. Compare numbers the three habitats in each shell’s unlock order. [Growth](https://tamaatlas.com/#growth) · [Compare](https://tamaatlas.com/#compare)
+
+My Lab previews all nine rooms before a purchase and shows how many more Gotchi Points a visitor needs. The Lab Log places discoveries first and opens an illustrated entry. [My Lab](https://tamaatlas.com/#fun/sim-lab)
+
+Orange Tropics and White Glacier use their own cooking, snack and generation goals. At Level 10, buying an expansion for one field adds room for four more residents and four more toys there. The guide retains the community disagreement about later level goals. Neon’s tracker shows its three known opening goals and its Level 10 field expansion. Intermediate Galaxy requirements remain unconfirmed. [Gameplay notes and sources](HANDOFF-gameplay.md#shell-art-and-simulator-checks-december-9)
+
+## Care timings for every adult, and Orange and White’s own levels · December 9, 2026
+
+Every adult and special character now shows how often its Hunger and Happy hearts drop, including all Tropical, Ice and Neon Planets characters. The 76 new figures come from the Japanese [Paradise Complete Guide](https://tamapara-wiki.com/たまごっち一覧/), which matches TamaVault for 51 of the 52 characters both list. Kanokotchi’s sheet shows both readings. The simulators use the new figures.
+
+The planet level list now gives Orange Tropics and White Glacier their own schedule from [Paradise Tools](https://tools.bbamorachi.us/guide). Cooking, selling and Deco items arrive at Level 3, each of Levels 6 to 10 asks for a new generation, and Level 10 opens a 10,000 G expansion for each field. The Japanese guide’s table asks for another adult at Levels 6 to 10, and the list says so. On the first shells, the list now shows cooking at Level 5, from Paradise Tools, TamaVault and the Japanese guide, beside the Tamagotchi Wiki’s Level 6.
+
+The care sheet’s sickness line now gives TamaVault’s figures by character group and the Japanese guide’s 30% for every character. Neon Planets’ level list is still unconfirmed. [Handoff](HANDOFF.md#work-still-open)
+
+## Squash-merge Copilot’s pull requests · December 9, 2026
+
+Merging Copilot’s pull request brought its empty first commit, “Initial plan”, into `main`. In this SHA-256 repository GitHub can’t check that commit’s signature, so its app shows **Invalid Signature**. Five runs from Copilot’s pushes had waited for approval and never started; when the pull request merged, GitHub marked them **Failure**. The site and the checks on the final version weren’t affected. The Copilot guide now says to choose **Squash and merge**, which keeps such commits out of `main`. [Copilot quick start](COPILOT.md)
+
+## Tama Star rescue and richer original artwork · December 9, 2026
+
+The care sheet now describes Tama Stars from Bandai’s [US](https://tamagotchi-official.com/us/series/paradise/news/01_1496/) and [Japanese](https://tamagotchi-official.com/jp/news/01_1496/) notices. A Tama that dies at 30 or older gets a shining star, and a later Tama near death is saved once. The notices report a fault in this for deaths from age 256 on the shells they list: Pink Land, Blue Water, Purple Sky and Jade Forest, with Orange Tropics and White Glacier added in Japan. Those lists name shells with the fault, not every shell with the feature, and neither mentions Neon Planets. The six listed simulators now show the shining star and the rescue; the Neon simulator has none. Which star helps, what it restores and one rescue per star are estimates, and stars in older saves count. The care sheet’s sickness chances come from TamaVault’s [Orange Tropics](https://tamavault.com/paradise/orange-tropics/growth-chart/) and [White Glacier](https://tamavault.com/paradise/white-glacier/growth-chart/) charts: 35% on the 2025 shells and 30% for Tropical and Ice characters.
+
+The guide’s own drawings add morning light, field residents playing near placed toys, cell-view details and care effects. My Lab has new room, garden, craft and docking pictures, and the Zoom Arcade adds transitions and feedback to its four games. Neon’s Tama Galaxy view and My Lab’s North American release month were already in the guide. GitHub Copilot’s agent drafted these changes from issue 2; the wording and sources were then corrected.
+
+[Issue 2](https://github.com/Eran-Barak/tama-atlas/issues/2) stays open for its claims without shell-specific sources, among them Neon travel destinations and later-shell unlocks, timings and rewards. [The earlier audit](https://github.com/Eran-Barak/tama-atlas/blob/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8/HANDOFF.md#11-known-gaps-in-the-data) records what was checked.
+
+## Steadier simulator check · December 9, 2026
+
+The simulator check that watches a Tama walk on the guide's own field painting now walks it for a minute, as with device pictures, and expects 60 pixels of travel. In 20 seconds a Tama that rested between short strolls sometimes covered under 40 pixels, and the check failed although nothing was wrong (31 pixels on Purple once). In 84 one-minute walks across the seven shells, the shortest was 125 pixels.
+
+## Backups wait out a GitHub delay · December 9, 2026
+
+After the merge of PR #22, **Back up versions** created the new recovery tag but read it back as missing a moment later, so the run failed. A rerun found the tag and passed. The backup now waits and reads again, for about 15 seconds in all, before it reports a version as missing. This applies to a new recovery tag and to the archive branch it uses for older revisions. A tag that never appears still fails the run, and a conflicting tag still fails at once. The version-backups check now covers a tag that appears late and one that never appears. [Recovery guide](RECOVERY.md#where-a-version-lives)
+
+## Copilot Cowork works from a OneDrive copy · December 9, 2026
+
+Copilot Cowork reported that it has no GitHub connection and that its workspace could not read the guide’s GitHub links. It also reported that a zipped copy of the guide in the owner’s OneDrive worked: its Git read the SHA-256 format, and the build and the `quick` checks ran. Its suggested changes to [COWORK.md](COWORK.md) are adopted here, lightly edited: read the OneDrive copy when GitHub doesn’t open, name the revision read, and send changed files or a patch back for a pull request. The handoff skill and the zipped copy are in Documents › Cowork in the OneDrive that Copilot uses. A daily scheduled task refreshes them when `main` has changed and names the revision in `tama-atlas-copy.txt`.
+
 ## Preview links for pull requests · December 8, 2026
 
-The owner wanted to try changes on their iPhone before they go live. Each pull request from a branch of this repository now gets a private copy of the site on Vercel, made from the same merge with `main` that the checks test. One comment on the pull request links to it and is updated after each push. Only the website files are uploaded, with the same headers as on Cloudflare. Accounts and code transfers have no server there and say so calmly. The live accounts and tamaatlas.com are never touched. Previews need the repository secret `VERCEL_TOKEN`, a Vercel token limited to the `tama-atlas` project, and a Vercel sign-in to open. Vercel’s own GitHub builds are off in `vercel.json`: they could not fetch this repository’s SHA-256 Git format, so each one failed and marked every update red. [Preview workflow](.github/workflows/preview.yml) · [How previews work](HANDOFF.md#publish-and-verify)
+The owner wanted to try changes on their iPhone before they go live. Each pull request from a branch of this repository now gets a private copy of the site on Vercel, made from the same merge with `main` that the checks test. One comment on the pull request links to it and is updated after each push. Only the website files are uploaded, with the same headers as on Cloudflare. Accounts and code transfers have no server there and say so calmly. The live accounts and tamaatlas.com are never touched. Previews need the repository secret `VERCEL_TOKEN`, a Vercel token limited to the `tama-atlas` project, and a Vercel sign-in to open. The owner added the token on December 9. Vercel’s own GitHub builds are off in `vercel.json`: they could not fetch this repository’s SHA-256 Git format, so each one failed and marked every update red. [Preview workflow](.github/workflows/preview.yml) · [How previews work](HANDOFF.md#publish-and-verify)
 
 ## Starting with another AI agent
 

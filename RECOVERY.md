@@ -53,6 +53,8 @@ GitHub ordinarily saves the version as a tag. If GitHub refuses to tag an older 
 
 For a maintainer inspecting the store, the exact source files are under `checkpoints/<scope>/<full commit ID>/files/`. Here `<scope>` is `recovery` or `draft-recovery`. The adjacent `record.json` contains the format version, original commit ID and original source-tree ID. Restore verifies the saved files against that tree ID and cross-checks the original commit when it is available. A conflicting existing tag fails verification and needs a maintainer’s review. The workflow excludes pushes to the store itself. Leave the store branch and existing tags intact.
 
+Right after GitHub creates a tag or moves the store branch, it can briefly report the old value or “not found”. The backup waits and reads again, for about 15 seconds in all, before it marks a version **Verification failed**. If a run still fails that way and the tag now exists, rerun the failed job. The rerun verifies the existing tag without changing it.
+
 ## Keep an independent copy
 
 Recovery tags and the backup branch remain in the repository after Actions logs expire. Anyone with the relevant permission can delete the underlying tag, backup branch or repository. Keep an independent copy of important releases. In the run summary, tap **ZIP** for the version you want. For a stored historical version, **Browse** opens its saved source folder and **ZIP** downloads just that version’s files. For a directly tagged version, you can also open [Tags](https://github.com/Eran-Barak/tama-atlas/tags), find the exact tag and tap **zip**. In Safari, open **Downloads**, then use **Share → Save to Files** to keep the archive somewhere you control. Retain the full commit ID alongside it.
