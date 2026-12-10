@@ -2594,7 +2594,7 @@ const tamaSim = (() => {
         ['Snacks' + (sale === 'food' ? ' -50%' : ''), () => shopList('snack', 'Snacks')],
         ['Toys' + (sale === 'toys' ? ' -50%' : ''), () => shopList('toys', 'Toys'), lv < 2 ? { off: 'Outside toys open at planet level 2.' } : null],
         ['Cooking', cookList, lv < T.cookingLevel(S) ? { off: 'Chef Shirotama cooks from planet level ' + T.cookingLevel(S) + '.' } : null],
-        ...(T.lateShell(S) && lv >= 10 ? [['Expansion', expansionList]] : []),
+        ...(T.canExpand(S) && lv >= 10 ? [['Expansion', expansionList]] : []),
       ],
       { keep: true },
     );
@@ -3113,7 +3113,7 @@ const tamaSim = (() => {
             message('Planet level ' + n.level + '! ' + (news[n.level] || (next ? 'Next: ' + next.req + '.' : '')));
           } else {
             const unlocks = (PLANET_STEPS[n.level] || [null, []])[1];
-            message((shell === 'neon' ? 'Simulated Galaxy level ' : 'Planet level ') + n.level + '!' + (shell !== 'neon' && unlocks.length ? ' New: ' + unlocks.join('. ') + '.' : ''));
+            message((shell === 'neon' ? 'Simulated Galaxy level ' : 'Planet level ') + n.level + '!' + (shell === 'neon' && n.level === 10 ? ' Field expansions are in the Lab shop.' : shell !== 'neon' && unlocks.length ? ' New: ' + unlocks.join('. ') + '.' : ''));
           }
         });
       else if (n.kind === 'mission')
@@ -3500,12 +3500,17 @@ const tamaSim = (() => {
     '<div class="ts-coach" hidden><div class="ts-coach-card"><b>Touch controls</b><ul>' +
     rows.map(([k, v]) => '<li><b>' + k + '</b> ' + v + '</li>').join('') +
     '</ul><button type="button" class="ts-coach-ok">Got it</button></div></div>';
-  function body(id) {
+  // Special editions share their shell's save and rules and differ only in the case: TAKEPARA & SHINAKO is a Purple Sky
+  // in a sparkling limited-edition shell (Bandai Toys item 01_5996: "The activities are the same as in Purple Sky").
+  const EDITIONS = { shinako: { shell: 'purple', name: 'TAKEPARA\u00A0& SHINAKO' } };
+  function body(id, edition = '') {
     const m = modelsById[id],
-      look = LOOKS[id];
+      look = LOOKS[id],
+      ed = EDITIONS[edition];
     return (
       '<div class="arc ts" data-game="sim-' +
       id +
+      (ed ? '" data-edition="' + edition : '') +
       '" style="--ts-a:' +
       look[0] +
       ';--ts-b:' +
@@ -3524,7 +3529,7 @@ const tamaSim = (() => {
       '<div class="ts-device lit">' +
       '<div class="ts-head"><span class="ts-name"><span class="ts-field-mark" aria-hidden="true">' +
       esc(HABITATS[m.start].symbol) + '\uFE0E</span>' +
-      esc(m.name) +
+      esc(ed ? ed.name : m.name) +
       '</span>' +
       '<div class="ts-wheel">' +
       '<button type="button" class="ts-step" data-ts-step="-1" aria-label="Dial back: zoom out, or up a list"><span aria-hidden="true">−</span></button>' +
@@ -3743,9 +3748,10 @@ const tamaSim = (() => {
     clearScenes();
     if (typeof refreshFunTiles === 'function') refreshFunTiles();
   }
-  function open(id) {
+  function open(id, edition = '') {
     if (!T.SHELLS[id]) return;
-    showSheet(modelsById[id].name + ' simulator', body(id));
+    if (!EDITIONS[edition] || EDITIONS[edition].shell !== id) edition = '';
+    showSheet((edition ? EDITIONS[edition].name : modelsById[id].name) + ' simulator', body(id, edition));
     mount(sheetBody.querySelector('.ts'), id);
   }
   document.getElementById('sheet').addEventListener('close', () => {
