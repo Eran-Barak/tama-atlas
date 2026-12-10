@@ -8,7 +8,8 @@
   gap: 4px;
   font-weight: 650;
 }
-.acct-field input {
+.acct-field input,
+.acct-field select {
   font: inherit;
   font-weight: 500;
   padding: 11px 12px;
@@ -111,6 +112,9 @@
   display: grid;
   gap: 10px;
   margin: 12px 0;
+}
+.acct-conflict {
+  margin: 10px 0;
 }
 .choice-card {
   display: grid;
