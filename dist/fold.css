@@ -244,6 +244,9 @@ dialog:has(.ts-wait) {
 /* ---------- Short and upright: a small outer screen, a split window, a compact phone ---------- */
 @media (max-width: 1040px) {
   .home-shortcuts {
+    /* The cards hold labels for screen readers that are placed out of sight. Unless the row is their anchor,
+       those sit outside it, beyond the right edge, and the whole page scrolls sideways. */
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: 12px;
