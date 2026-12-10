@@ -178,16 +178,25 @@ with sync_playwright() as p:
     if ev(coach) or ev("TSIM.store.set.tip") is not False: bad("the card about touch did not go when tapped")
 
     # First start by touch alone.
+    shortcuts = page.locator("dialog[open] .ts-zoom button")
+    if shortcuts.count() != page.locator("dialog[open] .ts-zoom button:disabled").count():
+        bad("zoom or Lab looks available before the first egg")
     F.tap(64, 64)
     if "Name your planet" not in ev("__t.said()"): bad("a tap did not start the naming", ev("__t.said()"))
     F.tap(64, 85)  # the letter in the middle: A
     F.drag(64, 85, 64 + 17 * 2 + 6, 85, ms=450, steps=12)  # two back: OK, then Z
+    if "Name: A. Z selected." not in page.locator(".ts-say").inner_text(): bad("the selected letter and name were not reported")
     F.tap(64, 85)
     F.drag(64, 85, 64 - 17 - 6, 85, ms=350, steps=8)  # one on: OK
     F.tap(64, 85)
     if ev("tamaSim.debug.S.planet.name") != "AZ": bad("naming the planet by touch gave", ev("tamaSim.debug.S.planet.name"))
+    page.reload()
+    page.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open")
+    F.on("dialog[open] .ts-screen", 128, 128)
+    if "AZ" not in ev("__t.said()") or "Egg Bang" not in ev("__t.said()"): bad("reopening lost the named planet's Egg Bang", ev("__t.said()"))
     F.tap(64, 64)  # the Egg Bang
     ev("__t.run(4)")
+    if "receive it" not in page.locator(".ts-say").inner_text(): bad("the egg arrival did not explain how to take it")
     F.tap(64, 64)  # the egg
     if ev("tamaSim.debug.S.boot") != 2: bad("the first start by touch did not reach the egg")
     ev("(__t.noon(), TSIM.advance(tamaSim.debug.S, 3, false), __t.run(5), __t.clear())")
@@ -196,6 +205,7 @@ with sync_playwright() as p:
     # A view: tap for the menu, beside it to close it, on an item to choose it.
     F.tap(30, 30)
     if ev("__t.kind()") != "menu": bad("a tap on the screen did not open the menu", ev("__t.kind()"))
+    if page.locator("dialog[open] [data-ts-level]:enabled").count(): bad("zoom shortcuts look available inside the care menu")
     F.tap(10, 10)
     if ev("__t.kind()") != "": bad("a tap beside the menu did not close it")
     F.tap(30, 30)
@@ -225,6 +235,7 @@ with sync_playwright() as p:
     ev("(__t.clear(), tamaSim.debug.S.planet.level = 3, tamaSim.debug.S.gp = 5000)")
     F.hold(64, 64)
     if ev("__t.kind()") != "lab": bad("holding the screen did not open Lab mode", ev("__t.kind()"))
+    if page.locator(".ts-lab").get_attribute("aria-pressed") != "true": bad("Lab shortcut did not show the open Lab")
     F.drag(90, 60, 50, 60, ms=200, steps=6)
     if "Mini Games" not in ev("__t.said()"): bad("a swipe left in Lab mode did not move on", ev("__t.said()"))
     F.tap(10, 64)
@@ -248,6 +259,8 @@ with sync_playwright() as p:
     if ev("__t.kind()") != "lab": bad("a tap beside the shop did not go back to Lab mode", ev("__t.kind()"))
     F.drag(64, 30, 64, 100, ms=120, steps=5)
     if ev("__t.kind()") != "": bad("a swipe down did not leave Lab mode", ev("__t.kind()"))
+    if not page.locator("[data-ts-level='2']").is_enabled() or page.locator(".ts-lab").get_attribute("aria-pressed") != "false":
+        bad("leaving Lab did not restore the zoom shortcuts")
 
     # The dial: press, slide, turn, − and +, hold.
     ev("(__t.clear(), tamaSim.debug.goZoom(2), __t.run(1))")

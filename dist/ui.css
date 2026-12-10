@@ -562,6 +562,7 @@ html {
 }
 .steps li::before {
   content: counter(step);
+  content: counter(step) / "";
   position: absolute;
   top: 6px;
   left: 8px;
@@ -824,6 +825,19 @@ h3 > .ic {
 .matrix .compare-field {
   justify-content: center;
 }
+.environment-coverage .matrix-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  font: 800 0.87rem/1 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.matrix .compare-field:hover .matrix-icon,
+.matrix .compare-field:focus-visible .matrix-icon {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .matrix th .habitat-preview {
   display: block;
   margin: 0 auto 6px;
@@ -874,4 +888,79 @@ h3 > .ic {
   .environment-coverage.panel-pad { padding-inline: 8px; }
   .coverage-paths th:first-child { width: 23%; }
   .coverage-paths .compare-field { font-size: 0.765rem; }
+}
+
+/* The same two pictures identify a route on the growth and feeding pages. */
+.branch-portrait {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--family-pale);
+  border: 1px solid var(--family-edge);
+  border-radius: 10px;
+}
+.branch-cell-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 1px var(--family-edge);
+}
+.branch .branch-cell-badge img {
+  width: 18px;
+  height: 18px;
+}
+.branch > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.field-cell-group {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-items: center;
+  vertical-align: middle;
+  flex: none;
+}
+.field-cell-group .field-cell {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+.route-steps .field-cell-group {
+  float: inline-start;
+  margin: 2px 8px 2px 0;
+}
+.route-steps .field-cell-group .field-cell {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 700px) {
+  .branch {
+    gap: 7px;
+  }
+  .branch-portrait {
+    width: 30px;
+    height: 34px;
+    border-radius: 8px;
+  }
+  .branch-cell-badge {
+    width: 17px;
+    height: 17px;
+  }
+  .branch .branch-cell-badge img {
+    width: 15px;
+    height: 15px;
+  }
+  .field-start .field-cell-group .field-cell {
+    width: 15px;
+    height: 15px;
+  }
 }
