@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## A handoff for Gemini 4 Carbon · December 9, 2026
+
+`GEMINI.md` is now a full handoff for Gemini. It explains how GitHub, Cloudflare, Vercel and Claude are connected, and that Gemini needs only its own write access to the repository to work as Claude does: publishing already runs inside GitHub with the secrets saved there, so no agent handles a Cloudflare credential. It lists each step Gemini may ask of the owner, with a link to the page where it happens, and the in-depth analysis the owner asked Gemini for. Google Antigravity’s remote agents, which run from Safari on an iPhone, load it with `AGENTS.md` by themselves, and the new `.agents/environment.json` runs `tools/agent-setup.sh`. That script installs Node 22.13 or newer, Python Playwright and Chromium where they are missing, never stops a session, and reports which checks can run. It was tried here as root, as a user without Node and as a user with sudo. The site itself didn’t change. [Gemini handoff](GEMINI.md)
+
 ## Care timings for every adult, and Orange and White’s own levels · December 9, 2026
 
 Every adult and special character now shows how often its Hunger and Happy hearts drop, including all Tropical, Ice and Neon Planets characters. The 76 new figures come from the Japanese [Paradise Complete Guide](https://tamapara-wiki.com/たまごっち一覧/), which matches TamaVault for 51 of the 52 characters both list. Kanokotchi’s sheet shows both readings. The simulators use the new figures.
