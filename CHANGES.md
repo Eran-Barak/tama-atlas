@@ -1,5 +1,15 @@
 # Changes to the original guide
 
+## Return to a shell, feeding plan or character · December 9, 2026
+
+The [simulator picker](https://tamaatlas.com/#fun/sim) now has a way back from all seven handhelds, My Lab and the Shinako edition. It saves the session, updates the card and restores focus to the shell you were playing.
+
+[Find food](https://tamaatlas.com/#foods/blue/water/0/irukatchi) carries your target adult into an ingredient search. Its portrait takes you back to the feeding plan. Searches, source filters and field filters survive reloads. Servings and the chosen Forest point source now survive closing the browser, with separate plans for each shell and branch.
+
+A [character route](https://tamaatlas.com/#characters/neon/furawatchi/tama) can be copied and reopened on the same shell and habitat. Searching for a character on another shell shows where to raise it, even when an item code also matches the name. The index also recognizes hiragana, katakana and half-width kana.
+
+[My Tama](https://tamaatlas.com/#tama) now uses the corrected Fluffy Young care table for Neliatchi and Milktchi. For Tama Young, the current sources still reverse Kuchipatchi and Pochitchi. The tracker shows both portraits at the disputed counts and lets you record the adult you raised. [Chart readings and sources](HANDOFF-gameplay.md#returning-to-a-shell-meal-plan-or-character)
+
 ## Illustrated shell picker, field toys and My Lab rooms · December 9, 2026
 
 The shell picker pairs each device photo with its starting habitat or its saved field. The TAKEPARA & SHINAKO edition opens the same Purple Sky save. All seven handhelds have revised finishes and dial controls. Closing the simulator after naming a planet now resumes the Egg Bang. The screen and its spoken status say when to accept the egg, including with reduced motion enabled. [Shell simulators](https://tamaatlas.com/#fun/sim)

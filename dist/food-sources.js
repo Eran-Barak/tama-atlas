@@ -11,23 +11,44 @@ function lookupFood(fid, id) {
 function huntSites(item) {
   return item.hunt.map((site) => FIND_METHODS[site]).join(' or ');
 }
+function feedingPlan() {
+  return [state.field, state.branch, ...(state.foodTarget ? [state.foodTarget] : [])].join('/');
+}
+function readFinderPlan(model, value) {
+  if (!value) return '';
+  const [field, branch, adult, ...extra] = value.split('/');
+  if (!modelsById[model].fields.includes(field) || !/^[0-3]$/.test(branch) || extra.length) return '';
+  if (adult && !ATLAS.fields[field].branches[Number(branch)].adults.includes(adult)) return '';
+  return [field, branch, ...(adult ? [adult] : [])].join('/');
+}
+function finderAddress(model, area, method, query, plan) {
+  const params = new URLSearchParams();
+  if (query) params.set('q', query);
+  if (plan) params.set('plan', plan);
+  return '#find-food/' + [model, area, method].join('/') + (params.size ? '?' + params : '');
+}
+function currentFinderAddress() {
+  return finderAddress(state.model, state.sourceAll ? 'all' : state.field, state.sourceMethod, state.sourceQuery, state.sourcePlan);
+}
 function sourceLinkToFinder(fid, label, method = 'all') {
   const model = modelForFood(fid);
-  return '<a class="food-link" data-dismiss-sheet href="#find-food/' + model + '/' + fid + '/' + method + '">' + ic('pin') + ' ' + esc(label) + '</a>';
+  let plan = '';
+  if (model === state.model && state.view === 'foods') plan = feedingPlan();
+  if (model === state.model && state.view === 'find-food') plan = state.sourcePlan;
+  const href = finderAddress(model, fid, method, '', plan);
+  return '<a class="food-link" data-dismiss-sheet href="' + esc(href) + '">' + ic('pin') + ' ' + esc(label) + '</a>';
 }
 function foodGuideTabs() {
-  const prefix = '#foods/' + state.model + '/' + state.field + '/' + state.branch;
-  const find = '#find-food/' + state.model + '/' + state.field + '/all';
+  const inFinder = state.view === 'find-food';
+  const plan = (inFinder && state.sourcePlan) || feedingPlan();
+  const cells = '#foods/' + state.model + '/' + plan;
+  const target = inFinder && plan.split('/')[2];
+  const label = target ? nimg(target) + '<span>Food cells<small>' + softName(target) + '</small></span>' : 'Food cells';
+  const find = inFinder ? currentFinderAddress() : finderAddress(state.model, state.field, 'all', '', plan);
   return (
-    '<nav class="guide-tabs" aria-label="Feeding tools"><a href="' +
-    prefix +
-    '"' +
-    (state.view === 'foods' ? ' aria-current="page"' : '') +
-    '>Food cells</a><a href="' +
-    find +
-    '"' +
-    (state.view === 'find-food' ? ' aria-current="page"' : '') +
-    '>Find food</a></nav>'
+    '<nav class="guide-tabs" aria-label="Feeding tools"><a' + (target ? ' class="finder-plan"' : '') + ' href="' + esc(cells) + '"' +
+    (inFinder ? '' : ' aria-current="page"') + '>' + label + '</a><a href="' + esc(find) + '"' +
+    (inFinder ? ' aria-current="page"' : '') + '>Find food</a></nav>'
   );
 }
 function sourceButton(fid, id, html, css, label) {

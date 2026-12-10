@@ -3026,6 +3026,7 @@ const tamaSim = (() => {
 
   return {
     open,
+    unmount,
     games,
     // What sim-games.js needs to add a minigame.
     kit: {
