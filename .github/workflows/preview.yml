@@ -74,11 +74,21 @@ jobs:
           fi
 
       - name: Get the site as it would be after merging
+        id: code
         if: steps.ready.outputs.go == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
           # refs/pull/N/merge is main with this pull request merged in. GitHub only makes it when the two fit together.
           if ! git fetch --depth 2 origin "refs/pull/$PR/merge"; then
+            # GitHub also removes that ref once the pull request is merged, which can happen while this job waits
+            # for a machine. Its site is then published from main, so there is nothing left to preview.
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .merged)" = true ]; then
+              echo "::notice title=Already merged::Pull request #$PR was merged before its preview was made, so none is needed. Its changes are published from main."
+              echo "merged=yes" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files, so there is nothing to preview. Update the branch from main."
             exit 1
           fi
@@ -90,17 +100,17 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Node 22
-        if: steps.ready.outputs.go == 'yes'
+        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.merged != 'yes'
         uses: actions/setup-node@v6
         with:
           node-version: 22
 
       - name: Prepare the preview
-        if: steps.ready.outputs.go == 'yes'
+        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.merged != 'yes'
         run: node tools/vercel-preview.mjs "$RUNNER_TEMP/preview"
 
       - name: Upload to Vercel
-        if: steps.ready.outputs.go == 'yes'
+        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.merged != 'yes'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
@@ -120,7 +130,7 @@ jobs:
           echo "URL=$url" >> "$GITHUB_ENV"
 
       - name: Post the link on the pull request
-        if: steps.ready.outputs.go == 'yes'
+        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.merged != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
