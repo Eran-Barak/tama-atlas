@@ -154,11 +154,11 @@ const TIERS = [
     tone: 'apricot',
   },
   {
-    title: '6 mistakes',
-    short: '6 mistakes',
+    title: '6 mistakes (maximum)',
+    short: '6 (maximum)',
     mistakes: '6',
     rule: '6 care mistakes, the most the device counts',
-    detail: 'Six care mistakes. The count stops at six.',
+    detail: 'Six care mistakes, the maximum the device counts.',
     tone: 'lilac',
   },
 ];
@@ -355,6 +355,16 @@ const SOURCES = {
     'Tamagotchi Wiki · Paradise characters',
     'Food cells, stages, care requirements and character notes.',
     'https://tamagotchi.fandom.com/wiki/Tamagotchi_Paradise/Character_list',
+  ],
+  careMaximum: [
+    'TamaVault · Paradise FAQ',
+    'The device counts at most six care mistakes; Tama Cell shows at most six spirals.',
+    'https://tamavault.com/paradise/faq/',
+  ],
+  ratchiWiki: [
+    'Tamagotchi Wiki · Ratchi',
+    'Lists Ratchi as an outcome from Roar Young with 6+ care mistakes.',
+    'https://tamagotchi.fandom.com/wiki/Ratchi',
   ],
   levels: [
     'Tamagotchi Wiki · Unlocks and missions',
