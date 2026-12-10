@@ -1018,7 +1018,7 @@ const ANSWERS = [
       [
         'planet-level',
         'How do I level up my planet?',
-        'By raising Tamas. Level 4 comes from starting a new generation and opens your second field. Level 6 comes with your second adult and opens the third. <button type="button" class="text-link" data-action="jr-levels">See every level</button>.',
+        'Raise a Kid, a Young and an adult for the first three levels. Later goals depend on your shell. <button type="button" class="text-link" data-action="jr-levels">See the goals for your shell</button>.',
         ['planet level', 'level up', 'unlock', 'second field', 'third field', 'lv'],
       ],
       [

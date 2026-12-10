@@ -72,9 +72,16 @@ const TSIM = (() => {
     ['s_cotton', 'Dancing Cotton Candy', 600, 5, 9, 'dance'],
     ['s_soda', 'Sparkling Drink', 1000, 20, 9],
   ];
-  // Jade's Boba shares Jelly's inventory key so snacks from older saves still work.
-  const JADE_SNACKS = SNACKS.map((row) => row[0] === 's_randomjelly' ? [row[0], 'Random Boba', ...row.slice(2)] : row);
-  const snacksFor = (s) => s.shell === 'jade' ? JADE_SNACKS : SNACKS;
+  // Paradise Tools' separate shell tables. Keep the original inventory keys when a shell changes
+  // the label so saved food and shop purchases still stack. Neon's snack ladder remains unconfirmed.
+  const laterNames = { s_randomjelly: 'Random Boba', j_green: 'Be Dark Green Juice' };
+  const jadeSnacks = SNACKS.map(([key, name, ...rest]) => [key, laterNames[key] || name, ...rest]);
+  const lateSnackLevels = { 6: 3, 7: 4, 8: 5, 9: 6 };
+  const lateSnacks = jadeSnacks.map(([key, name, price, happy, level, ...effect]) => [key, name, price, happy, lateSnackLevels[level] ?? level, ...effect]);
+  const lateShell = (s) => SHELLS[s.shell].family === 'late';
+  const snacksFor = (s) => lateShell(s) ? lateSnacks : s.shell === 'jade' ? jadeSnacks : SNACKS;
+  const cookingLevel = (s) => lateShell(s) ? 3 : 5;
+  const EXPANSION_PRICE = 10000;
   const TOYS = [
     ['toy_ball', 'Ball', 300],
     ['toy_balloon', 'Balloons', 400],
@@ -118,6 +125,7 @@ const TSIM = (() => {
       gp: 300,
       fuel: 0,
       fields: [m.start],
+      expanded: [],
       field: m.start,
       food: {},
       snack: {},
@@ -310,11 +318,15 @@ const TSIM = (() => {
   }
 
   /* ---------- Planet level and unlocks ---------- */
-  function levelUp(s) {
+  function levelUp(s, newGeneration = false) {
     const p = s.planet;
-    const steps = [true, p.kid, p.young, p.adults >= 1, p.gens >= 2, p.switched, p.adults >= 2, p.adults >= 3, p.adults >= 4, p.adults >= 5, p.adults >= 6];
+    const steps = [true, p.kid, p.young, p.adults >= 1, p.gens >= 2, p.switched];
+    if (!lateShell(s)) steps.push(p.adults >= 2, p.adults >= 3, p.adults >= 4, p.adults >= 5, p.adults >= 6);
     let lv = 0;
-    while (lv < 10 && steps[lv + 1]) lv++;
+    while (steps[lv + 1]) lv++;
+    // On Orange and White, a generation started *after* each goal opens earns one level.
+    // Reaching adulthood, starting generations before switching fields, or loading a save cannot skip a goal.
+    if (lateShell(s) && p.level >= 5 && newGeneration) lv = Math.min(10, p.level + 1);
     if (lv > p.level) {
       p.level = lv;
       note(s, 'level', { level: lv });
@@ -324,7 +336,13 @@ const TSIM = (() => {
     if (p.level >= 6 && !s.fields.includes(order[2])) s.fields.push(order[2]);
   }
   const hunters = (s) => (s.planet.level >= 10 ? 4 : s.planet.level >= 6 ? 3 : 2);
-  const capacity = () => 4; // a field holds four released Tamas (guide); the paid expansion on newer shells is not simulated
+  const capacity = (s, fid = s.field) => lateShell(s) && (s.expanded || []).includes(fid) ? 8 : 4;
+  function expandField(s, fid) {
+    if (!lateShell(s) || s.planet.level < 10 || !s.fields.includes(fid) || capacity(s, fid) === 8 || s.gp < EXPANSION_PRICE) return false;
+    s.gp -= EXPANSION_PRICE;
+    (s.expanded ||= []).push(fid);
+    return true;
+  }
   const difficulty = (s) => (s.planet.level >= 9 ? 'Hard' : s.planet.level >= 6 ? 'Normal' : 'Easy');
   const playList = (s) => PLAY_MENUS[SHELLS[s.shell].family];
 
@@ -729,8 +747,7 @@ const TSIM = (() => {
     const lv = s.planet.level;
     if (tab === 'food') {
       const rows = SHOP_FOOD.map(([key, name, price]) => ({ key, name, price, kind: 'food' }));
-      // Cooked meals join the Food menu at level 6 (guide).
-      if (lv >= 6)
+      if (lv >= (lateShell(s) ? 3 : 6))
         for (const fid of s.fields)
           FOOD_CELLS[fid].forEach((cell) => cell.items.forEach((it) => it.price && rows.push({ key: String(it.id), name: it.name, price: it.price, kind: 'food' })));
       return rows;
@@ -763,7 +780,7 @@ const TSIM = (() => {
     return rows;
   }
   function cook(s, row) {
-    if ((s.food[row.from] || 0) < row.need) return false;
+    if (s.planet.level < cookingLevel(s) || (s.food[row.from] || 0) < row.need) return false;
     s.food[row.from] -= row.need;
     s.food[row.key] = (s.food[row.key] || 0) + 1;
     addSet(s, 'recipes', row.key);
@@ -772,20 +789,20 @@ const TSIM = (() => {
   }
 
   /* ---------- A new generation ---------- */
-  // The adult moves out into its field (four live there; the eldest makes room), and a new egg arrives.
+  // The adult moves into its own field. A full field makes room by dropping its earliest resident.
   function release(s) {
     const t = s.tama;
     if (!t || !['adult', 'bb'].includes(t.stage)) return false;
     const list = (s.released[t.field] = s.released[t.field] || []);
     list.push({ id: t.id, eyes: t.eyes, hue: t.hue, pastel: t.pastel });
-    while (list.length > capacity(s)) list.shift();
+    while (list.length > capacity(s, t.field)) list.shift();
     return true;
   }
   function nextEgg(s, genes) {
     release(s);
     s.planet.gens++;
     newEgg(s, genes);
-    levelUp(s);
+    levelUp(s, true);
     checkMissions(s);
   }
   // Breeding: the baby takes the eye shape of one parent and the colour of one (guide). The body is decided afresh.
@@ -858,7 +875,7 @@ const TSIM = (() => {
     get store() { return store; },
     save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
     dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,
-    youngBranch, adultFor, heading, hatchKid, levelUp, hunters, capacity, difficulty, playList,
+    youngBranch, adultFor, heading, hatchKid, levelUp, hunters, capacity, expandField, EXPANSION_PRICE, lateShell, cookingLevel, difficulty, playList,
     missionValue, checkMissions, bump, earn, addSet, note, logChar,
     awake, foodInfo, fieldPellets, fill, feed, snack, bath, played, cure, cleanPoop, sleepNow, wakeNow, switchField,
     canHunt, huntPool, hunt, priceOf, shopRows, buy, recipes, cook, release, nextEgg, breed, playdate, travel, tripList, sendGift, collectGifts, die, rescue, rates,

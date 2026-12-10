@@ -227,32 +227,6 @@ function fieldFoodKey(fid) {
     '</p></section>'
   );
 }
-function familyChoices(fid) {
-  const branches = ATLAS.fields[fid].branches;
-  return (
-    '<div class="branch-selector food-families" aria-label="Food-cell families">' +
-    chartBranches(fid)
-      .map((i) => {
-        const b = branches[i],
-          fam = familyAt(fid, i);
-        return packed(
-          'branch',
-          'index',
-          i,
-          (fam ? foodImage(fam.icon) : nimg(b.id)) +
-            '<span><strong>' +
-            esc(familyTitle(fam)) +
-            '</strong><small>' +
-            esc(nm(b.id)) +
-            '</small></span>',
-          'branch' + (i === state.branch ? ' active' : ''),
-          selected(i === state.branch),
-        );
-      })
-      .join('') +
-    '</div>'
-  );
-}
 function foodTargetControl(f) {
   const opts = chartBranches(state.field)
     .map((i) => {
@@ -585,7 +559,7 @@ function foods() {
       'chips',
     ) +
     '</div><div class="chart-body">' +
-    familyChoices(fid) +
+    branchChoices(fid, true) +
     targetRoute(f, b) +
     main +
     results +

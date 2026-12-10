@@ -175,6 +175,25 @@ with sync_playwright() as p:
             problems += 1
             print("Shell-secret route has the wrong Young portraits:", secret["model"], portraits)
         page.click("dialog .close")
+    # Neon's device tracker must not borrow the practice simulator's later adult goals.
+    page.goto(URL + "#growth/neon/cosmic/0/guided")
+    page.goto(URL + "#tama")
+    for _ in range(5):
+        page.get_by_role("button", name="Galaxy level up").click()
+    expect_text("Neon tracker", page.inner_text(".planet-next"), "Check the next goal under Galaxy Lv.")
+    page.click('[data-action="jr-levels"]')
+    ladder = page.inner_text(".levels")
+    for phrase in ("Raise your first Kid", "Raise your first Young", "Raise your first adult",
+                   "Galaxy Levels 4–9", "eight released Tamas and eight outside toys"):
+        expect_text("Neon level sheet", ladder, phrase)
+    if "Raise your second adult" in ladder or not page.locator('.levels a[href*="/neon-planets/galaxy-level/"]').count():
+        problems += 1
+        print("Neon level sheet has an original-shell goal or is missing its source")
+    page.select_option("[data-jr-level-model]", "orange")
+    expect_text("Orange level sheet", page.inner_text(".levels"), "Start another new generation")
+    page.select_option("[data-jr-level-model]", "pink")
+    expect_text("Pink level sheet", page.inner_text(".levels"), "Raise your second adult")
+    page.click("dialog .close")
     # Track a Blue Water goal from a browser that last viewed Pink Land.
     page.goto(URL + "#growth/pink/land/0/guided")
     page.goto(URL + "#tama")
@@ -187,6 +206,17 @@ with sync_playwright() as p:
         problems += 1
         print('Tracker food link lost its shell, branch or adult:', page.url)
     expect_text("tracked food target", page.inner_text(".food-target-route"), "Irukatchi")
+    mismatched = page.locator(".food-families .branch").evaluate_all("""buttons => buttons.flatMap(button => {
+      const index = Number(button.dataset.index);
+      const young = ATLAS.fields.water.branches[index].id;
+      const family = familyAt('water', index);
+      const portrait = button.querySelector('.branch-portrait > img')?.getAttribute('src');
+      const cell = button.querySelector('.branch-cell-badge img')?.getAttribute('src');
+      return portrait === ATLAS.names[young].img && (family ? cell === 'art/foods/' + family.icon + '.png' : !cell) ? [] : [young];
+    })""")
+    if page.locator(".food-families .branch").count() != 4 or mismatched:
+        problems += 1
+        print("Food choices have missing or incorrect Young and cell pictures:", mismatched)
     # An environment picture should open that exact shell's chart from either layout.
     page.goto(URL + "#compare")
     page.click('[data-action="compare-layout"][data-id="all"]')
@@ -198,10 +228,46 @@ with sync_playwright() as p:
         if actual != expected:
             problems += 1
             print("Comparison has incorrect chart links at", width)
+        if width == 951:
+            wrong_order = chart_links.evaluate_all("""links => links.filter(link => {
+              const [, model, field] = link.hash.split('/');
+              return link.textContent.trim() !== String(modelsById[model].fields.indexOf(field) + 1);
+            }).map(link => link.hash)""")
+            if wrong_order:
+                problems += 1
+                print("Comparison pictures have the wrong unlock number:", wrong_order)
     page.click('.desktop-coverage a[href="#growth/neon/newtama/0/guided"]')
     if page.locator(".field-tab.active").get_attribute("data-id") != "newtama":
         problems += 1
         print("Comparison did not open the selected planet")
+
+    # The illustrated picker uses the saved field for each shell. Just visiting a title screen doesn't start a save.
+    page.evaluate("""async () => {
+      await simHub.load();
+      const purple = TSIM.start('purple');
+      purple.boot = 2;
+      purple.fields.push('water');
+      purple.field = 'water';
+      purple.planet.level = 4;
+      TSIM.newEgg(purple);
+      TSIM.start('blue');
+      TSIM.start('white').boot = 1;
+      TSIM.save();
+    }""")
+    page.goto(URL + "#fun/sim")
+    picker = page.locator(".sim-grid")
+    purple = picker.locator('[data-game="sim-purple"]')
+    if (picker.locator(".sim-tile").count() != 8 or not purple.locator(".hp-water").count()
+            or "Lv. 4 · Egg · Water" not in purple.inner_text()
+            or "Continue Egg Bang" not in picker.locator('[data-game="sim-white"]').inner_text()
+            or page.evaluate("simHub.stat('sim')") != "2 of 8 started"):
+        problems += 1
+        print("Picker lost a saved habitat, an unfinished Egg Bang or the started-shell count")
+    page.locator(".sim-edition").click()
+    page.locator('.ts[data-game="sim-purple"] canvas').wait_for()
+    if page.evaluate("tamaSim.debug.S.field") != "water":
+        problems += 1
+        print("The glitter edition did not open the existing Purple Sky save")
 
     context.close()
     browser.close()

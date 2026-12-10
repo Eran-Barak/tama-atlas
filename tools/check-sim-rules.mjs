@@ -146,26 +146,92 @@ for (const shell of ['neon', 'pink']) {
     }
   }
 }
-for (const shell of ['pink', 'blue', 'purple', 'jade']) {
+for (const shell of M.map((m) => m.id)) {
   const shop = T.start(shell);
+  const late = shell === 'orange' || shell === 'white';
+  const firstSpecial = late ? 3 : 6;
   const shopSnack = () => T.shopRows(shop, 'snack').find((r) => r.key === 's_randomjelly');
-  shop.planet.level = 5;
-  if (shopSnack()) fail(shell + ': random snack available before level 6');
-  shop.planet.level = 6;
-  const name = shell === 'jade' ? 'Random Boba' : 'Random Jelly';
-  if (shopSnack()?.name !== name) fail(shell + ': expected ' + name + ' at level 6');
-  if (shell === 'jade') {
+  shop.planet.level = firstSpecial - 1;
+  if (shopSnack()) fail(shell + ': random snack available a level early');
+  shop.planet.level = firstSpecial;
+  const name = shell === 'jade' || late ? 'Random Boba' : 'Random Jelly';
+  if (shopSnack()?.name !== name) fail(shell + ': expected ' + name + ' at level ' + firstSpecial);
+  if (shell === 'jade' || late) {
     // Feed one snack saved under the old name, then one bought from the updated shop.
     T.newEgg(shop).stage = 'kid';
     shop.snack.s_randomjelly = 1;
     shop.gp = 10000;
     const row = shopSnack();
-    if (!row || !T.buy(shop, row) || shop.snack.s_randomjelly !== 2) fail('Jade: Random Boba purchase did not join saved inventory');
+    if (!row || !T.buy(shop, row) || shop.snack.s_randomjelly !== 2) fail(shell + ': Random Boba purchase did not join saved inventory');
     for (const left of [1, 0]) {
       const fed = T.snack(shop, 's_randomjelly');
-      if (!fed.ok || fed.row[1] !== name || shop.snack.s_randomjelly !== left) fail('Jade: Random Boba feeding failed');
+      if (!fed.ok || fed.row[1] !== name || shop.snack.s_randomjelly !== left) fail(shell + ': Random Boba feeding failed');
     }
   }
+  const laterStock = [['s_popcorn', late ? 4 : 7], ['j_green', late ? 5 : 8], ['s_cotton', late ? 6 : 9]];
+  for (const [key, level] of laterStock) {
+    shop.planet.level = level - 1;
+    if (T.shopRows(shop, 'snack').some((r) => r.key === key)) fail(shell + ': early special snack ' + key);
+    shop.planet.level = level;
+    if (!T.shopRows(shop, 'snack').some((r) => r.key === key)) fail(shell + ': missing special snack ' + key);
+  }
+  const dish = T.recipes(shop)[0];
+  shop.food[dish.from] = dish.need;
+  shop.planet.level = (late ? 3 : 5) - 1;
+  if (T.cook(shop, dish)) fail(shell + ': cooked a meal too early');
+  shop.planet.level++;
+  if (!T.cook(shop, dish) || shop.food[dish.key] !== 1) fail(shell + ': cooking did not open on time');
+  const soldDish = FC[shop.field].flatMap((cell) => cell.items).find((item) => item.price);
+  shop.planet.level = (late ? 3 : 6) - 1;
+  if (T.shopRows(shop, 'food').some((row) => row.key === String(soldDish.id))) fail(shell + ': cooked meals on sale too early');
+  shop.planet.level++;
+  if (!T.shopRows(shop, 'food').some((row) => row.key === String(soldDish.id))) fail(shell + ': cooked meals missing from Food');
+}
+// From level 5, Orange and White advance once for each new generation. Other shells retain their adult goals.
+for (const shell of M.map((m) => m.id)) {
+  const s = T.start(shell), late = shell === 'orange' || shell === 'white';
+  Object.assign(s.planet, { level: 4, kid: true, young: true, adults: 1, gens: 2 });
+  T.newEgg(s);
+  T.levelUp(s);
+  T.nextEgg(s);
+  if (s.planet.level !== 4) fail(shell + ': skipped the first field switch');
+  T.switchField(s, MB[shell].fields[1]);
+  if (shell === 'neon') { // an egg cannot move between Neon's planets
+    s.tama.stage = 'baby';
+    T.switchField(s, MB[shell].fields[1]);
+  }
+  if (s.planet.level !== 5) fail(shell + ': first field switch should earn level 5');
+  for (let next = 6; next <= 10; next++) {
+    s.planet.adults++;
+    T.levelUp(s);
+    if (s.planet.level !== (late ? next - 1 : next)) fail(shell + ': wrong adult goal before level ' + next);
+    T.nextEgg(s);
+    T.levelUp(s); // repeated time/goal checks must not earn an extra level
+    if (s.planet.level !== next) fail(shell + ': wrong new-generation goal for level ' + next);
+  }
+  if (s.fields.join() !== MB[shell].fields.join()) fail(shell + ': fields unlocked out of order');
+  delete s.expanded; // save made before per-field expansions existed
+  s.gp = 9999;
+  const [first, second] = s.fields;
+  if (T.expandField(s, first) || s.gp !== 9999) fail(shell + ': expansion without sufficient funds');
+  s.gp = 30000;
+  s.planet.level = 9;
+  if (T.expandField(s, first)) fail(shell + ': early expansion');
+  s.planet.level = 10;
+  if (T.expandField(s, first) !== late || s.gp !== (late ? 20000 : 30000)) fail(shell + ': expansion availability or price');
+  if (T.expandField(s, first) || T.expandField(s, 'unknown') || s.gp !== (late ? 20000 : 30000)) fail(shell + ': repeat or foreign expansion purchase');
+  const restored = JSON.parse(JSON.stringify(s));
+  const cap = late ? 8 : 4;
+  if (T.capacity(restored, first) !== cap || T.capacity(restored, second) !== 4) fail(shell + ': expansion migrated to another field or was lost');
+  // Observe the second field while releasing an adult who grew up in the first.
+  restored.field = second;
+  for (let i = 0; i <= cap; i++) {
+    Object.assign(restored.tama, { stage: 'adult', field: first, eyes: 'resident' + i });
+    T.nextEgg(restored);
+  }
+  const residents = restored.released[first];
+  if (residents.length !== cap || residents[0].eyes !== 'resident1' || residents.at(-1).eyes !== 'resident' + cap)
+    fail(shell + ': oldest resident did not make room in the correct field');
 }
 // Return to the same planet twice, including with travel history saved before this change.
 for (const shell of ['pink', 'neon']) {
