@@ -46,7 +46,7 @@ ROUTES = ["", "growth", "foods", "find-food", "play", "play/pink/timing", "play/
 # Sheets and games, opened by calling the site's own functions.
 OPENERS = [
     "showQuiz()", "showStickers('all')", "openDetail({id:'mametchi'})", "showAnswers()", "showTamaSearch('land')",
-    "showCare()",
+    "showCare()", "showSources()", "showSources(true)",
     "openGame('mystery')", "openGame('match')", "openGame('trivia')", "openGame('flags')", "openGame('ufo')",
     "openGame('egg')", "openGame('you')", "openGame('you');youPick('ice');youPick('2');youPick('3')",
     "openGame('mycard')", "openGame('stickers')", "openGame('quiz')",
@@ -90,6 +90,26 @@ with sync_playwright() as p:
                     if missing:
                         problems += 1
                         print(theme, width, label, "the care sheet lost sourced details:", missing)
+                if label == "showSources()":
+                    # The credits sheet carries the notices the guide must keep: that it is unofficial, whose the
+                    # pictures are, how to write to the site, and every source with its link.
+                    title, text, links, mail = page.evaluate("""() => { const d = document.querySelector('dialog[open]');
+                      return d ? [d.querySelector('.sheet-top h2')?.textContent || '', d.textContent,
+                                  d.querySelectorAll('.source-list a[href^="http"]').length,
+                                  [...d.querySelectorAll('a[href^="mailto:"]')].map(a => a.getAttribute('href'))] : ['', '', 0, []]; }""")
+                    want = ["An unofficial fan guide", "not affiliated with or endorsed by Bandai", "trademarks and copyrights of BANDAI",
+                            "What the guide counts", "144 chart slots", "Care and character references", "Codes",
+                            "Food cells and artwork", "Fonts", "Model and care sources", "© BANDAI"]
+                    missing = [w for w in want if w not in text]
+                    if title != "Sources & credits" or missing or links < 30 or mail != ["mailto:contact@tamaatlas.com"] or "undefined" in text:
+                        problems += 1
+                        print(theme, width, label, "the credits sheet is not whole:", repr(title), missing, links, mail)
+                if label == "showSources(true)":
+                    title, links = page.evaluate("""() => { const d = document.querySelector('dialog[open]');
+                      return d ? [d.querySelector('.sheet-top h2')?.textContent || '', d.querySelectorAll('.source-list a[href^="http"]').length] : ['', 0]; }""")
+                    if title != "Model sources" or links < 10:
+                        problems += 1
+                        print(theme, width, label, "the model sources sheet is not whole:", repr(title), links)
                 if found or errors:
                     problems += 1
                     print(theme, width, label, found[:5], errors[:5])
@@ -167,6 +187,14 @@ with sync_playwright() as p:
     if page.locator('[data-change="indexModel"]').input_value() != "all":
         problems += 1
         print("Browsing all characters kept a shell filter from an earlier search")
+    # The footer's own link opens the credits sheet. (The sheets above are opened by calling the site's functions.)
+    page.goto(URL + "#growth")
+    page.locator('[data-action="sources"]').first.click()
+    page.wait_for_timeout(350)
+    if page.evaluate("document.querySelector('dialog[open] .sheet-top h2')?.textContent || ''") != "Sources & credits":
+        problems += 1
+        print("The footer's Sources & credits link did not open the credits sheet")
+    page.evaluate("closeSheet()")
     page.goto(URL + "#growth")
     page.wait_for_timeout(300)
     page.evaluate("openGame('mystery')")
