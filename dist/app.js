@@ -168,16 +168,16 @@ const action = (a, label, classes = '', extra = '') =>
   '</button>';
 const selected = (on) => ' aria-pressed="' + Boolean(on) + '"';
 const slugView = {
-  fun: 'Fun zone',
+  fun: 'Fun Zone',
   tama: 'My Tama',
-  play: 'Play & care',
-  growth: 'Growth charts',
-  foods: 'Food cells',
-  'find-food': 'Find food',
-  compare: 'Compare models',
+  play: 'Play & Care',
+  growth: 'Growth Charts',
+  foods: 'Food Cells',
+  'find-food': 'Find Food',
+  compare: 'Compare Models',
   characters: 'Characters',
   codes: 'Codes',
-  search: 'Search the guide',
+  search: 'Search the Guide',
 };
 const sourceLink = (url, label) => '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>';
 const refs = (...keys) =>
@@ -1035,7 +1035,7 @@ const startDismissed = () => {
 const startCard = () =>
   startDismissed()
     ? ''
-    : '<section class="start-card" aria-labelledby="start-title"><div class="start-head"><h2 id="start-title">New here? 3 steps</h2><button type="button" class="text-link" data-action="dismiss-start">Hide</button></div><ol class="steps"><li>' +
+    : '<details class="start-card" aria-labelledby="start-title"><summary class="start-head"><h2 id="start-title">New here? 3 steps</h2><span>Show steps</span></summary><button type="button" class="text-link" data-action="dismiss-start">Hide</button><ol class="steps"><li>' +
       ic('egg') +
       '<b>Pick your shell</b><small>It sets your first field.</small></li><li>' +
       ic('food') +
@@ -1050,7 +1050,7 @@ const startCard = () =>
       ic('pencil') +
       ' Track my Tama</a><button type="button" class="text-link" data-action="my-answers">' +
       ic('help') +
-      ' Quick answers</button></div></section>';
+      ' Quick answers</button></div></details>';
 function renderPage() {
   const pages = {
     fun: funPage,
@@ -1067,7 +1067,15 @@ function renderPage() {
   guide.innerHTML = pages[state.view]();
   if (state.view === 'growth') {
     const h = guide.querySelector('.hero');
-    if (h) h.insertAdjacentHTML('afterend', funStrip() + homeTamaCard() + startCard());
+    if (h)
+      h.insertAdjacentHTML(
+        'afterend',
+        '<div class="home-shortcuts" role="region" aria-label="Homepage shortcuts" tabindex="0">' +
+          funStrip() +
+          homeTamaCard() +
+          startCard() +
+          '</div>',
+      );
     decorateHero();
   } else if (state.view === 'fun') markFunSeen();
   else if (state.view !== 'search') guide.insertAdjacentHTML('beforeend', funPromo());
@@ -1076,7 +1084,7 @@ function renderPage() {
     if (a.dataset.nav === (state.view === 'find-food' ? 'foods' : state.view)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  document.title = slugView[state.view] + ' · Tamagotchi Paradise Field Guide';
+  document.title = 'Tama Atlas · Tamagotchi Paradise ' + slugView[state.view];
 }
 function applyHash() {
   const tokens = location.hash.replace(/^#/, '').split('/');
@@ -1456,8 +1464,8 @@ function showSources(modelOnly = false) {
   }
   showSheet(
     'Sources & credits',
-    '<p class="sheet-p"><b>An unofficial fan guide.</b> It is free, has no ads, and is not affiliated with or endorsed by Bandai. Tamagotchi, Tamagotchi Paradise and their characters, names, game graphics, screenshots and product photos are trademarks and copyrights of BANDAI. The guide shows them only to identify the characters, foods, screens and models it describes. Charts and solution sheets made by players belong to them: they are credited below, and the guide links to them where they are published instead of keeping copies. The words, tables, icons and arcade games are the guide’s own. There is no tracking. An account is optional; without one, your tracker, collection and settings stay in your browser.</p><h3>Contact</h3><p class="sheet-p">Spotted a mistake, or hold the rights to something here and want it credited differently or taken down? Write to <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a>.</p><p class="sheet-p">Checked December 3, 2026. Bandai supplies model specifications, character names, artwork, and the My Lab instructions. The care thresholds and gene mappings come from player charts and published tables.</p><h3>What the guide counts</h3><p class="sheet-p">Seven handheld gameplay versions cover six fields and three planets. Each environment has 16 standard adult routes, giving 144 chart slots. Some characters occupy several slots. The index groups the same character across its routes and keeps field-specific Young forms separate.</p><h3>Care and character references</h3>' +
-      listSources(['neo', 'gamer', 'bbNeeds']) +
+    '<p class="sheet-p"><b>An unofficial fan guide.</b> It is free, has no ads, and is not affiliated with or endorsed by Bandai. Tamagotchi, Tamagotchi Paradise and their characters, names, game graphics, screenshots and product photos are trademarks and copyrights of BANDAI. The guide shows them only to identify the characters, foods, screens and models it describes. Charts and solution sheets made by players belong to them: they are credited below, and the guide links to them where they are published instead of keeping copies. The words, tables, icons and arcade games are the guide’s own. There is no tracking. An account is optional; without one, your tracker, collection and settings stay in your browser.</p><h3>Contact</h3><p class="sheet-p">Spotted a mistake, or hold the rights to something here and want it credited differently or taken down? Write to <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a>.</p><p class="sheet-p">Checked December 9, 2026. Bandai supplies model specifications, character names, artwork, and the My Lab instructions. The care thresholds and gene mappings come from player charts and published tables.</p><h3>Care and character references</h3>' +
+      listSources(['neo', 'gamer', 'bbNeeds', 'careMaximum', 'ratchiWiki', 'babyWiki']) +
       '<ul class="source-list"><li>' +
       sourceLink(ATLAS.neonSources['neon-firmware'], 'Neon Planets community firmware chart') +
       '<small>Three planet charts, gene branches, and the connection secret.</small></li><li>' +
