@@ -2,6 +2,13 @@
 
 Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
 
+## Collectors with more than one shell
+
+- In the [sticker book](https://tamaatlas.com/#fun/stickers) choose White Glacier, open Lessapantchi, and copy its Forest route. Mark it as raised and return to the book. Its portrait, White Glacier’s count and the First adult badge should update, with focus on Lessapantchi. In All models, one raised ID can fill slots in several habitats and counts once in the overall total. Field master checks a complete habitat roster.
+- On the [character index](https://tamaatlas.com/#characters), filter by shell, habitat, stage and raised status, then visit page two. Reload and open a character. Back should restore the filtered page and originating card, or a remaining result if a change removed that card. Shared list links carry filter choices, and each visitor sees their own saved and raised characters.
+- Record an adult in My Tama, start a tracker for another shell and open the earlier entry in **My generations**. Its link should open the recorded habitat on the original shell. Open [My Tama card](https://tamaatlas.com/#fun/mycard) and download the 1080 × 1350 PNG. The shell photo, habitat and level stat refer to the latest recorded adult’s shell. Without a recorded generation the existing collection or daily portrait is used.
+- Raise the recorded level for Blue Water and tick a mission, then look at Neon. Its galaxy level and checklist should reflect only that shell’s progress. A nonempty older progress record has no shell identity. Its owner can choose where to assign it. The higher level and union of completed missions are retained. Exercise both the file backup and one-time transfer with a fresh local browser before changing this storage format.
+
 ## Homepage cards, December 10
 
 [Copilot’s PR #45](https://github.com/Eran-Barak/tama-atlas/pull/45) shortened the phone homepage by putting Fun zone, My Tama and New here? in one row to swipe, and collapsed New here? on every screen. It was merged before its checks had run. A review the same day found the row’s faults and kept its aim, a shorter way to the shell picker and the chart.

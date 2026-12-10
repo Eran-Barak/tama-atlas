@@ -57,6 +57,10 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4) completed the old “First task.” [PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) introduced the Arcade and simulator improvements, including Neon Galaxy. [PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) and [PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) fixed folding and replay. [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) added device controls, My Lab activities and phone layout improvements. Use the [gameplay handoff](HANDOFF-gameplay.md) for supporting sources and repeatable visitor journeys.
 
+### Collecting across shells, December 10
+
+The sticker book returns to the selected portrait with current counts. The generations diary uses the recorded shell for character links and the exported Tama card identifies the latest adult’s shell and habitat. The character index keeps filters and the page in its URL. My Tama tracks levels and missions per shell and offers an explicit home for older progress that has no shell name. This round builds as `tama-atlas-288702b017b9` from the verified homepage release. [Visitor checks](HANDOFF-gameplay.md#collectors-with-more-than-one-shell) · [Release and verification](https://github.com/Eran-Barak/tama-atlas/pulls?q=is%3Apr+head%3Apolish%2Fcollector-routes)
+
 ### Homepage cards, December 10
 
 On the [homepage](https://tamaatlas.com/), Fun zone and My Tama are a pair of equal height: side by side from 660 pixels wide (the inner screen, open or upright), a row to swipe on a narrower phone with the next card showing at the edge and two dots under the row, stacked on a computer. **New here? 3 steps** follows as one line that opens, and starts open on a computer. This keeps the short phone homepage of Copilot’s [PR #45](https://github.com/Eran-Barak/tama-atlas/pull/45) and repairs what it broke. [Sizes, faults and how to recheck](HANDOFF-gameplay.md#homepage-cards-december-10) · [Pull request #47](https://github.com/Eran-Barak/tama-atlas/pull/47)
