@@ -9,7 +9,16 @@
 // kept together in TUNE below and listed as such on the simulator's "About" fold.
 const TSIM = (() => {
   const SAVE_KEY = 'paradise-sim-v1';
-  const MAX = 20; // the device's Hunger and Happy gauges have 20 steps
+  const MAX = 20; // the Happy gauge has 20 steps, and a saved game keeps both gauges out of 20
+  // Hunger is six rice balls. The device's status screen shows them (Bandai's manual, p. 18:
+  // https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=18), and the Paradise
+  // Complete Guide's food list counts in them: milk, pellets and every ingredient fill one, a cooked meal fills all
+  // six (https://tamapara-wiki.com/ごはんリスト/, the おなかup column). A character's Hunger time in the guide is the
+  // time one rice ball lasts. A saved game still keeps Hunger out of 20, as it always has, so it moves in sixths:
+  // 0, 3, 7, 10, 13, 17, 20.
+  const BALLS = 6;
+  const riceBalls = (t) => Math.max(0, Math.min(BALLS, Math.round((t.hunger * BALLS) / MAX)));
+  const setRiceBalls = (t, n) => (t.hunger = Math.round((Math.max(0, Math.min(BALLS, n)) * MAX) / BALLS));
   const MIN = 60000;
   const TUNE = {
     hatch: 2, // minutes from egg to Baby
@@ -25,7 +34,9 @@ const TSIM = (() => {
     darkSick: 6, // six dark poops make a Tama sick (guide)
     sickDeath: 5, // five illnesses in one stage (guide)
     starve: 24 * 60, // an empty Hunger gauge for this many waking minutes ends the Tama's life (stand-in)
-    mash: 8, // presses to beat a germ or chase the Grim Gotchi away
+    mash: 8, // presses to chase the Grim Gotchi away
+    germs: 5, // germs in an illness, as in Bandai's capture of the screen; one press knocks one away (stand-in)
+    dirt: 24 * 60, // minutes without a wash before a Tama looks dirty. The manual says they become dirty, not when (stand-in)
     neonTravel: 3, // simulator threshold for Sweet Planet; Bandai confirms the destination but gives no unlock level
     foodPoint: 5, // five food points make one cell (guide)
     labToyPrice: 150, // simulator price for downloaded toys; the manual shows one example rather than a full price list
@@ -49,28 +60,32 @@ const TSIM = (() => {
   const STAGES = ['egg', 'baby', 'kid', 'young', 'adult'];
   const stageNo = (st) => (st === 'bb' ? 4 : STAGES.indexOf(st));
 
-  /* ---------- Shop (prices marked ~ are stand-ins; meal prices and Be Green Juice come from the guide's sources) ---------- */
-  // key, name, price, happy, planet level, effect
+  /* ---------- Shop ---------- */
+  // key, name, price, Happy, planet level, effect.
+  // Prices are the device's own, from GMMan's item list (https://github.com/GMMan/tama-paradise-items-list). Happy and
+  // the effects are the Paradise Complete Guide's snack list (https://tamapara-wiki.com/おやつリスト/, ごきげんup and
+  // 特殊効果): Large Soft Serve brings "lots of poop", Sparkling Drink "may sparkle", and the pink, sky blue and
+  // purple juices are pastel. Donut, Pudding and Cake need a Shop Code on the device; the simulator stocks them.
   const SNACKS = [
     ['jelly', 'Jelly Stick', 0, 1, 0],
-    ['s_donut', 'Donut', 80, 2, 1],
-    ['s_pudding', 'Pudding', 120, 3, 1],
-    ['s_cake', 'Cake', 150, 3, 1],
-    ['j_vivid', 'Be Vivid Juice', 5000, 1, 6, 'hue:300'],
-    ['j_pastel', 'Be Pastel Juice', 5000, 1, 6, 'hue:0:pastel'],
+    ['s_donut', 'Donut', 200, 10, 1],
+    ['s_pudding', 'Pudding', 200, 10, 1],
+    ['s_cake', 'Cake', 300, 10, 1],
+    ['j_vivid', 'Be Vivid Juice', 3000, 1, 6, 'hue:300'],
+    ['j_pastel', 'Be Pastel Juice', 3000, 1, 6, 'hue:0:pastel'],
     ['s_love', 'Love-Love Ice Cream', 3000, 5, 6, 'love'],
-    ['s_randomjelly', 'Random Jelly', 500, 3, 6, 'random'],
-    ['s_popcorn', 'Cheerful Popcorn', 800, 5, 7, 'vitamin'],
+    ['s_randomjelly', 'Random Jelly', 3000, 5, 6, 'random'],
+    ['s_popcorn', 'Cheerful Popcorn', 3000, 5, 7, 'vitamin'],
     ['j_red', 'Be Red Juice', 5000, 1, 8, 'hue:350'],
     ['j_blue', 'Be Blue Juice', 5000, 1, 8, 'hue:220'],
     ['j_green', 'Be Green Juice', 5000, 1, 8, 'hue:120'],
-    ['s_softserve', 'Large Soft Serve', 1000, 20, 8],
-    ['s_tea', 'Sleepy Herbal Tea', 800, 20, 8, 'nap'],
-    ['j_pink', 'Be Pink Juice', 5000, 1, 9, 'hue:320'],
-    ['j_sky', 'Be Sky Blue Juice', 5000, 1, 9, 'hue:195'],
-    ['j_purple', 'Be Purple Juice', 5000, 1, 9, 'hue:270'],
-    ['s_cotton', 'Dancing Cotton Candy', 600, 5, 9, 'dance'],
-    ['s_soda', 'Sparkling Drink', 1000, 20, 9],
+    ['s_softserve', 'Large Soft Serve', 3000, 5, 8, 'poop'],
+    ['s_tea', 'Sleepy Herbal Tea', 3000, 20, 8, 'nap'],
+    ['j_pink', 'Be Pink Juice', 5000, 1, 9, 'hue:320:pastel'],
+    ['j_sky', 'Be Sky Blue Juice', 5000, 1, 9, 'hue:195:pastel'],
+    ['j_purple', 'Be Purple Juice', 5000, 1, 9, 'hue:270:pastel'],
+    ['s_cotton', 'Dancing Cotton Candy', 3000, 5, 9, 'dance'],
+    ['s_soda', 'Sparkling Drink', 3000, 5, 9, 'sparkle'],
   ];
   // Paradise Tools' separate shell tables. Keep the original inventory keys when a shell changes
   // the label so saved food and shop purchases still stack. Neon's snack ladder remains unconfirmed.
@@ -157,6 +172,14 @@ const TSIM = (() => {
     if (!s) return null;
     const d = fresh(shell);
     for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
+    // A Tama saved before Hunger moved in rice balls is rounded to the nearest one.
+    if (s.tama && typeof s.tama.hunger === 'number') setRiceBalls(s.tama, riceBalls(s.tama));
+    // A Tama saved before it could look dirty starts out clean.
+    if (s.tama && typeof s.tama.washAt !== 'number') s.tama.washAt = s.clock;
+    // The pink, sky blue and purple juices are pastel. A colour they gave before that was known counts as the same one.
+    const soft = { 320: 1, 195: 1, 270: 1 };
+    if (s.tama && soft[s.tama.hue]) s.tama.pastel = true;
+    if (s.sets && Array.isArray(s.sets.colors)) s.sets.colors = [...new Set(s.sets.colors.map((k) => (soft[k.slice(1)] && k[0] === 'h' ? 'p' + k.slice(1) : k)))];
     return s;
   };
   function start(shell) {
@@ -201,7 +224,7 @@ const TSIM = (() => {
       field: s.field,
       born: s.clock,
       since: s.clock,
-      hunger: 5,
+      hunger: 7, // two rice balls
       happy: 5,
       hAcc: 0,
       pAcc: 0,
@@ -220,6 +243,7 @@ const TSIM = (() => {
       up: 0,
       nap: 0,
       poopAt: s.clock + TUNE.poop.baby * MIN,
+      washAt: s.clock, // when it was last clean
       squat: 0,
       ready: '',
       fullH: 0,
@@ -436,7 +460,7 @@ const TSIM = (() => {
     // The Tama Sitter holds everything below while the page is closed.
     if (cared) return;
     const [hr, pr] = rates(t);
-    if (++t.hAcc >= hr) ((t.hAcc = 0), (t.hunger = Math.max(0, t.hunger - 1)));
+    if (++t.hAcc >= hr) ((t.hAcc = 0), setRiceBalls(t, riceBalls(t) - 1));
     if (++t.pAcc >= pr) ((t.pAcc = 0), (t.happy = Math.max(0, t.happy - 1)));
     for (const k of ['hunger', 'happy']) {
       if (t[k] > 0) t.call[k] = 0;
@@ -461,8 +485,10 @@ const TSIM = (() => {
     }
     if (t.squat && s.clock - t.squat >= MIN) {
       t.squat = 0;
-      const here = s.poops.filter((p) => p.field === s.field);
-      if (here.length < 9) s.poops.push({ field: s.field, x: 0.12 + Math.random() * 0.76, y: 0.2 + Math.random() * 0.6, at: s.clock, dark: false });
+      const here = s.poops.filter((p) => p.field === s.field).length;
+      for (let k = 0; k < (t.heap ? 3 : 1) && here + k < 9; k++)
+        s.poops.push({ field: s.field, x: 0.12 + Math.random() * 0.76, y: 0.2 + Math.random() * 0.6, at: s.clock, dark: false });
+      t.heap = false;
       t.poopAt = s.clock + (TUNE.poop[t.stage] || 180) * MIN * (0.75 + Math.random() * 0.5);
       note(s, 'poop');
     }
@@ -508,7 +534,7 @@ const TSIM = (() => {
     t.dyingAt = 0;
     t.sick = Math.max(0, TUNE.sickDeath - 2);
     t.empty = 0;
-    t.hunger = Math.max(t.hunger, 4);
+    if (riceBalls(t) < 1) setRiceBalls(t, 1);
   }
   // Run the clock forward. "cared" is the Tama Sitter: time passes, needs wait.
   function advance(s, minutes, cared) {
@@ -533,11 +559,14 @@ const TSIM = (() => {
   /* ---------- Care ---------- */
   const awake = (s) => s.tama && !s.tama.asleep && !['egg', 'dead'].includes(s.tama.stage);
   function foodInfo(s, key) {
-    if (key === 'milk') return { key, name: 'Baby Milk', hunger: 6, points: 0, cell: -1 };
-    if (key === 'pellets') return { key, name: fieldPellets(s.field), hunger: 4, points: 0, cell: -1 };
-    if (key === 'peach') return { key, name: 'Golden Peach', hunger: 2, points: 0, cell: -1, peach: true };
+    // hunger: rice balls filled. Milk, pellets and ingredients fill one and a cooked meal six (the Paradise Complete
+    // Guide's food list). The neutral shop meals are not in that list: three is this simulator's stand-in.
+    if (key === 'milk') return { key, name: 'Baby Milk', hunger: 1, points: 0, cell: -1 };
+    if (key === 'pellets') return { key, name: fieldPellets(s.field), hunger: 1, points: 0, cell: -1 };
+    // A snack on the device (see snack below). It is still kept with the food in a saved game.
+    if (key === 'peach') return { key, name: 'Golden Peach', hunger: 0, points: 0, cell: -1, peach: true };
     const shop = SHOP_FOOD.find((r) => r[0] === key);
-    if (shop) return { key, name: shop[1], hunger: 5, points: 0, cell: -1, price: shop[2] };
+    if (shop) return { key, name: shop[1], hunger: 3, points: 0, cell: -1, price: shop[2] };
     // One ingredient can belong to more than one field: Neon's New Tamagotchi planet shares ten with Land, Water and
     // Sky. Look in the Tama's own field first, then the field on screen, so its food counts toward the right cell.
     const order = [s.tama && s.tama.field, s.field, ...Object.keys(FOOD_CELLS)].filter((f, i, all) => f && FOOD_CELLS[f] && all.indexOf(f) === i);
@@ -548,7 +577,7 @@ const TSIM = (() => {
           return {
             key: String(it.id),
             name: it.name,
-            hunger: it.type === 'Prepared meal' ? 6 : 2 + it.points,
+            hunger: it.type === 'Prepared meal' ? BALLS : 1,
             points: it.points,
             cell: i,
             field: fid,
@@ -572,7 +601,9 @@ const TSIM = (() => {
   function fill(s, k, n) {
     const t = s.tama,
       was = t[k];
-    t[k] = Math.min(MAX, t[k] + n);
+    // n is rice balls for Hunger and steps of 20 for Happy.
+    if (k === 'hunger') setRiceBalls(t, riceBalls(t) + n);
+    else t[k] = Math.min(MAX, t[k] + n);
     if (t[k] > 0 && t.call[k]) t.call[k] = 0;
     // A gauge filled to the top earns a rice ball (Hunger) or a sun (Happy): the device counts six of each.
     if (t[k] === MAX && was < MAX) {
@@ -593,6 +624,10 @@ const TSIM = (() => {
     if (!info || !awake(s)) return { ok: false, why: 'asleep' };
     // A Baby drinks Baby Milk and nothing else, and the bottle is for Babies only (the owner's own device, Dec 8, 2026).
     if ((t.stage === 'baby') !== (key === 'milk')) return { ok: false, why: t.stage === 'baby' ? 'baby' : 'grown' };
+    if (key === 'peach') {
+      const res = snack(s, key);
+      return res.ok ? { ok: true, info, full: false } : res;
+    }
     if (t.hunger >= MAX) return { ok: false, why: 'full' };
     if (key !== 'pellets' && key !== 'milk') {
       if (!(s.food[key] > 0)) return { ok: false, why: 'none' };
@@ -600,24 +635,40 @@ const TSIM = (() => {
     }
     const full = fill(s, 'hunger', info.hunger);
     if (info.cell >= 0 && info.field === t.field && t.stage === 'kid') t.pts[info.cell] += info.points;
-    if (info.peach && t.mistakes > 0) t.mistakes--; // the Golden Peach takes one care mistake away (guide)
     bump(s, 'fed-food');
     return { ok: true, info, full };
   }
+  // The Golden Peach is a snack: it fills Happy and takes one care mistake away (Bandai's research note 17; the
+  // Paradise Complete Guide's snack list gives +20 Happy). A saved game keeps peaches with the food, as before.
+  const PEACH = ['peach', 'Golden Peach', 0, MAX, 0, 'peach'];
   function snack(s, key) {
     const t = s.tama,
-      row = snacksFor(s).find((r) => r[0] === key);
+      row = key === 'peach' ? PEACH : snacksFor(s).find((r) => r[0] === key);
     if (!row || !awake(s)) return { ok: false, why: 'asleep' };
-    if (key !== 'jelly') {
+    if (key === 'peach') {
+      if (!(s.food.peach > 0)) return { ok: false, why: 'none' };
+      s.food.peach--;
+    } else if (key !== 'jelly') {
       if (!(s.snack[key] > 0)) return { ok: false, why: 'none' };
       s.snack[key]--;
     }
-    const full = fill(s, 'happy', row[3]);
-    const fx = row[5] || '';
+    let full = fill(s, 'happy', row[3]),
+      fx = row[5] || '';
+    if (fx === 'random') {
+      // Random Boba (from Jade Forest on) gives the effect of Happy Pancakes, Love-Love Ice Cream or Cheerful Popcorn
+      // (the guide). Random Jelly's list says only "a random effect": choosing among the other special snacks is a stand-in.
+      const pool = SHELLS[s.shell].family === 'base' ? ['love', 'vitamin', 'nap', 'dance', 'poop', 'sparkle'] : ['full', 'love', 'vitamin'];
+      fx = pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (fx === 'full') full = fill(s, 'happy', MAX) || full;
+    if (fx === 'peach' && t.mistakes > 0) t.mistakes--;
     if (fx === 'vitamin') t.vitamin = true;
     if (fx === 'love') t.love = true;
     if (fx === 'nap') ((t.asleep = true), (t.nap = s.clock + 30 * MIN));
-    if (fx === 'random') fill(s, 'happy', Math.floor(Math.random() * 6));
+    // "Lots of poop": the next one comes at once and is a heap of three (how many is a stand-in).
+    if (fx === 'poop') ((t.heap = true), (t.poopAt = s.clock));
+    // "May sparkle": for an hour of the Tama's time (how long is a stand-in).
+    if (fx === 'sparkle') t.sparkle = s.clock + 60 * MIN;
     if (fx.startsWith('hue:')) {
       const [, hue, pastel] = fx.split(':');
       t.hue = Number(hue);
@@ -628,8 +679,15 @@ const TSIM = (() => {
     bump(s, 'fed-snacks');
     return { ok: true, row, full, fx };
   }
+  // "Keep your Tamagotchi character's body clean. If you fail to do so, they will become dirty." (Bandai's manual,
+  // Clean Tama.) Here it only changes how the Tama looks; what else it does on the device is not known.
+  const dirty = (s) => {
+    const t = s.tama;
+    return !!t && !['egg', 'dead'].includes(t.stage) && s.clock - (t.washAt ?? s.clock) >= TUNE.dirt * MIN;
+  };
   function bath(s) {
     if (!awake(s)) return false;
+    s.tama.washAt = s.clock;
     fill(s, 'happy', 2);
     bump(s, 'cleaned');
     return true;
@@ -871,13 +929,13 @@ const TSIM = (() => {
   }
 
   return {
-    MAX, TUNE, SHELLS, STAR_RESCUE, SNACKS, snacksFor, TOYS, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
+    MAX, BALLS, riceBalls, TUNE, SHELLS, STAR_RESCUE, SNACKS, snacksFor, TOYS, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
     get store() { return store; },
     save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
     dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,
     youngBranch, adultFor, heading, hatchKid, levelUp, hunters, capacity, expandField, EXPANSION_PRICE, lateShell, cookingLevel, difficulty, playList,
     missionValue, checkMissions, bump, earn, addSet, note, logChar,
-    awake, foodInfo, fieldPellets, fill, feed, snack, bath, played, cure, cleanPoop, sleepNow, wakeNow, switchField,
+    awake, foodInfo, fieldPellets, fill, feed, snack, bath, dirty, played, cure, cleanPoop, sleepNow, wakeNow, switchField,
     canHunt, huntPool, hunt, priceOf, shopRows, buy, recipes, cook, release, nextEgg, breed, playdate, travel, tripList, sendGift, collectGifts, die, rescue, rates,
   }; // prettier-ignore
 })();

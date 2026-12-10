@@ -403,7 +403,7 @@ const tamaSim = (() => {
     if (t.squat) return 'squat';
     if (t.call.hunger > 0 || t.call.happy > 0) return 'call';
     if (pet.act && time < pet.until) return pet.act;
-    if (t.hunger <= 4 || t.happy <= 4) return 'sad';
+    if (T.riceBalls(t) <= 1 || t.happy <= 4) return 'sad';
     return 'idle';
   }
   // Which body, eyes and mouth frame to show, and a mark above the head.
@@ -547,7 +547,7 @@ const tamaSim = (() => {
     const p = A.field.planet(fw, S.field, S.planet.level);
     const sad = S.tama && S.tama.stage === 'dead';
     const k = tick2();
-    const face = sad ? 4 : k % 9 === 0 ? 1 : zt || banner ? 3 : 0;
+    const face = sad ? 4 : k % 9 === 0 ? 1 : zt || banner || zoomGauge ? 3 : 0;
     if (p.lite) A.live.planet(c, S.field, planetStage(), 64, 56 + Math.round(Math.sin(time * 1.4)), time, { sad });
     else A.draw(c, sad && !spr('psad').lite ? spr('psad') : p, sad ? 0 : face, 32, 26 + (k % 2));
     // Tama Stars, upper left: Tamas remembered.
@@ -562,6 +562,7 @@ const tamaSim = (() => {
       }
     });
     if (S.fuel >= 100) A.draw(c, spr('rocketsm'), k % 4, 92, 54);
+    if (zoomQuiet()) return;
     label(c, S.planet.name || 'New planet', W / 2, 94, { align: 'center' });
     label(c, 'Lv. ' + S.planet.level, W / 2, 108, { align: 'center', color: GOLD });
   }
@@ -789,6 +790,15 @@ const tamaSim = (() => {
     if (bg.lite) life(c, fid, 'tama', 'back', hz);
     // At Tama level the Tama strolls from side to side, as on the device.
     if (!o.noPet) drawPet(c, Math.round(pet.hx), 42, { flip: pet.hdir > 0 && Math.abs(pet.htx - pet.hx) > 1 && mood() === 'idle' });
+    // Too long without a wash and dust clings to it (Bandai's manual, Clean Tama: "I'm dirty...").
+    if (!o.noPet && T.dirty(S)) drawDirt(c, Math.round(pet.hx), 42);
+    // A Sparkling Drink leaves the Tama twinkling for a while.
+    if (!o.noPet && S.tama && S.tama.sparkle > S.clock && !['egg', 'dead'].includes(S.tama.stage)) {
+      const k = motionPreference.matches ? 0 : Math.floor(time * 5);
+      [[4, 8], [46, 2], [52, 34], [-2, 40]].forEach(([dx, dy], i) => {
+        if (motionPreference.matches ? i % 2 === 0 : (k + i * 3) % 8 < 4) put(c, 'e_sparkle', (k + i) % 4, Math.round(pet.hx) + dx, 42 + dy);
+      });
+    }
     // In front of the Tama only in its own view: a minigame keeps its playing field clear.
     if (bg.lite && !o.noPet) life(c, fid, 'tama', 'front', hz);
   }
@@ -835,12 +845,15 @@ const tamaSim = (() => {
       ny = Math.cos(i * 78.233) * room * 0.45;
     return [Math.round(x + nx + Math.sin(t * 0.8 + i * 1.7) * room * 0.55), Math.round(y + ny + Math.cos(t * 0.6 + i * 2.3) * room * 0.55)];
   }
-  function viewCell(c) {
+  function viewCell(c, o = {}) {
     const bg = spr('cellbg'),
       t = S.tama,
       own = bg.lite, // guide graphics: one big living cell, drawn live (sim-art.js)
-      still = motionPreference.matches ? 0 : time;
-    if (own) A.live.cell(c, time, { ill: t && t.ill, ready: t && t.ready });
+      still = motionPreference.matches ? 0 : time,
+      alive = t && !['egg', 'dead'].includes(t.stage),
+      // The middle of the guide's cell wears the Tama's mood, as the middle of the device's cell does.
+      face = !alive ? '' : o.cheer !== undefined ? 'glad' : t.ill || t.dying ? 'sad' : t.asleep ? 'asleep' : t.happy >= 14 && T.riceBalls(t) >= 3 ? 'glad' : 'calm';
+    if (own) A.live.cell(c, time, { ill: t && t.ill, ready: t && t.ready, face });
     else {
       // The device's cell picture is 256 pixels square with two frames drawn at different sizes. Showing them in turn
       // made the view jump between a near and a far look, so the first frame stays, and drifts slowly.
@@ -865,21 +878,66 @@ const tamaSim = (() => {
       A.draw(c, s, tick2() % 2, x - 8, y - 8);
     });
     if (t.vitamin) put(c, 'vitamin', 0, 92, 4);
-    if (t.ill) put(c, 'germ', tick2() % 2, 48 + (tick2() % 2), 50);
-    if (t.ready) {
+    drawGerms(c, t, o.cheer);
+    if (zt) return; // a zoom shows the cell without its words
+    if (t.ready && !zoomQuiet()) {
       put(c, 'e_sparkle', Math.floor(time * 6) % 4, 56, 4);
       label(c, touchy ? 'Tap or B: Evolve' : 'B: Evolve', W / 2, 108, { align: 'center', color: GOLD });
-    } else if (t.ill) label(c, touchy ? 'Tap, tap, tap!' : 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
+    } else if (t.ill && !zoomQuiet()) label(c, touchy ? 'Tap, tap, tap!' : 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
     label(c, charName(t.id), W / 2, 2, { align: 'center' });
+  }
+  // An illness as the device shows it (Bandai's capture of the screen, tamagotchi-official.com, gif_care08.gif): five
+  // spiky germs close in round the middle of the cell. Each is knocked away in turn, squinting as it flies off the
+  // screen, and when the last has gone the cell sparkles. Where each germ waits: an angle and a distance from the middle.
+  const GERM_RING = [[-140, 1], [-40, 1], [180, 1.04], [6, 1.04], [96, 0.94]];
+  const germFliers = []; // germs on their way off the screen: { i, t0 }
+  function germSpot(i, still) {
+    const [deg, far] = GERM_RING[i % GERM_RING.length],
+      a = (deg * Math.PI) / 180,
+      // Every few seconds each germ in turn lunges at the middle.
+      lunge = Math.max(0, Math.sin(still * 2.2 - i * 1.3)) ** 6 * 4;
+    return [
+      64 + Math.cos(a) * (44 * far - lunge) + Math.sin(still * 5.1 + i * 1.7) * 1.2,
+      62 + Math.sin(a) * (34 * far - lunge) + Math.cos(still * 4.3 + i * 2.1) * 1.2,
+      Math.cos(a),
+      Math.sin(a),
+    ];
+  }
+  function drawGerms(c, t, cheer) {
+    const g = spr('germ'),
+      still = motionPreference.matches ? 0 : time;
+    if (t.ill) for (let i = Math.min(mashes, T.TUNE.germs); i < T.TUNE.germs; i++) {
+      const [x, y] = germSpot(i, still);
+      A.draw(c, g, 0, Math.round(x) - 16, Math.round(y) - 16, x > 64);
+    }
+    for (let k = germFliers.length - 1; k >= 0; k--) {
+      const fl = germFliers[k],
+        age = time - fl.t0;
+      if (age > 0.6) {
+        germFliers.splice(k, 1);
+        continue;
+      }
+      const [x, y, dx, dy] = germSpot(fl.i, 0),
+        go = motionPreference.matches ? 0 : age * age * 420 + age * 40;
+      A.draw(c, g, 1, Math.round(x + dx * go) - 16, Math.round(y + dy * go - Math.sin(Math.min(1, age / 0.6) * Math.PI) * 6) - 16, x > 64);
+    }
+    if (cheer === undefined) return;
+    // All clear: sparkles pop round the middle of the cell.
+    const k = motionPreference.matches ? 1 : Math.floor(cheer * 7);
+    [[38, 30], [86, 34], [30, 74], [94, 78], [62, 22], [70, 96]].forEach(([x, y], i) => {
+      if (motionPreference.matches ? i % 2 === 0 : (k + i * 2) % 6 < 3) put(c, 'e_sparkle', (k + i) % 4, x - 8, y - 8);
+    });
   }
   function viewGalaxy(c) {
     A.live.galaxy(c, S.field, S.fields, motionPreference.matches ? 0 : time);
-    label(c, HABITATS[S.field].short, W / 2, 105, { align: 'center' });
+    if (!zoomQuiet()) label(c, HABITATS[S.field].short, W / 2, 105, { align: 'center' });
   }
   const drawLevel = (c, lv, o) => lv === -1 ? viewGalaxy(c) : [viewSpace, viewField, viewTama, viewCell][lv](c, o);
 
   /* ---------- Zooming ---------- */
   const maxZoom = () => 3;
+  // While the screen zooms, and while the zoom gauge shows along the bottom, a view keeps its words to itself.
+  const zoomQuiet = () => !!(zt || zoomGauge);
   function chooseZoom(to) {
     if (!zt) return goZoom(to);
     // A visitor can pick the next view while the last zoom is still finishing.
@@ -892,9 +950,22 @@ const tamaSim = (() => {
     zt = { from: zoom, to, t: 0 };
     snd.zoom(to > zoom);
     if (to === 1) ((cam.x = -1), settleWanderers());
-    banner = { text: levelName(to), t: 1.6 };
+    banner = null;
+    zoomGauge = null;
     paintDial(to);
     tell(levelName(to) + ' view. ' + levelHint(to));
+  }
+  // The dial turned on while the dive had only just begun: the same dive carries on to the further view, as in
+  // Bandai's capture, where one dive goes from Field straight into Cell. A turn the other way waits its turn.
+  function extendZoom(d) {
+    if (!zt || zt.t > 0.3 || Math.sign(d) !== Math.sign(zt.to - zt.from)) return false;
+    const to = clamp(zt.to + d, minZoom(shell), maxZoom());
+    if (to === zt.to) return true;
+    zt.to = to;
+    if (to === 1) ((cam.x = -1), settleWanderers());
+    paintDial(to);
+    tell(levelName(to) + ' view. ' + levelHint(to));
+    return true;
   }
   function levelHint(lv) {
     const t = S.tama,
@@ -909,7 +980,7 @@ const tamaSim = (() => {
     return t && t.ready
       ? 'Ready to evolve. Press B' + (touchy ? ' or tap the screen.' : '.')
       : t && t.ill
-        ? 'A germ! Press any button' + (touchy ? ', or tap the screen,' : '') + ' again and again.'
+        ? 'Germs! Press any button' + (touchy ? ', or tap the screen,' : '') + ' to knock them away one by one.'
         : 'The cells your Tama has gathered. Press B for status.';
   }
   function status() {
@@ -922,33 +993,149 @@ const tamaSim = (() => {
     else if (t.ill) bits.push('is sick');
     else if (t.call.hunger > 0) bits.push('is calling: Hunger is empty');
     else if (t.call.happy > 0) bits.push('is calling: Happy is empty');
-    else bits.push('Hunger ' + t.hunger + ' of 20, Happy ' + t.happy + ' of 20');
-    return bits.join(' ') + '.';
+    else bits.push('Hunger ' + T.riceBalls(t) + ' of 6 rice balls, Happy ' + t.happy + ' of 20');
+    return bits.join(' ') + '.' + (T.dirty(S) ? ' It looks dirty: Clean Tama would help.' : '');
   }
-  function drawZoom(c) {
-    const p = zt.t,
-      inward = zt.to > zt.from,
-      e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-    const draw = (lv, cv) => {
-      cv.c.clearRect(0, 0, W, H);
-      drawLevel(cv.c, lv, lv === 1 && (zt.from === 0 || zt.to === 0) ? 0 : undefined);
-    };
-    draw(zt.from, bufB);
-    draw(zt.to, bufC);
-    const scaled = (cv, s, alpha) => {
-      c.globalAlpha = alpha;
-      c.drawImage(cv.cv, (W - W * s) / 2, (H - H * s) / 2, W * s, H * s);
-      c.globalAlpha = 1;
-    };
-    c.imageSmoothingEnabled = false;
-    if (inward) {
-      scaled(bufB, 1 + e * 3, 1);
-      scaled(bufC, 0.25 + e * 0.75, clamp(e * 1.6 - 0.2, 0, 1));
-    } else {
-      scaled(bufC, 4 - e * 3, 1);
-      scaled(bufB, 1 - e * 0.75, clamp(1 - e * 1.6 + 0.2, 0, 1));
+  // The device's zoom gauge. After a zoom a white bar of coloured parts shows for a moment along the bottom of the
+  // screen, with a yellow pointer over the view you are in: blue Space, green Field, orange Tama, purple Cell.
+  // Measured on Bandai's own capture of the screen (tamagotchi-official.com, Paradise how-to page, img_care_01.gif):
+  // the bar spans x 6 to 121 and y 114 to 125, each part is 26 x 5, and the pointer is 14 wide and 13 tall.
+  // Neon has a fifth view, Galaxy. No capture shows Neon's gauge, so its fifth part and colour are a guess.
+  const GAUGE_INK = '#000060',
+    GAUGE_PARTS = ['#006ff7', '#4ffb50', '#f8ac00', '#d068f8'],
+    GAUGE_GALAXY = '#f8589c';
+  let zoomGauge = null; // { lv, t, of }: the gauge after a zoom, t seconds left of `of`
+  function drawGauge(c, lv, alpha) {
+    const parts = minZoom(shell) < 0 ? [GAUGE_GALAXY, ...GAUGE_PARTS] : GAUGE_PARTS,
+      at = lv - minZoom(shell),
+      wide = parts.length === 4 ? 26 : 20,
+      x0 = parts.length === 4 ? 9 : 10,
+      cx = x0 + at * (wide + 2) + wide / 2;
+    c.globalAlpha = alpha;
+    c.fillStyle = GAUGE_INK;
+    c.fillRect(8, 114, 112, 1);
+    c.fillRect(7, 115, 114, 1);
+    c.fillRect(6, 116, 116, 8);
+    c.fillRect(7, 124, 115, 1);
+    c.fillRect(8, 125, 114, 1);
+    c.fillStyle = WHITE;
+    c.fillRect(8, 115, 112, 1);
+    c.fillRect(7, 116, 114, 7);
+    c.fillRect(8, 123, 112, 1);
+    parts.forEach((col, i) => {
+      c.fillStyle = col;
+      c.fillRect(x0 + i * (wide + 2), 117, wide, 5);
+    });
+    // The pointer narrows by a pixel on each side every second row, down to its tip inside the bar.
+    for (let row = 0; row < 13; row++) {
+      const k = Math.floor(row / 2),
+        x = cx - 7 + k,
+        w = 14 - 2 * k,
+        y = 107 + row;
+      c.fillStyle = '#2004a4';
+      c.fillRect(x, y, w, 1);
+      if (row === 0 || w <= 2) continue;
+      c.fillStyle = row === 1 ? WHITE : '#f7fb00';
+      c.fillRect(x + 1, y, w - 2, 1);
+      if (row > 1 && w > 4) {
+        c.fillStyle = WHITE;
+        c.fillRect(x + 1, y, 1, 1);
+        c.fillStyle = '#f8d918';
+        c.fillRect(x + w - 2, y, 1, 1);
+      }
     }
-    if (!motionPreference.matches && p > 0.15 && p < 0.85) put(c, 'burst', Math.floor(p * 12) % 4, 0, 0);
+    c.globalAlpha = 1;
+  }
+  // Where a dive is aimed on the outer view, and where that point ends up on the inner one. From Field the dive
+  // goes into the Tama itself; from Space, into the planet.
+  function zoomFocus(outer, inner) {
+    if (outer === 1 && inner >= 2) {
+      const cm = camera();
+      return [clamp(Math.round(pet.x - cm.x), 20, W - 20), clamp(Math.round(pet.y - cm.y) - 14, 20, H - 20), W / 2, 74];
+    }
+    if (outer === 0) return [W / 2, 56, W / 2, 70];
+    if (outer === 2) return [Math.round(pet.hx) + 32, 76, W / 2, 66];
+    return [W / 2, H / 2, W / 2, H / 2];
+  }
+  // Light streaks that fly out from the middle. Guide graphics draw their own; a sprite pack has the device's.
+  function zoomStreaks(c, q, strength) {
+    if (strength <= 0) return;
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * 6.2832 + Math.sin(i * 12.9898) * 0.16,
+        from = 16 + ((q * 190 + i * 41) % 62),
+        len = 12 + ((i * 29) % 26),
+        dx = Math.cos(a),
+        dy = Math.sin(a);
+      c.fillStyle = 'rgba(' + (i % 3 ? '255,255,255,' : '214,240,255,') + (strength * (i % 2 ? 0.7 : 0.5)).toFixed(2) + ')';
+      for (let k = 0; k < len; k += 2) {
+        const far = k > len * 0.55 ? 2 : 1;
+        c.fillRect(Math.round(W / 2 + dx * (from + k)), Math.round(H / 2 + dy * (from + k)), far, far);
+      }
+    }
+  }
+  // Bandai's capture shows what a zoom looks like on the device: the view dives into its middle until the screen is a
+  // few huge pixels and washes out to white, then the next view grows from small with light streaks flying past.
+  // Zooming out runs the same film backwards. q is how deep the dive is: 0 the outer view, 1 the inner one.
+  function drawZoom(c) {
+    const inward = zt.to > zt.from,
+      q = inward ? zt.t : 1 - zt.t,
+      outer = inward ? zt.from : zt.to,
+      inner = inward ? zt.to : zt.from;
+    const paint = (lv, cv) => {
+      cv.c.clearRect(0, 0, W, H);
+      drawLevel(cv.c, lv);
+    };
+    paint(outer, bufB);
+    paint(inner, bufC);
+    const [fx, fy, gx, gy] = zoomFocus(outer, inner),
+      a = clamp(q / 0.36, 0, 1), // the outer view flying apart
+      b = clamp((q - 0.24) / 0.76, 0, 1), // the inner view arriving
+      grow = 1 - Math.pow(1 - b, 3),
+      so = 1 + Math.pow(a, 2.4) * 17,
+      si = 0.3 + 0.7 * grow;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(bufB.cv, Math.round(fx - fx * so), Math.round(fy - fy * so), Math.round(W * so), Math.round(H * so));
+    c.fillStyle = 'rgba(255,255,255,' + (a * 0.9).toFixed(3) + ')';
+    c.fillRect(0, 0, W, H);
+    if (b > 0) {
+      const px = fx + (gx - fx) * grow,
+        py = fy + (gy - fy) * grow,
+        w = Math.round(W * si),
+        h = Math.round(H * si),
+        x = Math.round(px - gx * si),
+        y = Math.round(py - gy * si);
+      c.globalAlpha = clamp(b * 5, 0, 1);
+      // What lies round the arriving view while it is still small. A field is a piece of a wider picture, so the rest
+      // of that picture shows. Seen from further out a cell is one of many: the device shows a whole tissue of them
+      // before it settles on one. Anything else trails its own edges outwards, like the blur of speed.
+      const map = inner === 1 ? A.field.map(fw, S.field, fieldMapVariant(), morningNow()) : null;
+      if (map && map.src) {
+        const cm = camera();
+        c.drawImage(map.src, cm.x - x / si, cm.y - y / si, W / si, H / si, 0, 0, W, H);
+      } else if (inner === 3) {
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) c.drawImage(bufC.cv, x + i * w, y + j * h, w, h);
+      } else {
+        const v = bufC.cv,
+          r = x + w,
+          t = y + h;
+        c.drawImage(v, 0, 0, 1, 1, 0, 0, x, y);
+        c.drawImage(v, W - 1, 0, 1, 1, r, 0, W - r, y);
+        c.drawImage(v, 0, H - 1, 1, 1, 0, t, x, H - t);
+        c.drawImage(v, W - 1, H - 1, 1, 1, r, t, W - r, H - t);
+        c.drawImage(v, 0, 0, W, 1, x, 0, w, y);
+        c.drawImage(v, 0, H - 1, W, 1, x, t, w, H - t);
+        c.drawImage(v, 0, 0, 1, H, 0, y, x, h);
+        c.drawImage(v, W - 1, 0, 1, H, r, y, W - r, h);
+      }
+      c.drawImage(bufC.cv, x, y, w, h);
+      c.globalAlpha = 1;
+      c.fillStyle = 'rgba(255,255,255,' + Math.max(0, 0.7 - b * 2.1).toFixed(3) + ')';
+      c.fillRect(0, 0, W, H);
+    }
+    if (motionPreference.matches) return;
+    const strength = Math.sin(Math.PI * clamp((q - 0.12) / 0.8, 0, 1));
+    if (spr('burst').lite) zoomStreaks(c, q, strength);
+    else if (q > 0.15 && q < 0.85) put(c, 'burst', Math.floor(q * 12) % 4, 0, 0);
   }
 
   /* ---------- What the buttons do in each view ---------- */
@@ -984,7 +1171,7 @@ const tamaSim = (() => {
     const items = [
       ['Food', needTama(foodList)],
       ['Snack', needTama(snackList)],
-      ['Clean', needTama(startBath)],
+      ['Clean Tama', needTama(startBath)],
       ['Play', needTama(playMenu)],
     ];
     const win = T.windowOf(S.clock).id;
@@ -1070,39 +1257,109 @@ const tamaSim = (() => {
     );
     tell(top().describe());
   }
-  function gauge(c, y, name, v) {
-    txt(c, name, 8, y);
-    A.draw(c, spr('meter'), v, 0, y + 11);
+  // The status screen as the device lays it out (Bandai's manual, p. 18): Hunger as six rice balls, Happy as a bar of
+  // twenty, the age in years, then a second page with the species and the name. The pictures there show a purple
+  // hatched screen with teal bars; this is drawn here in the same arrangement, for both kinds of graphics.
+  let statusPaper = null;
+  function statusBack(c) {
+    if (!statusPaper) {
+      statusPaper = A.mk(W, H);
+      const p = statusPaper.c;
+      p.fillStyle = '#6a6cb8';
+      p.fillRect(0, 0, W, H);
+      p.fillStyle = '#7678c4';
+      for (let i = -H; i < W; i += 6) for (let k = 0; k < H; k++) p.fillRect(i + k, H - 1 - k, 2, 1);
+    }
+    c.drawImage(statusPaper.cv, 0, 0);
+  }
+  function pill(c, x, y, w, h, fill, edge = '#1c2a6a') {
+    c.fillStyle = edge;
+    c.fillRect(x + 2, y, w - 4, h);
+    c.fillRect(x + 1, y + 1, w - 2, h - 2);
+    c.fillRect(x, y + 2, w, h - 4);
+    c.fillStyle = fill;
+    c.fillRect(x + 2, y + 1, w - 4, h - 2);
+    c.fillRect(x + 1, y + 2, w - 2, h - 4);
+  }
+  // A sprite's first frame as a flat shape in one colour: an empty place in the row of rice balls.
+  const shapes = new Map();
+  function shapeOf(sprite, color) {
+    let m = shapes.get(sprite);
+    if (!m && sprite.src) {
+      m = A.mk(sprite.w, sprite.h);
+      m.c.drawImage(sprite.src, 0, 0, sprite.w, sprite.h, 0, 0, sprite.w, sprite.h);
+      m.c.globalCompositeOperation = 'source-in';
+      m.c.fillStyle = color;
+      m.c.fillRect(0, 0, sprite.w, sprite.h);
+      shapes.set(sprite, m);
+    }
+    return m;
+  }
+  // One gauge, 24 pixels tall, as the status screen shows it: six rice balls for Hunger, the bar of twenty for Happy.
+  function drawNeed(c, key, y) {
+    const t = S.tama;
+    if (key !== 'hunger') return A.draw(c, spr('meter'), t.happy, 0, y);
+    pill(c, 2, y + 1, W - 4, 22, '#62c5d0');
+    const rice = spr('ic_rice'),
+      empty = shapeOf(rice, '#8f8d96'),
+      n = T.riceBalls(t);
+    for (let i = 0; i < T.BALLS; i++) {
+      const x = 9 + i * 19;
+      if (i < n) A.draw(c, rice, 0, x, y + 4);
+      else if (empty) c.drawImage(empty.cv, x, y + 4);
+    }
+  }
+  // The species line of the second page. A Kid's is in the manuals ("LAND-GENUS", "TROPICAL-GENUS"). For a Young and an
+  // adult this follows the Tamagotchi Wiki's names for the families ("Roar Species"); no manual shows that page.
+  function speciesOf(t) {
+    const f = ATLAS.fields[t.field];
+    if (!f) return '';
+    if (t.stage === 'kid') return HABITATS[t.field].short.toUpperCase() + '-GENUS';
+    const b = f.branches.find((br) => br.id === t.id || br.adults.includes(t.id));
+    return b && (t.stage === 'young' || t.stage === 'adult') ? charName(b.id).replace(/ Young$/, '').toUpperCase() + ' SPECIES' : '';
   }
   function showStatus() {
     const t = S.tama;
     if (!t || ['egg', 'dead'].includes(t.stage)) return message(t && t.stage === 'egg' ? 'The egg has not hatched yet.' : 'There is no Tama to look at.');
-    const age = Math.floor((S.clock - t.born) / (1440 * T.MIN));
+    const age = () => Math.floor((S.clock - t.born) / (1440 * T.MIN));
     const stageName = { baby: 'Baby', kid: 'Kid', young: 'Young', adult: 'Adult', bb: 'Adult' }[t.stage];
+    const second = () => {
+      const species = speciesOf(t),
+        head = species ? A.wrapText(fw, species, W - 8).slice(0, 2) : [],
+        band = head.length > 1 ? 34 : 26,
+        name = A.wrapText(fw, charName(t.id).toUpperCase(), W - 16).slice(0, 2),
+        to = T.heading(S);
+      panelScene(
+        (c) => {
+          statusBack(c);
+          c.fillStyle = '#28207c';
+          c.fillRect(0, 0, W, band);
+          head.forEach((line, i) => txt(c, line, W / 2, (head.length > 1 ? 2 : 5) + i * 15, WHITE, { align: 'center' }));
+          if (!head.length) txt(c, stageName.toUpperCase(), W / 2, 5, WHITE, { align: 'center' });
+          pill(c, 3, band + 12, W - 6, name.length > 1 ? 36 : 22, '#8fd9ea');
+          name.forEach((line, i) => txt(c, line, W / 2, band + 15 + i * 15, NAVY, { align: 'center' }));
+          // What the device does not show and a visitor to the guide wants: the stage, the generation and where it is heading.
+          const y = band + (name.length > 1 ? 54 : 40);
+          label(c, stageName + ' · Gen ' + t.gen, W / 2, y, { align: 'center' });
+          if (to) label(c, '→ ' + fitLabel(charName(to), W - 30), W / 2, y + 15, { align: 'center', color: GOLD });
+        },
+        { describe: () => (species ? species + '. ' : '') + charName(t.id) + ', ' + stageName + ', generation ' + t.gen + '.' + (to ? ' Heading for ' + charName(to) + '.' : '') },
+      );
+      tell(top().describe());
+    };
     panelScene(
       (c) => {
-        put(c, 'menubg', 0, 0, 0);
-        box(c, 2, 2, W - 4, 124, 'box104');
-        txt(c, charName(t.id), W / 2, 6, NAVY, { align: 'center' });
-        txt(c, stageName + ' · ' + age + (age === 1 ? ' yr' : ' yrs') + ' · Gen ' + t.gen, W / 2, 20, '#b0306a', { align: 'center' });
-        gauge(c, 34, 'Hunger', t.hunger);
-        gauge(c, 68, 'Happy', t.happy);
-        const to = T.heading(S);
-        if (to) txt(c, '→ ' + charName(to), W / 2, 104, '#3a6a3a', { align: 'center' });
+        statusBack(c);
+        txt(c, 'HUNGER', 5, 1, WHITE);
+        drawNeed(c, 'hunger', 17);
+        txt(c, 'HAPPY', 5, 43, WHITE);
+        drawNeed(c, 'happy', 59);
+        pill(c, 3, 94, W - 6, 22, '#f7f7be');
+        txt(c, age() + ' YEARS', W - 10, 97, NAVY, { align: 'right' });
       },
       {
-        describe: () =>
-          charName(t.id) +
-          ', ' +
-          stageName +
-          ', ' +
-          age +
-          ' years. Hunger ' +
-          t.hunger +
-          ' of 20. Happy ' +
-          t.happy +
-          ' of 20.' +
-          (T.heading(S) ? ' Heading for ' + charName(T.heading(S)) + '.' : ''),
+        next: second,
+        describe: () => 'Status. Hunger ' + T.riceBalls(t) + ' of 6 rice balls. Happy ' + t.happy + ' of 20. ' + age() + ' years. Press B for species and name.',
       },
     );
     tell(top().describe());
@@ -1111,10 +1368,10 @@ const tamaSim = (() => {
     const t = S.tama;
     if (!t || ['egg', 'dead'].includes(t.stage)) return message('Nothing to show yet.');
     const rows = [
-      ['ic_spiral', 'Mistakes', t.mistakes + ' / 6'],
-      ['ic_rice', 'Full Hunger', t.rice + ' / 6'],
-      ['ic_sun', 'Full Happy', t.sun + ' / 6'],
-      ['germ', 'Illnesses', t.sick + ' / ' + T.TUNE.sickDeath],
+      ['ic_spiral', 'Mistakes', t.mistakes + ' / 6', 'Care mistakes'],
+      ['ic_rice', 'Rice balls', t.rice + ' / 6', 'Rice balls, one for each time Hunger was filled,'],
+      ['ic_sun', 'Suns', t.sun + ' / 6', 'Suns, one for each time Happy was filled,'],
+      ['germ', 'Illnesses', t.sick + ' / ' + T.TUNE.sickDeath, 'Illnesses'],
     ];
     panelScene(
       (c) => {
@@ -1129,7 +1386,7 @@ const tamaSim = (() => {
           txt(c, v, W - 8, y, '#b0306a', { align: 'right' });
         });
       },
-      { describe: () => rows.map((r) => r[1] + ' ' + r[2]).join('. ') + '.' },
+      { describe: () => rows.map((r) => r[3] + ' ' + r[2].replace('/', 'of')).join('. ') + '.' },
     );
     tell(top().describe());
   }
@@ -1163,9 +1420,9 @@ const tamaSim = (() => {
     for (const [key, n] of Object.entries(S.food)) {
       if (n <= 0) continue;
       const info = T.foodInfo(S, key);
-      if (!info) continue;
+      if (!info || info.peach) continue; // the Golden Peach is a snack
       const shop = T.SHOP_FOOD.some((r) => r[0] === key);
-      rows.push({ key, label: info.name, right: 'x' + n, icon: () => (shop || key === 'peach' ? spr(key) : A.food(fw, key)), info });
+      rows.push({ key, label: info.name, right: 'x' + n, icon: () => (shop ? spr(key) : A.food(fw, key)), info });
     }
     return rows;
   }
@@ -1177,7 +1434,7 @@ const tamaSim = (() => {
         if (!info) return '';
         // Food points count only while the Tama is a Kid: they fill the food cells that choose its Young (T.feed).
         if (info.cell >= 0 && info.field === S.tama.field && S.tama.stage === 'kid') return '+' + info.points + ' ' + FOOD_CELLS[info.field][info.cell].cell;
-        return info.peach ? 'Removes 1 mistake' : 'Fills Hunger';
+        return '+' + info.hunger + (info.hunger === 1 ? ' rice ball' : ' rice balls');
       },
       onPick(r, i, scene) {
         const res = T.feed(S, r.key);
@@ -1206,9 +1463,12 @@ const tamaSim = (() => {
       if (n === 0) continue;
       rows.push({ key, label: name, right: n < 0 ? '∞' : 'x' + n, icon: () => spr(key) });
     }
+    // Golden Peaches are kept with the food in a saved game and eaten as a snack, as on the device.
+    if (S.food.peach > 0) rows.push({ key: 'peach', label: 'Golden Peach', right: 'x' + S.food.peach, icon: () => spr('peach') });
     list(rows, {
       title: 'Snack',
       foot: (r) => {
+        if (r.key === 'peach') return 'Happy full, -1 mistake';
         const row = snacks.find((x) => x[0] === r.key);
         return '+' + row[3] + ' Happy';
       },
@@ -1221,18 +1481,15 @@ const tamaSim = (() => {
         clearScenes();
         zoom = 2;
         paintDial(2);
-        const after =
-          res.fx === 'vitamin'
-            ? 'A vitamin cell! It blocks one illness.'
-            : res.fx === 'love'
-              ? 'Love is in the air.'
-              : res.fx === 'nap'
-                ? 'Sleepy… a short nap.'
-                : res.fx.startsWith('hue')
-                  ? 'A new colour!'
-                  : res.full
-                    ? 'Happy is full!'
-                    : '';
+        const said = {
+          vitamin: 'A vitamin cell! It blocks one illness.',
+          love: 'Love is in the air.',
+          nap: 'Sleepy… a short nap.',
+          poop: 'So much ice cream… a big poop is on its way.',
+          sparkle: 'Sparkling!',
+          peach: 'A Golden Peach! One care mistake is forgiven.',
+        };
+        const after = said[res.fx] || (res.fx.startsWith('hue') ? 'A new colour!' : res.full ? 'Happy is full!' : '');
         eatScene(r.icon, res.row[1], after, 'happy', res.fx === 'dance' ? 'dance' : res.fx === 'love' ? 'love' : 'joy', res.fx.startsWith('hue'));
       },
     });
@@ -1266,10 +1523,7 @@ const tamaSim = (() => {
           bite = stage;
           stage < 3 ? snd.eat() : snd.good();
         }
-        if (el > 2.6) {
-          box(c, 2, 94, W - 4, 32, 'box40');
-          A.draw(c, spr('meter'), S.tama[gaugeKey], 0, 98);
-        }
+        if (el > 2.6) drawNeed(c, gaugeKey, 100);
         if (el > 4.2) {
           pop(scene);
           act(cheer, 2);
@@ -1282,59 +1536,77 @@ const tamaSim = (() => {
       describe: () => charName(S.tama.id) + ' is eating ' + name + '.',
     };
     push(scene);
-    tell(charName(S.tama.id) + ' eats ' + name + '. ' + (gaugeKey === 'hunger' ? 'Hunger ' : 'Happy ') + S.tama[gaugeKey] + ' of 20.');
+    tell(charName(S.tama.id) + ' eats ' + name + '. ' + (gaugeKey === 'hunger' ? 'Hunger ' + T.riceBalls(S.tama) + ' of 6 rice balls.' : 'Happy ' + S.tama.happy + ' of 20.'));
   }
 
-  /* ---------- Bath ---------- */
-  // Scrub by pressing A and B in turn; then a rain cloud rinses the Tama.
+  /* ---------- Clean Tama ---------- */
+  // As Bandai's manual shows it (Clean Tama): "Clean by pushing a button or the dial!" A sponge works up foam over
+  // the Tama, the dust goes, and it ends in sparkles: "I'm all clean!" How many scrubs it takes is a stand-in.
+  // Where each scrub leaves its foam, over the Tama drawn at 32, 42: x, y and how big.
+  const FOAM = [[44, 62, 6], [80, 68, 6], [58, 86, 7], [86, 90, 5], [40, 80, 5], [70, 54, 6], [52, 70, 5], [76, 82, 6]];
+  // Dust on a Tama that has gone too long without a wash; `k` runs from 1 (all of it) down to 0.
+  function drawDirt(c, x, y, k = 1) {
+    if (k <= 0) return;
+    [[10, 46, 7], [54, 43, 7], [47, 20, 6]].forEach(([dx, dy, r], i) => {
+      const puff = motionPreference.matches ? 0 : Math.sin(time * 2 + i * 2.1);
+      if (k > i / 3) A.live.dust(c, x + dx, y + dy + Math.round(puff), Math.max(2, Math.round((r + puff) * Math.min(1, k * 1.4))));
+    });
+  }
   function startBath() {
     if (!T.awake(S)) return message('Your Tama is asleep.');
     let scrubs = 0,
-      lastKey = '',
-      scrubAt = -1,
-      rinse = 0;
-    const NEED = 8;
+      scrubAt = -9,
+      shine = 0;
+    const NEED = FOAM.length,
+      dirty = T.dirty(S),
+      still = motionPreference.matches;
+    const scrub = () => {
+      if (shine) return;
+      scrubs++;
+      scrubAt = time;
+      snd.step(scrubs);
+      buzz();
+      if (scrubs >= NEED) {
+        shine = time;
+        snd.good();
+        tell('Squeaky clean!');
+      }
+    };
     const scene = {
       busy: true,
-      pad: 'rub', // rub the screen from side to side: each side is a button
+      pad: 'rub', // rub the screen from side to side: each side is a button, and every press is a scrub
       draw(c) {
         viewTama(c, { noPet: true });
-        drawPet(c, 32, 42, { pose: { b: rinse ? 3 : 17, e: rinse ? 2 : -1, m: rinse ? 1 : -1 }, noMark: true });
-        if (!rinse) {
-          put(c, 'sponge', 0, 36 + (scrubs % 2) * 26, 50 + (scrubs % 3) * 6);
-          const drops = spr('e_drops');
+        if (!shine) {
+          drawPet(c, 32, 42, { pose: { b: 17, e: -1, m: -1 }, noMark: true });
+          if (dirty) drawDirt(c, 32, 42, 1 - scrubs / NEED);
           for (let i = 0; i < scrubs; i++) {
-            const x = 30 + ((i * 23) % 60), y = 44 + ((i * 17) % 40);
-            if (!drops.lite) A.draw(c, drops, 0, x, y);
-            else {
-              const float = motionPreference.matches ? 0 : Math.round(Math.sin(time * 2 + i) * 2);
-              c.fillStyle = '#62bdd0';
-              c.fillRect(x + 1, y + float, 4, 6);
-              c.fillRect(x, y + 1 + float, 6, 4);
-              c.fillStyle = '#d4f8f7';
-              c.fillRect(x + 1, y + 1 + float, 4, 3);
-              c.fillStyle = WHITE;
-              c.fillRect(x + 1, y + 1 + float, 2, 1);
-            }
+            const [x, y, r] = FOAM[i],
+              grow = still ? 1 : Math.min(1, (time - (i === scrubs - 1 ? scrubAt : -9)) / 0.18);
+            A.live.foam(c, x, y + (still ? 0 : Math.round(Math.sin(time * 2.4 + i) * 1)), Math.max(2, Math.round(r * grow)));
           }
-          if (drops.lite) glints(c, 42 + (scrubs % 2) * 26, 48 + (scrubs % 3) * 6, time - scrubAt, '#72d1ce');
-          label(c, touchy ? 'Rub! or A B A B' : 'A B A B…', W / 2, 108, { align: 'center', color: GOLD });
+          // The sponge slides to wherever it scrubs next, and rocks while it waits.
+          const [tx, ty] = FOAM[scrubs % NEED],
+            [fx, fy] = FOAM[(scrubs + NEED - 1) % NEED],
+            k = scrubs && !still ? Math.min(1, (time - scrubAt) / 0.14) : 1,
+            rock = still ? 0 : Math.round(Math.sin(time * 9) * (time - scrubAt < 0.4 ? 2 : 1));
+          put(c, 'sponge', 0, Math.round(fx + (tx - fx) * k) - 16 + rock, Math.round(fy + (ty - fy) * k) - 18);
+          if (spr('sponge').lite) A.live.foam(c, Math.round(fx + (tx - fx) * k) - 9 + rock, Math.round(fy + (ty - fy) * k) + 1, 4);
+          glints(c, tx, ty - 8, time - scrubAt, '#bfeeff');
+          label(c, touchy ? 'Rub, or any button' : 'Any button or the dial', W / 2, 108, { align: 'center', color: GOLD });
           bar(c, 24, 122, 80, 3, '#ffffff');
           bar(c, 24, 122, Math.round((80 * scrubs) / NEED), 3, '#39c6c0');
         } else {
-          const el = time - rinse;
-          put(c, 'cloud', 0, 32, 2);
-          if (el < 2.2) put(c, 'rain', Math.floor(time * 8) % 2, 0, 20);
-          else put(c, 'e_sparkle', Math.floor(time * 6) % 4, 84, 40);
-          if (el < 2.2 && spr('rain').lite && !motionPreference.matches) {
-            c.fillStyle = '#d7f8fb';
-            for (let i = 0; i < 6; i++) {
-              const x = 26 + i * 14, y = 93 + Math.round(Math.sin(time * 7 + i) * 2);
-              c.fillRect(x, y, 4, 1);
-              c.fillRect(x + 1, y - 2, 1, 2);
-            }
-          }
-          if (el > 3.4) {
+          const el = time - shine;
+          drawPet(c, 32, 42, { pose: { b: !still && tick2() % 2 ? 3 : 10, e: 2, m: 1 }, noMark: true });
+          // The foam lifts away, and the Tama shines.
+          if (!still && el < 0.8)
+            FOAM.forEach(([x, y, r], i) => A.live.foam(c, x + Math.round(Math.sin(el * 6 + i) * 3), Math.round(y - el * (26 + i * 4)), Math.max(1, Math.round(r * (1 - el / 0.8)))));
+          const k = still ? 1 : Math.floor(el * 7);
+          [[26, 44], [98, 50], [36, 96], [94, 94], [64, 34], [16, 70], [108, 72]].forEach(([x, y], i) => {
+            if (still ? i % 2 === 0 : el > 0.25 && (k + i * 2) % 7 < 4) put(c, 'e_sparkle', (k + i) % 4, x - 8, y - 8);
+          });
+          if (el > (still ? 1.2 : 2.6)) {
             pop(scene);
             T.bath(S);
             act('joy', 2);
@@ -1343,21 +1615,15 @@ const tamaSim = (() => {
         }
       },
       press(b) {
-        if (rinse) return;
+        if (shine) return;
         if (b === 'C') return pop(scene);
-        if (b !== lastKey) {
-          lastKey = b;
-          scrubAt = time;
-          scrubs++;
-          snd.step(scrubs);
-          if (scrubs >= NEED) {
-            rinse = time;
-            snd.sweep();
-            tell('Rinse! A rain cloud arrives.');
-          }
-        }
+        scrub();
       },
-      describe: () => 'Bath time. Press A and B in turn to scrub' + (touchy ? ', or rub the screen from side to side.' : '.'),
+      turn() {
+        scrub();
+      },
+      describe: () =>
+        (dirty ? 'Your Tama is dirty. ' : '') + 'Clean it: press any button or turn the dial to scrub' + (touchy ? ', or rub the screen from side to side.' : '.'),
     };
     push(scene);
     tell(scene.describe());
@@ -1379,9 +1645,11 @@ const tamaSim = (() => {
   }
 
   /* ---------- Field: clean poop, toys, fields ---------- */
+  // Clean Poop, as Bandai's manual shows it ("Clean the poop by flushing it with water!"): a helper comes in from the
+  // right, washing the field before it, and what was on the field goes as the water reaches it. Then the tank.
   function startClean() {
     const g = ground(),
-      mess = S.poops.filter((p) => p.field === S.field).map((p) => ({ x: g.at(p.x, p.y)[0], y: g.at(p.x, p.y)[1], dark: p.dark }));
+      mess = S.poops.filter((p) => p.field === S.field).map((p) => ({ x: g.at(p.x, p.y)[0], y: g.at(p.x, p.y)[1], dark: p.dark, gone: 0 }));
     const res = T.cleanPoop(S);
     let t0 = time,
       phase = 0;
@@ -1391,16 +1659,31 @@ const tamaSim = (() => {
         const el = time - t0;
         if (phase === 0) {
           viewField(c);
-          const x = -64 + el * 90,
-            cam = camera();
-          // What was on the field is swept up as the Shirotama passes.
-          for (const p of mess) if (p.x - cam.x > x + 40) A.draw(c, spr('poop', p.dark ? 1 : 0), tick2() % 4, p.x - 8 - cam.x, p.y - 14 - cam.y);
-          A.draw(c, spr('cleaner'), Math.floor(time * 6) % 4, x, 52);
+          const cam = camera(),
+            helper = spr('cleaner'),
+            own = helper.lite, // guide graphics: this site's own sheet of water, and its helper behind it
+            x = Math.round(134 - el * 84); // how far the water, or a pack's helper, has come
+          for (const p of mess) {
+            const px = p.x - cam.x,
+              py = p.y - cam.y;
+            if (px < x + (own ? 3 : 10)) A.draw(c, spr('poop', p.dark ? 1 : 0), tick2() % 4, px - 8, py - 14);
+            else if (!p.gone) p.gone = time;
+            // washed away in a splash
+            const age = time - p.gone;
+            if (own && p.gone && age < 0.32 && !motionPreference.matches) {
+              c.fillStyle = '#eafaff';
+              for (const [dx, dy] of [[-6, -5], [0, -9], [6, -5], [-3, -2], [4, -1]]) c.fillRect(Math.round(px + dx * (0.4 + age * 3)), Math.round(py - 6 + dy * (0.4 + age * 3) + age * age * 60), 2, 2);
+            }
+          }
+          if (own) {
+            A.live.wash(c, x, time);
+            A.draw(c, spr('cleanersm'), Math.floor(time * 6) % 2, x + 32, 56);
+          } else A.draw(c, helper, Math.floor(time * 6) % 4, x, 52);
           if (Math.floor(el * 5) !== scene.sw) {
             scene.sw = Math.floor(el * 5);
             snd.sweep();
           }
-          if (x > 128) ((phase = 1), (t0 = time), snd.coin());
+          if (x < -72) ((phase = 1), (t0 = time), snd.coin());
         } else {
           put(c, 'menubg', 0, 0, 0);
           A.draw(c, spr('tank'), clamp(Math.floor(S.fuel / 26), 0, 3), 16, 6);
@@ -1413,7 +1696,7 @@ const tamaSim = (() => {
       press() {
         if (phase === 1) pop(scene);
       },
-      describe: () => 'A Shirotama sweeps the field.',
+      describe: () => 'The field is washed clean with water.',
     };
     push(scene);
     tell(
@@ -1658,16 +1941,45 @@ const tamaSim = (() => {
   }
 
   /* ---------- Sickness and the Grim Gotchi ---------- */
-  let mashes = 0;
+  let mashes = 0, // germs knocked away in this illness
+    mashedFor = 0; // the illness they belong to
   function mash() {
+    const t = S.tama;
+    if (mashedFor !== t.ill) ((mashedFor = t.ill), (mashes = 0), (germFliers.length = 0));
+    germFliers.push({ i: mashes, t0: time });
     mashes++;
     snd.step(mashes);
-    if (mashes >= T.TUNE.mash) {
+    buzz();
+    if (mashes >= T.TUNE.germs) {
       mashes = 0;
       T.cure(S);
       snd.good();
-      message('The germ is gone. Your Tama feels better!');
-    } else say('Keep pressing! ' + (T.TUNE.mash - mashes) + ' more.');
+      cureScene();
+    } else {
+      const left = T.TUNE.germs - mashes;
+      say('Got one! ' + left + (left === 1 ? ' germ' : ' germs') + ' to go.');
+    }
+  }
+  // The last germ flies off and the cell sparkles for a moment before the good news.
+  function cureScene() {
+    const t0 = time,
+      done = () => {
+        pop(scene);
+        message('The germs are gone. Your Tama feels better!');
+      };
+    const scene = {
+      busy: true,
+      draw(c) {
+        viewCell(c, { cheer: time - t0 });
+        if (time - t0 > (motionPreference.matches ? 0.9 : 1.8)) done();
+      },
+      press() {
+        if (time - t0 > 0.6) done();
+      },
+      describe: () => 'All the germs are gone!',
+    };
+    push(scene);
+    tell(scene.describe());
   }
   // The Grim Gotchi comes for a Tama at death's door. Press any button again and again to chase it away.
   function grim() {
@@ -2125,7 +2437,7 @@ const tamaSim = (() => {
   const MISSION_SHORT = {
     'fed-food': 'Food fed',
     'fed-snacks': 'Snacks fed',
-    cleaned: 'Baths',
+    cleaned: 'Clean Tama',
     play: 'Perfect Play',
     'clean-poop': 'Clean Poop',
     'poop-collected': 'Poop to fuel',
@@ -2398,7 +2710,7 @@ const tamaSim = (() => {
         tell(charName(S.tama.id) + ' is calling! ' + (n.what === 'hunger' ? 'Hunger' : 'Happy') + ' is empty.');
       } else if (n.kind === 'sick') {
         snd.bad();
-        tell(charName(S.tama.id) + ' is sick. Zoom in to Cell view and press any button to fight the germ.');
+        tell(charName(S.tama.id) + ' is sick. Zoom in to Cell view and press any button to knock the germs away.');
       } else if (n.kind === 'ready') {
         snd.good();
         tell('Four matching field cells! Zoom in to Cell view and press B to evolve.');
@@ -2458,10 +2770,11 @@ const tamaSim = (() => {
     time += dt;
     const t = top();
     if (zt) {
-      zt.t += dt / (motionPreference.matches ? 0.01 : 0.55);
+      zt.t += dt / (motionPreference.matches ? 0.01 : 0.65);
       if (zt.t >= 1) {
         zoom = zt.to;
         zt = null;
+        zoomGauge = { lv: zoom, t: 1.7, of: 1.7 };
         syncShortcuts();
         // The dial was turned on while the screen zoomed: carry on to where it points now.
         if (zwant !== null) {
@@ -2472,6 +2785,7 @@ const tamaSim = (() => {
       }
     }
     if (banner && (banner.t -= dt) <= 0) banner = null;
+    if (zoomGauge && (zoomGauge.t -= dt) <= 0) zoomGauge = null;
     // The Tama's clock runs unless an animation or a minigame is on screen.
     if (S.boot >= 2 && !(t && t.busy)) {
       simAcc += (dt * T.store.set.speed) / 60;
@@ -2511,9 +2825,17 @@ const tamaSim = (() => {
         box(g, (W - w) / 2, 4, w, 20, 'box24');
         txt(g, banner.text, W / 2, 6, NAVY, { align: 'center' });
       }
+      // The zoom gauge fades in and out, and gives way to anything opened over the view.
+      if (zoomGauge && !zt && !stack.length) {
+        const age = zoomGauge.of - zoomGauge.t,
+          fade = motionPreference.matches ? 1 : clamp(Math.min(age / 0.14, zoomGauge.t / 0.3), 0, 1);
+        drawGauge(g, zoomGauge.lv, fade);
+      }
       // The attention mark: shown in every view while the Tama is calling.
       const t = S.tama;
-      if (t && S.boot >= 2 && zoom !== 2 && !zt && (t.call.hunger > 0 || t.call.happy > 0 || t.ill || t.ready) && tick2() % 2) put(g, 'e_exclbig', 0, W - 30, 2);
+      // In Cell view an illness or a Baby ready to evolve already shows for itself.
+      const calling = t && (t.call.hunger > 0 || t.call.happy > 0 || (zoom !== 3 && (t.ill || t.ready)));
+      if (calling && S.boot >= 2 && zoom !== 2 && !zt && tick2() % 2) put(g, 'e_exclbig', 0, W - 30, 2);
     }
     // Scenes draw from the lowest that fills the screen upwards.
     let from = 0;
@@ -2556,7 +2878,7 @@ const tamaSim = (() => {
     const t = top();
     if (zt) {
       // Turned again while the screen is still zooming: the next zoom carries on from where this one is going.
-      if (!t && S.boot >= 2) {
+      if (!t && S.boot >= 2 && !(zwant === null && extendZoom(d))) {
         zwant = clamp((zwant ?? zt.to) + d, minZoom(shell), maxZoom());
         paintDial(zwant);
       }
@@ -2855,7 +3177,9 @@ const tamaSim = (() => {
           ...(id === 'neon' ? [['planet', 'Zoom out past Space to <b>Tama Galaxy</b>. Switch planets during Baby or Kid. Galaxy progression and travel unlock levels here are simulator estimates.']] : []),
           ...(T.SHELLS[id].family === 'late' ? [['planet', 'From level 5, starting each new generation raises your level, following Paradise Tools. The Japanese Paradise Complete Guide instead counts adults. At level 10, expand a field in the Lab shop for 10,000 G.']] : []),
           ...(T.STAR_RESCUE.includes(id) ? [['star', 'As Bandai describes, a Tama that dies at <b>30 or older</b> leaves a shining star, and a later Tama near death is saved once. Which star helps, what it restores and one rescue per star are estimates.']] : []),
-          ['info', 'Hunger and Happy use community-reported rates where available. Other drain speeds, poop timing, and snack and toy prices are estimates.'],
+          ['food', 'Hunger is <b>six rice balls</b>, as on the device’s status screen. Milk, pellets and an ingredient fill one; a cooked meal fills all six. Shop meals filling three is an estimate.'],
+          ['drop', 'An illness is <b>five germs</b> to knock away in Cell view, and <b>Clean Tama</b> scrubs with any button or the dial, as Bandai shows them. How many presses each takes, and a Tama looking dirty after a day unwashed, are estimates.'],
+          ['info', 'Hunger and Happy use community-reported rates where available. Snack prices are the device’s. Other drain speeds, poop timing and toy prices are estimates, as are the heap after a Large Soft Serve and the hour a Sparkling Drink sparkles.'],
         ]) + '<p class="muted">Keys: A, B, C · arrow keys turn the dial · L opens Lab mode. Saved in this browser.</p>',
       ) +
       '</div>'
@@ -2893,6 +3217,7 @@ const tamaSim = (() => {
     queue = [];
     clearScenes();
     banner = null;
+    zoomGauge = null;
     T.wakeUp(S);
     S.notes = S.notes.filter((n) => n.kind === 'away' || n.kind === 'evolve' || n.kind === 'death' || n.kind === 'level');
     zoom = 2;
@@ -3042,6 +3367,7 @@ const tamaSim = (() => {
       get time() { return time; }, get held() { return held; }, get touchy() { return touchy; }, press, turn, labMode, goZoom,
       get pet() { return pet; }, get wanderers() { return wanderers; }, ground, camera, GROUND,
       step(dt) { update(dt); if (root) render(); },
+      get zooming() { return zt; }, get zoomGauge() { return zoomGauge; },
     }, // prettier-ignore
   };
   function labGames() {

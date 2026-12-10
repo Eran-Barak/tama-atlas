@@ -348,7 +348,34 @@ const simArt = (() => {
     squiggle: ['..pppp.', '.pP..pP', '.p....p', '..pp...', '...Pp..', '.ppP...', 'pP.....'],
     fluff: ['..PPP..', '.PwwPP.', 'PwwwwwP', 'pwwwwww', '.PwwwwP', '..ppPP.'],
     world: ['..bbb..', '.bGGbb.', 'bGGbBBb', 'bBBbGgb', '.bBBGb.', '..bbb..'],
-  };
+    // Snacks, each its own picture: fourteen squares across, so a list shows them at the screen's own grain.
+    sn_peach: ['......gg......', '.....gGGg.....', '....kgGgk.....', '...kyyooyyk...', '..kyYYYoYYyk..', '.kyYwwYYoYYyk.', '.kyYwYYYoYYyk.', '.kyYYYYYoYYyk.',
+      '.kyYYYYYYoYOk.', '.kyYYYYYYYOOk.', '..kyYYYYYOOk..', '...kyyYOOok...', '....kkkkkk....'],
+    sn_donut: ['....kkkkkk....', '..kkPPPPPPkk..', '.kPPPrPPPPPPk.', '.kPPPPPPyPPPk.', 'kPPbPPkkPPPPPk', 'kPPPPk..kPPgPk', 'kPPPPk..kPPPPk', 'kPyPPPkkPPrPPk',
+      '.kNPPPPPPPPNk.', '.kNNNPPPPNNNk.', '..kkNNNNNNkk..', '....kkkkkk....'],
+    sn_pudding: ['......rr......', '.....kwwk.....', '....knnnnk....', '...knnnnnnk...', '...kYYYYYYk...', '..kYYYwYYYYk..', '..kYYYYYYYYk..', '.kYYYYYYYYYYk.',
+      '.kYYYYYYYYYYk.', 'kWWWWWWWWWWWWk', '.kkWWWWWWWWkk.', '...kkkkkkkk...'],
+    sn_cake: ['.......rr.....', '......rRRr....', '....kkrRRrkk..', '..kkwwwrrwwwk.', '.kwwwwwwwwwwk.', '.kOOOOOOOOOOk.', '.kwwwwwwwwwwk.', '.kPPrPPPrPPPk.',
+      '.kwwwwwwwwwwk.', '.kOOOOOOOOOOk.', '.kOOOOOOOOOOk.', '..kkkkkkkkkk..'],
+    sn_softserve: ['......kk......', '.....kwwk.....', '....kwwwwk....', '....kwWwwk....', '...kwwwwWwk...', '...kWwwwwwk...', '..kwwwWwwwwk..', '..kwwwwwwWwk..',
+      '..kkOOOOOOkk..', '...kOnOnOOk...', '...kOOnOnOk...', '....kOnOOk....', '.....kOOk.....', '......kk......'],
+    sn_love: ['....kkkkkk....', '...kPPPPPPk...', '..kPPrPPrPPk..', '..kPrrrrrrPk..', '..kPrrrrrrPk..', '..kPPrrrrPPk..', '..kPPPrrPPPk..', '..kkOOOOOOkk..',
+      '...kOnOnOOk...', '...kOOnOnOk...', '....kOnOOk....', '.....kOOk.....', '......kk......'],
+    sn_popcorn: ['...kk..kk.....', '..kYYkkYYkk...', '.kYYYYYYwYYk..', '.kYwYYYYYYYk..', '.kkYYYwYYYkk..', '.krwwrrwwrrk..', '.krwwrrwwrrk..', '.krwwrrwwrrk..',
+      '..krwrrwwrk...', '..krwrrwwrk...', '..krwrrwwrk...', '...kwrrwwk....', '...kkkkkkk....'],
+    sn_tea: ['....W....W....', '...W....W.....', '....W....W....', '..............', '.kkkkkkkkkk...', '.kGGGGGGGGkkk.', '.kwGGGGGGwk.wk', '.kwwwwwwwwk.wk',
+      '.kwwwgwwwwkkk.', '.kwwgGgwwwk...', '..kwwgwwwk....', '...kkkkkk.....', '.kWWWWWWWWk...', '..kkkkkkkk....'],
+    sn_cotton: ['....kkkkkk....', '..kkPPPPPPkk..', '.kPPPBBPPPPPk.', 'kPPBBBBBPPPPPk', 'kPBBwBBBBPPPPk', 'kPPBBBBBPPwPPk', 'kPPPBBBPPPPPPk', '.kPPPPPPPPPPk.',
+      '..kkPPPPPPkk..', '....kkWWkk....', '......WW......', '......WW......', '......WW......', '......kk......'],
+    sn_soda: ['.........rr...', '........rr....', '..kkkkkkrrkk..', '..kCCCCCrCCk..', '..kCwCCCrCCk..', '..kCCCCwCCCk..', '..kCCwCCCCCk..', '..kCCCCCCwCk..',
+      '...kCCwCCCk...', '...kCCCCCCk...', '....kkkkkk....', '......kk......', '....kkkkkk....'],
+    sn_random: ['....kkkkkk....', '..kkppppppkk..', '.kppPPPPPPppk.', '.kpPPwwwwPPpk.', 'kpPPwPPPPwPPpk', 'kpPPPPPPwwPPpk', 'kpPPPPPwwPPPpk', 'kpPPPPPwPPPPpk',
+      'kpPPPPPPPPPPpk', 'kpPPPPPwPPPPpk', '.kppPPPPPPppk.', '..kkkkkkkkkk..'],
+    sn_juice: ['....kkkkkk....', '....kwwwwk....', '.....kCCk.....', '....kCCCCk....', '...kCCCCCCk...', '...kCwCCCCk...', '...kCwCCCCk...', '...kCCCCCCk...',
+      '...kWWWWWWk...', '...kWWWWWWk...', '...kCCCCCCk...', '...kCCCCCCk...', '....kkkkkk....'],
+    sn_jelly: ['......kkk.....', '.....kcCck....', '....kcCCck....', '....kcCwck....', '....kcCCck....', '....kcCCck....', '....kcCCck....', '....kcCCck....',
+      '....kWWWWk....', '....kWrWWk....', '....kWWWWk....', '.....kkkk.....'],
+  }; // prettier-ignore
   const INK = {
     k: '#1c2a4a',
     w: '#ffffff',
@@ -690,6 +717,21 @@ const simArt = (() => {
     const left = x - Math.floor(rows[0].length / 2);
     disc(c, x + 1, y, Math.floor(rows[0].length / 2), 2, 'rgba(34,51,62,.12)');
     stampRows(c, rows, left, y - rows.length + 1, 1, colors);
+  }
+  // A painted scene by moonlight: every colour moves onto a ramp from deep blue through teal to pale lilac, by how
+  // light it was, and keeps a little of its own hue. A cloudy night is the same, darker.
+  function moonlight(c, w, h, dark) {
+    const im = c.getImageData(0, 0, w, h),
+      d = im.data,
+      ramp = dark ? [[16, 24, 60], [46, 72, 114], [118, 138, 182]] : [[22, 36, 88], [58, 108, 148], [172, 190, 232]];
+    for (let i = 0; i < d.length; i += 4) {
+      const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255,
+        a = ramp[l < 0.5 ? 0 : 1],
+        b = ramp[l < 0.5 ? 1 : 2],
+        k = l < 0.5 ? l * 2 : l * 2 - 1;
+      for (let j = 0; j < 3; j++) d[i + j] = Math.round((a[j] + (b[j] - a[j]) * k) * 0.8 + d[i + j] * 0.2);
+    }
+    c.putImageData(im, 0, 0);
   }
   function paintScene(c, w, h, fid, variant, kind) {
     const P = SCENES[fid] || SCENES.land,
@@ -1036,16 +1078,16 @@ const simArt = (() => {
     /* light */
     const tint = dull
       ? variant === 6
-        ? 'rgba(20,30,90,.62)'
+        ? null
         : variant === 3
           ? 'rgba(110,112,128,.46)'
           : 'rgba(150,154,170,.34)'
       : tod === 1
         ? 'rgba(255,128,48,.26)'
-        : tod === 2
-          ? 'rgba(18,28,110,.52)'
-          : null;
-    if (tint) {
+        : null;
+    // Night is moonlight, not a wash of one colour over the day (which turned sand and snow to mud).
+    if (tod === 2) moonlight(c, w, h, dull);
+    else if (tint) {
       c.fillStyle = tint;
       c.fillRect(0, 0, w, h);
     }
@@ -1367,6 +1409,62 @@ const simArt = (() => {
     }
   }
   const GAME_ART = {
+    /* Care: sparkles, the bath sponge, the biofuel tank */
+    // A four-pointed twinkle that opens and closes over four frames.
+    e_sparkle(c, w, h, f) {
+      const cx = w >> 1,
+        cy = h >> 1,
+        r = [2, 4, 6, 4][f % 4],
+        lit = f % 4 === 2;
+      c.fillStyle = '#f2b632';
+      c.fillRect(cx - r - 1, cy, r * 2 + 3, 1);
+      c.fillRect(cx, cy - r - 1, 1, r * 2 + 3);
+      if (r > 2) c.fillRect(cx - 2, cy - 2, 5, 5);
+      c.fillStyle = '#ffe98a';
+      c.fillRect(cx - r, cy, r * 2 + 1, 1);
+      c.fillRect(cx, cy - r, 1, r * 2 + 1);
+      if (r > 2) c.fillRect(cx - 1, cy - 1, 3, 3);
+      c.fillStyle = '#ffffff';
+      c.fillRect(cx - (lit ? 2 : 1), cy, lit ? 5 : 3, 1);
+      c.fillRect(cx, cy - (lit ? 2 : 1), 1, lit ? 5 : 3);
+    },
+    sponge(c, w, h) {
+      const x = 4,
+        y = 9;
+      box(c, x, y, 24, 16, '#ffe07a', '#b9783a', 4);
+      c.fillStyle = '#fff3b8';
+      c.fillRect(x + 4, y + 2, 14, 2);
+      c.fillStyle = '#eab94a';
+      c.fillRect(x + 3, y + 12, 18, 2);
+      // the holes of a sponge
+      for (const [dx, dy, d] of [[6, 6, 2], [12, 8, 1], [17, 5, 2], [10, 11, 1], [19, 10, 1], [4, 10, 1], [15, 12, 1]]) {
+        c.fillStyle = '#d99a34';
+        c.fillRect(x + dx, y + dy, d, d);
+      }
+    },
+    // The biofuel tank, this site's own: a glass jar under a lid. The heap inside grows with the fuel (four frames).
+    tank(c, w, h, f) {
+      const navy = '#1c2a4a',
+        ox = (w - 96) >> 1,
+        oy = (h - 96) >> 1;
+      box(c, ox + 40, oy + 2, 16, 9, '#c9d6ea', navy, 3);
+      box(c, ox + 16, oy + 8, 64, 13, '#eef3fa', navy, 4);
+      c.fillStyle = '#ff8ac0';
+      c.fillRect(ox + 20, oy + 14, 56, 2);
+      box(c, ox + 11, oy + 19, 74, 74, '#cfeaff', navy, 9);
+      box(c, ox + 14, oy + 22, 68, 68, '#e6f6ff', '#a9d6f2', 7);
+      // the heap, from the floor of the jar upwards
+      const rows = [[3], [5, 3], [5, 4, 3], [5, 5, 4, 3, 2]][Math.max(0, Math.min(3, f))];
+      rows.forEach((n, k) => {
+        for (let i = 0; i < n; i++) stamp(c, 'poop', ox + 48 - Math.round((n * 13) / 2) + i * 13 + (k % 2), oy + 76 - k * 9, 2, { n: '#a86a2c', N: k % 2 ? '#f2c85a' : '#e8b548' });
+      });
+      // light on the glass, and marks up one side
+      c.fillStyle = 'rgba(255,255,255,.85)';
+      c.fillRect(ox + 17, oy + 28, 2, 40);
+      c.fillRect(ox + 21, oy + 28, 1, 14);
+      c.fillStyle = '#7fb6dc';
+      for (const y of [38, 54, 70]) c.fillRect(ox + 74, oy + y, 6, 1);
+    },
     /* Tama Play pieces */
     g_flag(c, w, h, f, pal) {
       // a pole on the left, the cloth waving to its right; frame 1 hangs down, frame 2 flies
@@ -1827,21 +1925,35 @@ const simArt = (() => {
       cog(c, 35, 35, 6, -f * 0.65 + 0.4, '#f2b632');
     },
     /* the Cell view's germ and vitamin */
+    // Frame 0 scowls. Frame 1 squints, knocked out, as it flies off the screen (sim.js, drawGerms).
     germ(c, w, h, f) {
       const cx = w / 2,
         cy = h / 2 + 1,
-        r = 9 - (f % 2);
+        r = 9,
+        hit = f % 2 === 1;
       for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + f * 0.2,
+        const a = (i / 8) * Math.PI * 2 + (hit ? 0.39 : 0),
           x = Math.round(cx + Math.cos(a) * (r + 3)),
           y = Math.round(cy + Math.sin(a) * (r + 3));
         c.fillStyle = '#6a2a8a';
         c.fillRect(Math.round(cx + Math.cos(a) * (r + 1)), Math.round(cy + Math.sin(a) * (r + 1)), 1, 1);
         disc(c, x, y, 1.5, 1.5, '#d04ab8');
       }
-      disc(c, cx, cy, r + 1, r + 1 - (f % 2), '#6a2a8a');
-      disc(c, cx, cy, r, r - (f % 2), '#b04ad0');
+      disc(c, cx, cy, r + 1, r + 1, '#6a2a8a');
+      disc(c, cx, cy, r, r, hit ? '#c06ad8' : '#b04ad0');
       disc(c, cx - 3, cy - 3, 3, 2, '#d68ae8');
+      c.fillStyle = '#1c2a4a';
+      if (hit) {
+        // eyes screwed shut: > <
+        for (const [dx, dy] of [[-6, -3], [-5, -2], [-4, -1], [-5, 0], [-6, 1]]) {
+          c.fillRect(cx + dx, cy + dy, 1, 1);
+          c.fillRect(cx - dx - 1, cy + dy, 1, 1);
+        }
+        c.fillRect(cx - 2, cy + 3, 4, 3);
+        c.fillStyle = '#ff9ac8';
+        c.fillRect(cx - 1, cy + 4, 2, 1);
+        return;
+      }
       // a cross little face
       c.fillStyle = '#ffffff';
       c.fillRect(cx - 5, cy - 2, 3, 3);
@@ -1851,6 +1963,8 @@ const simArt = (() => {
       c.fillRect(cx + 3, cy - 1, 2, 2);
       c.fillRect(cx - 5, cy - 4, 3, 1);
       c.fillRect(cx + 2, cy - 4, 3, 1);
+      c.fillRect(cx - 6, cy - 5, 2, 1);
+      c.fillRect(cx + 4, cy - 5, 2, 1);
       c.fillRect(cx - 2, cy + 4, 4, 1);
       c.fillRect(cx - 3, cy + 5, 1, 1);
       c.fillRect(cx + 2, cy + 5, 1, 1);
@@ -2291,6 +2405,21 @@ const simArt = (() => {
       for (const [dx, dy] of [[-6, -2], [5, -3], [-2, -5], [6, 1], [-6, 2]]) c.fillRect(w / 2 + dx, h / 2 + dy, 2, 1); // prettier-ignore
     },
   };
+  // The snacks are eaten in three bites; a drink keeps its cup.
+  const SNACK_ICON = { peach: 'sn_peach', jelly: 'sn_jelly', s_donut: 'sn_donut', s_pudding: 'sn_pudding', s_cake: 'sn_cake', s_softserve: 'sn_softserve', s_love: 'sn_love',
+    s_popcorn: 'sn_popcorn', s_tea: 'sn_tea', s_cotton: 'sn_cotton', s_soda: 'sn_soda', s_randomjelly: 'sn_random' }; // prettier-ignore
+  for (const [role, name] of Object.entries(SNACK_ICON))
+    GAME_ART[role] = (c, w, h, f) => {
+      fitIcon(c, name, 0, 0, w, h);
+      if (!f || role === 's_tea' || role === 's_soda') return;
+      c.globalCompositeOperation = 'destination-out';
+      disc(c, w - 8, 8, 7, 7, '#000');
+      if (f > 1) {
+        disc(c, w - 5, 8, 12, 11, '#000');
+        disc(c, w - 3, h - 9, 9, 9, '#000');
+      }
+      c.globalCompositeOperation = 'source-over';
+    };
   // A triangle hanging point down (bunting).
   function downTri(c, x, y, halfW, height, col) {
     c.fillStyle = col;
@@ -2689,10 +2818,23 @@ const simArt = (() => {
       return box(c, 4, 26, w - 8, h - 30);
     }
     if (role === 'meter') {
-      box(c, 0, 4, w, 16, '#ffffff', '#1c2a6a', 5);
-      for (let i = 0; i < f; i++) {
-        c.fillStyle = i < 7 ? '#39c6c0' : i < 14 ? '#6ad24a' : '#f2c200';
-        c.fillRect(6 + i * 5.8, 8, 4, 8);
+      // The Happy bar as the device's status screen shows it (Bandai's manual, p. 18): twenty parts in a teal bar,
+      // running from teal through green and yellow to orange, the unlit ones dark.
+      const lit = ['#3fb6e0', '#3fc8c4', '#57cf8f', '#a4d84c', '#f0e03c', '#f5ae45'];
+      c.fillStyle = '#1c2a6a';
+      c.fillRect(4, 1, w - 8, 22);
+      c.fillRect(3, 2, w - 6, 20);
+      c.fillRect(2, 3, w - 4, 18);
+      c.fillStyle = '#62c5d0';
+      c.fillRect(4, 2, w - 8, 20);
+      c.fillRect(3, 3, w - 6, 18);
+      for (let i = 0; i < 20; i++) {
+        const x = Math.round(9 + i * 5.55),
+          col = lit[Math.min(lit.length - 1, Math.floor((i * lit.length) / 20))];
+        c.fillStyle = i < f ? col : '#587f88';
+        c.fillRect(x, 5, 4, 14);
+        c.fillStyle = i < f ? mix(col, '#ffffff', 0.55) : '#6c939b';
+        c.fillRect(x, 5, 4, 2);
       }
       return;
     }
@@ -2983,7 +3125,7 @@ const simArt = (() => {
     }
     if (/^c_bg/.test(role)) return paintScene(c, w, h, ['land', 'tropical', 'sky', 'ice', 'sky'][Number(role[4])], 0, 'far');
     if (/^j_/.test(role))
-      return mid('cup', {
+      return mid('sn_juice', {
         C: { red: '#f0564a', blue: '#3a6fe0', green: '#3dbe5b', pink: '#ffb1dc', sky: '#a9e4ff', purple: '#c8a9ff', vivid: '#f2b632', pastel: '#f4f4ff' }[role.slice(2)],
       });
     if (/^s_/.test(role)) return mid(/tea|soda/.test(role) ? 'cup' : /cake|pudding|donut/.test(role) ? 'cake' : 'cone');
@@ -3092,6 +3234,73 @@ const simArt = (() => {
     const m = mk(w, h);
     paintScene(m.c, w, h, fid, variant, kind);
     s = { src: m.cv, w, h, n: 1, cols: 1, lite: true };
+    liteCache.set(key, s);
+    return s;
+  }
+  // The guide's own egg for each field: cream, with bands and spots in that field's colours. Two frames; the second
+  // leans a little, for the wobble before it hatches.
+  const EGG_STYLE = { land: 'zigzag', water: 'waves', sky: 'spots', forest: 'zigzag', tropical: 'rays', ice: 'spots', cosmic: 'stars', newtama: 'waves', tama: 'rays' };
+  function eggArt(fid) {
+    const key = 'egg|' + fid;
+    let s = liteCache.get(key);
+    if (s) return s;
+    const m = mk(64, 32),
+      T = FIELD_TONES[fid] || FIELD_TONES.land,
+      style = EGG_STYLE[fid] || 'zigzag',
+      dark = fid === 'cosmic',
+      shell = dark ? '#3a3a8a' : '#fff8e6',
+      shade = dark ? '#2a2a6a' : '#f0dcc0',
+      cy = 17,
+      ry = 12.5;
+    // half the egg's width at row y: narrower towards the top
+    const half = (y) => {
+      const u = (y - cy) / ry;
+      return Math.abs(u) >= 1 ? -1 : 10 * Math.sqrt(1 - u * u) * (u < 0 ? 1 + u * 0.2 : 1);
+    };
+    for (let f = 0; f < 2; f++)
+      for (let y = 4; y <= 30; y++) {
+        const hw = half(y);
+        if (hw < 0) continue;
+        const lean = f ? Math.round((cy - y) / 7) : 0,
+          x0 = Math.round(16 - hw) + lean,
+          x1 = Math.round(16 + hw) + lean;
+        for (let x = x0; x <= x1; x++) {
+          const u = (x - lean - 16) / 10,
+            v = (y - cy) / ry,
+            edge = x === x0 || x === x1 || half(y - 1) < 0 || half(y + 1) < 0;
+          let col = u * 0.7 + v * 0.7 > 0.55 ? shade : shell;
+          const wave = Math.sin((x - lean) * 0.9) * 1.6;
+          if (style === 'zigzag') {
+            const z = Math.abs(((x - lean + 40) % 6) - 3);
+            if (Math.abs(y - 14 - z) < 1.2) col = T[1];
+            else if (Math.abs(y - 21 - z) < 1.2) col = T[3];
+            else if (y > 24 && (x - lean) % 4 === 0 && y % 2 === 0) col = T[0];
+          } else if (style === 'waves') {
+            if (Math.abs(y - 12 - wave) < 1.1) col = T[1];
+            else if (Math.abs(y - 18 - wave) < 1.6) col = T[3];
+            else if (Math.abs(y - 24 - wave) < 1.1) col = T[0];
+          } else if (style === 'rays') {
+            const a = Math.atan2(y - 19, x - lean - 16),
+              r = Math.hypot(x - lean - 16, y - 19);
+            if (r < 3.4) col = T[3];
+            else if (r < 8 && Math.floor((a + Math.PI) / (Math.PI / 4)) % 2 === 0) col = T[0];
+            else if (y < 10 && (x - lean + y) % 3 === 0) col = T[1];
+          } else {
+            // spots or stars: scattered marks that keep their places
+            const gx = Math.floor((x - lean + 2) / 5),
+              gy = Math.floor((y + (gx % 2) * 3) / 6),
+              px = (x - lean + 2) % 5,
+              py = (y + (gx % 2) * 3) % 6,
+              mark = style === 'stars' ? (px === 2 && py > 0 && py < 4) || (py === 2 && px > 0 && px < 4) : (px - 2) ** 2 + (py - 2) ** 2 <= 1 || (px === 1 && py === 1);
+            if (mark) col = [T[1], T[3], T[0]][(gx + gy * 2) % 3];
+          }
+          // a soft light at the top left
+          if ((u + 0.45) ** 2 + (v + 0.5) ** 2 < 0.035) col = '#ffffff';
+          m.c.fillStyle = edge ? '#1c2a4a' : col;
+          m.c.fillRect(f * 32 + x, y, 1, 1);
+        }
+      }
+    s = { src: m.cv, w: 32, h: 32, n: 2, cols: 2, lite: true };
     liteCache.set(key, s);
     return s;
   }
@@ -3590,12 +3799,14 @@ const simArt = (() => {
       c.fillRect(x, y, 1 + (i % 2), 1 + (i % 2));
     }
     // the nucleus
-    const nx = CELL.x + Math.sin(t * 0.3) * 4,
-      ny = CELL.y + 8 + Math.cos(t * 0.25) * 3;
+    // It sits in the middle, and the collected cells keep clear of it (cellSpot), so its face always shows.
+    const nx = CELL.x + Math.sin(t * 0.3) * 2,
+      ny = CELL.y - 1 + Math.cos(t * 0.25) * 2;
     disc(c, nx, ny, 15, 13, o.ill ? '#8a78b8' : '#4aa8cc');
     disc(c, nx, ny, 13, 11, o.ill ? '#9d8cc6' : '#62bcdc');
     disc(c, nx - 4, ny - 4, 6, 4, o.ill ? '#b4a6d6' : '#8ed4ec');
-    disc(c, nx + 3, ny + 2, 3, 3, o.ill ? '#6f5ea0' : '#2f86ac');
+    if (o.face) nucleusFace(c, Math.round(nx), Math.round(ny), o.face, t, o.ill);
+    else disc(c, nx + 3, ny + 2, 3, 3, o.ill ? '#6f5ea0' : '#2f86ac');
     // organelles on slow orbits
     for (const g of ORGANELLES) {
       const a = g.a + t * g.v,
@@ -3629,18 +3840,101 @@ const simArt = (() => {
     c.strokeRect(4, 4, 120, 120);
     c.restore();
   }
+  // The middle of the cell wears a small face that follows the Tama's mood (sim.js chooses which): calm, glad,
+  // asleep, or sad with a tear and three lines of gloom while germs are about. This site's own drawing.
+  function nucleusFace(c, x, y, face, t, ill) {
+    const ink = ill ? '#35245c' : '#12365c',
+      dots = (list, col = ink) => {
+        c.fillStyle = col;
+        for (const [dx, dy, w = 1, h = 1] of list) c.fillRect(x + dx, y + dy, w, h);
+      },
+      blink = face === 'calm' && Math.floor(t * 10) % 37 === 0;
+    if (face === 'glad') {
+      dots([[-7, -2], [-6, -3, 2, 1], [-4, -2], [4, -2], [5, -3, 2, 1], [7, -2]]);
+      dots([[-3, 2, 7, 1], [-2, 3, 5, 2]]);
+      dots([[-1, 4, 3, 1]], '#ff9ab8');
+      dots([[-10, 1, 2, 2], [9, 1, 2, 2]], ill ? '#d9a0d0' : '#ff9ec4');
+    } else if (face === 'sad') {
+      dots([[-7, -3], [-6, -2, 2, 1], [-4, -1], [7, -3], [5, -2, 2, 1], [4, -1]]);
+      dots([[-2, 5], [-1, 4, 3, 1], [2, 5]]);
+      dots([[6, 1, 2, 3]], '#bfeaff');
+      dots([[6, 0, 1, 1]], '#ffffff');
+      // gloom: three lines hang down one side of its brow
+      dots([[3, -11, 1, 5], [6, -10, 1, 6], [9, -8, 1, 4]], ill ? '#5b4a8c' : '#2f86ac');
+    } else if (face === 'asleep' || blink) {
+      dots([[-7, -2, 3, 1], [5, -2, 3, 1], [-1, 3, 2, 1]]);
+    } else {
+      dots([[-6, -3, 2, 3], [5, -3, 2, 3]]);
+      dots([[-6, -3]], '#ffffff');
+      dots([[5, -3]], '#ffffff');
+      dots([[-2, 3], [-1, 4, 3, 1], [2, 3]]);
+    }
+  }
   // Where the n-th of `count` collected cells floats inside the big cell: a sunflower spiral that turns slowly.
   function cellSpot(i, count, t) {
     t = sceneryTime(t);
-    const rr = 10 + 30 * Math.sqrt((i + 0.5) / Math.max(1, count)),
+    const rr = 23 + 18 * Math.sqrt((i + 0.5) / Math.max(1, count)),
       a = i * 2.39996 + t * 0.06;
-    return [Math.round(CELL.x + Math.cos(a) * rr + Math.sin(t * 0.8 + i) * 1.5), Math.round(CELL.y - 2 + Math.sin(a) * rr * 0.9 + Math.cos(t * 0.7 + i * 1.3) * 1.5)];
+    return [Math.round(CELL.x + Math.cos(a) * rr + Math.sin(t * 0.8 + i) * 1.5), Math.round(CELL.y - 2 + Math.sin(a) * rr * 0.86 + Math.cos(t * 0.7 + i * 1.3) * 1.5)];
   }
   // A soft bubble behind a collected cell, so it reads against the cytoplasm.
   function cellBubble(c, x, y) {
     disc(c, x, y + 1, 10, 10, 'rgba(54,116,147,.22)');
     disc(c, x, y, 10, 10, 'rgba(247,255,255,.48)');
     disc(c, x - 4, y - 6, 3, 1, 'rgba(255,255,255,.78)');
+  }
+
+  /* ---------- Drawn live: water over the field, bath foam, dust ---------- */
+  // Clean Poop in guide graphics: a sheet of water rolls across the field from the right, a line of foam at its
+  // front. `x` is where the front has reached on the screen. This site's own picture of "flushing it with water".
+  function washLive(c, x, t) {
+    t = sceneryTime(t);
+    for (let y = 0; y < 128; y += 2) {
+      const front = Math.round(x + Math.sin(y * 0.2 + t * 7) * 2 + Math.sin(y * 0.063 - t * 2.6) * 3),
+        row = y >> 1;
+      // spray thrown ahead of the front
+      if (hash(row, Math.floor(t * 9)) > 0.86) {
+        c.fillStyle = '#eafaff';
+        c.fillRect(front - 3 - Math.floor(hash(row, 3) * 5), y, 2, 1);
+      }
+      c.fillStyle = '#ffffff';
+      c.fillRect(front, y, 3, 2);
+      c.fillStyle = '#d4f2ff';
+      c.fillRect(front + 3, y, 2, 2);
+      c.fillStyle = 'rgba(92,178,232,.86)';
+      c.fillRect(front + 5, y, 9, 2);
+      c.fillStyle = 'rgba(126,200,242,.66)';
+      c.fillRect(front + 14, y, 8, 2);
+      // the water thins out behind into ripples that trail off
+      for (let k = 0; k < 3; k++) {
+        const far = 22 + k * 9 + Math.floor(hash(row, 11 + k) * 6),
+          len = 7 - k * 2 + Math.floor(hash(row, 21 + k) * 3);
+        if ((row + k * 2 + Math.floor(t * 3)) % 3 === 0) continue;
+        c.fillStyle = 'rgba(176,226,250,' + (0.6 - k * 0.17) + ')';
+        c.fillRect(front + far, y, len, 2);
+      }
+      // light running down the sheet
+      if ((row + Math.floor(t * 10)) % 9 === 0) {
+        c.fillStyle = 'rgba(255,255,255,.8)';
+        c.fillRect(front + 8, y, 2, 2);
+        c.fillRect(front + 16, y + 2, 1, 2);
+      }
+    }
+  }
+  // A puff of soap foam, r pixels across its middle.
+  function foamPuff(c, x, y, r) {
+    const lobes = [[0, 0, 1], [-0.72, 0.28, 0.62], [0.74, 0.22, 0.66], [0.12, -0.52, 0.6]];
+    for (const [dx, dy, k] of lobes) disc(c, x + dx * r, y + dy * r + 1, r * k + 1, r * k * 0.85 + 1, '#8fc0de');
+    for (const [dx, dy, k] of lobes) disc(c, x + dx * r, y + dy * r, r * k, r * k * 0.85, '#ffffff');
+    disc(c, x + r * 0.25, y + r * 0.35, r * 0.5, r * 0.22, '#dcf0fa');
+    c.fillStyle = '#ffffff';
+    c.fillRect(Math.round(x + r * 1.25), Math.round(y - r * 0.7), 2, 2);
+  }
+  // A puff of dust on a Tama that needs a wash.
+  function dustPuff(c, x, y, r) {
+    disc(c, x, y, r, r * 0.82, 'rgba(176,164,134,.5)');
+    disc(c, x - r * 0.3, y - r * 0.22, r * 0.62, r * 0.5, 'rgba(214,204,178,.55)');
+    disc(c, x + r * 0.42, y + r * 0.3, r * 0.36, r * 0.3, 'rgba(150,138,112,.4)');
   }
 
   /* ---------- Guide graphics drawn live: life in the Field and Tama views ---------- */
@@ -3923,7 +4217,7 @@ const simArt = (() => {
     // Field view: variant 0-6 = clear day, cloudy, bright, gloomy, sunset, night, cloudy night.
     map: (fw, fid, variant, morning = false) => byId(fw, (fieldOf(fw, fid).map || [])[variant], 512, 512, 1, () => liteScene(fid, 'map', morning && (variant === 0 || variant === 2) ? 7 : variant, 512, 512)),
     hunt: (fw, fid, i) => byId(fw, (fieldOf(fw, fid).hunt || [])[i], 128, 128, 1, () => liteScene(fid, 'far', 0, 128, 128)),
-    egg: (fw, fid) => byId(fw, fieldOf(fw, fid).egg, 32, 32, 2, () => liteIcon('egg', 32, 32, 2, { c: (FIELD_TONES[fid] || FIELD_TONES.land)[1] })),
+    egg: (fw, fid) => byId(fw, fieldOf(fw, fid).egg, 32, 32, 2, () => eggArt(fid)),
     cell: (fw, fid) =>
       byId(fw, fieldOf(fw, fid).cell, 16, 16, 2, () =>
         liteIcon(fieldMarks[fid] || 'dot', 16, 16, 2, {
@@ -4261,7 +4555,7 @@ const simArt = (() => {
     lite,
     mk,
     // Guide graphics drawn every frame (sim.js uses them when no device graphics are loaded).
-    live: { planet: planetLive, space: spaceLive, galaxy: galaxyLive, cell: cellLive, cellSpot, cellBubble, ambient },
+    live: { planet: planetLive, space: spaceLive, galaxy: galaxyLive, cell: cellLive, cellSpot, cellBubble, ambient, wash: washLive, foam: foamPuff, dust: dustPuff },
     FWS,
     FIELD_TONES,
     get stored() {
