@@ -111,11 +111,14 @@ const CARD_W = 1080,
 let cardUrl = null;
 function cardData() {
   const { done, total } = collectionProgress('all');
+  const levelModel = tamaLog[0]?.model || planetModel();
+  const { level } = planetProgress(levelModel);
   const mine = [...raised].filter((id) => Object.hasOwn(ATLAS.names, id));
   let star = dailyPick(),
     caption = 'Tama of the day';
-  if (tamaLog[0]) {
-    star = tamaLog[0].id;
+  const recorded = tamaLog[0];
+  if (recorded) {
+    star = recorded.id;
     caption = 'My latest adult';
   } else if (mine.length) {
     star = mine[mine.length - 1];
@@ -124,7 +127,9 @@ function cardData() {
   return {
     star,
     caption,
-    tone: funTone(funRoute(star, state.model)),
+    recordModel: recorded ? modelsById[recorded.model] : null,
+    origin: recorded ? modelsById[recorded.model].name + ' · ' + labelField(recorded.field) : '',
+    tone: recorded ? HABITATS[recorded.field].tone : funTone(funRoute(star, state.model)),
     shelf: mine.filter((id) => id !== star).slice(-8),
     stats: [
       [done + ' / ' + total, 'Adults raised'],
@@ -132,7 +137,7 @@ function cardData() {
       [String(tamaLog.length), tamaLog.length === 1 ? 'Generation logged' : 'Generations logged'],
       [String(arcade.stats.best), 'Best puzzle streak'],
       [String(quiz.best), 'Best quiz streak'],
-      [planet.level ? String(planet.level) : '–', 'Planet level'],
+      [level ? String(level) : '–', levelModel === 'neon' ? 'Galaxy level' : 'Planet level'],
     ],
   };
 }
@@ -148,7 +153,11 @@ async function drawCard() {
   try {
     await Promise.all([document.fonts.load('800 76px Bricolage'), document.fonts.load('600 30px "DM Sans"')]);
   } catch {}
-  const [starImg, ...shelfImgs] = await Promise.all([d.star, ...d.shelf].map((id) => cardImage(ATLAS.names[id].img)));
+  const [shellImg, starImg, ...shelfImgs] = await Promise.all([
+    d.recordModel ? cardImage('art/models/' + d.recordModel.image + '.webp') : null,
+    ...[d.star, ...d.shelf].map((id) => cardImage(ATLAS.names[id].img)),
+  ]);
+  if (!starImg) throw new Error('Missing featured portrait');
   const c = document.createElement('canvas');
   c.width = CARD_W;
   c.height = CARD_H;
@@ -202,14 +211,32 @@ async function drawCard() {
   g.fillText(new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), CARD_W - 84, 110);
   // Featured Tama
   g.textAlign = 'center';
+  if (d.recordModel) {
+    g.font = body(32, 700);
+    const labelWidth = g.measureText(d.origin).width;
+    const iconSpace = shellImg ? 68 : 0;
+    const width = Math.ceil(labelWidth + iconSpace) + 52;
+    const left = (CARD_W - width) / 2;
+    box(left, 269, width, 66, 33);
+    g.fillStyle = d.recordModel.tint;
+    g.fill();
+    if (shellImg) {
+      const scale = Math.min(55 / shellImg.width, 55 / shellImg.height);
+      const w = shellImg.width * scale, h = shellImg.height * scale;
+      g.drawImage(shellImg, left + 52 - w / 2, 302 - h / 2, w, h);
+    }
+    g.fillStyle = '#1b3437';
+    g.fillText(d.origin, (CARD_W + iconSpace) / 2, 313);
+  }
+  const cy = d.recordModel ? 514 : 480;
   g.beginPath();
-  g.arc(540, 480, 196, 0, Math.PI * 2);
+  g.arc(540, cy, d.recordModel ? 164 : 196, 0, Math.PI * 2);
   g.fillStyle = d.tone;
   g.fill();
   g.lineWidth = 10;
   g.strokeStyle = '#ccd7cf';
   g.stroke();
-  sprite(starImg, 540, 480, 288);
+  sprite(starImg, 540, cy, d.recordModel ? 254 : 288);
   g.fillStyle = '#516563';
   g.font = body(28, 700);
   g.fillText(d.caption.toUpperCase().split('').join(' '), 540, 738);
@@ -272,19 +299,22 @@ function dropCard() {
   cardUrl = null;
 }
 async function showCard() {
+  dropCard();
   showSheet('My Tama card', cardBody());
+  const maker = sheetBody.querySelector('.card-maker');
   let made = null;
   try {
     made = await drawCard();
   } catch {}
-  const holder = sheetBody.querySelector('.card-maker .card-preview'),
-    bar = sheetBody.querySelector('.card-maker .card-actions');
-  if (!holder || !bar) return; // the sheet was closed or changed while drawing
+  if (!sheet.open || !maker.isConnected) return;
+  const holder = maker.querySelector('.card-preview'),
+    bar = maker.querySelector('.card-actions');
   if (!made || !made.blob) {
-    holder.innerHTML = '<p class="card-wait">This browser could not draw the picture. Your sticker book has the same numbers.</p>';
+    holder.innerHTML = '<p class="card-wait" role="status">The card could not load its picture.</p>';
+    bar.innerHTML = action('arc-card-retry', 'Try again', 'primary');
+    bar.hidden = false;
     return;
   }
-  dropCard();
   cardUrl = URL.createObjectURL(made.blob);
   const d = made.data;
   holder.innerHTML =
@@ -295,8 +325,9 @@ async function showCard() {
     '" height="' +
     CARD_H +
     '" alt="My Tama card. ' +
-    esc(d.caption + ': ' + nm(d.star) + '. ' + d.stats.map(([value, label]) => label + ' ' + value).join(', ')) +
+    esc(d.caption + ': ' + nm(d.star) + (d.origin ? ', ' + d.origin : '') + '. ' + d.stats.map(([value, label]) => label + ' ' + value).join(', ')) +
     '.">';
+  syncSheetCredit();
   const file = typeof File === 'function' ? new File([made.blob], 'my-tama-card.png', { type: 'image/png' }) : null;
   const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
   bar.innerHTML =
@@ -310,7 +341,9 @@ async function showCard() {
   bar._file = file;
   arcStatus('Your card is ready.' + (canShare ? '' : ' On a phone you can also press and hold the picture to save it.'));
 }
-document.getElementById('sheet').addEventListener('close', dropCard);
+document.getElementById('sheet').addEventListener('close', () => {
+  if (!sheet.open) dropCard();
+});
 
 /* ---------- Hidden parade: tap the logo five times ---------- */
 let brandTaps = [];
@@ -354,6 +387,9 @@ function extrasClick(a) {
       return;
     case 'arc-you-share':
       shareText('I am ' + nm(ATLAS.fields[you.field].branches[you.branch].adults[you.tier]) + '! Which Tama are you?\nhttps://tamaatlas.com/#fun/you');
+      return;
+    case 'arc-card-retry':
+      showCard();
       return;
     case 'arc-card-share': {
       const file = a.closest('.card-actions')?._file;
