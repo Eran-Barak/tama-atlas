@@ -377,6 +377,9 @@ function fieldCellName(fid) {
 function fieldCellImage(fid) {
   return '<img class="field-cell" src="art/field-cells/' + fid + '.png" alt="" width="40" height="40">';
 }
+function fieldCellGroup(fid) {
+  return '<span class="field-cell-group" aria-hidden="true">' + fieldCellImage(fid).repeat(4) + '</span>';
+}
 function fieldStart(fid) {
   const kid = ATLAS.fields[fid].kid;
   const shells = available(fid).map((m) =>
@@ -386,7 +389,7 @@ function fieldStart(fid) {
   );
   return (
     '<section class="field-start" aria-label="Baby to Kid">' +
-    fieldCellImage(fid) +
+    fieldCellGroup(fid) +
     '<div><h3>Babymarutchi to ' +
     esc(nm(kid)) +
     '</h3>' +
@@ -509,28 +512,38 @@ function adultCard(id, t, b) {
     'adult-card ' + tier.tone,
   );
 }
-function renderBranch(f, b) {
-  const fid = state.field,
-    ix = state.branch;
+function branchChoices(fid, byFood = false) {
+  const f = ATLAS.fields[fid];
   const buttons = chartBranches(fid).map((i) => {
-    const young = f.branches[i];
+    const young = f.branches[i].id;
+    const family = familyAt(fid, i);
+    const cell = esc(familyTitle(family));
+    const badge = family ? '<span class="branch-cell-badge">' + foodImage(family.icon) + '</span>' : '';
+    const labels = byFood
+      ? '<strong>' + cell + '</strong><small>' + softName(young) + '</small>'
+      : '<strong>' + softName(young) + '</strong><small>' + cell + '</small>';
     return packed(
       'branch',
       'index',
       i,
-      nimg(young.id) + '<span><strong>' + esc(nm(young.id)) + '</strong><small>' + esc(familyTitle(familyAt(fid, i))) + '</small></span>',
-      'branch' + (i === ix ? ' active' : ''),
-      selected(i === ix),
+      '<span class="branch-portrait lit family-' + i + '">' + nimg(young) + badge + '</span><span>' + labels + '</span>',
+      'branch' + (i === state.branch ? ' active' : ''),
+      selected(i === state.branch),
     );
   });
+  return '<div class="branch-selector' + (byFood ? ' food-families' : '') + '" aria-label="' +
+    (byFood ? 'Food-cell families' : 'Young branches') + '">' + buttons.join('') + '</div>';
+}
+function renderBranch(f, b) {
+  const fid = state.field,
+    ix = state.branch;
   const growthRule =
     ix < 3
       ? 'Lead with the <b>' + esc(familyTitle(familyAt(fid, ix))) + '</b> when Kid ends to get <b>' + esc(nm(b.id)) + '</b>.'
       : 'With zero food cells or a tie for the lead, Kid grows into <b>' + esc(nm(b.id)) + '</b>.';
   return (
-    '<div class="branch-selector" aria-label="Young branches">' +
-    buttons.join('') +
-    '</div><div class="branch-route-lead"><p class="route-instruction">' +
+    branchChoices(fid) +
+    '<div class="branch-route-lead"><p class="route-instruction">' +
     growthRule +
     '</p>' +
     sourceLinkToFinder(fid, 'Find food by source') +
@@ -804,9 +817,10 @@ function allModels() {
       '</th>' +
       habitatIds
         .map((fid) => {
-          if (!m.fields.includes(fid)) return '<td><span aria-hidden="true">·</span><span class="sr-only">Unavailable</span></td>';
-          const start = m.start === fid;
-          return '<td>' + compareFieldLink(m, fid, '<span class="matrix-icon' + (start ? ' matrix-start">S' : '">✓') + '</span>') + '</td>';
+          const step = m.fields.indexOf(fid) + 1;
+          if (!step) return '<td><span aria-hidden="true">·</span><span class="sr-only">Unavailable</span></td>';
+          const badge = '<span class="matrix-icon' + (step === 1 ? ' matrix-start' : '') + '">' + step + '</span>';
+          return '<td>' + compareFieldLink(m, fid, badge) + '</td>';
         })
         .join('') +
       '</tr>',
@@ -818,7 +832,7 @@ function allModels() {
       '</th>' + m.fields.map((fid) => '<td>' + picturedField(m, fid, HABITATS[fid].short) + '</td>').join('') + '</tr>',
   ).join('');
   return (
-    '<div class="panel panel-pad environment-coverage"><div class="step-head"><h3>Environment coverage</h3><div class="legend coverage-legend"><span><i class="matrix-icon matrix-start">S</i> Start</span><span><i class="matrix-icon">✓</i> Later unlock</span></div></div><div class="desktop-coverage"><table class="matrix"><thead><tr><th scope="col">Model</th>' +
+    '<div class="panel panel-pad environment-coverage"><div class="step-head"><h3>Environment coverage</h3><div class="legend coverage-legend"><span><i class="matrix-icon matrix-start">1</i> Start</span><span><i class="matrix-icon">2</i> Next</span><span><i class="matrix-icon">3</i> Last</span></div></div><div class="desktop-coverage"><table class="matrix"><thead><tr><th scope="col">Model</th>' +
     cols +
     '</tr></thead><tbody>' +
     rows +
@@ -1177,7 +1191,7 @@ function habitatStep(fid) {
   const place = titleField(fid),
     kid = ATLAS.fields[fid].kid;
   return (
-    fieldCellImage(fid) +
+    fieldCellGroup(fid) +
     'Stay ' +
     (isPlanet(fid) ? 'on ' : 'in the ') +
     '<b>' +
@@ -1548,7 +1562,9 @@ function showEditions() {
   showSheet(
     'Special editions & My Lab',
     '<div class="edition"><img src="art/models/purple-sky-takepara-shinako.webp" alt="Glitter Purple Sky collaboration shell"><div><h3>TAKEPARA &amp; SHINAKO</h3><p>Purple Sky in a glitter shell with a matching lanyard and a special raising guide. Every field, adult route, and the Yayacorntchi secret follow Purple Sky.</p>' +
-      packed('open-model', 'id', 'purple', 'Open Purple Sky chart', 'text-link') +
+      '<div class="compare-actions">' +
+      packed('arc-open', 'game', 'sim-purple', ic('play') + ' Play Purple Sky', 'primary') +
+      packed('open-model', 'id', 'purple', 'Open Purple Sky chart', 'text-link') + '</div>' +
       '</div></div><div class="edition"><img src="art/models/neon-planets.webp" alt="Neon Planets handheld"><div><h3>Premium Sets</h3><p>Orange Tropics, White Glacier, and Neon Planets have Japanese Premium Sets that bundle the corresponding handheld with a soft case. Select the matching model for its full chart.</p></div></div><div class="edition"><img src="art/models/my-lab-tamagotchi.webp" alt="My Lab Tamagotchi"><div><h3>My Lab Tamagotchi</h3><p>Released in Japan on November 7, 2026 for ¥9,900. Bandai US announced a December 2026 release for North America. A larger home unit with a horizontal screen and three AAA batteries. It has a research log and garden in place of a handheld’s egg-to-adult chart: you meet Tamas there, you do not raise them.</p></div></div><h3>How My Lab plays</h3><ul class="sheet-list"><li><b>Egg Hunt and Tama Search.</b> Collect food in the Egg Hunt, then take it to a field on a Tama Search. The field and the food decide which of the 150+ Tamas you meet.</li><li><b>Docking Simulator.</b> Pick three Tamas registered in the research log and preview what their offspring could look like. A saved result is what Neon Planets receives as Special Food.</li><li><b>Minigames and crafting.</b> 20+ minigames earn Gotchi Points, which buy materials for toys and planet decorations. Sending an item makes it available to buy in the handheld’s Shop. You keep it in My Lab.</li><li><b>Garden.</b> Holds six Tamas. A Neon Planets adult released there cannot return.</li></ul><h3>What each handheld can do with My Lab</h3><p class="sheet-p">All seven handhelds can receive crafted items and play with Tamas in the garden; a match there can produce an egg on the handheld. Only Neon Planets can also receive Special Food and release adults into the garden. My Lab never sends a Tama to a handheld.</p><p class="sheet-p">Special Food arrives only while your Neon Tama is an adult. Accepting it starts a new egg, and the current adult goes to its field or to the garden. Raising the new baby as instructed can produce the simulated Tama, but it is not guaranteed.</p><div class="compare-actions">' +
       packed('lab-search', 'field', 'land', 'Tama Search table', 'primary') +
       action('gene-list', 'Neon gene routes', 'text-link') +
@@ -1868,10 +1884,10 @@ document.addEventListener('click', (e) => {
     case 'coverage-note':
       showSheet(
         'Unlocks, linking & compatibility',
-        '<p class="sheet-p">On the six field-based models, the second field opens at Planet Level 4, after starting a new generation. The third opens at Level 6, after raising the second adult. Switch during Baby or Kid. Once Young starts, its field is fixed.</p><h3>Neon Planets</h3><p class="sheet-p">Start on Cosmic Planet, then unlock New Tamagotchi Planet and finally Tamagotchi Planet. Their curated rosters have separate Young and adult routes.</p><h3>Linking and compatibility</h3><ul class="sheet-list"><li>Every Paradise device can connect with every other one, but the games you can play depend on the shell. Item sending and the Playdate menu work on all of them.</li><li>Link minigames are not available on Pink Land, Blue Water, Purple Sky or Jade Forest.</li><li>Items and characters added with Jade Forest cannot be sent to or scanned on Pink Land, Blue Water or Purple Sky.</li><li>Paradise cannot connect to Tamagotchi Uni, Original Tamagotchi or Tamagotchi Connection.</li><li>You only raise characters from your own shell’s fields, even when breeding by connection.</li></ul><h3>My Lab Tamagotchi</h3><ul class="sheet-list"><li>It connects to any Paradise shell, but not to in-store Lab Tamas or another My Lab.</li><li>Special Food and the Lab need a Neon Planets shell on the other side.</li><li>The Lab garden holds six adults. A seventh swaps with one inside, and released Tamas cannot come back.</li><li>Items travel only from My Lab to Paradise. Items and Gotchi Points cannot go the other way.</li><li>Remove the star-shaped dial part of a Paradise case before connecting.</li></ul><h3>Good to know</h3><ul class="sheet-list"><li>One Tama Field holds four released Tamas, or eight after the expansion on Orange Tropics, White Glacier and later shells. When it is full, the earliest one leaves. Released Tamas cannot be cared for.</li><li>You can breed with a single device: hold the zoom dial, then Help › New Tama › Breed.</li><li>A SHOP CODE can be reused, including on several devices.</li><li>A new battery lasts about 10 hours of play.</li></ul><div class="source-links">' +
+        '<p class="sheet-p">On the six field-based shells, a new generation opens the second field at Planet Level 4. The third field opens at Level 6. On Pink, Blue, Purple and Jade, raise a second adult. On Orange and White, Paradise Tools lists a new generation after the first field switch. The Japanese Paradise Complete Guide lists another adult. Switch during Baby or Kid. Once Young starts, its field is fixed.</p><h3>Neon Planets</h3><p class="sheet-p">Start on Cosmic Planet, then unlock New Tamagotchi Planet and finally Tamagotchi Planet. Their curated rosters have separate Young and adult routes.</p><h3>Linking and compatibility</h3><ul class="sheet-list"><li>Every Paradise device can connect with every other one, but the games you can play depend on the shell. Item sending and the Playdate menu work on all of them.</li><li>Link minigames are not available on Pink Land, Blue Water, Purple Sky or Jade Forest.</li><li>Items and characters added with Jade Forest cannot be sent to or scanned on Pink Land, Blue Water or Purple Sky.</li><li>Paradise cannot connect to Tamagotchi Uni, Original Tamagotchi or Tamagotchi Connection.</li><li>You only raise characters from your own shell’s fields, even when breeding by connection.</li></ul><h3>My Lab Tamagotchi</h3><ul class="sheet-list"><li>It connects to any Paradise shell, but not to in-store Lab Tamas or another My Lab.</li><li>Special Food and the Lab need a Neon Planets shell on the other side.</li><li>The Lab garden holds six adults. A seventh swaps with one inside, and released Tamas cannot come back.</li><li>Items travel only from My Lab to Paradise. Items and Gotchi Points cannot go the other way.</li><li>Remove the star-shaped dial part of a Paradise case before connecting.</li></ul><h3>Good to know</h3><ul class="sheet-list"><li>One Tama Field holds four released Tamas, or eight after the expansion on Orange Tropics, White Glacier and later shells. When it is full, the earliest one leaves. Released Tamas cannot be cared for.</li><li>You can breed with a single device: hold the zoom dial, then Help › New Tama › Breed.</li><li>A SHOP CODE can be reused, including on several devices.</li><li>A new battery lasts about 10 hours of play.</li></ul><div class="source-links">' +
           sourceLink('https://tamagotchi-official.com/us/series/paradise/faq/', 'Bandai · English Paradise FAQ') +
           '</div>' +
-          refs('faqjp', 'levels', 'neon'),
+          refs('faqjp', 'levels', 'menuLevels', 'jpLevels', 'neon'),
       );
       return;
     case 'compare-layout':

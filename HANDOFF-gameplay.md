@@ -2,6 +2,14 @@
 
 Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
 
+## Shell art and simulator checks, December 9
+
+* Open the [shell picker](https://tamaatlas.com/#fun/sim). A new White Glacier shows Ice. A raised Tama shows its saved field. Opening a title and leaving counts as a visit only. Name a planet, close during Egg Bang, reopen and receive the egg. On Neon, check the extra dial stop for Galaxy. The TAKEPARA & SHINAKO entry opens the Purple Sky save. Bandai lists the seven starting habitats, shows the shell finishes, and describes the glitter special edition as playing identically to Purple Sky. [Official FAQ](https://tamagotchi-official.com/us/series/paradise/faq/) · [Shell comparison](https://tamagotchi-official.com/jp/series/paradise/news/01_1892/) · [Special set](https://toy.bandai.co.jp/en/item/01_5996/)
+* The nine original field illustrations and the nine stocked toy designs live in `dist/sim-art.js`. The field thumbnails use the same paintings. Run `node tools/make-art.mjs --habitats` when changing their scenery, then rebuild the offline assets. Product photographs identify shells in the picker. The playable housing, backgrounds, room windows and toy drawings are original guide art.
+* From [Compare](https://tamaatlas.com/#compare), follow the second or third habitat to Growth, then Foods. Each Young choice should carry its matching cell picture, or the no-dominant-cell mark. Baby routes illustrate the four matching cells. [Community food-cell chart](https://tamavault.com/paradise/food-guide/food-cells/)
+* In My Lab, open the Computer’s room shop and preview a room you cannot afford. Check its shortfall, then leave. A purchase charges once and the selected room persists. Open Laboratory → Lab Log after meeting a Tama to see its entry before the undiscovered ones. Saved catalog numbers stay stable.
+* Orange and White open cooking and the first special snacks at Level 3. The simulator follows the generation goals at Levels 6–10 from the interactive Paradise Tools table. The Japanese guide counts adults and the in-guide level list gives both readings. At 10, buy one field expansion for 10,000 G. That field holds eight toys and eight released Tamas, while each unexpanded field holds four. Exact toy positions in both guide art and private packs are simulator estimates. [Paradise Tools progression](https://tools.bbamorachi.us/guide) · [Japanese level table](https://tamapara-wiki.com/わくせいレベル/) · [Bandai Orange and White manual, p. 23](https://www.bandai.com/amfile/file/download/file/7106/product/1311482/#page=23) · [Official FAQ](https://tamagotchi-official.com/us/series/paradise/faq/)
+
 ## Releases covered
 
 | Visitor change | Release record |

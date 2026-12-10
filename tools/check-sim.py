@@ -566,6 +566,33 @@ with sync_playwright() as p:
       return first === screen.toDataURL();
     }""")
     if not room_still: bad("lab", "room animation ignored reduced motion")
+    previews = ev("""() => {
+      const D = tamaLab.debug, L = D.L, screen = document.querySelector('.ts-screen');
+      const saved = { gp: L.gp, room: L.room, rooms: L.rooms, log: L.log };
+      try {
+        Object.assign(L, { gp: 500, room: 0, rooms: [0] });
+        D.press('A'); D.turn(5); D.press('B'); D.press('B'); D.step(0);
+        const roomPicture = () => screen.getContext('2d').getImageData(0, 25, 160, 75).data.join(',');
+        const original = roomPicture();
+        D.press('C'); D.turn(5); D.press('B'); D.step(0);
+        if (original === roomPicture() || !D.top.describe().includes('Need 300G')) return 'Space room preview or missing-point amount';
+        D.press('B'); D.press('C');
+        if (L.gp !== 500 || L.room !== 0 || L.rooms.length !== 1) return 'unaffordable preview changed the room or wallet';
+        L.gp = 1000; D.press('B'); D.press('C');
+        if (L.gp !== 1000 || L.room !== 0) return 'backing out of a preview made a purchase';
+        D.press('B'); D.press('B');
+        if (L.room !== 5 || L.gp !== 200 || !L.rooms.includes(5)) return 'buying the previewed room';
+        D.press('B'); D.press('B');
+        if (L.gp !== 200 || L.rooms.length !== 2) return 'owned room charged again';
+        const last = Object.keys(LAB_SEARCH_INDEX).at(-1);
+        L.log = [last]; D.clear(); D.press('A'); D.turn(4); D.press('B'); D.turn(2); D.press('B');
+        if (!D.top.describe().includes(ATLAS.names[last].name)) return 'recorded character missing from the first page of the Lab Log';
+        D.press('B'); D.step(0);
+        if (!D.top.describe().includes(HABITATS[LAB_SEARCH_INDEX[last][0].field].short)) return 'field missing from discovery detail';
+        return '';
+      } finally { D.clear(); Object.assign(L, saved); TSIM.save(); }
+    }""")
+    if previews: bad("lab", previews)
     page.emulate_media(reduced_motion="no-preference")
     # Egg Hunt with real presses: nine calls, any answer, must end with food in the basket.
     ev("tamaLab.debug.eggHunt('land')")
