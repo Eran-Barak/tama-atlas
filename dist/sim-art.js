@@ -348,6 +348,34 @@ const simArt = (() => {
     squiggle: ['..pppp.', '.pP..pP', '.p....p', '..pp...', '...Pp..', '.ppP...', 'pP.....'],
     fluff: ['..PPP..', '.PwwPP.', 'PwwwwwP', 'pwwwwww', '.PwwwwP', '..ppPP.'],
     world: ['..bbb..', '.bGGbb.', 'bGGbBBb', 'bBBbGgb', '.bBBGb.', '..bbb..'],
+    m_poop: ['.....kk......', '....kNNk.....', '...kNNnNk....', '...kNnnNk....', '..kkNNNNkk...', '.kNNNnnNNNk..', '.kNwNNNnnNk..', 'kkNNNNNNNNkk.', 'kNNNnnnnNNNNk', 'kNwNNNNNnnNNk',
+      'kNNNNNNNNNNNk', '.kkkkkkkkkkk.'],
+    // Shop meals, in the same grain as the snacks
+    sn_sandwich: ['......kk......', '.....kwwk.....', '....kwwwwk....', '...kwwwwwwk...', '..kwwwwwwwwk..', '.kGGGGGGGGGGk.', '.kRRRRRRRRRRk.', '.kYYYYYYYYYYk.', 'kwwwwwwwwwwwwk', 'kwwwwwwwwwwwwk',
+      '.kkkkkkkkkkkk.'],
+    sn_ramen: ['...W..W..W....', '....W..W..W...', '..............', 'kkkkkkkkkkkkkk', 'kYYYYwwYYYpYYk', 'kYyYYwyYYpwpYk', '.kYYYYYYYYpYk.', '.krrrrrrrrrrk.', '..krrrrrrrrk..', '...krrrrrrk...',
+      '....kkkkkk....'],
+    sn_spaghetti: ['.....rrrr.....', '....rRrrRr....', '...YYrrrrYY...', '..YyYYYYYYyY..', '..YYyYYyYYYY..', '.kkYYYYYYYYkk.', 'kWWWWWWWWWWWWk', '.kWWWWWWWWWWk.', '..kkkkkkkkkk..'],
+    sn_curry: ['...wwww.......', '..wwwwwwnnnn..', '.wwwwwwnNNNNn.', '.wwwwwnNNoNNn.', '.wwwwwnNNNNgn.', '.kkwwwnnNNnkk.', 'kWWWWWWWWWWWWk', '.kWWWWWWWWWWk.', '..kkkkkkkkkk..'],
+    sn_sushi: ['..rrrrr.......', '.rRRRRRr.oooo.', '.rrrrrrroOOOOo', '.kwwwwwkoooooo', '.kwwwwwkkwwwwk', '.kkkkkkkkwwwwk', '........kkkkkk'],
+    sn_burger: ['...kkkkkkkk...', '..kOOwOOwOOk..', '.kOOOOOOOOOOk.', '.kOOOOOOOOOOk.', 'kGGGGGGGGGGGGk', 'knnnnnnnnnnnnk', 'kYYnnnnnnnYYnk', 'krrrrrrrrrrrrk', '.kOOOOOOOOOOk.', '.kOOOOOOOOOOk.',
+      '..kkkkkkkkkk..'],
+    // The three care marks of the status and Cell screens: a rice ball, a sun, a tangle for a care mistake
+    m_rice: ['.....kkk.....', '....kwwwk....', '...kwwwwwk...', '...kwwwwWk...', '..kwwwwwwWk..', '..kwwwwwwWk..', '.kwwkkkkkwWk.', '.kwwkkkkkwWk.', 'kwwwkkkkkwwWk', 'kwwwkkkkkwwWk',
+      '.kwwkkkkkwWk.', '..kkkkkkkkk..'],
+    m_sun: ['......o......', '.o....o....o.', '..o.......o..', '....kkkkk....', '...kYYYYYk...', '...kYwYYYk...', 'oo.kYYYYyk.oo', '...kYYYYyk...', '...kYYyyyk...', '....kkkkk....',
+      '..o.......o..', '.o....o....o.', '......o......'],
+    m_sun2: ['.............', '...o.....o...', '.............', '.o..kkkkk..o.', '...kYYYYYk...', '...kYwYYYk...', '...kYYYYyk...', '...kYYYYyk...', '...kYYyyyk...', '.o..kkkkk..o.',
+      '.............', '...o.....o...', '.............'],
+    m_tangle: ['..nnnnnnn..', '.n.......n.', 'n..nnnnn..n', 'n.n.....n.n', 'n.n.nnn.n.n', 'n.n.n.n.n.n', 'n.n...n.n.n', 'n.nnnnn.n.n', 'n.......n..', '.nnnnnnn...'],
+    // Mood marks at the screen's own grain: a note, a heart, a drop of sweat, a vein of anger, ? and !
+    m_note: ['......kkkk..', '......kpPkk.', '......kpkpPk', '......kpkkpk', '......kpk.kk', '......kpk...', '......kpk...', '......kpk...', '..kkkkkpk...', '.kpPPpppk...',
+      'kpPPppppk...', 'kpppppppk...', '.kppppkk....', '..kkkk......'],
+    m_heart: ['.kkk...kkk.', 'krrrk.krrrk', 'krwRrkrrrrk', 'krRrrrrrrrk', 'krrrrrrrrrk', '.krrrrrrrk.', '..krrrrrk..', '...krrrk...', '....krk....', '.....k.....'],
+    m_drop: ['...k...', '..kBk..', '..kBk..', '.kBBBk.', '.kBBBk.', 'kBwBBBk', 'kBwBBBk', 'kBBBBBk', 'kBBBBbk', '.kBBbk.', '..kkk..'],
+    m_anger: ['..kkk.kkk..', '..krk.krk..', 'kkkrk.krkkk', 'krrrk.krrrk', 'kkkkk.kkkkk', '...........', 'kkkkk.kkkkk', 'krrrk.krrrk', 'kkkrk.krkkk', '..krk.krk..', '..kkk.kkk..'],
+    m_q: ['.kkkkkk.', 'kyYYyyyk', 'kyykkyyk', 'kkk.kyyk', '...kyyk.', '..kyyk..', '..kyyk..', '..kkkk..', '..kkkk..', '..kyyk..', '..kyyk..', '..kkkk..'],
+    m_excl: ['kkkk', 'kyYk', 'kyYk', 'kyyk', 'kyyk', 'kyyk', 'kyyk', 'kkkk', 'kkkk', 'kyyk', 'kyyk', 'kkkk'],
     // Snacks, each its own picture: fourteen squares across, so a list shows them at the screen's own grain.
     sn_peach: ['......gg......', '.....gGGg.....', '....kgGgk.....', '...kyyooyyk...', '..kyYYYoYYyk..', '.kyYwwYYoYYyk.', '.kyYwYYYoYYyk.', '.kyYYYYYoYYyk.',
       '.kyYYYYYYoYOk.', '.kyYYYYYYYOOk.', '..kyYYYYYOOk..', '...kyyYOOok...', '....kkkkkk....'],
@@ -1409,6 +1437,191 @@ const simArt = (() => {
     }
   }
   const GAME_ART = {
+    /* The Egg Bang: the great egg in space, cracking with light, then the burst and the flying shell */
+    eggbang(c, w, h, f) {
+      const cx = w >> 1,
+        cy = (h >> 1) + 2,
+        ry = 25;
+      if (f >= 6) {
+        // the moment it goes: a ball of light
+        for (const [r, col] of [[25, '#ffe98a'], [21, '#fff29a'], [15, '#fffbd6'], [9, '#ffffff']]) disc(c, cx, cy - 2, r, r, col);
+        return;
+      }
+      const half = (y) => {
+        const u = (y - cy) / ry;
+        return Math.abs(u) >= 1 ? -1 : 19.5 * Math.sqrt(1 - u * u) * (u < 0 ? 1 + u * 0.2 : 1);
+      };
+      // where the crack runs, from the middle outwards: more of it with every frame
+      const crack = [[-17, -1], [-12, 4], [-7, -3], [-2, 5], [3, -2], [8, 4], [13, -3], [18, 1]],
+        shown = [0, 2, 4, 6, 7, 7][f],
+        from = Math.max(0, 3 - Math.ceil(shown / 2)),
+        to = Math.min(crack.length - 1, 4 + Math.floor(shown / 2));
+      for (let y = cy - ry; y <= cy + ry; y++) {
+        const hw = half(y);
+        if (hw < 0) continue;
+        const x0 = Math.round(cx - hw),
+          x1 = Math.round(cx + hw);
+        for (let x = x0; x <= x1; x++) {
+          const u = (x - cx) / 19.5,
+            v = (y - cy) / ry,
+            edge = x === x0 || x === x1 || half(y - 1) < 0 || half(y + 1) < 0;
+          let col = u * 0.75 + v * 0.65 > 0.62 ? '#b9a8ec' : u * 0.75 + v * 0.65 > 0.25 ? '#dccff8' : '#f6f0ff';
+          // a scatter of small stars, the egg's own markings
+          const gx = Math.floor((x + 3) / 9),
+            gy = Math.floor((y + (gx % 2) * 5) / 10),
+            px = (x + 3) % 9,
+            py = (y + (gx % 2) * 5) % 10;
+          if ((px === 4 && py > 2 && py < 6) || (py === 4 && px > 2 && px < 6)) col = (gx + gy) % 2 ? '#f2b632' : '#7fb4f0';
+          if ((u + 0.42) ** 2 + (v + 0.5) ** 2 < 0.03) col = '#ffffff';
+          c.fillStyle = edge ? '#1c2a6a' : col;
+          c.fillRect(x, y, 1, 1);
+        }
+      }
+      if (!shown) return;
+      const line = (pts, col, wide) => {
+        c.fillStyle = col;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, ay] = pts[i],
+            [bx, by] = pts[i + 1],
+            n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+          for (let k = 0; k <= n; k++) {
+            const x = Math.round(cx + ax + ((bx - ax) * k) / n),
+              y = Math.round(cy + ay + ((by - ay) * k) / n);
+            if (Math.abs(x - cx) < half(y) - 1) c.fillRect(x, y - (wide >> 1), 1, wide);
+          }
+        }
+      };
+      const run = crack.slice(from, to + 1);
+      // light shows through once the crack is long, and wider as the shell gives
+      if (f >= 3) line(run, '#fff29a', f >= 5 ? 5 : 3);
+      if (f >= 5) line(run, '#ffffff', 3);
+      else line(run, '#1c2a6a', 1);
+      if (f >= 4) {
+        line([crack[2], [-9, -10], [-6, -15]], '#1c2a6a', 1);
+        line([crack[5], [10, 11], [7, 16]], '#1c2a6a', 1);
+      }
+    },
+    flash(c, w, h) {
+      const cx = w >> 1,
+        cy = h >> 1,
+        m = Math.min(w, h) / 2;
+      disc(c, cx, cy, m * 0.98, m * 0.98, 'rgba(255,255,255,.16)');
+      // long and short rays by turns, pale outside and white at the heart
+      for (const [k, col] of [[1, '#ffe98a'], [0.82, '#fff6a8'], [0.6, '#ffffff']]) {
+        c.fillStyle = col;
+        c.beginPath();
+        for (let i = 0; i < 32; i++) {
+          const a = (i / 32) * 6.2832,
+            r = m * k * (i % 2 ? 0.34 : i % 4 ? 0.62 : 0.9);
+          c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+        c.fill();
+      }
+      disc(c, cx, cy, m * 0.3, m * 0.3, '#ffffff');
+    },
+    // Pieces of shell flying out from the middle, further with each of the four frames.
+    shards(c, w, h, f) {
+      const cx = w / 2,
+        cy = h / 2;
+      for (let i = 0; i < 14; i++) {
+        const a = i * 0.449 + (i % 3) * 0.2,
+          r = 16 + f * (11 + (i % 4) * 2) + (i % 5) * 3,
+          x = Math.round(cx + Math.cos(a) * r),
+          y = Math.round(cy + Math.sin(a) * r * 0.92),
+          n = 3 + (i % 3);
+        // a small three-cornered piece, turned by where it flies
+        for (let k = 0; k < n; k++) {
+          c.fillStyle = k === n - 1 || k === 0 ? '#1c2a6a' : i % 2 ? '#dccff8' : '#f6f0ff';
+          c.fillRect(x + (Math.cos(a) > 0 ? k : -k), y + k - 1, n - k + 1, 1);
+        }
+        if (f > 1 && i % 2 === 0) {
+          c.fillStyle = '#fff6a8';
+          c.fillRect(Math.round(cx + Math.cos(a + 0.2) * (r - 9)), Math.round(cy + Math.sin(a + 0.2) * (r - 9)), 2, 2);
+        }
+      }
+    },
+    // A burst that opens over four frames: a bright head on every ray, a short tail behind, sinking as it fades.
+    fireworks(c, w, h, f) {
+      const cx = w / 2,
+        cy = h / 2,
+        cols = ['#ffe07a', '#ff9ac8', '#9dd2ff', '#a9f0ea'];
+      if (f === 0) disc(c, cx, cy, 3, 3, '#ffffff');
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * 6.2832 + 0.26,
+          r = 4 + f * Math.min(w, h) * 0.13;
+        for (let k = 0; k < 3; k++) {
+          const q = r - k * 3;
+          if (q < 2) continue;
+          c.fillStyle = k ? cols[(i + 1) % 4] : cols[i % 4];
+          c.fillRect(Math.round(cx + Math.cos(a) * q), Math.round(cy + Math.sin(a) * q + f * f * 0.5), k ? 1 : 2, k ? 1 : 2);
+        }
+      }
+    },
+    ic_rice(c) {
+      stamp(c, 'm_rice', 1, 2, 1);
+    },
+    ic_sun(c) {
+      stamp(c, 'm_sun', 1, 1, 1);
+    },
+    e_sun(c, w, h, f) {
+      stamp(c, f % 2 ? 'm_sun2' : 'm_sun', 1, 1, 1);
+    },
+    ic_spiral(c) {
+      stamp(c, 'm_tangle', 2, 3, 1);
+    },
+    e_scribble(c, w, h, f) {
+      if (f % 2) {
+        c.translate(w, 0);
+        c.scale(-1, 1);
+      }
+      stamp(c, 'm_tangle', 2, 3, 1);
+    },
+    /* Mood marks, drawn at the screen's own grain */
+    e_note(c, w, h, f) {
+      stamp(c, 'm_note', 2, f % 2 ? 0 : 1, 1);
+    },
+    e_heart(c, w, h, f) {
+      stamp(c, 'm_heart', 2 + (f % 2 ? 1 : 0), 3 + (f % 2 ? 1 : 0), 1, f % 2 ? { R: '#ff7d9a' } : null);
+    },
+    e_heartbig(c, w, h, f) {
+      stamp(c, 'm_heart', 5, f % 2 ? 7 : 6, 2);
+    },
+    e_sweat(c) {
+      stamp(c, 'm_drop', 5, 2, 1);
+    },
+    e_drops(c) {
+      stamp(c, 'm_drop', 1, 0, 1);
+      stamp(c, 'm_drop', 9, 5, 1);
+    },
+    e_anger(c) {
+      stamp(c, 'm_anger', 2, 2, 1);
+    },
+    e_q(c) {
+      stamp(c, 'm_q', 4, 2, 1);
+    },
+    e_excl(c) {
+      stamp(c, 'm_excl', 6, 2, 1);
+    },
+    e_exclbig(c) {
+      stamp(c, 'm_excl', 12, 4, 2, { y: '#ff5a7a', Y: '#ffb0c0' });
+    },
+    // Z, then z Z, then Z drifting off: four frames of sleep.
+    e_zzz(c, w, h, f) {
+      const zed = (x, y, n, t, col) => {
+        const one = (dx, dy, ink) => {
+          c.fillStyle = ink;
+          c.fillRect(x + dx, y + dy, n, t);
+          c.fillRect(x + dx, y + dy + n - t, n, t);
+          for (let i = t; i < n - t; i++) c.fillRect(x + dx + Math.round(((n - 1 - i) * (n - t - 1)) / (n - 1)), y + dy + i, t + 1, 1);
+        };
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]]) one(dx, dy, '#1c2a4a');
+        one(0, 0, col);
+      };
+      f %= 4;
+      if (f === 0 || f === 1) zed(1, 9, 6, 1, '#cfe6ff');
+      if (f === 1 || f === 2) zed(7, 1, 8, 2, '#ffffff');
+      if (f === 3) zed(8, 0, 7, 2, 'rgba(255,255,255,.55)');
+    },
     /* Care: sparkles, the bath sponge, the biofuel tank */
     // A four-pointed twinkle that opens and closes over four frames.
     e_sparkle(c, w, h, f) {
@@ -2407,7 +2620,8 @@ const simArt = (() => {
   };
   // The snacks are eaten in three bites; a drink keeps its cup.
   const SNACK_ICON = { peach: 'sn_peach', jelly: 'sn_jelly', s_donut: 'sn_donut', s_pudding: 'sn_pudding', s_cake: 'sn_cake', s_softserve: 'sn_softserve', s_love: 'sn_love',
-    s_popcorn: 'sn_popcorn', s_tea: 'sn_tea', s_cotton: 'sn_cotton', s_soda: 'sn_soda', s_randomjelly: 'sn_random' }; // prettier-ignore
+    s_popcorn: 'sn_popcorn', s_tea: 'sn_tea', s_cotton: 'sn_cotton', s_soda: 'sn_soda', s_randomjelly: 'sn_random',
+    f_sandwich: 'sn_sandwich', f_ramen: 'sn_ramen', f_spaghetti: 'sn_spaghetti', f_curry: 'sn_curry', f_sushi: 'sn_sushi', f_burger: 'sn_burger' }; // prettier-ignore
   for (const [role, name] of Object.entries(SNACK_ICON))
     GAME_ART[role] = (c, w, h, f) => {
       fitIcon(c, name, 0, 0, w, h);
@@ -2934,7 +3148,15 @@ const simArt = (() => {
     }
     if (role === 'rocket' || role === 'rocketsm') return rocketArt(c, w, h, f, role === 'rocket' ? 2 : 1);
     if (role === 'flame') return mid('drop', { b: '#f08a38', B: '#ffe07a' });
-    if (role === 'poop' || role === 'c_poo') return fitIcon(c, 'poop', 0, f % 2, w, h - 1, pal ? { n: '#4a3a52', N: '#6b5a78' } : null);
+    if (role === 'poop' || role === 'c_poo') {
+      // drawn at the screen's own grain; it settles by a pixel, and a whiff rises on the later frames
+      stamp(c, 'm_poop', Math.max(0, (w - 13) >> 1), h - 12 - (f % 2 ? 0 : 1), 1, pal ? { n: '#4a3a52', N: '#6b5a78' } : null);
+      if (f > 1 && h >= 16) {
+        c.fillStyle = pal ? '#8f86a0' : '#b7c48e';
+        for (const [x, y] of f === 2 ? [[3, 1], [4, 0], [10, 2], [11, 1]] : [[4, 1], [3, 0], [11, 2], [10, 1]]) c.fillRect(((w - 13) >> 1) + x, y, 1, 1);
+      }
+      return;
+    }
     if (role === 'poopmd' || role === 'pooplg') return mid('poop');
     if (role === 'tank') {
       box(c, 8, 8, w - 16, h - 16, '#e9f4ff');
@@ -4357,13 +4579,26 @@ const simArt = (() => {
           c.drawImage(e.img, -dh / 2, -dw / 2, dh, dw);
         } else c.drawImage(e.img, x + Math.round((size - dw) / 2), y + size - dh + Math.round(dy * k), dw, dh);
       } else {
-        c.fillStyle = '#ffe58a';
-        c.beginPath();
-        c.arc(x + size / 2, y + size * 0.62, size * 0.3, 0, 7);
-        c.fill();
+        // The portrait is still on its way: a soft outline of a Tama stands in, not a blank disc.
+        const cx = x + size / 2,
+          cy = y + size * 0.66,
+          r = size * 0.27;
+        disc(c, cx, cy + r * 0.92, r * 0.9, r * 0.16, 'rgba(28,42,74,.14)');
+        disc(c, cx, cy, r + 1, r * 0.92 + 1, 'rgba(28,42,74,.3)');
+        disc(c, cx, cy, r, r * 0.92, 'rgba(255,255,255,.82)');
+        disc(c, cx - r * 0.3, cy - r * 0.34, r * 0.3, r * 0.2, '#ffffff');
+        c.fillStyle = 'rgba(28,42,74,.45)';
+        for (const side of [-1, 1]) c.fillRect(Math.round(cx + side * r * 0.36) - (small ? 1 : 2), Math.round(cy - r * 0.05), small ? 2 : 4, small ? 1 : 2);
       }
     }
     c.restore();
+  }
+  // Ask for these characters' portraits now, so they are there when a Tama hatches or evolves into one.
+  function preload(cids) {
+    for (const cid of cids) {
+      const info = ATLAS.names[cid];
+      if (info && info.img) sitePic(info.img);
+    }
   }
   function draw(c, s, f, x, y, flip) {
     if (!s || !s.src) return;
@@ -4555,6 +4790,9 @@ const simArt = (() => {
     lite,
     mk,
     // Guide graphics drawn every frame (sim.js uses them when no device graphics are loaded).
+    preload,
+    // Whether a character's portrait has already arrived (it never asks for one): for the checks.
+    hasPortrait: (cid) => !!(ATLAS.names[cid] && (sitePics.get(ATLAS.names[cid].img) || {}).ok),
     live: { planet: planetLive, space: spaceLive, galaxy: galaxyLive, cell: cellLive, cellSpot, cellBubble, ambient, wash: washLive, foam: foamPuff, dust: dustPuff },
     FWS,
     FIELD_TONES,
