@@ -200,7 +200,7 @@ const gameCount = () => GAMES.filter(([id]) => id !== 'zoom' && !id.startsWith('
 function openGame(id, pattern) {
   markFunSeen();
   stopTimers();
-  if (isSim(id)) return simHub.open(id);
+  if (isSim(id)) return simHub.open(id, pattern);
   switch (id) {
     case 'mystery':
       practice = null;
