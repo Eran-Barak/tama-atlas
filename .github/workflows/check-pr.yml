@@ -24,6 +24,8 @@ permissions:
 
 env:
   PR: ${{ github.event.pull_request.number }}
+  PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
   checks:
@@ -54,8 +56,18 @@ jobs:
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
           # refs/pull/N/merge is main with this pull request merged in. GitHub only makes it when the two fit together.
           if ! git fetch --depth 2 origin "refs/pull/$PR/merge"; then
-            echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files. Ask the assistant that made it to update its branch from main."
-            exit 1
+            # GitHub removes the temporary merge ref after a pull request is merged. A rerun can still
+            # fetch the immutable merge commit captured by this workflow event.
+            if ! git fetch --depth 2 origin "$GITHUB_SHA"; then
+              echo "::error title=Cannot load this pull request::GitHub no longer has the merge ref, and the merge commit for this run could not be fetched."
+              exit 1
+            fi
+            parents=$(git show -s --format=%P FETCH_HEAD)
+            if [ "$parents" != "$PR_BASE_SHA $PR_HEAD_SHA" ]; then
+              echo "::error title=Cannot verify this pull request::The saved merge commit does not match the base and head that triggered this check."
+              exit 1
+            fi
+            echo "::notice title=Using the saved pull request merge::The temporary merge ref is gone; testing the immutable merge commit captured by this run."
           fi
           git checkout --quiet FETCH_HEAD
           git log -1 --format='%H %s'
@@ -102,7 +114,11 @@ jobs:
       - name: Note what needs a second look
         run: |
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
-          git fetch --depth 2 origin "refs/pull/$PR/merge" || exit 0
+          if ! git fetch --depth 2 origin "refs/pull/$PR/merge"; then
+            git fetch --depth 2 origin "$GITHUB_SHA" || exit 0
+            parents=$(git show -s --format=%P FETCH_HEAD)
+            [ "$parents" = "$PR_BASE_SHA $PR_HEAD_SHA" ] || exit 0
+          fi
           git checkout --quiet FETCH_HEAD
           # The merge's first parent is main, so this is exactly what the pull request changes.
           files=$(git diff --name-only HEAD^1 HEAD)
