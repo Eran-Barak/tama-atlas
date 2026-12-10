@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Pull request checks survive queue-time merges · December 10, 2026
+
+A delayed check job can start after a pull request has merged, when GitHub's synthetic `refs/pull/<number>/merge` ref is no longer available. **Check a pull request** now verifies the merged status and tests that PR's actual merge commit. If the PR is still open and the ref is missing, the job reports that condition instead of substituting `main`. This fixes the late UFO check on [PR #34](https://github.com/Eran-Barak/tama-atlas/pull/34).
+
 ## Keeping both devices’ progress · December 9, 2026
 
 When two signed-in devices edit the same saved part before either sees the other’s change, the account keeps both versions and asks which one to keep. The choice is checked against the current server revision, so a newer edit arriving while the visitor is choosing stays available too. Ordinary incoming progress still waits safely for the existing reload path, including when a page opens again. The local account rules and browser walkthrough pass; this change is awaiting review and has not shipped.
