@@ -25,7 +25,7 @@ permissions:
 
 env:
   PR: ${{ github.event.pull_request.number }}
-  BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
   checks:
@@ -58,24 +58,25 @@ jobs:
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
           # refs/pull/N/merge is main with this pull request merged in. GitHub only makes it when the two fit together.
           if ! git fetch --depth 2 origin "refs/pull/$PR/merge"; then
-            # A queued matrix job can start after the pull request has merged and GitHub removes this synthetic ref.
-            if ! merged=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.merged'); then
-              echo "::error title=Cannot verify pull request state::GitHub's pull-request merge ref is missing and its current state could not be checked."
+            # GitHub removes that ref as soon as a pull request is merged, even if a queued job
+            # has not started yet. In that case, test the actual merge commit, but only for the
+            # exact head that triggered this run.
+            pr_info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+              --jq '[.merged, .head.sha, (.merge_commit_sha // "")] | @tsv') || {
+                echo "::error title=Cannot load pull request result::GitHub no longer provides the merge ref and its pull request details could not be read."
+                exit 1
+              }
+            IFS=$'\t' read -r merged current_head merge_sha <<< "$pr_info"
+            if [ "$merged" != true ] || [ "$current_head" != "$PR_HEAD_SHA" ] || [ -z "$merge_sha" ]; then
+              echo "::error title=Cannot safely load pull request result::GitHub no longer provides the merge ref, and there is no recorded merge commit for the exact pull request head that triggered this run."
               exit 1
             fi
-            if [ "$merged" != "true" ]; then
-              echo "::error title=Pull-request merge ref unavailable::GitHub did not provide the merge ref and this pull request is not merged. Check whether it conflicts with the current base branch."
+            if ! git fetch --depth 2 origin "$merge_sha" || [ "$(git rev-parse FETCH_HEAD)" != "$merge_sha" ]; then
+              echo "::error title=Cannot load merged pull request::The recorded merge commit could not be fetched and verified."
               exit 1
             fi
-            if ! merge_commit=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.merge_commit_sha') || [ -z "$merge_commit" ] || [ "$merge_commit" = "null" ]; then
-              echo "::error title=Cannot find merged pull-request commit::GitHub reports this pull request as merged but has no merge commit SHA."
-              exit 1
-            fi
-            git fetch --unshallow origin "$BASE_BRANCH"
-            git checkout --quiet "$merge_commit"
-          else
-            git checkout --quiet FETCH_HEAD
           fi
+          git checkout --quiet FETCH_HEAD
           git log -1 --format='%H %s'
 
       - name: Node 22
