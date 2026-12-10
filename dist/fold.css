@@ -242,6 +242,178 @@ dialog:has(.ts-wait) {
 }
 
 /* ---------- Short and upright: a small outer screen, a split window, a compact phone ---------- */
+@media (max-width: 1040px) {
+  .home-shortcuts {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 0 0 8px;
+    padding: 8px 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+  .home-shortcuts:focus-visible {
+    outline: 3px solid #256dad;
+    outline-offset: 3px;
+    border-radius: 12px;
+  }
+  .home-shortcuts > .fun-banner,
+  .home-shortcuts > .tama-home-wrap,
+  .home-shortcuts > .start-card {
+    flex: 0 0 calc(100% - 34px);
+    min-width: 0;
+    margin: 0;
+    scroll-snap-align: start;
+  }
+  .tama-home {
+    min-height: 48px;
+    padding: 6px 10px 6px 8px;
+  }
+  .tama-home .portrait {
+    width: 36px;
+    height: 36px;
+  }
+  .tama-egg {
+    width: 28px;
+    height: 34px;
+  }
+  .tama-progress,
+  .tama-today,
+  .tama-time-row {
+    padding: 5px 9px;
+  }
+  .tama-progress {
+    gap: 6px;
+  }
+  .tama-daily-main {
+    padding: 5px 8px;
+  }
+  .tama-daily-main .portrait {
+    width: 36px;
+    height: 36px;
+  }
+  .tama-daily-quiz {
+    padding: 4px 8px;
+  }
+  .tama-home-wrap {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+  .tama-home-wrap > .tama-home,
+  .tama-home-wrap > .tama-time-row,
+  .tama-home-wrap > .tama-daily {
+    grid-column: 1 / -1;
+  }
+  .start-card {
+    padding: 8px 12px;
+  }
+  .start-head {
+    cursor: pointer;
+    list-style: none;
+    margin: 0;
+  }
+  .start-head::-webkit-details-marker {
+    display: none;
+  }
+  .start-head:focus-visible {
+    outline: 3px solid #256dad;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  .start-head span {
+    color: var(--accent);
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .start-card[open] .start-head {
+    margin-bottom: 8px;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 1040px) {
+  .tama-home-wrap > .tama-progress {
+    grid-column: 1;
+  }
+  .tama-home-wrap > .tama-today {
+    grid-column: 2;
+  }
+  .tama-daily-main .portrait {
+    width: 34px;
+    height: 34px;
+  }
+  .tama-daily-quiz {
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .tama-home-wrap {
+    display: block;
+  }
+}
+
+@media (max-width: 760px) {
+  .fun-banner {
+    padding: 9px;
+    border-radius: 14px;
+  }
+  .fun-banner-head {
+    margin-bottom: 5px;
+  }
+  .fun-banner h2 {
+    font-size: 1.15rem;
+  }
+  .fun-all {
+    min-height: 32px;
+    font-size: 0.82rem;
+  }
+  .fun-daily {
+    min-height: 54px;
+    padding: 5px 8px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+  .fun-daily .arc-art {
+    width: 38px;
+    height: 38px;
+  }
+  .fun-daily-text b {
+    font-size: 0.92rem;
+  }
+  .fun-daily-text small {
+    font-size: 0.72rem;
+  }
+  .fun-cta {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+  }
+  .fun-minis {
+    display: flex;
+    gap: 4px;
+    margin-top: 5px;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+  .fun-mini {
+    flex: 0 0 54px;
+    gap: 3px;
+    padding: 2px 0 1px;
+    font-size: 0.66rem;
+    scroll-snap-align: start;
+  }
+  .fun-mini .arc-art {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+}
+
 @media (orientation: portrait) and (max-height: 640px) {
   /* Sheets may use the whole height, and their title bar is slimmer. */
   dialog,
