@@ -297,6 +297,11 @@ html[data-theme="dark"] .play-sources:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .score-result:not(.lit,.lit *){background:#101905}
 html[data-theme="dark"] .rank-stars:not(.lit,.lit *){color:#b8925b}
 html[data-theme="dark"] .time-tool:not(.lit,.lit *){background:#0e1209}
+html[data-theme="dark"] .day-track:not(.lit,.lit *){background:#9284bc;box-shadow:inset 0 0 0 1px #bac8d026}
+html[data-theme="dark"] .day-seg:not(.lit,.lit *){background:var(--period);color:#bac8d0}
+html[data-theme="dark"] .day-seg.period-night:not(.lit,.lit *){color:#050505}
+html[data-theme="dark"] .day-pin:not(.lit,.lit *){background:#bac8d0;box-shadow:0 0 0 2px #050505}
+html[data-theme="dark"] .day-ticks:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .period:not(.lit,.lit *){border:1px solid #1d221d;border-top:5px solid var(--period);background:var(--paper)}
 html[data-theme="dark"] .period.current:not(.lit,.lit *){box-shadow:inset 0 0 0 2px var(--deep)}
 html[data-theme="dark"] .period span:not(.lit,.lit *){color:var(--muted)}
@@ -681,6 +686,8 @@ html[data-theme="dark"] .za-stage:not(.lit,.lit *){background:#9cc0be;box-shadow
     0 -1px 0 4px #598687,
     0 1px 0 4px #91b2b4,
     0 0 0 6px #9cc0be}
+html[data-theme="dark"] .za-stage:not(.lit,.lit *)::after{background:linear-gradient(155deg, #0505052e 0, #05050512 22%, #05050500 38%),
+    radial-gradient(ellipse 70% 24% at 30% 0, #0505051f, #05050500 70%);box-shadow:inset 0 0 0 1px #0505051a}
 html[data-theme="dark"] .za-stage:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .za-stage:focus-visible:not(.lit,.lit *){outline:3px solid #5a9bd4;outline-offset:7px}
 html[data-theme="dark"] .za-hit:not(.lit,.lit *){border:0;background:transparent;color:transparent;-webkit-tap-highlight-color:transparent}

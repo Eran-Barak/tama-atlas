@@ -415,6 +415,39 @@ function timeDescription(value) {
   const w = dayWindow(t);
   return '<span class="overline">' + esc(w.title) + ' · device time</span><h3>' + esc(w.action) + '</h3><p>' + esc(w.detail) + '</p>';
 }
+// A 24-hour ribbon of the same care windows, midnight to midnight, with a pin at the device time.
+function nowPct(value) {
+  const t = deviceMinutes(value);
+  return t == null ? '' : ((t / 1440) * 100).toFixed(2) + '%';
+}
+function dayBar(time) {
+  const icons = { morning: 'sunrise', day: 'sun', evening: 'sunset', night: 'moon' };
+  const parts = [];
+  DAY_WINDOWS.forEach((w) => {
+    if (w.start < w.end) parts.push([w.start, w.end, w]);
+    else parts.push([w.start, 1440, w], [0, w.end, w]);
+  });
+  const segs = parts
+    .sort((a, b) => a[0] - b[0])
+    .map(
+      ([a, b, w]) =>
+        '<span class="day-seg period-' + w.id + '" style="--from:' + ((a / 1440) * 100).toFixed(3) + '%;--to:' + ((b / 1440) * 100).toFixed(3) + '%">' + ic(icons[w.id] || 'clock') + '</span>',
+    )
+    .join('');
+  const ticks = [
+    [0, '12 AM'],
+    [360, '6 AM'],
+    [600, '10 AM'],
+    [1140, '7 PM'],
+    [1320, '10 PM'],
+  ]
+    .map(([m, label]) => '<span style="--at:' + ((m / 1440) * 100).toFixed(3) + '%">' + label + '</span>')
+    .join('');
+  return (
+    '<div class="day-bar lit" aria-hidden="true" style="--now-pct:' + (nowPct(time) || '0%') + '"><div class="day-track">' + segs + '<i class="day-pin"></i></div>' +
+    '<div class="day-ticks">' + ticks + '</div></div>'
+  );
+}
 function timingPanel() {
   const time = playState.deviceTime || localClock(),
     w = dayWindow(deviceMinutes(time));
@@ -445,6 +478,7 @@ function timingPanel() {
     '<div id="clock-result" class="clock-result" aria-live="polite">' +
     timeDescription(time) +
     '</div></div>' +
+    dayBar(time) +
     '<div class="day-grid" aria-label="Daily care windows">' +
     periods +
     '</div>' +
@@ -486,6 +520,12 @@ function updateClock(value) {
   const t = deviceMinutes(value),
     current = t == null ? '' : dayWindow(t).id;
   guide.querySelectorAll('[data-period]').forEach((el) => el.classList.toggle('current', el.dataset.period === current));
+  const bar = guide.querySelector('.day-bar'),
+    pct = nowPct(value);
+  if (bar) {
+    bar.classList.toggle('no-time', !pct);
+    if (pct) bar.style.setProperty('--now-pct', pct);
+  }
 }
 function markedTripKey(id, i) {
   return [state.model, id, i].join('/');
