@@ -110,13 +110,25 @@ const simArt = (() => {
     return ready;
   }
   // A pack counts as loaded when it holds nearly all the files that firmware needs.
-  const has = (fw) => !!(bundled && bundled[fw]) || have[fw].size >= neededFiles(fw).size * 0.9;
-  const packCount = () => FWS.filter(has).length;
+  const packReady = (fw) => !!(bundled && bundled[fw]) || have[fw].size >= neededFiles(fw).size * 0.9;
+  // The visitor can keep a pack and still choose the guide graphics. The choice lives with the simulator settings in
+  // paradise-sim-v1 (set.usePack), so it needs no storage key of its own; a missing value means device graphics.
+  function usingPack() {
+    if (typeof TSIM !== 'undefined') return TSIM.store.set.usePack !== false;
+    try {
+      const raw = JSON.parse(localStorage.getItem('paradise-sim-v1') || 'null');
+      return !(raw && raw.set && raw.set.usePack === false);
+    } catch {
+      return true;
+    }
+  }
+  const has = (fw) => usingPack() && packReady(fw);
+  const packCount = () => FWS.filter(packReady).length;
+  // Sprites kept in this browser, for one collection or all of them.
+  const storedCount = (fw) => (fw ? have[fw].size : FWS.reduce((n, f) => n + have[f].size, 0));
   // Parts a stored pack lacks, for example after the simulators learned to use more of the zip.
   const missing = (fw) => (bundled && bundled[fw] ? 0 : Math.max(0, neededFiles(fw).size - have[fw].size));
-  function changed() {
-    cache.clear();
-    fonts.device = null;
+  const tellAll = () =>
     listeners.forEach((fn) => {
       try {
         fn();
@@ -124,6 +136,29 @@ const simArt = (() => {
         /* a listener must not break loading */
       }
     });
+  function changed() {
+    cache.clear();
+    fonts.device = null;
+    tellAll();
+  }
+  // Switching keeps the pack and the sprites already read, so turning device graphics back on is immediate.
+  function setUsePack(on) {
+    on = !!on;
+    if (typeof TSIM !== 'undefined') {
+      TSIM.store.set.usePack = on;
+      TSIM.save();
+    } else {
+      try {
+        const raw = JSON.parse(localStorage.getItem('paradise-sim-v1') || 'null');
+        if (raw && raw.v === 1) {
+          raw.set = Object.assign({}, raw.set, { usePack: on });
+          localStorage.setItem('paradise-sim-v1', JSON.stringify(raw));
+        }
+      } catch {
+        /* storage blocked: the choice lasts until the page closes */
+      }
+    }
+    tellAll();
   }
 
   /* ---------- Reading the zip (a few thousand small files out of ~100 MB, without loading it whole) ---------- */
@@ -242,7 +277,7 @@ const simArt = (() => {
       /* optional */
     }
     changed();
-    return { files: jobs.length, packs: FWS.filter(has) };
+    return { files: jobs.length, packs: FWS.filter(packReady) };
   }
   async function clearPacks() {
     await init();
@@ -4436,8 +4471,12 @@ const simArt = (() => {
   const field = {
     // Tama view: variant 0-5 = day wide, day close, evening wide, evening close, night wide, night close.
     bg: (fw, fid, variant, morning = false) => byId(fw, (fieldOf(fw, fid).bg || [])[variant], 128, 128, 1, () => liteScene(fid, variant % 2 ? 'near' : 'far', morning && variant < 2 ? variant + 6 : variant, 128, 128)),
-    // Field view: variant 0-6 = clear day, cloudy, bright, gloomy, sunset, night, cloudy night.
-    map: (fw, fid, variant, morning = false) => byId(fw, (fieldOf(fw, fid).map || [])[variant], 512, 512, 1, () => liteScene(fid, 'map', morning && (variant === 0 || variant === 2) ? 7 : variant, 512, 512)),
+    // Field view: variant 0-6 = clear day, cloudy, bright, gloomy, sunset, night, cloudy night. An expanded field
+    // (eight Tamas) uses the pack's wide picture where the collection has one.
+    map: (fw, fid, variant, morning = false, expanded = false) => {
+      const f = fieldOf(fw, fid);
+      return byId(fw, (expanded && (f.wide || [])[variant]) || (f.map || [])[variant], 512, 512, 1, () => liteScene(fid, 'map', morning && (variant === 0 || variant === 2) ? 7 : variant, 512, 512));
+    },
     hunt: (fw, fid, i) => byId(fw, (fieldOf(fw, fid).hunt || [])[i], 128, 128, 1, () => liteScene(fid, 'far', 0, 128, 128)),
     egg: (fw, fid) => byId(fw, fieldOf(fw, fid).egg, 32, 32, 2, () => eggArt(fid)),
     cell: (fw, fid) =>
@@ -4510,6 +4549,18 @@ const simArt = (() => {
     if (waiting) return PENDING;
     if (!big[0] || !small[0]) return null;
     return { big, small, rig: r };
+  }
+  // Start reading the sprites a screen needs first (menus, lettering, the field and the Tama) so they are ready when
+  // drawn. Only with device graphics in use.
+  const CORE = /^(font|digits|ampm|title|lablogo|menubg|box|tag|sel$|pill$|arrows$|tri$|buttons$|gcoin$|gbag$|meter$|lock$|cross$|spacebg$|cellbg$|l_(title|logo|room|frame|bg\d)$)/;
+  function warm(fw, fid, cid) {
+    if (!SIM_DATA.fw[fw] || !has(fw)) return;
+    for (const [name, id] of Object.entries(SIM_DATA.fw[fw].roles)) if (CORE.test(name)) for (const pal of SIM_DATA.pals[name] || [0]) load(fw, 'main', id, pal);
+    if (fid) {
+      const f = fieldOf(fw, fid);
+      for (const k of ['bg', 'map', 'wide']) (f[k] || []).forEach((id) => id !== null && id !== undefined && load(fw, 'main', id, 0));
+    }
+    if (cid) character(fw, cid);
   }
   // Draw a character. pose = { b: body frame, e: eyes frame (or -1), m: mouth frame (or -1) }.
   // (x, y) is the top-left of the 64 x 64 (or 32 x 32) cell. eyesFrom lets another character lend its eyes (genes).
@@ -4766,6 +4817,11 @@ const simArt = (() => {
   return {
     init,
     has,
+    packReady,
+    usingPack,
+    setUsePack,
+    storedCount,
+    warm,
     missing,
     packCount,
     importZip,
