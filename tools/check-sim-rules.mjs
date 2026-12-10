@@ -137,14 +137,106 @@ for (const shell of ['neon', 'pink']) {
   const t = T.newEgg(s);
   t.stage = 'baby';
   t.up = T.TUNE.bb;
-  const hunger = t.hunger, happy = t.happy;
+  // Hunger falls one rice ball at a time and Happy one step of twenty (the guide's minutes for each).
+  const balls = T.riceBalls(t), happy = t.happy;
   for (let minute = 1; minute <= 10; minute++) {
     T.advance(s, 1, false);
-    if (t.id !== AT.bb || t.hunger !== hunger - Math.floor(minute / 5) || t.happy !== happy - Math.floor(minute / 10)) {
-      fail('Bbmarutchi: unexpected gauges at minute ' + minute + ' (' + t.hunger + ' Hunger, ' + t.happy + ' Happy)');
+    if (t.id !== AT.bb || T.riceBalls(t) !== balls - Math.floor(minute / 5) || t.happy !== happy - Math.floor(minute / 10)) {
+      fail('Bbmarutchi: unexpected gauges at minute ' + minute + ' (' + T.riceBalls(t) + ' rice balls, ' + t.happy + ' Happy)');
       break;
     }
   }
+}
+// Hunger is six rice balls (Bandai's manual, the status screen). A saved game keeps it out of 20, in sixths. Milk,
+// pellets and an ingredient fill one rice ball and a cooked meal all six (the Paradise Complete Guide's food list).
+{
+  const s = T.start('pink');
+  s.clock = ten.getTime() + 2 * 3600000;
+  const t = T.newEgg(s);
+  if (T.BALLS !== 6 || T.riceBalls(t) !== 2) fail('rice balls: a new egg should start with two of six');
+  t.stage = 'baby';
+  t.hunger = 0;
+  const seen = [];
+  for (let k = 0; k < 6; k++) {
+    if (!T.feed(s, 'milk').ok) fail('rice balls: a hungry Baby refused milk');
+    seen.push(t.hunger);
+  }
+  if (seen.join() !== '3,7,10,13,17,20') fail('rice balls: six milks left Hunger at ' + seen.join() + ', expected 3,7,10,13,17,20');
+  if (T.feed(s, 'milk').why !== 'full' || t.rice !== 1) fail('rice balls: a full Baby drank more, or the full gauge was not counted');
+  t.stage = 'kid';
+  t.hunger = 0;
+  T.feed(s, 'pellets');
+  const cell = FC[t.field][0],
+    plain = cell.items.find((it) => it.type !== 'Prepared meal'),
+    meal = Object.values(FC).flatMap((cells) => cells.flatMap((c) => c.items)).find((it) => it.type === 'Prepared meal');
+  s.food[plain.id] = 1;
+  T.feed(s, String(plain.id));
+  if (T.riceBalls(t) !== 2) fail('rice balls: pellets and one ingredient should fill one each, got ' + T.riceBalls(t));
+  if (meal) {
+    s.food[meal.id] = 1;
+    if (T.foodInfo(s, String(meal.id)).hunger !== 6) fail('rice balls: a cooked meal should fill all six');
+  }
+  // an older save, with Hunger anywhere from 0 to 20 and nothing about washing
+  for (const [old, now] of [[0, 0], [1, 0], [2, 3], [5, 7], [8, 7], [9, 10], [12, 13], [16, 17], [19, 20], [20, 20]]) {
+    t.hunger = old;
+    delete t.washAt;
+    Object.assign(t, { hue: 320, pastel: false });
+    s.sets.colors = ['original', 'h320', 'h350'];
+    const g = T.game('pink');
+    if (g.tama.hunger !== now) fail('rice balls: an older save with Hunger ' + old + ' became ' + g.tama.hunger + ', expected ' + now);
+    if (g.tama.washAt !== g.clock || T.dirty(g)) fail('dirt: an older save did not start out clean');
+    if (!g.tama.pastel || g.sets.colors.join() !== 'original,p320,h350') fail('colours: an older pink dye was not counted as the pastel it is');
+  }
+  Object.assign(t, { hue: 0, pastel: false });
+}
+// Snacks: the device's prices (GMMan's item list) and the Paradise Complete Guide's Happy and effects.
+{
+  const want = { s_donut: [200, 10], s_pudding: [200, 10], s_cake: [300, 10], j_vivid: [3000, 1], j_pastel: [3000, 1], s_love: [3000, 5], s_randomjelly: [3000, 5], s_popcorn: [3000, 5],
+    j_red: [5000, 1], j_blue: [5000, 1], j_green: [5000, 1], s_softserve: [3000, 5], s_tea: [3000, 20], j_pink: [5000, 1], j_sky: [5000, 1], j_purple: [5000, 1], s_cotton: [3000, 5], s_soda: [3000, 5] }; // prettier-ignore
+  for (const [key, [price, happy]] of Object.entries(want)) {
+    const row = T.SNACKS.find((r) => r[0] === key);
+    if (!row || row[2] !== price || row[3] !== happy) fail('snacks: ' + key + ' should cost ' + price + ' and give ' + happy + ' Happy');
+  }
+  const fx = (key) => (T.SNACKS.find((r) => r[0] === key) || [])[5];
+  if (fx('s_softserve') !== 'poop' || fx('s_soda') !== 'sparkle' || fx('s_tea') !== 'nap' || !['j_pink', 'j_sky', 'j_purple'].every((k) => /:pastel$/.test(fx(k)))) fail('snacks: an effect differs from the guide');
+  const s = T.start('pink');
+  s.clock = ten.getTime() + 2 * 3600000;
+  const t = T.newEgg(s);
+  t.stage = 'kid';
+  // Large Soft Serve: "lots of poop". The next one comes at once, as a heap.
+  s.snack.s_softserve = 1;
+  T.snack(s, 's_softserve');
+  T.advance(s, 3, false);
+  if (s.poops.length !== 3 || t.heap) fail('snacks: Large Soft Serve left ' + s.poops.length + ' poops, expected a heap of three');
+  // Sparkling Drink: the Tama sparkles for a while, then stops.
+  s.snack.s_soda = 1;
+  T.snack(s, 's_soda');
+  if (!(t.sparkle > s.clock)) fail('snacks: Sparkling Drink left no sparkle');
+  // The Golden Peach is a snack: Happy to the top and one care mistake fewer. It is kept with the food, as before.
+  Object.assign(t, { happy: 3, mistakes: 2, hunger: 7 });
+  s.food.peach = 2;
+  const ate = T.snack(s, 'peach');
+  if (!ate.ok || t.happy !== 20 || t.mistakes !== 1 || s.food.peach !== 1 || t.hunger !== 7) fail('peach: as a snack it should fill Happy, take one mistake away and leave Hunger alone');
+  t.happy = 3;
+  if (!T.feed(s, 'peach').ok || t.happy !== 20 || t.mistakes !== 0 || s.food.peach !== 0) fail('peach: an older menu entry that feeds it should still work');
+  if (T.snack(s, 'peach').ok) fail('peach: ate one that was not there');
+}
+// A Tama left unwashed looks dirty after a while, and a wash puts it right (Bandai's manual, Clean Tama; the time
+// is the simulator's stand-in). An illness is five germs (Bandai's capture of the Cell screen).
+{
+  const s = T.start('pink');
+  s.clock = ten.getTime() + 2 * 3600000;
+  const t = T.newEgg(s);
+  if (T.dirty(s)) fail('dirt: an egg is dirty');
+  t.stage = 'kid';
+  if (T.dirty(s)) fail('dirt: dirty straight away');
+  s.clock += (T.TUNE.dirt - 1) * T.MIN;
+  if (T.dirty(s)) fail('dirt: dirty a minute early');
+  s.clock += T.MIN;
+  if (!T.dirty(s)) fail('dirt: not dirty after ' + T.TUNE.dirt + ' minutes');
+  t.asleep = false;
+  if (!T.bath(s) || T.dirty(s)) fail('dirt: a wash did not clean it');
+  if (T.TUNE.germs !== 5) fail('germs: an illness should be five germs');
 }
 for (const shell of M.map((m) => m.id)) {
   const shop = T.start(shell);

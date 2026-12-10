@@ -1,5 +1,19 @@
 # Changes to the original guide
 
+## The device’s own screens in the simulators · December 9, 2026
+
+Seven screens of the [shell simulators](https://tamaatlas.com/#fun/sim) now follow Bandai’s pictures of the device, and two of the guide’s own drawings were redone.
+
+- **Zooming** dives through a white flash, and the device’s gauge shows which view you reached: Space, Field, Tama or Cell.
+- **Hunger is six rice balls**, as on the status screen, which now has the device’s two pages. Milk, pellets and an ingredient fill one rice ball and a cooked meal fills all six. Saved games keep their Hunger.
+- **Snacks** cost what they cost on the device and do what the Japanese guide lists: a Large Soft Serve brings a heap of poop, a Sparkling Drink makes the Tama sparkle, three juices are pastel. Every snack has its own picture and is eaten in three bites. The **Golden Peach** moved to the snacks and also fills Happy.
+- **An illness is five germs** round the middle of the cell. Each press knocks one away, and the cell sparkles when the last has gone.
+- **Clean Poop** washes the field with water from the right, then shows the fuel tank with its heap.
+- **Clean Tama** scrubs with any button, the dial or a rub: foam, then sparkles. A Tama left unwashed for a day shows dust until it is cleaned.
+
+- **Guide graphics:** every field has its own patterned egg in place of a white block, and night is moonlit blue in place of a grey wash.
+
+Sources and what stays an estimate: [gameplay notes](HANDOFF-gameplay.md#the-devices-own-screens-december-9). [PR #33](https://github.com/Eran-Barak/tama-atlas/pull/33).
 ## Checks that start after a merge · December 10, 2026
 
 GitHub removes a pull request’s test merge as soon as it is merged. A check that was still waiting for a machine then found no code to test and turned **Safe to merge?** red, as on [PR #34](https://github.com/Eran-Barak/tama-atlas/pull/34), where no check had failed. **Check a pull request** now tests the merge commit GitHub recorded, only when the pull request is merged and its head is the one that started the run ([PR #37](https://github.com/Eran-Barak/tama-atlas/pull/37)). **Preview on Vercel** says the pull request is already merged and makes no preview. A pull request that is still open and can’t be merged fails as before. The restore check (`guide-restore`) now makes unsigned commits in its scratch repositories, so it also passes in a workspace that signs every commit, such as Copilot’s. The site itself didn’t change.
