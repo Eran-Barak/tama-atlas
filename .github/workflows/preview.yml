@@ -37,6 +37,8 @@ permissions:
 
 env:
   PR: ${{ github.event.pull_request.number || inputs.pr }}
+  PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   # The Vercel team and project that receive the previews. Not secret: neither works without the token.
   VERCEL_ORG_ID: team_haSeyY01srm5RPhMzbqsHblH
   VERCEL_PROJECT_ID: prj_GeuPhClPYV8sfCu3t8iV8quG65eG
@@ -79,8 +81,16 @@ jobs:
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
           # refs/pull/N/merge is main with this pull request merged in. GitHub only makes it when the two fit together.
           if ! git fetch --depth 2 origin "refs/pull/$PR/merge"; then
-            echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files, so there is nothing to preview. Update the branch from main."
-            exit 1
+            if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git fetch --depth 2 origin "$GITHUB_SHA"; then
+              echo "::error title=Cannot load this pull request::GitHub no longer has the merge ref, and the merge commit for this run could not be fetched."
+              exit 1
+            fi
+            parents=$(git show -s --format=%P FETCH_HEAD)
+            if [ "$parents" != "$PR_BASE_SHA $PR_HEAD_SHA" ]; then
+              echo "::error title=Cannot verify this pull request::The saved merge commit does not match the base and head that triggered this preview."
+              exit 1
+            fi
+            echo "::notice title=Using the saved pull request merge::The temporary merge ref is gone; previewing the immutable merge commit captured by this run."
           fi
           git checkout --quiet FETCH_HEAD
           git log -1 --format='%H %s'
