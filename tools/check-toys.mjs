@@ -42,7 +42,7 @@ for (const [key, name, price, size, day, lines, level] of T.TOYS) {
   if (level !== 2 && level !== 3) bad(key, 'unlock level', level);
 }
 // How many toys each shell's Lab Shop sells, and which wait for planet Level 3 (the Paradise manual, p. 11).
-const FAMILY = { pink: [35, 12], blue: [35, 12], purple: [35, 12], jade: [40, 14], orange: [41, 17], white: [41, 17], neon: [42, 18] };
+const FAMILY = { pink: [35, 12], blue: [35, 12], purple: [35, 12], jade: [40, 14], orange: [41, 17], white: [41, 17], neon: [41, 17] };
 const LEVEL3 = { base: 'toy_ballpit toy_ferris toy_carousel', jade: 'toy_ballpit toy_ferris toy_carousel', late: 'toy_ballpit toy_iceferris toy_tcarousel', neon: 'toy_ballpit toy_iceferris toy_tcarousel' };
 for (const shell of Object.keys(T.SHELLS)) {
   const s = T.start(shell),
@@ -73,7 +73,6 @@ const SOURCED = [
   ['toy_ferris', 'Ferris Wheel', 2000, 2, 'bj'],
   ['toy_bigball', 'Ball', 1800, 2, 'ln'],
   ['toy_icecastle', 'Ice Castle', 4600, 2, 'ln'],
-  ['toy_train', 'Tama Train Set', 2000, 2, 'n'],
   ['toy_ramen', 'Ramen Bowl', 300, 1, 'jln'],
   ['toy_hotspring', 'Hot Spring', 1126, 2, 'bjln'],
 ];

@@ -134,7 +134,8 @@ def main():
                 if key == "toy_bigball" and r["rolled"] < 12: bad(shell, "the ball hardly rolled:", r)
             if errors: bad(shell, "script errors:", errors[:4]); errors.clear()
             print(shell, "ok:", len(keys), "toys played with")
-        if len(done) < 70: bad("only", len(done), "toys were tried")
+        every = ev("TSIM.TOYS.filter((r) => r[5]).length + SIM_DATA.fw.mylab.craft.filter((r) => r[3] === 'toy').length")
+        if len(done) != every: bad("tried", len(done), "toys of", every)
 
         # ---------- Left alone, Tamas go and play ----------
         open_shell("pink")
