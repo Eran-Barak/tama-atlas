@@ -2422,17 +2422,22 @@ const tamaToys = (() => {
         it.looks = [];
       }
     }
-    // Where a Tama riding a Ferris Wheel gondola is drawn, so Field view can follow it round as the device does
-    // (gif_other03.gif). Other toys keep the picture still while Tamas play.
+    // Where Field view should keep a playing Tama in sight. On a Ferris Wheel gondola it follows the Tama round, as
+    // the device does (gif_other03.gif). On any other toy it is the toy's seat, which does not move, so the picture
+    // stays still while the Tama plays and still shows a Tama standing high on a toy (the Balance Ball).
     function where(a) {
       if (!busy(a)) return null;
       const it = a.play.it,
-        look = (it.looks || [])[a.play.seat],
+        seat = a.play.seat,
+        look = (it.looks || [])[seat],
         art = it.art;
-      if (!look || look.gondola === undefined || !art.ferris) return null;
-      const t = (it.angle || 0) + (look.gondola / 4) * TAU,
-        [ax, ay] = anchorOf(art);
-      return [Math.round(it.x - ax + art.cx + Math.cos(t) * art.R), Math.round(it.y - ay + art.cy + Math.sin(t) * art.R + art.seatY)];
+      if (look && look.gondola !== undefined && art.ferris) {
+        const t = (it.angle || 0) + (look.gondola / 4) * TAU,
+          [ax, ay] = anchorOf(art);
+        return [Math.round(it.x - ax + art.cx + Math.cos(t) * art.R), Math.round(it.y - ay + art.cy + Math.sin(t) * art.R + art.seatY)];
+      }
+      const [sx, sy] = it.play.seats[seat] || [0, 0];
+      return [it.x + sx, it.y + Math.min(0, sy)];
     }
     return { sync, offer, arrive, update, stop, busy, clear, drawables, where, get toys() { return sync(); } };
   }
