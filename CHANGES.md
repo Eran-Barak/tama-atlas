@@ -1,8 +1,12 @@
 # Changes to the original guide
 
+## The handoff names the homepage release · December 10, 2026
+
+The handoff’s verified baseline is now [PR #47](https://github.com/Eran-Barak/tama-atlas/pull/47), with what was seen on tamaatlas.com in Chromium and WebKit and the recovery IDs of the three versions before it. Copilot’s pull requests #40 and #27 were closed: the live two-device check of #40 shipped in #47, and the rest of both was out of date.
+
 ## Homepage cards side by side, and guards against unchecked merges · December 10, 2026
 
-On the [homepage](https://tamaatlas.com/), Fun zone and My Tama are now a pair of equal height. On an opened folding phone or a tablet they sit side by side. The Fun zone’s puzzle and five games are in the first view of both screens of a folding phone. On a narrower phone they are a row to swipe: the next card shows at the right edge and two dots under the row mark the one in view. On a computer they are stacked, as before. **New here? 3 steps** follows them as one line that opens (it starts open on a computer); **Don’t show this again** puts it away. The care-call countdown leads the browser tab’s title again. [Sizes, what was wrong before and how to recheck](HANDOFF-gameplay.md#homepage-cards-december-10)
+On the [homepage](https://tamaatlas.com/), Fun zone and My Tama are now a pair of equal height. On an opened folding phone or a tablet they sit side by side. The Fun zone’s puzzle and five games are in the first view of both screens of a folding phone. On a narrower phone they are a row to swipe: the next card shows at the right edge and two dots under the row mark the one in view. On a computer they are stacked, as before. **New here? 3 steps** follows them as one line that opens (it starts open on a computer); **Don’t show this again** puts it away. The care-call countdown leads the browser tab’s title again. [Sizes, what was wrong before and how to recheck](HANDOFF-gameplay.md#homepage-cards-december-10) · [Pull request #47](https://github.com/Eran-Barak/tama-atlas/pull/47)
 
 Behind the scenes, four guards answer the day’s two unnoticed faults (below, and in the handoff under Operations and recovery):
 
