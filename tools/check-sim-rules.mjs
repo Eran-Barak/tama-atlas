@@ -212,13 +212,16 @@ for (const shell of ['neon', 'pink']) {
   s.snack.s_soda = 1;
   T.snack(s, 's_soda');
   if (!(t.sparkle > s.clock)) fail('snacks: Sparkling Drink left no sparkle');
-  // The Golden Peach is a snack: Happy to the top and one care mistake fewer. It is kept with the food, as before.
-  Object.assign(t, { happy: 3, mistakes: 2, hunger: 7 });
-  s.food.peach = 2;
+  // The Golden Peach is a snack that takes one care mistake away and leaves both gauges alone (Bandai's research note
+  // 17; Yuu's report: not an item for raising Happy). It earns no sun, and it is kept with the food, as before.
+  Object.assign(t, { happy: 3, mistakes: 2, hunger: 7, sun: 0 });
+  s.food.peach = 3;
   const ate = T.snack(s, 'peach');
-  if (!ate.ok || t.happy !== 20 || t.mistakes !== 1 || s.food.peach !== 1 || t.hunger !== 7) fail('peach: as a snack it should fill Happy, take one mistake away and leave Hunger alone');
-  t.happy = 3;
-  if (!T.feed(s, 'peach').ok || t.happy !== 20 || t.mistakes !== 0 || s.food.peach !== 0) fail('peach: an older menu entry that feeds it should still work');
+  if (!ate.ok || !ate.forgave || t.happy !== 3 || t.mistakes !== 1 || s.food.peach !== 2 || t.hunger !== 7 || t.sun !== 0) fail('peach: it should take one care mistake away and leave Happy and Hunger alone');
+  if (!T.feed(s, 'peach').ok || t.happy !== 3 || t.mistakes !== 0 || s.food.peach !== 1) fail('peach: an older menu entry that feeds it should still work');
+  const spare = T.snack(s, 'peach');
+  if (!spare.ok || spare.forgave || t.mistakes !== 0 || t.happy !== 3 || s.food.peach !== 0) fail('peach: with no care mistake it should be eaten and change nothing');
+  t.happy = 20;
   if (T.snack(s, 'peach').ok) fail('peach: ate one that was not there');
 }
 // A Tama left unwashed looks dirty after a while, and a wash puts it right (Bandai's manual, Clean Tama; the time
