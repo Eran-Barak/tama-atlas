@@ -124,11 +124,11 @@ const tamaLab = (() => {
     windows[theme] = m.cv;
     return m.cv;
   }
-  function room(c) {
-    const bg = A.byId(FW, SIM_DATA.fw.mylab.rooms[L.room], W, H, 1, () => A.lite('l_room', W, H, 1, L.room));
+  function room(c, theme = L.room) {
+    const bg = A.byId(FW, SIM_DATA.fw.mylab.rooms[theme], W, H, 1, () => A.lite('l_room', W, H, 1, theme));
     A.draw(c, bg, 0, 0, 0);
     if (!bg.lite) return;
-    c.drawImage(windowView(L.room), 13, 30);
+    c.drawImage(windowView(theme), 13, 30);
     const cycle = motion.matches ? 0 : time,
       windowGlow = 0.12 + (Math.sin(cycle * 0.35) + 1) * 0.09;
     c.fillStyle = 'rgba(255,231,173,' + windowGlow + ')';
@@ -142,7 +142,7 @@ const tamaLab = (() => {
     c.fillRect(61, 42, 26, 16);
     c.fillStyle = '#243f51';
     c.fillRect(63, 44, 22, 12);
-    const icon = A.liteIcon(stationIcons[L.room] || 'bolt', 10, 10, 1);
+    const icon = A.liteIcon(stationIcons[theme] || 'bolt', 10, 10, 1);
     A.draw(c, icon, 0, 64, 45);
     for (let i = 0; i < 4; i++) {
       const height = 2 + (Math.floor(cycle * 1.4) + 2 * i) % 6;
@@ -1271,14 +1271,6 @@ const tamaLab = (() => {
   }
 
   /* ---------- Laboratory: the researcher card and the Lab Log ---------- */
-  const allTamas = () => {
-    const ids = [];
-    for (const fid of LAB_SEARCH_FIELDS) {
-      for (const row of labSearchRows(fid)) for (const id of row.ids) if (!ids.includes(id)) ids.push(id);
-      if (LAB_SEARCH_RARE[fid]) ids.push(LAB_SEARCH_RARE[fid]);
-    }
-    return ids;
-  };
   function laboratory() {
     menu([
       ['Researcher card', card],
@@ -1318,23 +1310,51 @@ const tamaLab = (() => {
     );
   }
   function labLog() {
-    const ids = allTamas();
+    const recorded = new Set(L.log);
+    const rows = Object.keys(LAB_SEARCH_INDEX).map((id, i) => {
+      const found = recorded.has(id);
+      const where = LAB_SEARCH_INDEX[id][0];
+      return {
+        id, where, found,
+        label: found ? charName(id) : '? ? ?',
+        right: '#' + String(i + 1).padStart(3, '0'),
+        icon: found ? () => A.field.cell(FW, where.field) : null,
+        off: found ? '' : 'Not found yet.',
+      };
+    });
+    // Put the player's finds within reach while keeping each catalogue number stable.
+    rows.sort((a, b) => Number(b.found) - Number(a.found));
     list(
-      ids.map((id) => ({ id, label: L.log.includes(id) ? charName(id) : '? ? ?', right: L.log.includes(id) ? '●' : '', off: L.log.includes(id) ? '' : 'Not found yet.' })),
+      rows,
       {
         title: 'Lab Log',
-        right: () => L.log.length + '/' + ids.length,
-        foot: (r) => (L.log.includes(r.id) ? (LAB_EXCLUSIVES.has(r.id) ? 'My Lab exclusive' : 'B: look closer') : 'Not found yet'),
+        right: () => L.log.length + '/' + rows.length,
+        foot: (r) => (r.found ? (LAB_EXCLUSIVES.has(r.id) ? 'My Lab exclusive' : 'B: look closer') : 'Not found yet'),
         onPick(r) {
+          const habitat = HABITATS[r.where.field].short + (r.where.rare ? ' · rare' : '');
           panel(
             (c) => {
-              put(c, 'l_note', 0, 0, 0);
-              tama(c, r.id, { b: tick2() % 2, e: 0, m: 1 }, 48, 22);
-              txt(c, charName(r.id), W / 2, 92, NAVY, { align: 'center' });
-              const where = (LAB_SEARCH_INDEX[r.id] || [])[0];
-              if (where) txt(c, HABITATS[where.field].short + (where.rare ? ' · rare' : ''), W / 2, 106, PINK, { align: 'center' });
+              const note = spr('l_note');
+              A.draw(c, note, 0, 0, 0);
+              if (note.lite) {
+                c.fillStyle = '#376260';
+                c.fillRect(0, 0, 4, H);
+                txt(c, 'Lab Log', 12, 2, NAVY);
+                txt(c, r.right, W - 10, 2, PINK, { align: 'right' });
+                c.fillStyle = '#57817e';
+                c.fillRect(10, 21, 140, 69);
+                c.save();
+                c.beginPath();
+                c.rect(12, 23, 136, 65);
+                c.clip();
+                A.draw(c, fieldPic(r.where.field), 0, 0, -48);
+                tama(c, r.id, { b: tick2() % 2, e: 0, m: 1 }, 48, 23);
+                c.restore();
+              } else tama(c, r.id, { b: tick2() % 2, e: 0, m: 1 }, 48, 22);
+              txt(c, fitLabel(charName(r.id), W - 16), W / 2, 92, NAVY, { align: 'center' });
+              txt(c, habitat, W / 2, 107, PINK, { align: 'center' });
             },
-            () => charName(r.id) + '.',
+            () => r.label + ', ' + habitat + ', Lab Log ' + r.right + '.',
           );
         },
       },
@@ -1573,27 +1593,53 @@ const tamaLab = (() => {
 
   /* ---------- Computer: room themes ---------- */
   function computer() {
+    const price = 800;
     const rows = () =>
       ROOMS.map((name, i) => ({
         i,
         label: name,
-        right: L.room === i ? 'in use' : L.rooms.includes(i) ? 'yours' : '800G',
-        off: !L.rooms.includes(i) && L.gp < 800 ? 'Not enough Gotchi Points.' : '',
+        right: L.room === i ? 'in use' : L.rooms.includes(i) ? 'yours' : price + 'G',
+        icon: () => A.liteIcon(stationIcons[i], 16, 16, 1),
       }));
     list(rows(), {
       title: 'Room shop',
       right: () => L.gp + 'G',
-      foot: (r) => (L.rooms.includes(r.i) ? 'B: use this room' : 'B: buy'),
+      foot: () => 'B: preview room',
       onPick(r, i, scene) {
-        if (!L.rooms.includes(r.i)) {
-          L.gp -= 800;
-          L.rooms.push(r.i);
-          snd.coin();
-        }
-        L.room = r.i;
-        T.save();
-        scene.set(rows());
-        tell(r.label + ' room.');
+        const owned = L.rooms.includes(i);
+        const apply = i !== L.room && (owned || L.gp >= price);
+        const action = i === L.room ? 'In use' : owned ? 'B: use room' : apply ? 'B: buy ' + price + 'G' : 'Need ' + (price - L.gp) + 'G';
+        const preview = {
+          kind: 'full',
+          draw(c) {
+            room(c, i);
+            box(c, 2, 2, W - 4, 20, 'box24');
+            txt(c, r.label, 8, 4, NAVY);
+            txt(c, L.gp + 'G', W - 8, 4, PINK, { align: 'right' });
+            box(c, 2, H - 24, W - 4, 22, 'box24');
+            txt(c, 'C: back', 8, H - 21);
+            txt(c, action, W - 8, H - 21, apply ? NAVY : PINK, { align: 'right' });
+          },
+          tap(x, y) {
+            if (y >= H - 24) preview.press(x < 62 ? 'C' : 'B');
+            return true;
+          },
+          press(b) {
+            if (b === 'A') return;
+            if (b === 'B' && !owned && !apply) return (snd.no(), tell(action + ' more for this room. C goes back.'));
+            if (b === 'B' && apply) {
+              if (!owned) { L.gp -= price; L.rooms.push(i); snd.coin(); }
+              L.room = i;
+              T.save();
+              scene.set(rows());
+            } else snd.back();
+            pop(preview);
+            if (b === 'B' && apply) tell(r.label + ' room in use. ' + L.gp + ' Gotchi Points.');
+          },
+          describe: () => r.label + ' room. ' + action + '. C goes back.',
+        };
+        push(preview);
+        tell(preview.describe());
       },
     });
   }
@@ -1791,14 +1837,56 @@ const tamaLab = (() => {
   }
 
   /* ---------- First start ---------- */
+  // Our cover is a field notebook with a specimen under a hand lens.
+  // The two original guide screens are still readable with motion turned off.
+  function notebookCover(c) {
+    c.fillStyle = '#203c4a';
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = '#294855';
+    for (let x = 8; x < W; x += 12) {
+      for (let y = 6; y < H; y += 12) c.fillRect(x, y, 1, 1);
+    }
+    c.fillStyle = '#142d3a';
+    c.fillRect(32, 15, 101, 86);
+    c.fillStyle = '#8ba39e';
+    c.fillRect(29, 10, 98, 87);
+    c.fillStyle = '#f7e8bd';
+    c.fillRect(32, 88, 94, 7);
+    c.fillStyle = '#d8c698';
+    c.fillRect(36, 91, 88, 1);
+    c.fillStyle = '#39716d';
+    c.fillRect(27, 10, 99, 80);
+    c.fillStyle = '#8ac2a9';
+    c.fillRect(37, 10, 2, 80);
+    c.fillStyle = '#f9cd78';
+    c.fillRect(107, 10, 7, 15);
+    c.fillRect(107, 25, 2, 2);
+    c.fillRect(112, 25, 2, 2);
+    txt(c, 'My Lab', 75, 17, WHITE, { align: 'center' });
+    c.fillStyle = '#294955';
+    c.fillRect(51, 36, 53, 43);
+    c.fillStyle = '#fff3ce';
+    c.fillRect(53, 38, 49, 39);
+    const lens = A.liteIcon('bubble', 34, 34, 1, { b: '#356775', w: '#acd9d3' });
+    A.draw(c, lens, 0, 58, 39);
+    A.draw(c, A.liteIcon('leaf', 15, 15, 1), 0, 68, 47);
+    c.fillStyle = '#356775';
+    for (let k = 0; k < 6; k++) c.fillRect(84 + k, 62 + k, 4, 4);
+  }
   function boot() {
     let phase = 0;
     const scene = {
       kind: 'full',
       busy: true,
       draw(c) {
-        put(c, phase ? 'l_logo' : 'l_title', 0, 0, 0);
-        if (motion.matches || tick2() % 2) label(c, K.touchy ? 'Tap or press B' : 'Press B', W / 2, 108, { align: 'center', color: GOLD });
+        const art = spr(phase ? 'l_logo' : 'l_title');
+        if (!art.lite) A.draw(c, art, 0, 0, 0);
+        else if (phase) {
+          drawRoom(c);
+          box(c, 2, 2, W - 4, 20, 'box24');
+          txt(c, 'Researcher’s room', W / 2, 4, NAVY, { align: 'center' });
+        } else notebookCover(c);
+        label(c, K.touchy ? 'Tap or press B' : 'Press B', W / 2, phase && art.lite ? 69 : 108, { align: 'center', color: GOLD });
       },
       press() {
         snd.ok();

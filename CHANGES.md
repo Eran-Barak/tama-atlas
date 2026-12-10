@@ -1,5 +1,15 @@
 # Changes to the original guide
 
+## Illustrated shell picker, field toys and My Lab rooms · December 9, 2026
+
+The shell picker pairs each device photo with its starting habitat or its saved field. The TAKEPARA & SHINAKO edition opens the same Purple Sky save. All seven handhelds have revised finishes and dial controls. Closing the simulator after naming a planet now resumes the Egg Bang. The screen and its spoken status say when to accept the egg, including with reduced motion enabled. [Shell simulators](https://tamaatlas.com/#fun/sim)
+
+The guide’s nine original habitats have distinct terrain. The toy shop shows individual silhouettes for the piano, rocking horse, balloons and other toys that can be placed outside. Growth and Foods pair the Young portrait with its food-cell picture. Compare numbers the three habitats in each shell’s unlock order. [Growth](https://tamaatlas.com/#growth) · [Compare](https://tamaatlas.com/#compare)
+
+My Lab previews all nine rooms before a purchase and shows how many more Gotchi Points a visitor needs. The Lab Log places discoveries first and opens an illustrated entry. [My Lab](https://tamaatlas.com/#fun/sim-lab)
+
+Orange Tropics and White Glacier use their own cooking, snack and generation goals. At Level 10, buying an expansion for one field adds room for four more residents and four more toys there. The guide retains the community disagreement about later level goals. Neon’s tracker shows its three known opening goals and its Level 10 field expansion. Intermediate Galaxy requirements remain unconfirmed. [Gameplay notes and sources](HANDOFF-gameplay.md#shell-art-and-simulator-checks-december-9)
+
 ## Care timings for every adult, and Orange and White’s own levels · December 9, 2026
 
 Every adult and special character now shows how often its Hunger and Happy hearts drop, including all Tropical, Ice and Neon Planets characters. The 76 new figures come from the Japanese [Paradise Complete Guide](https://tamapara-wiki.com/たまごっち一覧/), which matches TamaVault for 51 of the 52 characters both list. Kanokotchi’s sheet shows both readings. The simulators use the new figures.
