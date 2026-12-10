@@ -1,8 +1,8 @@
 'use strict';
 
 const FOOD_GOAL = 5;
-const servingPlans = new Map();
-const alternatePlanners = new Set();
+const SERVING_PLANS_KEY = 'paradise-serving-plans-v1';
+let servingPlans = {}, lastStoredPlans;
 const foodImage = (key, cls = '') => '<img class="food-sprite ' + cls + '" src="art/foods/' + esc(key) + '.png" alt="" decoding="async">';
 const familyAt = (fid, index) => FOOD_CELLS[fid][index];
 const familyTitle = (family) => (family ? family.cell + ' cell' : 'No dominant cell');
@@ -227,32 +227,6 @@ function fieldFoodKey(fid) {
     '</p></section>'
   );
 }
-function familyChoices(fid) {
-  const branches = ATLAS.fields[fid].branches;
-  return (
-    '<div class="branch-selector food-families" aria-label="Food-cell families">' +
-    chartBranches(fid)
-      .map((i) => {
-        const b = branches[i],
-          fam = familyAt(fid, i);
-        return packed(
-          'branch',
-          'index',
-          i,
-          (fam ? foodImage(fam.icon) : nimg(b.id)) +
-            '<span><strong>' +
-            esc(familyTitle(fam)) +
-            '</strong><small>' +
-            esc(nm(b.id)) +
-            '</small></span>',
-          'branch' + (i === state.branch ? ' active' : ''),
-          selected(i === state.branch),
-        );
-      })
-      .join('') +
-    '</div>'
-  );
-}
 function foodTargetControl(f) {
   const opts = chartBranches(state.field)
     .map((i) => {
@@ -370,10 +344,39 @@ function catalog(family) {
     '</section>'
   );
 }
-function planForSelection() {
+function readServingPlans() {
+  // Pick up changes to other shells made in another tab. Keep the in-memory copy if storage is blocked.
+  try {
+    const raw = localStorage.getItem(SERVING_PLANS_KEY);
+    if (raw !== lastStoredPlans) {
+      const stored = JSON.parse(raw || '{}');
+      servingPlans = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+      lastStoredPlans = raw;
+    }
+  } catch {}
+  return servingPlans;
+}
+function planForSelection(family) {
   const key = [state.model, state.field, state.branch].join('/');
-  if (!servingPlans.has(key)) servingPlans.set(key, []);
-  return servingPlans.get(key);
+  const stored = readServingPlans()[key];
+  const ids = Array.isArray(stored?.ids) ? stored.ids.slice(0, FOOD_GOAL) : [];
+  // Store only ingredient IDs. Names and point values always come from the current guide.
+  const items = ids.map((id) => family.items.find((item) => item.id === id)).filter(Boolean);
+  return { key, items, alternate: Boolean(family.otherSource && stored?.alternate === true) };
+}
+function saveServingPlan(plan) {
+  const plans = readServingPlans();
+  if (plan.items.length || plan.alternate) {
+    plans[plan.key] = { ids: plan.items.map((item) => item.id), alternate: plan.alternate };
+  } else {
+    delete plans[plan.key];
+  }
+  try {
+    const raw = Object.keys(plans).length ? JSON.stringify(plans) : null;
+    if (raw) localStorage.setItem(SERVING_PLANS_KEY, raw);
+    else localStorage.removeItem(SERVING_PLANS_KEY);
+    lastStoredPlans = raw;
+  } catch {}
 }
 function planValues(items, alternate = false) {
   const total = items.reduce((value, item) => value + servingPoints(item, alternate), 0);
@@ -408,8 +411,7 @@ function portionMeter(family, plan, alternate, score) {
   );
 }
 function portionPlanner(family) {
-  const plan = planForSelection(),
-    alternate = alternatePlanners.has(family),
+  const { items: plan, alternate } = planForSelection(family),
     score = planValues(plan, alternate);
   const readings = family.otherSource
     ? '<div class="planner-readings"><span>Points to use</span><div role="group" aria-label="Point source">' +
@@ -469,19 +471,19 @@ function portionPlanner(family) {
 function changeServing(kind, id, button) {
   const family = familyAt(state.field, state.branch);
   if (!family || state.view !== 'foods') return;
-  const plan = planForSelection();
-  const wasComplete = planValues(plan, alternatePlanners.has(family)).complete;
+  const plan = planForSelection(family);
+  const wasComplete = planValues(plan.items, plan.alternate).complete;
   if (kind === 'food-reading') {
     if (!family.otherSource) return;
-    if (id === 'other') alternatePlanners.add(family);
-    else alternatePlanners.delete(family);
+    plan.alternate = id === 'other';
   } else if (kind === 'food-add') {
     const item = family.items.find((row) => row.id === Number(id));
-    if (!item || planValues(plan, alternatePlanners.has(family)).complete) return;
-    plan.push(item);
-  } else if (kind === 'food-reset') plan.length = 0;
-  else plan.pop();
-  const score = planValues(plan, alternatePlanners.has(family));
+    if (!item || wasComplete) return;
+    plan.items.push(item);
+  } else if (kind === 'food-reset') plan.items.length = 0;
+  else plan.items.pop();
+  saveServingPlan(plan);
+  const score = planValues(plan.items, plan.alternate);
   const panel = document.getElementById('food-planner');
   if (panel) {
     panel.innerHTML = portionPlanner(family);
@@ -585,7 +587,7 @@ function foods() {
       'chips',
     ) +
     '</div><div class="chart-body">' +
-    familyChoices(fid) +
+    branchChoices(fid, true) +
     targetRoute(f, b) +
     main +
     results +

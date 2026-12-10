@@ -25,6 +25,7 @@ const state = {
   sourceQuery: '',
   sourceMethod: 'all',
   sourceAll: false,
+  sourcePlan: '',
   query: '',
   indexModel: 'all',
   indexStage: 'all',
@@ -64,7 +65,12 @@ const needsNote = (id) => {
     p +
     ' min</b><span>per Happy heart · ' +
     lab(p) +
-    '</span></div></div><p class="muted">Community-reported, not from Bandai. Lower means more check-ins.</p>'
+    '</span></div></div><p class="muted">Community-reported, not from Bandai. Lower means more check-ins.' +
+    (NEEDS_DIFF[id]
+      ? ' These are TamaVault’s figures. The Paradise Complete Guide lists ' + NEEDS_DIFF[id][0] + ' and ' + NEEDS_DIFF[id][1] + ' minutes.'
+      : '') +
+    '</p>' +
+    (NEEDS_JP[id] ? refs('jpNeeds') : NEEDS_DIFF[id] ? refs('vaultDb', 'jpNeeds') : refs('vaultDb'))
   );
 };
 const nm = (id) => ATLAS.names[id].name;
@@ -125,6 +131,7 @@ const packed = (a, k, v, label, classes = '', extra = '') =>
 const ACTION_ICONS = {
   care: 'info',
   'show-route': 'growth',
+  'copy-route': 'share',
   predict: 'target',
   'my-track': 'target',
   'my-pick-goal': 'target',
@@ -211,6 +218,11 @@ ATLAS.genes.forEach((g) =>
 );
 function compatible(r, mid) {
   return !mid || mid === 'all' || (r.lockedModel ? r.lockedModel === mid : !r.field || modelsById[mid].fields.includes(r.field));
+}
+function characterAddress(id, route, scope) {
+  const preferred = Object.hasOwn(modelsById, scope) ? scope : state.model;
+  const model = route.lockedModel || (compatible(route, preferred) ? preferred : available(route.field)[0].id);
+  return '#characters/' + model + '/' + id + (route.field ? '/' + route.field : '');
 }
 function routeMatches(r, mid, fid, kind) {
   return compatible(r, mid) && (fid === 'all' || r.field === fid || !r.field) && (kind === 'all' || r.kind === kind);
@@ -372,6 +384,9 @@ function fieldCellName(fid) {
 function fieldCellImage(fid) {
   return '<img class="field-cell" src="art/field-cells/' + fid + '.png" alt="" width="40" height="40">';
 }
+function fieldCellGroup(fid) {
+  return '<span class="field-cell-group" aria-hidden="true">' + fieldCellImage(fid).repeat(4) + '</span>';
+}
 function fieldStart(fid) {
   const kid = ATLAS.fields[fid].kid;
   const shells = available(fid).map((m) =>
@@ -381,7 +396,7 @@ function fieldStart(fid) {
   );
   return (
     '<section class="field-start" aria-label="Baby to Kid">' +
-    fieldCellImage(fid) +
+    fieldCellGroup(fid) +
     '<div><h3>Babymarutchi to ' +
     esc(nm(kid)) +
     '</h3>' +
@@ -443,9 +458,10 @@ function disputeNote(b) {
         esc(b.note) +
         '<div class="source-links">' +
         sourceLink(chartImageUrl('tama'), 'Illustrated Tamagotchi Planet chart') +
-        sourceLink(ATLAS.neonSources['neon-firmware'], 'Firmware-derived chart') +
+        sourceLink(ATLAS.neonSources['neon-firmware-tama'], 'Firmware-derived chart') +
+        sourceLink(ATLAS.neonSources['neon-tamapara-tama'], 'Tamapara Wiki · Tama Young') +
         sourceLink(ATLAS.neonSources['neon-gamerch'], 'Gamerch chart (Japanese)') +
-        sourceLink(ATLAS.neonSources[b.id === 'fluffy-young' ? 'neon-tamapara' : 'neon-tamayuu'], 'Japanese care table') +
+        sourceLink(ATLAS.neonSources['neon-tamayuu'], 'Yuu · Tamagotchi Planet') +
         '</div></div>'
     : '';
 }
@@ -504,28 +520,38 @@ function adultCard(id, t, b) {
     'adult-card ' + tier.tone,
   );
 }
-function renderBranch(f, b) {
-  const fid = state.field,
-    ix = state.branch;
+function branchChoices(fid, byFood = false) {
+  const f = ATLAS.fields[fid];
   const buttons = chartBranches(fid).map((i) => {
-    const young = f.branches[i];
+    const young = f.branches[i].id;
+    const family = familyAt(fid, i);
+    const cell = esc(familyTitle(family));
+    const badge = family ? '<span class="branch-cell-badge">' + foodImage(family.icon) + '</span>' : '';
+    const labels = byFood
+      ? '<strong>' + cell + '</strong><small>' + softName(young) + '</small>'
+      : '<strong>' + softName(young) + '</strong><small>' + cell + '</small>';
     return packed(
       'branch',
       'index',
       i,
-      nimg(young.id) + '<span><strong>' + esc(nm(young.id)) + '</strong><small>' + esc(familyTitle(familyAt(fid, i))) + '</small></span>',
-      'branch' + (i === ix ? ' active' : ''),
-      selected(i === ix),
+      '<span class="branch-portrait lit family-' + i + '">' + nimg(young) + badge + '</span><span>' + labels + '</span>',
+      'branch' + (i === state.branch ? ' active' : ''),
+      selected(i === state.branch),
     );
   });
+  return '<div class="branch-selector' + (byFood ? ' food-families' : '') + '" aria-label="' +
+    (byFood ? 'Food-cell families' : 'Young branches') + '">' + buttons.join('') + '</div>';
+}
+function renderBranch(f, b) {
+  const fid = state.field,
+    ix = state.branch;
   const growthRule =
     ix < 3
       ? 'Lead with the <b>' + esc(familyTitle(familyAt(fid, ix))) + '</b> when Kid ends to get <b>' + esc(nm(b.id)) + '</b>.'
       : 'With zero food cells or a tie for the lead, Kid grows into <b>' + esc(nm(b.id)) + '</b>.';
   return (
-    '<div class="branch-selector" aria-label="Young branches">' +
-    buttons.join('') +
-    '</div><div class="branch-route-lead"><p class="route-instruction">' +
+    branchChoices(fid) +
+    '<div class="branch-route-lead"><p class="route-instruction">' +
     growthRule +
     '</p>' +
     sourceLinkToFinder(fid, 'Find food by source') +
@@ -799,9 +825,10 @@ function allModels() {
       '</th>' +
       habitatIds
         .map((fid) => {
-          if (!m.fields.includes(fid)) return '<td><span aria-hidden="true">·</span><span class="sr-only">Unavailable</span></td>';
-          const start = m.start === fid;
-          return '<td>' + compareFieldLink(m, fid, '<span class="matrix-icon' + (start ? ' matrix-start">S' : '">✓') + '</span>') + '</td>';
+          const step = m.fields.indexOf(fid) + 1;
+          if (!step) return '<td><span aria-hidden="true">·</span><span class="sr-only">Unavailable</span></td>';
+          const badge = '<span class="matrix-icon' + (step === 1 ? ' matrix-start' : '') + '">' + step + '</span>';
+          return '<td>' + compareFieldLink(m, fid, badge) + '</td>';
         })
         .join('') +
       '</tr>',
@@ -813,7 +840,7 @@ function allModels() {
       '</th>' + m.fields.map((fid) => '<td>' + picturedField(m, fid, HABITATS[fid].short) + '</td>').join('') + '</tr>',
   ).join('');
   return (
-    '<div class="panel panel-pad environment-coverage"><div class="step-head"><h3>Environment coverage</h3><div class="legend coverage-legend"><span><i class="matrix-icon matrix-start">S</i> Start</span><span><i class="matrix-icon">✓</i> Later unlock</span></div></div><div class="desktop-coverage"><table class="matrix"><thead><tr><th scope="col">Model</th>' +
+    '<div class="panel panel-pad environment-coverage"><div class="step-head"><h3>Environment coverage</h3><div class="legend coverage-legend"><span><i class="matrix-icon matrix-start">1</i> Start</span><span><i class="matrix-icon">2</i> Next</span><span><i class="matrix-icon">3</i> Last</span></div></div><div class="desktop-coverage"><table class="matrix"><thead><tr><th scope="col">Model</th>' +
     cols +
     '</tr></thead><tbody>' +
     rows +
@@ -857,23 +884,28 @@ function searchKey(s) {
   return s
     .normalize('NFKC')
     .toLowerCase()
+    .replace(/[ァ-ヶ]/g, (kana) => String.fromCharCode(kana.charCodeAt(0) - 0x60))
     .replace(/[\s\-’']/g, '');
 }
 function characterResults() {
   const q = searchKey(state.query.trim());
   const pick = () =>
     allIds
-      .map((id) => [id, groups.get(id).filter((r) => routeMatches(r, state.indexModel, state.indexField, state.indexStage))])
-      .filter(([id, rs]) => {
-        if (!rs.length || (state.savedOnly && !saved.has(id))) return false;
+      .map((id) => ({
+        id,
+        routes: groups.get(id).filter((r) => routeMatches(r, state.indexModel, state.indexField, state.indexStage)),
+        rank: q ? matchRank(q, characterSearchNames(id)) : 0,
+      }))
+      .filter(({ id, routes, rank }) => {
+        if (!routes.length || rank === 3 || (state.savedOnly && !saved.has(id))) return false;
         if (
           state.raisedFilter !== 'all' &&
-          (!rs.some((r) => COLLECT_KINDS.includes(r.kind)) || raised.has(id) !== (state.raisedFilter === 'done'))
+          (!routes.some((r) => COLLECT_KINDS.includes(r.kind)) || raised.has(id) !== (state.raisedFilter === 'done'))
         )
           return false;
-        return !q || matchRank(q, characterSearchNames(id)) < 3;
+        return true;
       })
-      .sort(([idA], [idB]) => nm(idA).localeCompare(nm(idB), 'en') || idA.localeCompare(idB));
+      .sort((a, b) => a.rank - b.rank || nm(a.id).localeCompare(nm(b.id), 'en') || a.id.localeCompare(b.id));
   // A name that finds nothing as typed is tried again with forgiving spelling (search.js), unless the name is
   // right and only the other filters hide it.
   let filtered = pick(),
@@ -886,10 +918,10 @@ function characterResults() {
   state.page = Math.max(0, Math.min(state.page, pages - 1));
   const list = filtered
     .slice(state.page * PAGE_SIZE, (state.page + 1) * PAGE_SIZE)
-    .map(([id, rs]) => {
-      const r = rs[0],
+    .map(({ id, routes }) => {
+      const r = routes[0],
         tone = r.field ? HABITATS[r.field].tone : '#ededd7',
-        extra = rs.length > 1 ? ' · +' + (rs.length - 1) + ' more' : '';
+        extra = routes.length > 1 ? ' · +' + (routes.length - 1) + ' more' : '';
       const detail = r.field
         ? HABITATS[r.field].short + ' · ' + r.kind + extra
         : r.kind === 'Alternate'
@@ -936,7 +968,7 @@ function characterResults() {
           ? 'Mark an adult as raised on its route card to see it here.'
           : state.savedOnly
             ? 'Save a character from its route card to find it here.'
-            : 'No matching characters. Try a shorter name or clear a filter.') +
+            : otherCharacterModels(state.query.trim(), state.indexModel) || 'No matching characters. Try a shorter name or clear a filter.') +
         '</div>') +
     (pages > 1
       ? '<div class="page-bar">' +
@@ -1058,14 +1090,17 @@ function applyHash() {
     state.branch = /^[0-3]$/.test(branch || '') ? Number(branch) : 0;
     if (view === 'growth') state.layout = layout === 'full' ? 'full' : 'guided';
     state.foodTarget = view === 'foods' && ATLAS.fields[state.field].branches[state.branch].adults.includes(layout) ? layout : '';
-  } else if (view === 'find-food' && Object.hasOwn(modelsById, model)) {
-    state.model = model;
+  } else if (view === 'find-food') {
+    if (Object.hasOwn(modelsById, model)) state.model = model;
+    const [method, query = ''] = (branch || '').split('?');
+    const params = new URLSearchParams(query);
     state.sourceAll = field === 'all';
-    state.field = modelsById[model].fields.includes(field) ? field : modelsById[model].start;
-    state.sourceMethod = Object.hasOwn(FIND_METHODS, branch) ? branch : 'all';
+    state.field = modelsById[state.model].fields.includes(field) ? field : modelsById[state.model].start;
+    state.sourceMethod = Object.hasOwn(FIND_METHODS, method) ? method : 'all';
+    state.sourcePlan = readFinderPlan(state.model, params.get('plan'));
     state.branch = 0;
     state.foodTarget = '';
-    state.sourceQuery = '';
+    state.sourceQuery = params.get('q') || '';
   } else if (view === 'search') {
     state.searchScope = model === 'all' ? 'all' : Object.hasOwn(modelsById, model) ? model : state.model;
     if (Object.hasOwn(modelsById, model) && model !== state.model) selectModel(model);
@@ -1074,7 +1109,7 @@ function applyHash() {
     } catch {
       state.searchQuery = field || '';
     }
-  } else if (view === 'characters' && Object.hasOwn(modelsById, model)) {
+  } else if (view === 'characters' && (model === 'all' || Object.hasOwn(modelsById, model))) {
     Object.assign(state, {
       indexModel: model,
       indexField: 'all',
@@ -1094,6 +1129,13 @@ function applyHash() {
     state.right = field;
   }
   renderPage();
+  if (view === 'characters' && Object.hasOwn(modelsById, model) && groups.has(field)) {
+    const index = groups.get(field).findIndex((r) => compatible(r, model) && (!branch || r.field === branch));
+    if (index >= 0) {
+      routeDetail(field, index);
+      returnFocus = guide.querySelector('[data-input="query"]');
+    }
+  }
   // #fun/<game> opens that game straight away.
   if (view === 'fun' && GAMES.some((g) => g[0] === model)) openGame(model);
 }
@@ -1101,10 +1143,11 @@ function rememberHash() {
   let h = state.view;
   if (h === 'growth') h += '/' + [state.model, state.field, state.branch, state.layout].join('/');
   if (h === 'foods') h += '/' + [state.model, state.field, state.branch, ...(state.foodTarget ? [state.foodTarget] : [])].join('/');
-  if (h === 'find-food') h += '/' + [state.model, state.sourceAll ? 'all' : state.field, state.sourceMethod].join('/');
+  if (h === 'find-food') h = currentFinderAddress().slice(1);
   if (h === 'play') h += '/' + playPath();
   if (h === 'codes') h += '/' + codesPath();
   if (h === 'search') h = searchAddress(state.searchScope, state.searchQuery).slice(1);
+  if (h === 'characters' && state.indexModel !== 'all') h += '/' + state.indexModel;
   if (h === 'compare') h += '/' + [state.left, state.right].join('/');
   history.replaceState(null, '', '#' + h);
 }
@@ -1113,11 +1156,12 @@ function rerender() {
   renderPage();
 }
 function selectModel(id) {
+  if (id !== state.model) state.sourcePlan = '';
   state.model = id;
   state.field = modelsById[id].start;
   state.branch = 0;
   state.foodTarget = '';
-  state.sourceQuery = '';
+  if (state.view !== 'find-food') state.sourceQuery = '';
   if (state.view === 'play') setPlayRoute(id, playState.section, playState.item);
 }
 function rememberModel(id) {
@@ -1172,7 +1216,7 @@ function habitatStep(fid) {
   const place = titleField(fid),
     kid = ATLAS.fields[fid].kid;
   return (
-    fieldCellImage(fid) +
+    fieldCellGroup(fid) +
     'Stay ' +
     (isPlanet(fid) ? 'on ' : 'in the ') +
     '<b>' +
@@ -1360,6 +1404,7 @@ function routeDetail(id, routeIndex) {
     (r.field ? action('show-route', 'Open growth chart', 'primary') : '') +
     (COLLECT_KINDS.includes(r.kind) ? raisedButton(id) : '') +
     (r.kind === 'Adult' ? action('my-track', 'Track this goal', 'bookmark') : '') +
+    action('copy-route', 'Copy route link', 'bookmark', 'data-path="' + esc(characterAddress(id, r, scope)) + '"') +
     '</div>';
   body +=
     actions +
@@ -1417,7 +1462,11 @@ function showSources(modelOnly = false) {
       sourceLink(ATLAS.neonSources['neon-firmware'], 'Neon Planets community firmware chart') +
       '<small>Three planet charts, gene branches, and the connection secret.</small></li><li>' +
       sourceLink(ATLAS.neonSources['neon-tamapara'], 'Japanese Complete Guide · Fluffy Young') +
-      '<small>Alternative Neliatchi and Milktchi care order.</small></li><li>' +
+      '<small>The December 7 correction puts Neliatchi at perfect care and Milktchi at zero or one mistake below perfect care. The illustrated and firmware-derived charts agree.</small></li><li>' +
+      sourceLink('https://tamavault.com/paradise/neon-planets/evolution-chart/', 'TamaVault · Neon evolution chart') +
+      '<small>This November 30 compilation still lists the older Fluffy Young order.</small></li><li>' +
+      sourceLink(ATLAS.neonSources['neon-tamapara-tama'], 'Japanese Complete Guide · Tama Young') +
+      '<small>Kuchipatchi at two to five mistakes and Pochitchi at six.</small></li><li>' +
       sourceLink(ATLAS.neonSources['neon-tamayuu'], 'Yuu · Tamagotchi Planet') +
       '<small>Alternative Pochitchi and Kuchipatchi care order.</small></li></ul>' +
       listSources(['collection', 'sprites', 'wiki', 'levels']) +
@@ -1501,8 +1550,8 @@ function showCare() {
     steps(TIERS.map((t, i) => '<b>' + t.title + '</b> ' + careBadges(i) + '<p>' + esc(t.detail) + '</p>')) +
     '<h3>Reading Tama Cell</h3><p class="sheet-p">A squiggle records a care mistake. A call from an empty Hunger or Happy meter left unanswered for about 15 minutes produces one. The count stops at six. During Young, a rice ball marks a full Hunger refill and a sun marks a full Happy refill, up to six of each. Topping up a meter after it drops counts.</p><h3>Timing</h3><p class="sheet-p">On the field-based models, a baby in one field gains a cell about every 15 minutes. Check Tama Cell after four. Kid typically lasts 24–28 hours and Young about 24 hours. The evolution prompt and cell counts are better guides than a timer alone. <a data-dismiss-sheet href="#play/' +
     state.model +
-    '/timing">Check wake and sleep times</a>.</p><h3>The golden fruit</h3><p class="sheet-p">On Orange Tropics and White Glacier, a successful Egg Hunt (all nine eggs) can occasionally award a Golden Peach. Open <b>Meal › Snacks</b> and feed it to remove one care mistake. These two versions can also exchange the fruit.</p><h3>Health and sleep</h3><ul class="sheet-list"><li>A care mistake can make your Tama sick, with roughly a 30–40% chance depending on the species. Zoom into Cell View to find and treat the spiky, angry-faced cells straight away.</li><li>Uncleaned poop can also cause illness, so tidy the field when you pass by.</li><li>Once your Tama is asleep it stays asleep until morning. Lab Mode minigames can still be played, but Tama Play games need your Tama awake.</li><li>Paradise pets do not die of old age. Repeated sickness or long neglect can end a life.</li><li>A Tama that dies becomes a Tama Star, and you keep your Gotchi Points, items and field residents. A star from a pet that lived 30+ days can rescue one future Tama.</li></ul><p class="muted">Community-reported details, not taken from Bandai’s manual.</p>' +
-    refs('neo', 'wiki', 'peach');
+    '/timing">Check wake and sleep times</a>.</p><h3>The golden fruit</h3><p class="sheet-p">On Orange Tropics and White Glacier, a successful Egg Hunt (all nine eggs) can occasionally award a Golden Peach. Open <b>Meal › Snacks</b> and feed it to remove one care mistake. These two versions can also exchange the fruit.</p><h3>Health and sleep</h3><ul class="sheet-list"><li>A care mistake can make your Tama sick. TamaVault’s character pages give a <b>35%</b> chance for Land, Water and Sky characters and <b>30%</b> for Forest characters, with Elizardotchi at 30% and Kuchipatchi at 35%. Its Orange and White charts give <b>30%</b> for Tropical and Ice characters. The Japanese Paradise Complete Guide lists <b>30%</b> for every character. Zoom into Cell View to find and treat the spiky, angry-faced cells straight away.</li><li>Uncleaned poop can also cause illness, so tidy the field when you pass by.</li><li>Once your Tama is asleep it stays asleep until morning. Lab Mode minigames can still be played, but Tama Play games need your Tama awake.</li><li>Paradise pets do not die of old age. Repeated sickness or long neglect can end a life.</li></ul><p class="muted">Community-reported details, not taken from Bandai’s manual.</p><h3>Tama Stars</h3><p class="sheet-p">A Tama that dies becomes a Tama Star, and you keep your Gotchi Points, items and field residents. Bandai says a Tama that grows to <b>30 or older</b> and then dies gets a special “peaceful death” scene and a shining star, and a later Tama on the verge of death is saved once. Bandai doesn’t say which star helps or what the rescue restores. Its US notice says “over 30” in one place and “30 or older” in another; the Japanese notice says 30 or older.</p><p class="sheet-p">The same notices report a fault: a Tama that dies at 256–285, 512–541 or 768–797 gets an ordinary star and no rescue, and from 256 its star shows the wrong age. Bandai has no plans to replace affected units. The US notice lists Pink Land, Blue Water, Purple Sky and Jade Forest, and the Japanese notice adds Orange Tropics and White Glacier. Neither mentions Neon Planets.</p>' +
+    refs('neo', 'wiki', 'peach', 'vaultDb', 'tropicalSickness', 'iceSickness', 'jpNeeds', 'tamaStars', 'tamaStarsJp');
   showSheet('Care thresholds', body);
 }
 function showModelInfo() {
@@ -1543,7 +1592,9 @@ function showEditions() {
   showSheet(
     'Special editions & My Lab',
     '<div class="edition"><img src="art/models/purple-sky-takepara-shinako.webp" alt="Glitter Purple Sky collaboration shell"><div><h3>TAKEPARA &amp; SHINAKO</h3><p>Purple Sky in a glitter shell with a matching lanyard and a special raising guide. Every field, adult route, and the Yayacorntchi secret follow Purple Sky.</p>' +
-      packed('open-model', 'id', 'purple', 'Open Purple Sky chart', 'text-link') +
+      '<div class="compare-actions">' +
+      packed('arc-open', 'game', 'sim-purple', ic('play') + ' Play Purple Sky', 'primary') +
+      packed('open-model', 'id', 'purple', 'Open Purple Sky chart', 'text-link') + '</div>' +
       '</div></div><div class="edition"><img src="art/models/neon-planets.webp" alt="Neon Planets handheld"><div><h3>Premium Sets</h3><p>Orange Tropics, White Glacier, and Neon Planets have Japanese Premium Sets that bundle the corresponding handheld with a soft case. Select the matching model for its full chart.</p></div></div><div class="edition"><img src="art/models/my-lab-tamagotchi.webp" alt="My Lab Tamagotchi"><div><h3>My Lab Tamagotchi</h3><p>Released in Japan on November 7, 2026 for ¥9,900. Bandai US announced a December 2026 release for North America. A larger home unit with a horizontal screen and three AAA batteries. It has a research log and garden in place of a handheld’s egg-to-adult chart: you meet Tamas there, you do not raise them.</p></div></div><h3>How My Lab plays</h3><ul class="sheet-list"><li><b>Egg Hunt and Tama Search.</b> Collect food in the Egg Hunt, then take it to a field on a Tama Search. The field and the food decide which of the 150+ Tamas you meet.</li><li><b>Docking Simulator.</b> Pick three Tamas registered in the research log and preview what their offspring could look like. A saved result is what Neon Planets receives as Special Food.</li><li><b>Minigames and crafting.</b> 20+ minigames earn Gotchi Points, which buy materials for toys and planet decorations. Sending an item makes it available to buy in the handheld’s Shop. You keep it in My Lab.</li><li><b>Garden.</b> Holds six Tamas. A Neon Planets adult released there cannot return.</li></ul><h3>What each handheld can do with My Lab</h3><p class="sheet-p">All seven handhelds can receive crafted items and play with Tamas in the garden; a match there can produce an egg on the handheld. Only Neon Planets can also receive Special Food and release adults into the garden. My Lab never sends a Tama to a handheld.</p><p class="sheet-p">Special Food arrives only while your Neon Tama is an adult. Accepting it starts a new egg, and the current adult goes to its field or to the garden. Raising the new baby as instructed can produce the simulated Tama, but it is not guaranteed.</p><div class="compare-actions">' +
       packed('lab-search', 'field', 'land', 'Tama Search table', 'primary') +
       action('gene-list', 'Neon gene routes', 'text-link') +
@@ -1673,6 +1724,7 @@ document.addEventListener('click', (e) => {
     case 'sheet-back': {
       const previous = sheetHistory.pop();
       if (!previous) return;
+      if (previous.restore) return previous.restore();
       sheetBody.innerHTML = previous.html;
       state.detail = previous.id;
       state.detailRoute = previous.route;
@@ -1784,8 +1836,37 @@ document.addEventListener('click', (e) => {
       changeServing(d.action, d.id, a);
       return;
     case 'detail':
+      if (a.tagName === 'A') {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+      }
       openDetail(d);
       return;
+    case 'copy-route': {
+      const url = new URL(d.path, document.querySelector('link[rel="canonical"]').href).href;
+      const selectLink = () => {
+        if (!a.isConnected) return;
+        let input = a.parentElement.querySelector('.share-box');
+        if (!input) {
+          input = document.createElement('input');
+          input.className = 'share-box';
+          input.type = 'url';
+          input.readOnly = true;
+          input.setAttribute('aria-label', 'Character route link to copy');
+          a.after(input);
+        }
+        input.value = url;
+        input.focus();
+        input.select();
+      };
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          a.textContent = 'Link copied';
+          broadcast('Character route link copied');
+        }, selectLink);
+      } else selectLink();
+      return;
+    }
     case 'detail-route':
       routeDetail(state.detail, Number(d.index));
       return;
@@ -1863,10 +1944,10 @@ document.addEventListener('click', (e) => {
     case 'coverage-note':
       showSheet(
         'Unlocks, linking & compatibility',
-        '<p class="sheet-p">On the six field-based models, the second field opens at Planet Level 4, after starting a new generation. The third opens at Level 6, after raising the second adult. Switch during Baby or Kid. Once Young starts, its field is fixed.</p><h3>Neon Planets</h3><p class="sheet-p">Start on Cosmic Planet, then unlock New Tamagotchi Planet and finally Tamagotchi Planet. Their curated rosters have separate Young and adult routes.</p><h3>Linking and compatibility</h3><ul class="sheet-list"><li>Every Paradise device can connect with every other one, but the games you can play depend on the shell. Item sending and the Playdate menu work on all of them.</li><li>Link minigames are not available on Pink Land, Blue Water, Purple Sky or Jade Forest.</li><li>Items and characters added with Jade Forest cannot be sent to or scanned on Pink Land, Blue Water or Purple Sky.</li><li>Paradise cannot connect to Tamagotchi Uni, Original Tamagotchi or Tamagotchi Connection.</li><li>You only raise characters from your own shell’s fields, even when breeding by connection.</li></ul><h3>My Lab Tamagotchi</h3><ul class="sheet-list"><li>It connects to any Paradise shell, but not to in-store Lab Tamas or another My Lab.</li><li>Special Food and the Lab need a Neon Planets shell on the other side.</li><li>The Lab garden holds six adults. A seventh swaps with one inside, and released Tamas cannot come back.</li><li>Items travel only from My Lab to Paradise. Items and Gotchi Points cannot go the other way.</li><li>Remove the star-shaped dial part of a Paradise case before connecting.</li></ul><h3>Good to know</h3><ul class="sheet-list"><li>One Tama Field holds four released Tamas, or eight after the expansion on Orange Tropics, White Glacier and later shells. When it is full, the earliest one leaves. Released Tamas cannot be cared for.</li><li>You can breed with a single device: hold the zoom dial, then Help › New Tama › Breed.</li><li>A SHOP CODE can be reused, including on several devices.</li><li>A new battery lasts about 10 hours of play.</li></ul><div class="source-links">' +
+        '<p class="sheet-p">On the six field-based shells, a new generation opens the second field at Planet Level 4. The third field opens at Level 6. On Pink, Blue, Purple and Jade, raise a second adult. On Orange and White, Paradise Tools lists a new generation after the first field switch. The Japanese Paradise Complete Guide lists another adult. Switch during Baby or Kid. Once Young starts, its field is fixed.</p><h3>Neon Planets</h3><p class="sheet-p">Start on Cosmic Planet, then unlock New Tamagotchi Planet and finally Tamagotchi Planet. Their curated rosters have separate Young and adult routes.</p><h3>Linking and compatibility</h3><ul class="sheet-list"><li>Every Paradise device can connect with every other one, but the games you can play depend on the shell. Item sending and the Playdate menu work on all of them.</li><li>Link minigames are not available on Pink Land, Blue Water, Purple Sky or Jade Forest.</li><li>Items and characters added with Jade Forest cannot be sent to or scanned on Pink Land, Blue Water or Purple Sky.</li><li>Paradise cannot connect to Tamagotchi Uni, Original Tamagotchi or Tamagotchi Connection.</li><li>You only raise characters from your own shell’s fields, even when breeding by connection.</li></ul><h3>My Lab Tamagotchi</h3><ul class="sheet-list"><li>It connects to any Paradise shell, but not to in-store Lab Tamas or another My Lab.</li><li>Special Food and the Lab need a Neon Planets shell on the other side.</li><li>The Lab garden holds six adults. A seventh swaps with one inside, and released Tamas cannot come back.</li><li>Items travel only from My Lab to Paradise. Items and Gotchi Points cannot go the other way.</li><li>Remove the star-shaped dial part of a Paradise case before connecting.</li></ul><h3>Good to know</h3><ul class="sheet-list"><li>One Tama Field holds four released Tamas, or eight after the expansion on Orange Tropics, White Glacier and later shells. When it is full, the earliest one leaves. Released Tamas cannot be cared for.</li><li>You can breed with a single device: hold the zoom dial, then Help › New Tama › Breed.</li><li>A SHOP CODE can be reused, including on several devices.</li><li>A new battery lasts about 10 hours of play.</li></ul><div class="source-links">' +
           sourceLink('https://tamagotchi-official.com/us/series/paradise/faq/', 'Bandai · English Paradise FAQ') +
           '</div>' +
-          refs('faqjp', 'levels', 'neon'),
+          refs('faqjp', 'levels', 'menuLevels', 'jpLevels', 'neon'),
       );
       return;
     case 'compare-layout':
@@ -1929,6 +2010,8 @@ document.addEventListener('input', (e) => {
   }
   if (e.target.dataset.input === 'source-query') {
     state.sourceQuery = e.target.value;
+    rememberHash();
+    guide.querySelector('.guide-tabs [aria-current="page"]').href = currentFinderAddress();
     const results = document.getElementById('finder-results');
     if (results) results.innerHTML = finderResults();
     return;
@@ -1980,12 +2063,16 @@ sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet();
 });
 sheet.addEventListener('close', () => {
+  if (sheet.open) return;
+  if (state.view === 'characters' && location.hash.split('/').length > 2) rememberHash();
   if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
   returnFocus = null;
 });
 window.addEventListener('hashchange', () => {
+  const fromFeedingTab = document.activeElement?.closest('.guide-tabs');
   closeSheet();
   applyHash();
+  if (fromFeedingTab) guide.querySelector('.guide-tabs [aria-current="page"]')?.focus({ preventScroll: true });
   if (location.hash !== '#content') window.scrollTo(0, 0);
 });
 applyHash();

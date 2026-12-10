@@ -372,7 +372,9 @@ const simArt = (() => {
     f: '#e8456b',
   };
   function stamp(c, name, x, y, sc = 1, remap) {
-    const rows = ICONS[name] || ICONS.dot;
+    stampRows(c, ICONS[name] || ICONS.dot, x, y, sc, remap);
+  }
+  function stampRows(c, rows, x, y, sc, remap) {
     rows.forEach((row, j) => {
       for (let i = 0; i < row.length; i++) {
         const ch = row[i];
@@ -634,13 +636,69 @@ const simArt = (() => {
         break;
     }
   }
+  // Field-edge vignettes, drawn on the native pixel grid. Each has a different silhouette even
+  // at thumbnail size. These are part of the guide's landscape, separate from toys and food.
+  const fieldEdges = {
+    land: { // Split-rail fence with flowering clover.
+      colors: { a: '#735c40', b: '#a78557', c: '#d5ba80', d: '#427f50', e: '#fff3c0' },
+      rows: ['..cb..........cb', '..ba..........ba', '..ba...cccbbb.ba', '.ccccbbbbbbaacba', '..baa.........ba',
+        '..ba..cccbbb..ba', '.cccbbaabbbaacba', '..baa......e..ba', '.dba..d...ded.ba', 'ddba.ddd..ddd.ba'],
+    },
+    water: { // A sea fan, with open forks between its branches.
+      colors: { a: '#a86176', b: '#cc7b86', c: '#efa397', d: '#ffd5b0', e: '#a79a88' },
+      rows: ['.....d...d.....', '.d...c..dc..d..', '.c.d.cc.c...c.d', 'dcc.c.cbc..dc.c', '.bc.c..bc..c.cc',
+        '..bcbb.bcb.cbba', '...b.bbbbbcba..', '....ba.bbbb....', '.....ba.bba....', '......bbba.....', '.......ba......', '.....eeaaee....'],
+    },
+    sky: { // A small striped windsock anchored at the cloud bank.
+      colors: { a: '#7e749f', b: '#ae9bc2', c: '#d48aa6', d: '#fae5dc', e: '#dde1f3' },
+      rows: ['..b............', '..a.dddcc......', '..adddccddcc...', '..abddccddccdd.', '..a.bbccdcccd..',
+        '..a......bcc.d.', '..a............', '..a............', '..a............', '.eabee.........'],
+    },
+    forest: { // Shelf mushrooms growing out of a mossy fallen log.
+      colors: { a: '#645242', b: '#967855', c: '#b97a63', d: '#f4d5a2', e: '#81ab70' },
+      rows: ['..........dd....','....dd...dccc...', '...dcccd..bb....','.....b...ddcc...', '...eebeee.beee..',
+        '.eeeeeebbbaabbe.', 'bbaabbabbbaaabba', 'bddbaabbbbabbbba', 'bdbdbbaaaaaabbba', '.bbbaaa...aa....'],
+    },
+    tropical: { // Broad beach leaves and a small hibiscus.
+      colors: { a: '#44765a', b: '#489963', c: '#86c275', d: '#f18b7a', e: '#ffe4a3' },
+      rows: ['......c..cc....','.....cc.ccb..c.', '.....cbccb..cc.', '.ccc.cbcb..ccb.', '..ccbccb..cbb..',
+        '...ccbcbbbbb.dd', 'ccc..bbabbb.ded', '.ccbbbabab...d.', '....bbbaba..b..', '......aabaa....'],
+    },
+    ice: { // Splintered ice with distinct lit and shaded facets.
+      colors: { a: '#6b9fbe', b: '#8ebbd5', c: '#b8e2ec', d: '#f7ffff', e: '#d9edf7' },
+      rows: ['.......d.......', '......dca......', '.....dccba.....', '..d..dccba.....', '.dcb.dccba..dc.',
+        '.dccbdccba.dcb.', '..ccbbccba.dcba', '..dcbbccbadccba', '...ccbccbacccb.', '...bccbbbccba..', '.eeebbabbbaee..'],
+    },
+    cosmic: { // Three hollow mineral chimneys.
+      colors: { a: '#674486', b: '#9c72c4', c: '#6dcac3', d: '#b0f0dc', e: '#dca1d0' },
+      rows: ['.........ddd...', '........dbaac..', '........dcbbc..', '........bcbbb..', '...ee...bcbbb..',
+        '..eaaeb.bcbb...','..ebbe..bcbb.d.', '..bbbb..bcbbdac','...bbbbcbbb.bcb', '...bbbccbbbbbcb', '..bbbaaaabbbba.'],
+    },
+    newtama: { // Rushes between stone blocks on the canal bank.
+      colors: { a: '#56837f', b: '#95b8af', c: '#ccd6c3', d: '#7b995a', e: '#ab8059' },
+      rows: ['....e..........', '..e.e...e......','..e.d..ee......', '..d.d..d.......', '.dddd.dd..ccc..',
+        '..ddddd..cbbba.', '..ddd..cccbbbaa', '.ccccc.cbbbaa..', 'cbbbbbaccaaaaa.', '.aaaaaa........'],
+    },
+    tama: { // A small citrus espalier against the old town wall.
+      colors: { a: '#8d765a', b: '#aac087', c: '#61935c', d: '#efaa57', e: '#f7d58a' },
+      rows: ['..a........a..', '..a..bb..cca..', '..abbbcccbba..', '..aacedcccca..', '..bbcdcbbaaa..',
+        '..accbcca.ba..', '..a.bbccccba..', '..abcbccedca..', '..aaccbccdaa..', '..a..cc....a..'],
+    },
+  };
+  function fieldEdge(c, fid, x, y) {
+    const { colors, rows } = fieldEdges[fid] || fieldEdges.land;
+    const left = x - Math.floor(rows[0].length / 2);
+    disc(c, x + 1, y, Math.floor(rows[0].length / 2), 2, 'rgba(34,51,62,.12)');
+    stampRows(c, rows, left, y - rows.length + 1, 1, colors);
+  }
   function paintScene(c, w, h, fid, variant, kind) {
     const P = SCENES[fid] || SCENES.land,
       map = kind === 'map',
       rnd = seeded(fid.length * 97 + fid.charCodeAt(0) * 7 + w + (kind === 'near' ? 5 : 0));
     const hz = Math.floor(h * (map ? 0.42 : kind === 'far' ? 0.37 : 0.47));
-    // Time of day: 0 day, 1 evening, 2 night. The map also has dull moods (mist, grey, dark night).
-    const tod = map ? (variant === 4 ? 1 : variant >= 5 ? 2 : 0) : variant >= 4 ? 2 : variant >= 2 ? 1 : 0,
+    // Morning is an extra guide-only variant; device sprite indices remain unchanged.
+    const morning = map ? variant === 7 : variant >= 6,
+      tod = morning ? 0 : map ? (variant === 4 ? 1 : variant >= 5 ? 2 : 0) : variant >= 4 ? 2 : variant >= 2 ? 1 : 0,
       dull = map && (variant === 1 || variant === 3 || variant === 6);
     const under = P.deco === 'sea',
       space = P.deco === 'craters';
@@ -648,7 +706,8 @@ const simArt = (() => {
       for (let x = x0 + rnd() * gap * 0.5; x < w; x += gap * (0.75 + rnd() * 0.5)) fn(Math.round(x));
     };
     /* sky */
-    const skyColours = tod === 2 && !under && !space ? ['#4f578c', '#7776a7', '#b09db9']
+    const skyColours = morning && !under && !space ? [mix(P.sky[0], '#c8b7e7', 0.48), '#f8d8d0', '#ffedca']
+      : tod === 2 && !under && !space ? ['#4f578c', '#7776a7', '#b09db9']
       : tod === 1 && !under && !space ? [mix(P.sky[0], '#b19bc6', 0.6), '#f5c1b0', '#ffdfae'] : P.sky;
     bands(c, w, 0, hz + 2, skyColours);
     if (space) {
@@ -745,6 +804,19 @@ const simArt = (() => {
     }
     /* the ground, a little deeper in tone towards the front */
     bands(c, w, hz + (P.deco === 'clouds' ? 6 : 2), h, [P.ground[0], P.ground[1], mix(P.ground[1], P.ink, 0.12)], 5);
+    // The shallow shoreline, snow shelf and cloud bank have a stepped, irregular lip.
+    // These lines follow the landscape and stay visible without any animation.
+    if (under || P.deco === 'palms' || P.deco === 'clouds' || P.deco === 'peaks') {
+      const bank = under ? ['#d8d6a9', '#f9edc3'] : P.deco === 'palms' ? ['#a4e1dc', '#fff4d4']
+        : P.deco === 'clouds' ? ['#e2d9f4', '#f8f1fc'] : ['#b8dbe7', '#edf8fb'];
+      for (let x = 0; x < w; x++) {
+        const y = hz + 2 + Math.round((1 + Math.sin(x / 17)) * 1.5 + (1 + Math.cos(x / 6)) * 0.8);
+        c.fillStyle = bank[0];
+        c.fillRect(x, y, 1, 2);
+        c.fillStyle = bank[1];
+        c.fillRect(x, y - 1, 1, 1);
+      }
+    }
     const area = (w * (h - hz)) / 1000;
     const spot = () => [Math.floor(rnd() * (w - 8)) + 4, hz + 8 + Math.floor(rnd() * Math.max(1, h - hz - 12))];
     if (P.deco === 'trees' || P.deco === 'pines' || P.deco === 'town') {
@@ -787,7 +859,10 @@ const simArt = (() => {
           c.fillRect(x, y - 1, 1, 1);
         }
       }
-      if (under) every(58, (x) => PIECES.weed(c, x, hz + 22 + Math.floor(rnd() * (h - hz - 30)), P, 0.6));
+      if (under) every(58, (x) => {
+        const y = hz + 22 + Math.floor(rnd() * (h - hz - 30));
+        if (!map || y < h * 0.48 || y > h * 0.68) PIECES.weed(c, x, y, P, 0.6);
+      });
     } else if (P.deco === 'clouds') {
       for (let i = 0; i < area * 1.5; i++) {
         const [x, y] = spot();
@@ -913,15 +988,27 @@ const simArt = (() => {
         c.fillStyle = pathCol;
         c.fillRect(x, y, 1, 12);
       }
-      for (let i = 0; i < w / 14; i++) {
-        const x = Math.floor(rnd() * w);
-        c.fillStyle = edge;
-        c.fillRect(x, at(x) + 2 + Math.floor(rnd() * 8), 2, 1);
+      // Surface marks distinguish a town walkway from sand ripples, snow and soft ground.
+      c.fillStyle = mix(pathCol, edge, 0.65);
+      for (let x = 0; x < w; x += 9 + Math.floor(rnd() * 8)) {
+        const y = at(x) + 3 + Math.floor(rnd() * 6);
+        if (P.deco === 'town') {
+          c.fillRect(x, y, 7, 1);
+          c.fillRect(x + (fid === 'tama' ? 2 : 5), y + 1, 1, 3);
+        } else if (under || P.deco === 'palms' || P.deco === 'clouds') {
+          c.fillRect(x, y, 3, 1);
+          c.fillRect(x + 3, y - 1, 4, 1);
+        } else if (space || P.deco === 'peaks') {
+          c.fillRect(x, y, 4, 1);
+          c.fillRect(x + 4, y + 1, 1, 1);
+          c.fillRect(x + 5, y + 2, 2, 1);
+        } else c.fillRect(x, y, 2, 1);
       }
       for (let i = 0; i < 34; i++) {
         const x = 10 + Math.floor(rnd() * (w - 20)),
           y = hz + 22 + Math.floor(rnd() * (h * 0.82 - hz - 22));
-        if (Math.abs(y - at(x) - 6) > 13) thing(x, y, i); // not on the path
+        // Reserve the whole roaming band, including the tops of foreground scenery.
+        if (y < h * 0.48 || y > h * 0.68) thing(x, y, i);
       }
       // A stream (a trench, a gap in the clouds, a crack of light) and big shapes along the front edge.
       c.fillStyle = under ? mix(P.ground[1], P.far, 0.35) : space ? P.ink : P.deco === 'clouds' ? P.sky[1] : P.deco === 'peaks' ? '#bfe6fa' : '#8fd8f6';
@@ -934,8 +1021,18 @@ const simArt = (() => {
       if (kind === 'far') thing(Math.floor(w * 0.3 + rnd() * w * 0.4), hz + 16 + Math.floor(rnd() * 8), 2);
     }
     if (map) {
-      for (let x = 54; x < w; x += 148) landmark(c, fid, x, hz + 6, tod === 2);
-    } else landmark(c, fid, landmarkX(fid, w), hz + 6, tod === 2);
+      for (let x = 54; x < w; x += 148) {
+        landmark(c, fid, x, hz + 6, tod === 2);
+        fieldEdge(c, fid, x + 33, hz + 19);
+      }
+    } else {
+      const x = landmarkX(fid, w);
+      landmark(c, fid, x, hz + 6, tod === 2);
+      if (w >= 88) {
+        const edgeX = kind === 'far' ? x + (x < w / 2 ? 30 : -30) : w - x;
+        fieldEdge(c, fid, edgeX, hz + 12);
+      }
+    }
     /* light */
     const tint = dull
       ? variant === 6
@@ -2514,6 +2611,49 @@ const simArt = (() => {
     c.imageSmoothingEnabled = false;
     c.drawImage(t.cv, Math.round((w - 32 * k) / 2), Math.round((h - 32 * k) / 2), 32 * k, 32 * k);
   }
+  // Original toy illustrations. The shop fits these silhouettes into one list row. The
+  // field draws the same picture at its native size, with the bottom on the toy's ground point.
+  const toyPictures = {
+    toy_ball: ['....kkkk....', '..kkrRyykk..', '.krRRRyyyYk.', '.kRRwwyyyYk.', 'krrRwwyyyYYk', 'krrRRyyyyYYk',
+      'krrrRRyyYYYk', 'kbbbrRRYYYck', '.kbbbcCCcCk.', '.kbbbCCCCck.', '..kkbCCckk..', '....kkkk....'],
+    toy_balloon: ['.....kkk.......', '....krRrk..kk..', '.kk.kRwrk.kyYk.', 'kbBkkrRrkkywYyk',
+      'kBwbkkrk.kyYYyk', 'kbBBk.r..kyYyk.', '.kbbk.n...kyk..', '..kk..n....y...', '...b..n...n....',
+      '....n.n..n.....', '.....nn.n......', '......nn.......', '......n........', '....nNNn.......'],
+    toy_parasol: ['........n........', '.......nnn.......', '.....krrwwkk.....', '...krRRRwwwwkk...',
+      '..krRRRwwwwwwRk..', '.krRRRwwwwwwwRRk.', 'krrRRwWWWWwwwRRrk', '.krk.kWWk.krrk...',
+      '........n........', '........N........', '........N........', '........N........', '.......nNn.......'],
+    toy_bear: ['..nn.....nn..', '.nNNn...nNNn.', '.nONnnnnnONn.', '..nNOOOOONn..', '..nOOkOkOOn..',
+      '...nOOYOOn...', '...nOYNYYn...', '.nnNOnnnONnn.', 'nNONOOOOONONn',
+      '.nnNOOOOONnn.', '...nNOOONn...', '..nNNnnnNNn..', '.nNOOn.nOONn.', '..nnn...nnn..'],
+    toy_horse: ['..........n..n...', '.........nNnnNn..', '........nNOOOkNn.', '.......nNNOOOONNn',
+      '..N...nNOONnNNnn.', '.nNNnnNNONNn.....', 'nNnNOOOOONn......', '..nNrrRRONn......', '...nNNnnNn.......',
+      '...nNn..nNn......', '..nNn....nNn.....', '.nnn......nnn....', 'nONnn....nnNOn...', '.nNNOOOOONNNn....', '...nnnnnnnn......'],
+    toy_tramp: ['...kkkkkkkkkk....', '.kkcCCCCCCCCckk..', 'kcCCkkkkkkkkCCck.', 'kCkkBBBBBBBBkkCk.',
+      'kCkbBBBBBBBBbkCk.', '.kcCkkkkkkkkCck..', '..kkccCCCCcckk...', '...bkkkkkkkkb....',
+      '...k.b....b.k....', '..kk.k....k.kk...', '.....k....k......'],
+    toy_piano: ['.kkkkkkkkkkk..', '.kBBBBBBBBBk..', '.kbBBBBBBBbk..', '.kbbYbYbYbbk..',
+      '.kbbbbbbbbbk..', 'kWWkWkWkWWkWk.', 'kwwkwkwkwwkwk.', 'kwwwwwwwwwwwk.', '.kkkkkkkkkkk..',
+      '..bk......bk..', '..kk......kk..'],
+    toy_pool: ['....kkkkkkkkk.....', '..kkCWWWCWWWckk...', '.kCWBbbBBBBbWCck..', 'kCwBbbCCbbwbBwWCk.',
+      'kCWbbbBbbbBbBbWCk.', 'kcCWBbbCCCCbbWCck.', '.kcCCWWCWWWCWCck..', '.kbccCCCCCCCccbk..',
+      '..kkbcccccccbkk...', '....kkkkkkkkk.....'],
+    toy_house: ['........kk.......', '.......krrk......', '.....krrRRrkk.kk.', '....krRRRRRRrknk.',
+      '..krrRRRRRRRRrrk.', '.krrRRRRRRRRRRrrk', 'krrrrrrrrrrrrrrrk', '..nYYwwYYYYYYYnn.',
+      '..nYkbbkYYnnnNYn.', '..nYkBBkYnOONnYn.', '..nYYwwYYnOONnYn.', '..nYYYYYYnONknYn.',
+      '..nnnnnnNnNNNnnn.', '.nNNNNNNNNNNNNNn.'],
+    toy_ring: ['....kkkkkk....', '..kkyYYyrrkk..', '.kyYYkkkrrRrk.', 'kyYYk....krRrk', 'kYyk......kWWk',
+      'kWWk......kbbk', 'kWWbk....kbBBk', '.kbbBkkkkBBBk.', '..kkbbBBBbkk..', '....kkkkkk....'],
+    toy_tree: ['.....ggg.....', '...ggGGGgg...', '..gGGGgGGGg..', '.gGGGGGGGggg.', 'gGGgGGGGgGGGg',
+      '.gGGGGgGGGGg.', '..ggggngggg..', '.....nNn.....', '.....nNn.....', '....nNNNn....'],
+    toy_bath: ['...........nn..', '..........n..n.', '..........n....', '.kkkkkkkkkkkkk.', 'kWWWWCCCbCCwwwk',
+      '.kwwWWWWWWwwwk.', '.kWWWWWWWWwwwk.', '..kWWWWWWWWWk..', '...kkkkkkkkk...', '...nn.....nn...'],
+  };
+  const toyInk = { k: '#3c455e', n: '#765540', N: '#a87951', O: '#dbae78', Y: '#ffdb8e', b: '#6389b1', B: '#a0c8df' };
+  function paintToy(c, role, w, h) {
+    const rows = toyPictures[role], width = Math.max(...rows.map(row => row.length));
+    const scale = Math.max(1, Math.min(3, Math.floor((w - 2) / width), Math.floor((h - 8) / rows.length)));
+    stampRows(c, rows, Math.floor((w - width * scale) / 2), h - 8 - rows.length * scale, scale, toyInk);
+  }
   // One frame of a part that no pack supplies. The role's name picks the picture.
   function paintLite(c, role, w, h, f, n, pal) {
     if (HELPERS[role]) return paintHelper(c, role, w, h, f); // the helpers come first: several older rules below would also match their names
@@ -2847,20 +2987,7 @@ const simArt = (() => {
         C: { red: '#f0564a', blue: '#3a6fe0', green: '#3dbe5b', pink: '#ffb1dc', sky: '#a9e4ff', purple: '#c8a9ff', vivid: '#f2b632', pastel: '#f4f4ff' }[role.slice(2)],
       });
     if (/^s_/.test(role)) return mid(/tea|soda/.test(role) ? 'cup' : /cake|pudding|donut/.test(role) ? 'cake' : 'cone');
-    if (/^toy_/.test(role)) {
-      const t = role.slice(4);
-      if (t === 'ball' || t === 'balloon' || t === 'ring')
-        return disc(c, w / 2, h / 2, 12, 12, t === 'ring' ? '#f2b632' : '#ee6fb6') || (t === 'ring' ? disc(c, w / 2, h / 2, 7, 7, 'rgba(0,0,0,0)') : 0);
-      return box(
-        c,
-        w / 2 - 20,
-        h / 2 - 8,
-        40,
-        24,
-        { horse: '#ffd0e4', parasol: '#9dd2ff', bear: '#c98a3f', piano: '#3a8fe0', tree: '#3dae5b', bath: '#ffffff', tramp: '#b79af2', pool: '#7fdcf0', house: '#ff9a7a' }[t] ||
-          '#ffe07a',
-      );
-    }
+    if (toyPictures[role]) return paintToy(c, role, w, h);
     if (role === 'l_dodo' || role === 'l_dodoface') {
       disc(c, w / 2, h * 0.56, w * 0.36, h * 0.36, '#1c2a6a');
       disc(c, w / 2, h * 0.56, w * 0.36 - 2, h * 0.36 - 2, '#ffe14a');
@@ -3473,24 +3600,34 @@ const simArt = (() => {
     for (const g of ORGANELLES) {
       const a = g.a + t * g.v,
         x = Math.round(CELL.x + Math.cos(a) * g.d),
-        y = Math.round(CELL.y + Math.sin(a) * g.d * 0.85);
+        y = Math.round(CELL.y + Math.sin(a) * g.d * 0.85),
+        pulse = Math.sin(t * 1.6 + g.a) > 0.2 ? 1 : 0;
       if (g.kind === 0) {
-        disc(c, x, y, 5, 3, '#f08a38');
+        disc(c, x, y, 5 + pulse, 3 + pulse, '#f08a38');
         c.fillStyle = '#ffc56b';
         for (let k = -3; k <= 3; k += 2) c.fillRect(x + k, y - 1, 1, 3);
       } else if (g.kind === 1) {
-        disc(c, x, y, 4, 3, '#3dae5b');
+        disc(c, x, y, 4 + pulse, 3 + pulse, '#3dae5b');
         disc(c, x - 1, y - 1, 2, 1, '#8fe08a');
       } else if (g.kind === 2) {
         c.fillStyle = '#ee6fb6';
         for (const [dx, dy] of [[0, 0], [2, 1], [-2, 1], [1, -2]]) c.fillRect(x + dx, y + dy, 1, 1); // prettier-ignore
       } else {
         c.globalAlpha = 0.6;
-        disc(c, x, y, 4, 4, '#ffffff');
+        disc(c, x, y, 4 + pulse, 4 + pulse, '#ffffff');
         c.globalAlpha = 1;
         disc(c, x - 1, y - 1, 1, 1, '#ffffff');
       }
     }
+    // A restrained lens edge leaves the collected cells and their labels clear.
+    c.save();
+    c.strokeStyle = 'rgba(7,25,48,.35)';
+    c.lineWidth = 6;
+    c.strokeRect(0, 0, 128, 128);
+    c.strokeStyle = 'rgba(180,230,245,.25)';
+    c.lineWidth = 1;
+    c.strokeRect(4, 4, 120, 120);
+    c.restore();
   }
   // Where the n-th of `count` collected cells floats inside the big cell: a sunflower spiral that turns slowly.
   function cellSpot(i, count, t) {
@@ -3782,9 +3919,9 @@ const simArt = (() => {
   };
   const field = {
     // Tama view: variant 0-5 = day wide, day close, evening wide, evening close, night wide, night close.
-    bg: (fw, fid, variant) => byId(fw, (fieldOf(fw, fid).bg || [])[variant], 128, 128, 1, () => liteScene(fid, variant % 2 ? 'near' : 'far', variant, 128, 128)),
+    bg: (fw, fid, variant, morning = false) => byId(fw, (fieldOf(fw, fid).bg || [])[variant], 128, 128, 1, () => liteScene(fid, variant % 2 ? 'near' : 'far', morning && variant < 2 ? variant + 6 : variant, 128, 128)),
     // Field view: variant 0-6 = clear day, cloudy, bright, gloomy, sunset, night, cloudy night.
-    map: (fw, fid, variant) => byId(fw, (fieldOf(fw, fid).map || [])[variant], 512, 512, 1, () => liteScene(fid, 'map', variant, 512, 512)),
+    map: (fw, fid, variant, morning = false) => byId(fw, (fieldOf(fw, fid).map || [])[variant], 512, 512, 1, () => liteScene(fid, 'map', morning && (variant === 0 || variant === 2) ? 7 : variant, 512, 512)),
     hunt: (fw, fid, i) => byId(fw, (fieldOf(fw, fid).hunt || [])[i], 128, 128, 1, () => liteScene(fid, 'far', 0, 128, 128)),
     egg: (fw, fid) => byId(fw, fieldOf(fw, fid).egg, 32, 32, 2, () => liteIcon('egg', 32, 32, 2, { c: (FIELD_TONES[fid] || FIELD_TONES.land)[1] })),
     cell: (fw, fid) =>

@@ -60,20 +60,20 @@ const simHub = (() => {
       return null;
     }
   }
-  function stat(id) {
-    const s = saved();
+  function stat(id, s = saved()) {
     if (id === 'sim') {
-      const n = s ? Object.keys(s.shells || {}).length + (s.lab ? 1 : 0) : 0;
+      const n = MODELS.filter((m) => s?.shells?.[m.id]?.boot > 0).length + (s?.lab?.boot ? 1 : 0);
       return n ? n + ' of 8 started' : '7 shells and My Lab';
     }
     const m = shellOf(id);
     if (!m) return '';
-    if (m.id === 'lab') return s && s.lab ? 'Researcher Lv. ' + (s.lab.level || 1) + ' · ' + (s.lab.log || []).length + ' found' : 'Research and craft';
+    if (m.id === 'lab') return s?.lab?.boot ? 'Researcher Lv. ' + (s.lab.level || 1) + ' · ' + (s.lab.log || []).length + ' found' : 'Research and craft';
     const g = s && s.shells && s.shells[m.id];
-    if (!g || g.boot < 2) return 'New planet';
+    if (g?.boot === 1) return 'Continue Egg Bang';
+    if (!(g?.boot >= 2)) return (isPlanet(m.start) ? 'Start on ' : 'Start in ') + HABITATS[m.start].name;
     const t = g.tama;
     const who = !t ? 'No Tama' : t.stage === 'egg' ? 'Egg' : t.stage === 'dead' ? 'Tama Star' : ATLAS.names[t.id] ? ATLAS.names[t.id].name : 'Tama';
-    return 'Lv. ' + g.planet.level + ' · ' + who;
+    return 'Lv. ' + (g.planet?.level || 0) + ' · ' + who;
   }
   const adults = () => {
     const s = saved();
@@ -101,41 +101,46 @@ const simHub = (() => {
       'zoom-card sim-card',
     );
   }
-  const tile = (m) =>
-    packed(
-      'arc-open',
+  function tile(m, save) {
+    const game = save?.shells?.[m.id];
+    const field = m.fields?.includes(game?.field) ? game.field : m.start;
+    const caption = game?.boot >= 2 && field ? HABITATS[field].name : '';
+    return packed(
+      'sim-choose',
       'game',
       'sim-' + m.id,
       '<span class="sim-shot" style="' +
         toneVars('tile', m.tint || '#e9f6ff') +
-        '">' +
-        shot(m) +
-        '</span><strong>' +
+      '" aria-hidden="true">' +
+        (field ? habitatPreview(field) : '<span class="sim-research">' + ic('search') + '</span>') +
+        shot(m, 'sim-product lit') +
+        '</span><span class="sim-caption"><strong>' +
         esc(m.name) +
         '</strong><em>' +
-        esc(stat('sim-' + m.id)) +
-        '</em>',
+        esc(stat('sim-' + m.id, save)) +
+        (caption ? ' · ' + esc(caption) : '') +
+        '</em></span>',
       'sim-tile',
     );
+  }
   function picker() {
+    // Flush the device before reading its card. Back replaces the sheet without firing dialog.close.
+    if (typeof tamaSim !== 'undefined') tamaSim.unmount();
+    if (typeof tamaLab !== 'undefined') tamaLab.unmount();
+    const save = saved();
     showSheet(
       'Shell simulators',
       '<div class="arc sim-pick" data-game="sim">' +
-        facts(
-          [
-            ['target', 'Turn the <b>dial</b> to zoom'],
-            ['play', '<b>A</b> menu · <b>B</b> choose · <b>C</b> back'],
-            ['egg', 'Each shell keeps its own Tama'],
-          ],
-          'chips',
-        ) +
         '<div class="sim-grid">' +
-        shells().map(tile).join('') +
+        shells().map((m) => tile(m, save)).join('') +
         '</div>' +
+        packed('sim-choose', 'game', 'sim-purple',
+          '<img src="art/models/purple-sky-takepara-shinako.webp" alt="" width="40" height="40">' +
+          '<span><strong>TAKEPARA &amp; SHINAKO</strong><small>Play with your Purple Sky save</small></span>' + ic('play'), 'sim-edition') +
         packPanel() +
         more(
           'About the simulators',
-          '<p>These are unofficial fan recreations. They follow the growth charts, food cells, care levels, unlocks and minigame patterns in this guide. Where nobody has published a number (how fast a Kid gets hungry, for example) the simulator uses a stand-in and says so.</p><p>My Lab sends crafted toys to the seven shells, one way, as the real one does. Two different shells can meet for a Playdate from the Space view.</p>',
+          '<p>Each shell keeps its own Tama. Turn the dial to zoom. Use A for the menu, B to choose and C to go back.</p><p>These are unofficial fan simulators. They follow the growth charts, food cells, care levels, unlocks and minigame patterns in this guide. Where nobody has published a number (how fast a Kid gets hungry, for example) the simulator uses a stand-in and says so.</p><p>My Lab sends crafted toys to the seven shells, one way, as the real one does. Two different shells can meet for a Playdate from the Space view.</p>',
         ) +
         '</div>',
     );
@@ -205,6 +210,20 @@ const simHub = (() => {
       .finally(() => (input.value = ''));
   });
   function click(a) {
+    if (a.dataset.action === 'sim-choose') {
+      const id = a.dataset.game, scroll = sheet.scrollTop;
+      const selector = a.matches('.sim-edition') ? '.sim-edition' : '.sim-tile[data-game="' + id + '"]';
+      sheetHistory.push({ restore() {
+        picker();
+        const tile = sheetBody.querySelector(selector);
+        sheet.scrollTop = scroll;
+        tile.focus({ preventScroll: true });
+        const rect = tile.getBoundingClientRect();
+        if (rect.top < sheetBody.querySelector('.sheet-top').getBoundingClientRect().bottom || rect.bottom > sheet.getBoundingClientRect().bottom)
+          tile.scrollIntoView({ block: 'center' });
+      } });
+      return openGame(id);
+    }
     if (a.dataset.action === 'sim-pack-clear')
       load()
         .then(() => simArt.clearPacks())

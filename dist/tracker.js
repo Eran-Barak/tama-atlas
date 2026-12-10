@@ -274,15 +274,16 @@ function goalStatus() {
     text = '';
   const cell = family ? 'the ' + family.cell + ' cell' : 'no leading food cell (' + defaultMeal(run.field) + ' or a tie)';
   const peachModel = ['orange', 'white'].includes(run.model);
-  const limit = [0, 1, 5][tier];
-  // Goal no longer reachable: show the adult this Tama is actually heading for instead.
+  const otherTier = alternativeTier(b, tier);
+  const limits = [0, 1, 5, Infinity];
+  const limit = otherTier == null ? limits[tier] : Math.max(limits[tier], limits[otherTier]);
   if (run.stage === 'young' && run.branch != null && run.branch !== r.branch) {
     return lostGoal(r, run.branch, name + ' comes from ' + nm(b.id) + ', but this Tama became ' + nm(runBranch().id) + '.');
   }
-  if (limit != null && m > limit) {
+  if (m > limit) {
     const over = m - limit;
     const rule =
-      tier === 0 ? name + ' needs zero care mistakes' : name + ' allows ' + (limit === 1 ? 'one care mistake' : 'five care mistakes') + ' at most';
+      limit === 0 ? name + ' needs zero care mistakes' : name + ' allows ' + (limit === 1 ? 'one care mistake' : 'five care mistakes') + ' at most';
     const fix = peachModel
       ? ' ' +
         (over === 1 ? 'A Golden Peach removes one care mistake' : over + ' Golden Peaches, one per care mistake,') +
@@ -296,6 +297,10 @@ function goalStatus() {
   else if (run.stage === 'kid' && run.branch !== r.branch) {
     tone = 'warn';
     text = 'This goal needs ' + nm(b.id) + '. Lead with ' + cell + '.';
+  } else if (otherTier != null) {
+    tone = 'warn';
+    text = 'The illustrated chart places ' + name + ' in the ' + TIERS[tier].title.toLowerCase() +
+      ' tier. The alternate reading places ' + name + ' in the ' + TIERS[otherTier].title.toLowerCase() + ' tier.';
   } else if (tier === 0) {
     if (run.stage === 'kid') text = 'Keep care mistakes at zero. Refills start counting in Young.';
     else if (h >= 5 && p >= 5) text = 'On track. Keep care mistakes at zero until it evolves.';
@@ -329,10 +334,10 @@ function goalStatus() {
   // During Young the counts are known: if they currently give a different adult, show that one.
   let showId = run.target,
     showTier = tier,
-    label = 'Goal · ' + TIERS[tier].title;
-  if (run.stage === 'young' && run.branch === r.branch) {
+    label = otherTier == null ? 'Goal · ' + TIERS[tier].title : 'Goal · Sources differ';
+  if (run.stage === 'young' && run.branch === r.branch && otherTier == null) {
     const t = predictedTier(m, h, p);
-    if (b.adults[t] !== run.target) {
+    if (b.adults[t] !== run.target && !disputed(b, t)) {
       showId = b.adults[t];
       showTier = t;
       label = 'Not there yet · If it evolved now';
@@ -356,21 +361,24 @@ function goalStatus() {
     '</div>'
   );
 }
+function alternativeTier(branch, tier) {
+  return disputed(branch, tier) ? branch.disputed.find((i) => i !== tier) : null;
+}
 function lostGoal(r, branchIndex, why, fix = '') {
   const branch = runField().branches[branchIndex],
     t = predictedTier(run.mistakes, run.hunger, run.happy),
     id = branch.adults[t],
+    otherTier = alternativeTier(branch, t),
     count = run.mistakes ? run.mistakes + ' care mistake' + (run.mistakes === 1 ? '' : 's') : 'no care mistakes',
     when = run.stage === 'young' ? 'would become if it evolved now' : 'is heading for if care stays like this';
   return (
     '<div class="tama-goal lost">' +
     imgButton(id, run.field, branchIndex, t, '<span class="portrait">' + nimg(id) + '</span>', 'tama-goal-art') +
-    '<div><small>Goal out of reach · Now heading for</small><strong>' +
+    '<div><small>' + (otherTier == null ? 'Goal out of reach · Now heading for' : 'Goal out of reach · Illustrated chart') + '</small><strong>' +
     esc(nm(id)) +
     '</strong><p>With ' +
     esc(count) +
-    ', this is the adult it ' +
-    when +
+    (otherTier == null ? ', this is the adult it ' + when : ', the alternate reading predicts ' + esc(nm(branch.adults[otherTier]))) +
     '. ' +
     esc(why) +
     esc(fix) +
@@ -383,25 +391,20 @@ function predictionCard() {
   const b = runBranch();
   if (!b) return '';
   const t = predictedTier(run.mistakes, run.hunger, run.happy),
-    id = b.adults[t];
+    otherTier = alternativeTier(b, t);
+  function result(i, label) {
+    const id = b.adults[i];
+    return imgButton(id, run.field, run.branch, i,
+      '<span class="portrait">' + nimg(id) + '</span><span><small>' + label + '</small><strong>' +
+      esc(nm(id)) + '</strong><span class="tier">' + TIERS[t].title + '</span>' + careBadges(t) + '</span>',
+      'predicted-result ' + TIERS[t].tone);
+  }
+  if (otherTier != null)
+    return '<h3>Possible adults</h3>' + result(t, 'Illustrated chart') + result(otherTier, 'Alternate reading') +
+      '<details class="fold"><summary>Compare care charts</summary>' + disputeNote(b) + '</details>';
   return (
     '<h3>Heading for</h3>' +
-    imgButton(
-      id,
-      run.field,
-      run.branch,
-      t,
-      '<span class="portrait">' +
-        nimg(id) +
-        '</span><span><small>If it evolved now</small><strong>' +
-        esc(nm(id)) +
-        '</strong><span class="tier">' +
-        TIERS[t].title +
-        '</span>' +
-        careBadges(t) +
-        '</span>',
-      'predicted-result ' + TIERS[t].tone,
-    )
+    result(t, 'If it evolved now')
   );
 }
 function timerPanel() {
@@ -591,7 +594,9 @@ function myTamaPage() {
         '</div></div>'
       : '';
   const branch = runBranch();
-  const prediction = run.stage === 'young' && branch ? branch.adults[predictedTier(run.mistakes, run.hunger, run.happy)] : '';
+  const tier = predictedTier(run.mistakes, run.hunger, run.happy);
+  const prediction = run.stage === 'young' && branch ? branch.adults[tier] : '';
+  const predictionLabel = prediction && disputed(branch, tier) ? 'Chart estimate' : 'Predicted';
   const adult = run.stage === 'adult' ? run.result : prediction || (goalRoute() ? run.target : '');
   const head2 =
     '<section class="tama-card"><div class="tama-now"><span class="portrait' +
@@ -611,7 +616,7 @@ function myTamaPage() {
     (STAGE_LENGTH[run.stage] ? ' · ' + STAGE_LENGTH[run.stage] : '') +
     '</p></div></div>' +
     (hasStageStart ? stageProgress() : '') +
-    trackerStagePath(fid, run.stage, branch, adult, prediction ? 'Predicted' : 'Goal') +
+    trackerStagePath(fid, run.stage, branch, adult, prediction ? predictionLabel : 'Goal') +
     '</section>';
   const tools =
     '<div class="tama-foot">' +
@@ -673,7 +678,8 @@ function showResultPicker() {
         'my-result',
         'id',
         id,
-        nimg(id) + '<span>' + esc(nm(id)) + '<small class="tier">' + TIERS[i].short + (i === t ? ' · predicted' : '') + '</small></span>',
+        nimg(id) + '<span>' + esc(nm(id)) + '<small class="tier">' + TIERS[i].short +
+          (disputed(b, i) ? ' · illustrated chart' : i === t ? ' · predicted' : '') + '</small></span>',
         'special-button' + (i === t ? ' predicted' : ''),
       ),
     )
@@ -712,7 +718,7 @@ function showGoalPicker() {
               'my-goal',
               'id',
               id,
-              nimg(id) + '<span>' + esc(nm(id)) + '<small class="tier">' + TIERS[t].short + '</small></span>',
+              nimg(id) + '<span>' + esc(nm(id)) + '<small class="tier">' + TIERS[t].short + (disputed(b, t) ? ' · illustrated chart' : '') + '</small></span>',
               'special-button',
             ),
           )
@@ -774,9 +780,12 @@ function trackerClick(a) {
       run[key] = Math.min(COUNTER_MAX[key] ?? Infinity, Math.max(0, run[key] + (d.action === 'my-inc' ? 1 : -1)));
       refreshTama('[data-action="' + d.action + '"][data-key="' + key + '"]:not(:disabled)');
       const b = run.stage === 'young' ? runBranch() : null;
-      broadcast(
-        COUNTERS[key] + ': ' + run[key] + (b ? '. Heading for ' + nm(b.adults[predictedTier(run.mistakes, run.hunger, run.happy)]) : ''),
-      );
+      const tier = predictedTier(run.mistakes, run.hunger, run.happy);
+      const otherTier = b ? alternativeTier(b, tier) : null;
+      let message = COUNTERS[key] + ': ' + run[key];
+      if (b) message += otherTier == null ? '. Heading for ' + nm(b.adults[tier]) :
+        '. Possible adults: ' + nm(b.adults[tier]) + ' or ' + nm(b.adults[otherTier]);
+      broadcast(message);
       return;
     }
     case 'my-call-start':
@@ -1018,7 +1027,7 @@ const ANSWERS = [
       [
         'planet-level',
         'How do I level up my planet?',
-        'By raising Tamas. Level 4 comes from starting a new generation and opens your second field. Level 6 comes with your second adult and opens the third. <button type="button" class="text-link" data-action="jr-levels">See every level</button>.',
+        'Raise a Kid, a Young and an adult for the first three levels. Later goals depend on your shell. <button type="button" class="text-link" data-action="jr-levels">See the goals for your shell</button>.',
         ['planet level', 'level up', 'unlock', 'second field', 'third field', 'lv'],
       ],
       [
@@ -1455,6 +1464,7 @@ function alertRow() {
 const BACKUP_KEYS = [
   RUN_KEY,
   RAISED_KEY,
+  SERVING_PLANS_KEY,
   ALERT_KEY,
   'paradise-field-guide-favorites-v1',
   'paradise-preferred-model',
