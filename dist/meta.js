@@ -433,7 +433,8 @@ const SOURCES = {
 };
 
 // Community-reported drain rates: minutes per heart for Hunger and Happy (TamaVault character database; Fandom wiki agrees where both list a value).
-// The Japanese Paradise Complete Guide matches TamaVault for 51 of the 52 characters both list (checked December 9, 2026);
+// The Japanese Paradise Complete Guide matches TamaVault for all 52 characters both list (rechecked December 11, 2026: its
+// character list linked Kanokotchi to Batatchi's page, and Kanokotchi's own page gives 50 and 70 minutes, as TamaVault does);
 // NEEDS_JP marks the values that come from that guide alone, and NEEDS_DIFF keeps its reading where the two disagree.
 const NEEDS = {
   bbmarutchi: [5, 10],
@@ -571,4 +572,4 @@ const NEEDS_JP = {
   weeptchi: [70, 50],
 };
 Object.assign(NEEDS, NEEDS_JP);
-const NEEDS_DIFF = { kanokotchi: [70, 60] };
+const NEEDS_DIFF = {};

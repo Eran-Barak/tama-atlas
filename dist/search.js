@@ -141,7 +141,7 @@ function searchSections(query, scope) {
       sections.Foods.push({
         rank,
         title,
-        detail: shortEnvironment(fid) + ' · ' + context + ' · +' + item.points + ' pts' + (item.otherPoints != null ? ' on chart' : ''),
+        detail: shortEnvironment(fid) + ' · ' + context + ' · +' + item.points + (item.points === 1 ? ' pt' : ' pts') + (item.otherPoints != null ? ' on chart' : ''),
         image: foodImage(item.id),
         attr: 'data-action="source-item" data-field="' + fid + '" data-id="' + item.id + '"',
       });
