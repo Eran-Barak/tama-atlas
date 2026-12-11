@@ -540,16 +540,24 @@ def check_kid_cells(page, shell, label, still_frame=False):
 # Stand-in pictures for the device-graphics check: every sprite a simulator asks the site for is a plain block,
 # one colour on its left half and another on its right, so the two frames of a wide sprite differ. No Bandai art.
 STAND_INS = {}
-def stand_in(route):
+def stand_in_png(key):
     import hashlib, struct, zlib
-    key = route.request.url.split("/art/sim/", 1)[1]
     if key not in STAND_INS:
         h = hashlib.sha256(key.encode()).digest()
         row = b"\x00" + (bytes(h[0:3]) + b"\xff") * 256 + (bytes(h[3:6]) + b"\xff") * 256
         chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
         STAND_INS[key] = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 512, 256, 8, 6, 0, 0, 0))
                           + chunk(b"IDAT", zlib.compress(row * 256, 1)) + chunk(b"IEND", b""))
-    route.fulfill(status=200, content_type="image/png", body=STAND_INS[key])
+    return STAND_INS[key]
+def stand_in(route):
+    route.fulfill(status=200, content_type="image/png", body=stand_in_png(route.request.url.split("/art/sim/", 1)[1]))
+# The same stand-ins as a zip a visitor would load, laid out like Paradise-Sprite-Browser.zip's "extracted" folder.
+def stand_in_zip(paths):
+    import io, zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+        for path in paths: z.writestr("Paradise-Sprite-Browser/" + path, stand_in_png(path))
+    return out.getvalue()
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -1187,6 +1195,45 @@ with sync_playwright() as p:
         page.locator("dialog[open] .ts-screen").wait_for()
         if "sim-pink" in selector:
             ev("tamaSim.debug.S.planet.level = 9")
+        if selector == ".sim-edition":
+            # TAKEPARA & SHINAKO: Purple Sky's save and rules in its own glitter case (Bandai Toys item 01_5996).
+            shinako = ev("""() => {
+              const root = document.querySelector('dialog[open] .ts'), out = [];
+              if (!root || root.dataset.edition !== 'shinako') return ['the TAKEPARA & SHINAKO case is missing: ' + (root && root.dataset.edition)];
+              if (root.dataset.game !== 'sim-purple') out.push('the edition should run Purple Sky, not ' + root.dataset.game);
+              if (!root.querySelector('.ts-name').textContent.includes('TAKEPARA')) out.push('the shell is not named TAKEPARA & SHINAKO');
+              const pills = root.querySelectorAll('.ts-pills .ts-pill').length;
+              if (pills !== 5) out.push('the sprite pack panel should list 5 collections, not ' + pills);
+              return out;
+            }""")
+            for line in shinako: bad("shinako", line)
+            # A sprite pack loaded from the shell's own panel, then the Guide/Device switch: the look changes both ways
+            # and the sprites stay in this browser.
+            page.locator("dialog[open] .ts-pack summary").click()
+            paths = ev("[...simArt.neededFiles(TSIM.SHELLS.purple.fw).values()]")
+            page.locator("dialog[open] .ts-file-input").set_input_files(
+                {"name": "stand-in-pack.zip", "mimeType": "application/zip", "buffer": stand_in_zip(paths)})
+            page.wait_for_function("""() => {
+              const fw = TSIM.SHELLS.purple.fw, map = simArt.field.map(fw, tamaSim.debug.S.field, 0);
+              return simArt.has(fw) && !map.lite && !!map.src;
+            }""", timeout=20000)
+            switch = ev("""() => {
+              const fw = TSIM.SHELLS.purple.fw, S = tamaSim.debug.S, kept = simArt.storedCount(), out = [];
+              const look = () => (simArt.field.map(fw, S.field, 0).lite ? 'guide' : 'device');
+              const pill = document.querySelector('dialog[open] .ts-pill[data-fw="' + fw + '"]');
+              if (!pill || !pill.classList.contains('is-ready')) out.push('the loaded collection is not marked ready');
+              if (kept < 1) out.push('the pack was not kept in this browser');
+              simArt.setUsePack(false);
+              if (look() !== 'guide' || simArt.usingPack() || TSIM.store.set.usePack !== false) out.push('Guide graphics did not take over');
+              if (simArt.storedCount() !== kept) out.push('Guide graphics dropped stored sprites: ' + kept + ' to ' + simArt.storedCount());
+              simArt.setUsePack(true);
+              if (look() !== 'device' || !simArt.usingPack()) out.push('Device graphics did not come back');
+              if (simArt.storedCount() !== kept) out.push('Device graphics dropped stored sprites: ' + kept + ' to ' + simArt.storedCount());
+              return out;
+            }""")
+            for line in switch: bad("shinako with a sprite pack", line)
+            ev("simArt.clearPacks()")
+            if errors: bad("shinako", errors[:4]); errors.clear()
         page.get_by_role("button", name="Back", exact=True).click()
         if not tile.evaluate("e => e === document.activeElement") or ev("tamaSim.debug.open || tamaLab.debug.open"):
             bad("picker Back did not stop the device and restore focus", selector)

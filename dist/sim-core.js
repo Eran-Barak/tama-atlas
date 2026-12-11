@@ -102,6 +102,9 @@ const TSIM = (() => {
   const snacksFor = (s) => lateShell(s) ? lateSnacks : s.shell === 'jade' ? jadeSnacks : SNACKS;
   const cookingLevel = (s) => lateShell(s) ? 3 : 5;
   const EXPANSION_PRICE = 10000;
+  // Field expansion: Bandai's FAQ names Orange Tropics, White Glacier "or later"; the Neon manual (p. 25) shows the
+  // 10,000 G Cosmic expansion and TamaVault puts it at Level 10.
+  const canExpand = (s) => lateShell(s) || s.shell === 'neon';
   // Outside toys in each shell's Lab Shop: key, name, price, field spots (1 small, 2 large), day group, the shells
   // that stock it (b Pink, Blue and Purple; j Jade; l Orange and White; n Neon) and the planet level it appears at.
   // Names, prices, sizes (SmallOutsideToy or LargeOutsideToy) and day groups: GMMan's item list read from the firmware
@@ -568,9 +571,9 @@ const TSIM = (() => {
     if (p.level >= 6 && !s.fields.includes(order[2])) s.fields.push(order[2]);
   }
   const hunters = (s) => (s.planet.level >= 10 ? 4 : s.planet.level >= 6 ? 3 : 2);
-  const capacity = (s, fid = s.field) => lateShell(s) && (s.expanded || []).includes(fid) ? 8 : 4;
+  const capacity = (s, fid = s.field) => canExpand(s) && (s.expanded || []).includes(fid) ? 8 : 4;
   function expandField(s, fid) {
-    if (!lateShell(s) || s.planet.level < 10 || !s.fields.includes(fid) || capacity(s, fid) === 8 || s.gp < EXPANSION_PRICE) return false;
+    if (!canExpand(s) || s.planet.level < 10 || !s.fields.includes(fid) || capacity(s, fid) === 8 || s.gp < EXPANSION_PRICE) return false;
     s.gp -= EXPANSION_PRICE;
     (s.expanded ||= []).push(fid);
     return true;
@@ -1264,7 +1267,7 @@ const TSIM = (() => {
     get store() { return store; },
     save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
     dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,
-    youngBranch, foodIcons, fieldCells, adultFor, heading, hatchKid, levelUp, hunters, capacity, expandField, EXPANSION_PRICE, lateShell, cookingLevel, difficulty, playList,
+    youngBranch, foodIcons, fieldCells, adultFor, heading, hatchKid, levelUp, hunters, capacity, expandField, canExpand, EXPANSION_PRICE, lateShell, cookingLevel, difficulty, playList,
     missionValue, checkMissions, bump, earn, addSet, note, logChar,
     awake, alive, foodInfo, fieldPellets, fill, feed, snack, bath, dirty, played, cure, cleanPoop, sleepNow, wakeNow, switchField,
     canHunt, huntPool, hunt, priceOf, shopRows, buy, recipes, cook, release, nextEgg, breed, playdate, hearts, met, speciesRank, firstHearts, breedTogether, PREDATORS, PREY, travel, tripList, sendGift, collectGifts, die, rescue, rates,
