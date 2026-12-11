@@ -15,7 +15,10 @@
 //
 // Saved progress is a map: storage key -> { v: text or null, t: when it last changed }. Devices send
 // the time of the value they last saw as well. If that value changed on another device first, both
-// versions are kept until the visitor chooses one.
+// versions are kept until the visitor chooses one. Each value also notes which signed-in browser wrote
+// it (s) and the newest change of each browser it already holds (k), so that a browser carrying on from
+// its own save, or sending again what another device has already built on, is never taken for a second
+// device (see mergeEntries).
 
 const COOKIE = 'ta_s';
 const SESSION_DAYS = 180;
@@ -147,36 +150,111 @@ export function cleanEntries(raw, now) {
   }
   return out;
 }
-const versionsOf = (entry) => (Array.isArray(entry.versions) && entry.versions.length > 1 ? entry.versions : [{ v: entry.v, t: entry.t }]);
+// One saved value or version: { v, t }, plus s (the browser that wrote it) and k (for each browser, the time of its
+// newest change this value already holds), written by every browser since December 11, 2026.
+const versionsOf = (entry) => (Array.isArray(entry.versions) && entry.versions.length > 1 ? entry.versions : [entry]);
+const KNOWN = 8; // browsers remembered in k: enough for every device a visitor has, without letting a save grow for ever
+function knownOf(...lists) {
+  const k = {};
+  for (const list of lists) for (const [who, t] of Object.entries(list || {})) if (!(k[who] >= t)) k[who] = t;
+  const kept = Object.entries(k).sort((a, b) => b[1] - a[1]).slice(0, KNOWN);
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
+// A value from `writer`, made on top of `from` (the stored value it replaces), or of nothing known.
+function written(e, writer, from) {
+  const out = { v: e.v, t: e.t };
+  if (writer) out.s = writer;
+  const k = knownOf(from && from.k, writer ? { [writer]: e.t } : null);
+  if (k) out.k = k;
+  return out;
+}
+// Already in: this browser's change at time t, or a later one of its own, is part of this value.
+const holds = (entry, writer, t) => Boolean(writer && entry.k && entry.k[writer] >= t);
 function keepVersions(versions) {
   const byValue = new Map();
   for (const version of versions) {
     const previous = byValue.get(version.v);
-    if (!previous || version.t > previous.t) byValue.set(version.v, { v: version.v, t: version.t });
+    if (!previous) byValue.set(version.v, version);
+    else {
+      const later = version.t > previous.t ? version : previous,
+        k = knownOf(previous.k, version.k);
+      byValue.set(version.v, Object.assign({}, later, k ? { k } : {}));
+    }
   }
   const all = [...byValue.values()].sort((a, b) => a.t - b.t || (String(a.v) < String(b.v) ? -1 : String(a.v) > String(b.v) ? 1 : 0));
-  return all.length > 1 ? { ...all[0], versions: all } : all[0];
+  return all.length > 1 ? { v: all[0].v, t: all[0].t, versions: all } : all[0];
 }
-// Old clients still use the timestamp rule. New clients send the time they based an edit on, so
-// edits made from the same older value become a conflict instead of silently discarding either one.
-export function mergeEntries(base, incoming) {
+// Old clients still use the timestamp rule. New clients send the time they based an edit on, so edits made from the
+// same older value on two devices become a choice for the visitor instead of silently discarding either one.
+// `writer` names the signed-in browser that sent `incoming` (sync passes it; without one only the rules above apply).
+// A browser is never asked to choose between two of its own saves: an open simulator saves every few seconds, and a
+// page sends what it has as it is put aside, so the time a change was based on can lag behind its own last save.
+//   - What this browser sends that a stored value already holds is not news, even if another device has built on it
+//     since (a page picked up again sends what it sent as it was put aside).
+//   - A browser carrying on from its own stored value, or from its own version in a pending choice, simply moves on.
+//   - A value saved before browsers were noted (December 11, 2026) gives way to a newer one, as before December 10:
+//     whether it came from this device is unknown, and asking would be the very question this rule exists to spare.
+export function mergeEntries(base, incoming, writer) {
   const out = { ...base };
   let changed = false;
   for (const [key, e] of Object.entries(incoming)) {
-    const cur = out[key];
-    if (!cur) out[key] = { v: e.v, t: e.t };
-    else if (e.v === cur.v) {
-      const next = keepVersions([...versionsOf(cur), { v: e.v, t: e.t }]);
-      if (e.t > cur.t && !cur.versions) next.t = e.t;
+    const cur = out[key],
+      based = Object.hasOwn(e, 'base');
+    if (!cur) out[key] = written(e, writer, null);
+    else if (versionsOf(cur).some((version) => holds(version, writer, e.t))) continue;
+    else if (cur.versions) {
+      const own = writer ? cur.versions.findIndex((version) => version.s === writer) : -1;
+      if (own >= 0) {
+        const versions = cur.versions.slice();
+        versions[own] = written(e, writer, versions[own]);
+        out[key] = keepVersions(versions);
+      } else if (writer && cur.versions.every((version) => !version.s)) {
+        const newest = cur.versions.reduce((a, b) => (b.t >= a.t ? b : a));
+        out[key] = e.t >= newest.t ? written(e, writer, null) : newest;
+      } else out[key] = keepVersions([...cur.versions, written(e, writer, null)]);
+    } else if (e.v === cur.v) {
+      // The same value again: the later time is kept, and the value now holds this browser's change too.
+      const next = { v: cur.v, t: Math.max(cur.t, e.t) },
+        by = e.t > cur.t ? writer : cur.s,
+        k = knownOf(cur.k, writer ? { [writer]: e.t } : null);
+      if (by) next.s = by;
+      if (k) next.k = k;
       out[key] = next;
-    } else if (cur.versions || (Object.hasOwn(e, 'base') && e.base !== cur.t)) {
-      out[key] = keepVersions([...versionsOf(cur), { v: e.v, t: e.t }]);
-    } else if (Object.hasOwn(e, 'base') ? e.base === cur.t : e.t > cur.t || (e.t === cur.t && String(e.v) > String(cur.v))) {
-      out[key] = { v: e.v, t: e.t };
+    } else if ((writer && cur.s === writer) || (based && e.base === cur.t)) {
+      out[key] = written(e, writer, cur);
+    } else if (writer && !cur.s) {
+      if (e.t >= cur.t) out[key] = written(e, writer, cur);
+    } else if (based) {
+      out[key] = keepVersions([cur, written(e, writer, null)]);
+    } else if (e.t > cur.t || (e.t === cur.t && String(e.v) > String(cur.v))) {
+      out[key] = written(e, writer, cur);
     }
     if (JSON.stringify(out[key]) !== JSON.stringify(cur)) changed = true;
   }
   return { out, changed };
+}
+// Choices left from before browsers were noted: two or more versions, none of them marked with the browser that wrote
+// it. Nearly all were one device's own saves crossing on the way (a page put aside while a save was still being sent).
+// The newest is kept, as the guide always did before December 10. Returns whether anything changed.
+export function settleUnmarked(map) {
+  let changed = false;
+  for (const [key, entry] of Object.entries(map)) {
+    if (!Array.isArray(entry.versions) || entry.versions.length < 2 || entry.versions.some((version) => version.s)) continue;
+    const newest = entry.versions.reduce((a, b) => (b.t >= a.t ? b : a));
+    map[key] = { v: newest.v, t: newest.t };
+    changed = true;
+  }
+  return changed;
+}
+// What a device is sent: values and times only. In a pending choice, the device's own version is marked as such.
+function forDevice(map, writer) {
+  const out = {};
+  for (const [key, entry] of Object.entries(map)) {
+    out[key] = { v: entry.v, t: entry.t };
+    if (Array.isArray(entry.versions))
+      out[key].versions = entry.versions.map((version) => Object.assign({ v: version.v, t: version.t }, writer && version.s === writer ? { mine: true } : {}));
+  }
+  return out;
 }
 
 async function signup(request, env, body, now, ip, ctx) {
@@ -226,6 +304,9 @@ async function sync(env, user, body, now) {
   }
   if (!(await allow(env.DB, 'sync:' + user.id, 600, 3600, now))) return fail(TOO_MANY, 429);
   const have = Number(body.rev) || 0;
+  // Which signed-in browser this is, as noted with what it saves: a short code made from its sign-in (which the
+  // database keeps only as a hash already), so the same browser is recognised from one save to the next.
+  const writer = (await sha256('tama-atlas-writer:' + user.sid)).slice(0, 12);
   for (let tries = 0; tries < 4; tries++) {
     const row = await env.DB.prepare('SELECT data, rev FROM saves WHERE user_id = ?1').bind(user.id).first();
     const base = row ? JSON.parse(row.data) : {};
@@ -235,16 +316,21 @@ async function sync(env, user, body, now) {
     if (have === (row ? row.rev : 0)) {
       for (const [key, value] of Object.entries(resolve)) {
         const current = out[key];
-        if (!current || !current.versions || !current.versions.some((version) => version.v === value)) continue;
-        out[key] = { v: value, t: now };
+        const chosen = current && current.versions && current.versions.find((version) => version.v === value);
+        if (!chosen) continue;
+        // The chosen value stays its writer's, so that browser carries on from it, and it now holds every version's
+        // changes, so none of them comes back as new.
+        const k = knownOf(...current.versions.map((version) => version.k));
+        out[key] = Object.assign({ v: value, t: now }, chosen.s ? { s: chosen.s } : {}, k ? { k } : {});
         resolved.add(key);
         changed = true;
       }
     }
+    const settled = settleUnmarked(out);
     const remaining = Object.fromEntries(Object.entries(incoming).filter(([key]) => !resolved.has(key)));
-    const merged = mergeEntries(out, remaining);
+    const merged = mergeEntries(out, remaining, writer);
     const final = merged.out;
-    changed = changed || merged.changed;
+    changed = changed || settled || merged.changed;
     let rev = row ? row.rev : 0;
     if (changed) {
       const text = JSON.stringify(final);
@@ -259,7 +345,7 @@ async function sync(env, user, body, now) {
     const upToDate = (row ? row.rev : 0) === have;
     const hasConflicts = Object.values(final).some((entry) => entry.versions && entry.versions.length > 1);
     const sentAccepted = Object.entries(incoming).every(([key, entry]) => final[key] && final[key].v === entry.v && final[key].t === entry.t && !final[key].versions);
-    return json({ rev, now, entries: upToDate && sentAccepted && !hasConflicts && !Object.keys(resolve).length ? undefined : final });
+    return json({ rev, now, entries: upToDate && sentAccepted && !hasConflicts && !settled && !Object.keys(resolve).length ? undefined : forDevice(final, writer) });
   }
   return fail('The server is busy. Your progress is safe on this device and will be sent again.', 503);
 }

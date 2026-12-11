@@ -112,6 +112,51 @@ window.__sim = {
     });
     return out;
   },
+  // Clean Tama with a sprite pack in use: through the menu, eight scrubs with the buttons and the dial. In every frame
+  // the Tama is drawn, and nothing bigger than the 32 x 32 sponge is drawn over it (the pack's "tub" and "bubbles"
+  // pictures were, before December 11). A picture still on its way counts: it would cover the Tama a moment later.
+  // Returns what went wrong, one line each.
+  bathWithPack() {
+    const D = tamaSim.debug, S = D.S, T = TSIM, A = simArt, out = [];
+    this.clear(); this.noon();
+    Object.assign(S.tama, { ill: 0, squat: 0, asleep: false, poopAt: S.clock + 864e5, call: { hunger: 0, happy: 0 } });
+    S.tama.washAt = S.clock - T.TUNE.dirt * T.MIN - 60000;
+    D.goZoom(2); this.run(1.2); this.clear();
+    // One frame: what is drawn, in order. 'tama' marks the Tama itself.
+    const frame = () => {
+      const real = A.draw, realChar = A.drawChar, seen = [];
+      A.draw = function (c, s) { seen.push(s); return real.apply(this, arguments); };
+      A.drawChar = function (c, f, id) { if (id === S.tama.id) seen.push('tama'); return realChar.apply(this, arguments); };
+      try { D.step(1 / 30); } finally { A.draw = real; A.drawChar = realChar; }
+      return seen;
+    };
+    const look = (when) => {
+      const seen = frame(), at = seen.indexOf('tama');
+      if (at < 0) return out.push('clean tama ' + when + ': the Tama was not drawn');
+      const over = seen.slice(at + 1).filter((s) => s !== 'tama' && s.w * s.h > 32 * 32);
+      if (over.length) out.push('clean tama ' + when + ': ' + over.map((s) => s.w + ' x ' + s.h).join(', ') + ' drawn over the Tama');
+    };
+    D.press('A');
+    for (let k = 0; k < 12 && D.top && D.top.kind === 'menu' && !D.top.describe().startsWith('Menu: Clean Tama.'); k++) D.press('A');
+    if (!D.top || D.top.kind !== 'menu') return ['clean tama: no menu in Tama view'];
+    D.press('B');
+    this.run(0.3);
+    if (!D.top || !/scrub/.test(D.top.describe ? D.top.describe() : '')) return ['clean tama: did not start: ' + (D.top && D.top.describe ? D.top.describe() : 'nothing on screen')];
+    look('before the first scrub');
+    ['A', 'B', 'dial', 'A', 'B', 'dial', 'A'].forEach((k, i) => {
+      if (k === 'dial') D.turn(1); else D.press(k);
+      this.run(0.2);
+      look('after scrub ' + (i + 1));
+    });
+    D.press('B');
+    this.run(0.5);
+    look('as it shines');
+    let secs = 0;
+    while (T.dirty(S) && secs < 6) { this.run(0.25); secs += 0.25; }
+    if (T.dirty(S) || !/All clean/.test(D.top && D.top.describe ? D.top.describe() : '')) out.push('clean tama: eight scrubs did not end in a clean Tama');
+    this.clear();
+    return out;
+  },
   // Every picture drawn in one frame, as [sprite, frame, x, y]. Text is drawn apart and is not listed.
   drawn() {
     const A = simArt, real = A.draw, out = [];
@@ -891,6 +936,10 @@ with sync_playwright() as p:
                 dpage.wait_for_timeout(600)
                 box = dv("__sim.petBox(40)")
                 if box[0] < 0 or box[1] < 0 or box[2] > 128 or box[3] > 128 or box[2] < 0: bad(label, "the Tama left the screen at zoom", lv, box)
+            # Clean Tama keeps the Tama in sight on its own Tama view, as Bandai's manual pictures it (p. 17): dust,
+            # foam, a sponge and sparkles, and no tub. On December 10 a pack picture taken for a tub was laid over the
+            # Tama, and on December 11 the owner, with their own pack, saw only that.
+            for line in dv("__sim.bathWithPack()"): bad(label, line)
             if shell in ("white", "neon"):
                 expanded = dv("""
                 () => {
