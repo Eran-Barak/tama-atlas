@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The handoff names the simulator rules release · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #62](https://github.com/Eran-Barak/tama-atlas/pull/62) is live: its merge commit, the deployment and its 49 live checks, the site version `tama-atlas-2fd745f523c7`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#simulators-closer-to-the-device-december-11)
+
 ## Simulators: food cells, sleep, fields and playdates follow the device · December 11, 2026
 
 The owner’s request for all seven [shell simulators](https://tamaatlas.com/#fun/sim), with a review of how the device works. [Rules, sources and estimates](HANDOFF-gameplay.md#fields-food-cells-sleep-and-playdates-december-11)
