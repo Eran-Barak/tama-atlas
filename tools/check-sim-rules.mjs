@@ -6,6 +6,12 @@
 // one simulated minute at a time. It checks that:
 //
 //   - a Kid fed mostly one food cell becomes that cell's Young family, and mixed food the fourth one;
+//   - food cells: five points make one, four at most with the oldest replaced, any food of the shell counts, and an
+//     older save keeps its cells;
+//   - fields: a Kid keeps its character when it moves and becomes the new field's Kid after an hour there, while a
+//     Young or an adult stays in its own field;
+//   - a sleeping Tama can be fed, and poop cleaned while it sleeps;
+//   - playdates: hearts, a fight, a meal, and two adults at four hearts starting a family on both shells;
 //   - a Young with no care mistakes and five full refills of each gauge becomes the family's best adult,
 //     and the same Tama neglected ends as a Tama Star;
 //   - the planet level rises as the guide's Planet Level table says (Kid 1, Young 2, first adult 3);
@@ -127,7 +133,7 @@ for (const shell of ['neon', 'pink']) {
     else T.hatchKid(restored);
     if (t.stage !== 'kid' || t.id !== offered || t.field !== earned || restored.field !== earned || t.cells[earned] !== 4 || t.cells[visited])
       fail(shell + ': ' + (auto ? 'automatic' : 'accepted') + ' Kid differed from the earned habitat after a switch');
-    if (!T.switchField(restored, visited) || t.id !== AT.fields[visited].kid) fail(shell + ': evolved Kid could not make its own later move');
+    if (!T.switchField(restored, visited) || restored.field !== visited || t.id !== offered || t.field !== earned) fail(shell + ': the Kid did not keep its character on its own later move');
   }
 }
 // Follow the alternate evolution and measure each gauge while Bbmarutchi is awake.
@@ -290,11 +296,7 @@ for (const shell of M.map((m) => m.id)) {
   T.levelUp(s);
   T.nextEgg(s);
   if (s.planet.level !== 4) fail(shell + ': skipped the first field switch');
-  T.switchField(s, MB[shell].fields[1]);
-  if (shell === 'neon') { // an egg cannot move between Neon's planets
-    s.tama.stage = 'baby';
-    T.switchField(s, MB[shell].fields[1]);
-  }
+  if (!T.switchField(s, MB[shell].fields[1]) || s.tama.field !== MB[shell].fields[1]) fail(shell + ': the egg did not come along to the second field');
   if (s.planet.level !== 5) fail(shell + ': first field switch should earn level 5');
   for (let next = 6; next <= 10; next++) {
     s.planet.adults++;
@@ -415,6 +417,395 @@ for (const m of M) {
   const s = raise(m.id, 'none', 3);
   if (s.tama.stage !== 'dead' || !s.stars.length) fail(m.id + ': a neglected Tama did not become a Tama Star (' + s.tama.stage + ')');
 }
+// ---------- Fields ----------
+// Bandai's manual lets the owner move to another field and says that Young and adult characters cannot. A Kid that
+// moves keeps its character, and becomes the new field's Kid after an hour there (Tamagotchi Wiki, Tama Field).
+// Sources are beside TSIM.switchField and kidMove in dist/sim-core.js.
+const noonOf = () => {
+  const d = new Date(ten);
+  d.setHours(12, 0, 0, 0);
+  return d.getTime();
+};
+const kidAt = (shell, fid) => {
+  const s = T.start(shell);
+  s.boot = 2;
+  s.clock = noonOf();
+  s.fields = [...MB[shell].fields];
+  s.field = fid;
+  const t = T.newEgg(s);
+  Object.assign(t, { stage: 'kid', id: AT.fields[fid].kid, field: fid, since: s.clock, born: s.clock, poopAt: s.clock + 864e5 });
+  return s;
+};
+// Feed a Kid one food until it has earned `cells` more food cells of that kind.
+const feedCells = (s, fid, cell, cells) => {
+  const it = FC[fid][cell].items.find((x) => x.points === 1) || FC[fid][cell].items[0];
+  s.food[it.id] = 99;
+  for (let k = 0; k < (cells * T.TUNE.foodPoint) / it.points; k++) {
+    s.tama.hunger = 0;
+    const res = T.feed(s, String(it.id));
+    if (!res.ok) return fail(s.shell + ' ' + fid + ': could not feed ' + it.name + ' (' + res.why + ')');
+  }
+};
+for (const shell of M.map((m) => m.id)) {
+  const [home, away, third] = MB[shell].fields,
+    kid = (fid) => AT.fields[fid].kid,
+    tag = shell + ' fields: ';
+  // A field that is not open yet cannot be visited.
+  {
+    const s = kidAt(shell, home);
+    s.fields = [home];
+    if (T.switchField(s, away) || s.field !== home) fail(tag + 'went to a field that is not open');
+    if (T.switchField(s, home)) fail(tag + 'switching to the field already on screen should do nothing');
+  }
+  // A Kid comes along and keeps its character and its food cells; going home before the hour is up changes nothing.
+  {
+    const s = kidAt(shell, home),
+      t = s.tama;
+    feedCells(s, home, 0, 1);
+    if (T.foodIcons(t).join() !== home + ':0') fail(tag + 'a Kid fed five points of one food did not get its food cell: ' + T.foodIcons(t));
+    if (!T.switchField(s, away)) fail(tag + 'a Kid could not move');
+    if (t.id !== kid(home) || t.field !== home || s.field !== away || T.tamaField(s) !== away || !T.tamaHere(s)) fail(tag + 'a Kid changed character the moment it moved');
+    if (!s.planet.switched) fail(tag + 'the first field switch was not recorded for the planet level');
+    T.advance(s, 14, true);
+    if (T.fieldCells(t).join() !== [home, home, home, home].join()) fail(tag + 'field cells changed before 15 minutes: ' + T.fieldCells(t));
+    T.advance(s, 45, true);
+    if (t.id !== kid(home) || T.fieldCells(t).join() !== [home, away, away, away].join()) fail(tag + 'after 59 minutes away the Kid should still be itself, with three new field cells: ' + t.id + ' ' + T.fieldCells(t));
+    if (!T.switchField(s, home) || t.move || t.id !== kid(home) || T.foodIcons(t).length !== 1 || T.fieldCells(t).join() !== [home, home, home, home].join())
+      fail(tag + 'going home before the hour did not keep the Kid as it was');
+    // Another field starts the hour again.
+    T.switchField(s, away);
+    T.advance(s, 59, true);
+    T.switchField(s, third);
+    T.advance(s, 59, true);
+    if (t.id !== kid(home) || t.field !== home || T.foodIcons(t).length !== 1) fail(tag + 'a second move did not start the hour again');
+    // The hour only counts while the Kid is awake.
+    t.asleep = true;
+    const night = new Date(s.clock);
+    night.setHours(23, 0, 0, 0);
+    s.clock = night.getTime();
+    T.advance(s, 120, true);
+    if (t.id !== kid(home) || !t.asleep) fail(tag + 'a sleeping Kid changed field');
+    s.clock = noonOf() + 864e5;
+    t.asleep = false;
+    t.since = s.clock;
+    s.notes = [];
+    T.advance(s, 1, true);
+    if (t.id !== kid(third) || t.field !== third || t.move || T.foodIcons(t).length || t.pts.join() !== '0,0,0' || Object.keys(t.fpt).length)
+      fail(tag + 'an hour in another field did not make its Kid with cleared food cells: ' + t.id + ' ' + JSON.stringify(T.foodIcons(t)));
+    if (!s.notes.some((n) => n.kind === 'moved' && n.from === kid(home) && n.to === kid(third)) || s.notes.some((n) => n.kind === 'evolve'))
+      fail(tag + 'the quiet change of Kid was not reported as such');
+    if (!s.log.includes(kid(third))) fail(tag + 'the new Kid was not added to the collection');
+  }
+  // A Kid that is due to grow up while away waits; settled, it grows into the new field's fourth Young.
+  {
+    const s = kidAt(shell, home),
+      t = s.tama;
+    feedCells(s, home, 1, 2);
+    t.since = s.clock - T.TUNE.kid * T.MIN;
+    T.switchField(s, away);
+    T.advance(s, 30, true);
+    if (t.stage !== 'kid') fail(tag + 'a Kid grew up while between two fields');
+    T.advance(s, 31, true);
+    if (t.stage !== 'young' || t.field !== away || t.id !== AT.fields[away].branches[3].id) fail(tag + 'a Kid settled in a new field did not become its fourth Young: ' + t.stage + ' ' + t.id);
+  }
+  // At home, the same Kid grows into the Young its food cells chose.
+  {
+    const s = kidAt(shell, home),
+      t = s.tama;
+    feedCells(s, home, 1, 2);
+    T.switchField(s, away);
+    T.advance(s, 30, true);
+    T.switchField(s, home);
+    t.since = s.clock - T.TUNE.kid * T.MIN;
+    T.advance(s, 1, true);
+    if (t.stage !== 'young' || t.field !== home || t.id !== AT.fields[home].branches[1].id) fail(tag + 'a visit to another field spoiled the Young: ' + t.id);
+  }
+  // Kept between fields for four hours past its time, a Kid becomes Bbmarutchi, with mixed field cells.
+  {
+    const s = kidAt(shell, home),
+      t = s.tama;
+    t.since = s.clock - T.TUNE.kid * T.MIN;
+    for (let k = 0; k < 9 && t.stage === 'kid'; k++) {
+      T.switchField(s, k % 2 ? third : away);
+      T.advance(s, 30, true);
+    }
+    if (t.stage !== 'bb' || t.id !== AT.bb || Object.keys(t.cells).length < 2 || t.field !== s.field) fail(tag + 'a Kid kept between fields did not become Bbmarutchi: ' + t.stage + ' ' + JSON.stringify(t.cells));
+  }
+  // A Young, an adult and Bbmarutchi stay in their own field while their owner looks at another.
+  for (const stage of ['young', 'adult', 'bb']) {
+    const s = kidAt(shell, home),
+      t = s.tama,
+      id = stage === 'bb' ? AT.bb : stage === 'young' ? AT.fields[home].branches[0].id : AT.fields[home].branches[0].adults[1];
+    Object.assign(t, { stage, id, branch: 0 });
+    if (!T.switchField(s, away) || s.field !== away) fail(tag + 'the owner could not look at another field with a ' + stage);
+    if (t.field !== home || t.id !== id || T.tamaField(s) !== home || T.tamaHere(s)) fail(tag + 'a ' + stage + ' moved to another field');
+    t.poopAt = s.clock;
+    T.advance(s, 3, false);
+    if (s.poops.length !== 1 || s.poops[0].field !== home) fail(tag + 'a ' + stage + "'s poop did not land in its own field");
+    if (T.cleanPoop(s).n !== 0 || s.poops.length !== 1) fail(tag + 'Clean Poop in one field cleaned another');
+    T.advance(s, 120, true);
+    if (t.field !== home || t.id !== id) fail(tag + 'a ' + stage + ' changed after two hours with its owner elsewhere');
+    if (!T.switchField(s, home) || !T.tamaHere(s) || T.cleanPoop(s).n !== 1) fail(tag + 'coming back to a ' + stage + ' failed');
+  }
+  // A Baby comes along, and the 15 minutes toward its next field cell start again. An egg comes along too.
+  {
+    const s = kidAt(shell, home),
+      t = s.tama;
+    Object.assign(t, { stage: 'baby', id: AT.baby, cells: {}, cAcc: 14, up: 20 });
+    if (!T.switchField(s, away) || t.field !== away || t.cAcc !== 0) fail(tag + 'a Baby that moved did not start its cell timer again');
+    T.advance(s, T.TUNE.cell, true);
+    if (t.cells[away] !== 1 || t.cells[home]) fail(tag + 'a Baby did not gather the cell of the field it moved to');
+    t.stage = 'egg';
+    if (!T.switchField(s, third) || t.field !== third) fail(tag + 'an egg did not come along');
+  }
+}
+
+// ---------- Food cells ----------
+// Five points of one kind make a food cell; four cells at most, and a fifth takes the oldest one's place; the kind
+// with the most cells chooses the Young (Tamagotchi Wiki, Paradise character list; TamaVault's food guide).
+for (const shell of M.map((m) => m.id)) {
+  const [home, away] = MB[shell].fields,
+    tag = shell + ' food cells: ',
+    cellsOf = (s) => T.foodIcons(s.tama).map((k) => k.split(':')[1]).join('');
+  {
+    const s = kidAt(shell, home),
+      t = s.tama,
+      one = FC[home][0].items.find((x) => x.points === 1);
+    s.food[one.id] = 9;
+    for (let k = 1; k <= 4; k++) {
+      t.hunger = 0;
+      const res = T.feed(s, String(one.id));
+      if (!res.cell || res.cell.gained || res.cell.points !== k || T.foodIcons(t).length) fail(tag + 'a cell appeared before five points');
+    }
+    t.hunger = 0;
+    const fifth = T.feed(s, String(one.id));
+    if (!fifth.cell || fifth.cell.gained !== 1 || fifth.cell.name !== FC[home][0].cell || !fifth.cell.own || cellsOf(s) !== '0') fail(tag + 'the fifth point did not make a food cell');
+    if (T.youngBranch(t) !== 0) fail(tag + 'one food cell did not choose its Young');
+    feedCells(s, home, 0, 3);
+    if (cellsOf(s) !== '0000') fail(tag + 'four cells of one kind expected: ' + cellsOf(s));
+    feedCells(s, home, 1, 1);
+    if (cellsOf(s) !== '0001' || T.youngBranch(t) !== 0) fail(tag + 'a fifth cell did not take the place of the oldest: ' + cellsOf(s));
+    feedCells(s, home, 1, 1);
+    if (cellsOf(s) !== '0011' || T.youngBranch(t) !== 3) fail(tag + 'two kinds in equal number should give the fourth Young: ' + cellsOf(s));
+    feedCells(s, home, 1, 1);
+    if (cellsOf(s) !== '0111' || T.youngBranch(t) !== 1) fail(tag + 'the newer kind should lead now: ' + cellsOf(s));
+    // A cooked meal is worth four points, so five points can arrive in two bites and carry one point over.
+    const meal = FC[home][2].items.find((x) => x.points === 4);
+    s.food[meal.id] = 2;
+    t.hunger = 0;
+    T.feed(s, String(meal.id));
+    t.hunger = 0;
+    const second = T.feed(s, String(meal.id));
+    if (second.cell.gained !== 1 || second.cell.points !== 8 || cellsOf(s) !== '1112') fail(tag + 'two cooked meals should make one cell and keep three points: ' + cellsOf(s));
+  }
+  // Food of another field of the shell makes its own kind of cell, which cannot choose this field's Young.
+  {
+    const s = kidAt(shell, home),
+      t = s.tama;
+    feedCells(s, away, 2, 2);
+    if (T.foodIcons(t).join() !== [away + ':2', away + ':2'].join() || t.pts.join() !== '0,0,0' || t.fpt[away + ':2'] !== 2 * T.TUNE.foodPoint)
+      fail(tag + 'food of another field did not make its own cells: ' + T.foodIcons(t) + ' ' + JSON.stringify(t.fpt));
+    if (T.youngBranch(t) !== 3) fail(tag + 'a leading food of another field should give the fourth Young');
+    feedCells(s, home, 2, 3);
+    if (T.youngBranch(t) !== 2 || T.foodIcons(t).length !== 4) fail(tag + 'the field own food did not take the lead back');
+  }
+  // Only a Kid makes food cells.
+  for (const stage of ['young', 'adult']) {
+    const s = kidAt(shell, home);
+    s.tama.stage = stage;
+    feedCells(s, home, 0, 2);
+    if (T.foodIcons(s.tama).length || s.tama.pts.join() !== '0,0,0') fail(tag + 'a ' + stage + ' gained food cells');
+  }
+  // A game saved before cells were kept in order: the cells come from its food points, with the same Young ahead.
+  for (const [pts, cells, branch] of [[[10, 5, 0], '100', 0], [[10, 10, 0], '0011', 3], [[30, 0, 0], '0000', 0], [[5, 5, 5], '012', 3], [[15, 10, 5], '1000', 0], [[0, 0, 0], '', 3], [[4, 4, 9], '2', 2]]) {
+    const s = kidAt(shell, home),
+      t = s.tama;
+    t.pts = pts;
+    delete t.icons;
+    delete t.fpt;
+    delete t.uid;
+    const old = JSON.parse(JSON.stringify(s));
+    if (T.youngBranch(old.tama) !== branch) fail(tag + 'an older save with points ' + pts + ' heads for Young ' + T.youngBranch(old.tama) + ', expected ' + branch);
+    T.store.shells[shell] = old;
+    const loaded = T.game(shell);
+    if (cellsOf(loaded) !== cells || !loaded.tama.uid || !loaded.friends) fail(tag + 'an older save with points ' + pts + ' loaded with cells "' + cellsOf(loaded) + '", expected "' + cells + '"');
+    // It goes on eating as before.
+    loaded.tama.hunger = 0;
+    loaded.food[FC[home][0].items[0].id] = 1;
+    if (!T.feed(loaded, String(FC[home][0].items[0].id)).ok) fail(tag + 'an older save could not eat');
+  }
+}
+
+// ---------- Asleep ----------
+// A sleeping Tama can be fed and stays asleep, and poop can be cleaned while it sleeps (the owner's instruction,
+// December 10, 2026). A bath and a game still wait until it wakes.
+for (const shell of M.map((m) => m.id)) {
+  const home = MB[shell].start,
+    s = kidAt(shell, home),
+    t = s.tama,
+    night = new Date(s.clock);
+  night.setHours(23, 30, 0, 0);
+  s.clock = night.getTime();
+  T.advance(s, 1, false);
+  if (!t.asleep || T.awake(s)) fail(shell + ' asleep: the Kid should be asleep at 11:30 PM');
+  t.hunger = 0;
+  t.happy = 0;
+  const before = T.riceBalls(t),
+    fed = T.feed(s, 'pellets');
+  if (!fed.ok || T.riceBalls(t) !== before + 1 || !t.asleep) fail(shell + ' asleep: a sleeping Tama could not be fed, or woke up');
+  const it = FC[home][0].items.find((x) => x.points === 4);
+  s.food[it.id] = 2;
+  T.feed(s, String(it.id));
+  t.hunger = 0;
+  if (!T.feed(s, String(it.id)).cell || T.foodIcons(t).length !== 1 || !t.asleep) fail(shell + ' asleep: food eaten asleep did not count toward a food cell');
+  const snack = T.snacksFor(s).find((r) => r[0] === 'jelly') || T.snacksFor(s)[0];
+  s.snack[snack[0]] = 1;
+  if (!T.snack(s, snack[0]).ok || t.happy <= 0 || !t.asleep || t.nap) fail(shell + ' asleep: a sleeping Tama could not have a snack, or its sleep changed');
+  const nap = T.snacksFor(s).find((r) => r[5] === 'nap');
+  if (nap) {
+    s.snack[nap[0]] = 1;
+    const res = T.snack(s, nap[0]);
+    if (!res.ok || res.fx === 'nap' || t.nap || !t.asleep) fail(shell + ' asleep: ' + nap[1] + ' changed the sleep of a Tama already asleep');
+  }
+  s.poops.push({ field: home, x: 0.5, y: 0.5, at: s.clock, dark: false });
+  const fuel = s.fuel,
+    cleaned = T.cleanPoop(s);
+  if (cleaned.n !== 1 || s.poops.length || s.fuel !== fuel + 6 || !t.asleep) fail(shell + ' asleep: poop could not be cleaned while the Tama slept');
+  if (T.bath(s)) fail(shell + ' asleep: a sleeping Tama was bathed');
+  T.advance(s, 30, false);
+  if (!t.asleep) fail(shell + ' asleep: the Tama woke in the night after being fed');
+  // Nothing to feed: an egg and a Tama Star.
+  t.stage = 'egg';
+  if (T.feed(s, 'pellets').why !== 'gone' || T.snack(s, snack[0]).ok) fail(shell + ' asleep: an egg was fed');
+}
+
+// ---------- Playdates ----------
+// Hearts, a fight, a meal and a family follow GMMan's notes from the firmware
+// (https://github.com/GMMan/tama-para-research/blob/master/gameplay/playdate.md); see TSIM.playdate.
+{
+  const pair = (a, b, set = {}) => {
+    const s = kidAt(a, MB[a].start),
+      o = kidAt(b, MB[b].start);
+    for (const side of [s, o]) {
+      const f = AT.fields[side.tama.field];
+      Object.assign(side.tama, { hunger: 20, happy: 20 }, set.stage === 'adult' ? { stage: 'adult', branch: 0, id: f.branches[0].adults[0] } : set.stage ? { stage: set.stage, id: f.branches[0].id, branch: 0 } : {});
+    }
+    return [s, o];
+  };
+  // Species rank: 0 until adult, then 4 down to 1 by the care the adult needs, and 5 for a secret character.
+  for (const [fid, f] of Object.entries(AT.fields))
+    for (const [bi, b] of f.branches.entries())
+      b.adults.forEach((id, tier) => {
+        if (T.speciesRank({ stage: 'adult', id, field: fid, branch: bi }) !== 4 - tier) fail('playdate: ' + id + ' in ' + fid + ' should rank ' + (4 - tier));
+      });
+  for (const sp of AT.specials) if (T.speciesRank({ stage: 'adult', id: sp.id, field: sp.field, branch: 0 }) !== 5) fail('playdate: secret ' + sp.id + ' should rank 5');
+  for (const stage of ['baby', 'kid', 'young']) if (T.speciesRank({ stage, id: AT.baby, field: 'land', branch: -1 }) !== 0) fail('playdate: a ' + stage + ' should rank 0');
+  if (T.speciesRank({ stage: 'bb', id: AT.bb, field: 'land', branch: -1 }) !== 1) fail('playdate: Bbmarutchi rank changed');
+  for (const [a, b, want] of [[5, 0, 4], [0, 5, 4], [0, 3, 1], [4, 0, 1], [2, 3, 3], [4, 1, 1], [1, 4, 1], [4, 4, 4], [3, 1, 2]])
+    if (T.firstHearts(a, b) !== want) fail('playdate: ranks ' + a + ' and ' + b + ' should start at ' + want + ' hearts, got ' + T.firstHearts(a, b));
+  for (const id of [...T.PREDATORS, ...T.PREY]) if (!AT.names[id]) fail('playdate: unknown predator or prey ' + id);
+  if (T.PREDATORS.some((id) => T.PREY.includes(id))) fail('playdate: a character is both predator and prey');
+
+  // Two Young meet: one heart, a second after they play, and each remembers the other's shell for the secret adult.
+  {
+    const [s, o] = pair('pink', 'blue', { stage: 'young' });
+    if (T.met(s, o) || T.hearts(s, o) !== 1) fail('playdate: two Young should start at one heart');
+    const res = T.playdate(s, o);
+    if (!res || res.kind !== 'play' || res.before !== 1 || res.after !== 2 || res.breed) fail('playdate: two Young at play: ' + JSON.stringify(res));
+    if (T.hearts(s, o) !== 2 || T.hearts(o, s) !== 2 || !T.met(s, o) || !T.met(o, s)) fail('playdate: the hearts were not kept on both shells');
+    if (s.tama.linked.join() !== 'blue' || o.tama.linked.join() !== 'pink') fail('playdate: the Young did not record each other for the secret adult');
+    if (s.miss.connection !== 1 || o.miss.connection !== 1) fail('playdate: the Connection mission did not count on both shells');
+    // Love-Love Ice Cream on one side adds two hearts; on both, three; four is the most.
+    s.tama.love = true;
+    if (T.playdate(s, o).after !== 4) fail('playdate: love on one side should add two hearts');
+    const [s2, o2] = pair('pink', 'blue', { stage: 'young' });
+    s2.tama.love = o2.tama.love = true;
+    if (T.playdate(s2, o2).after !== 4) fail('playdate: love on both sides should add three hearts');
+    if (T.playdate(s2, o2).after !== 4) fail('playdate: hearts went past four');
+    if (T.playdate(s2, o2).breed) fail('playdate: two Young at four hearts were offered a family');
+    // A new egg on either side starts again.
+    T.nextEgg(o2);
+    o2.tama.stage = 'young';
+    if (T.met(s2, o2) || T.hearts(s2, o2) !== 1) fail('playdate: hearts carried over to a new Tama');
+    // Asleep, or with nobody there, there is no playdate.
+    s.tama.asleep = true;
+    if (T.playdate(s, o) !== null) fail('playdate: a sleeping Tama went on a playdate');
+    s.tama.asleep = false;
+    o.tama.stage = 'egg';
+    if (T.playdate(s, o) !== null || T.playdate(s, s) !== null) fail('playdate: a playdate with an egg, or with itself');
+  }
+  // Two hungry or unhappy Tamas fight, and no heart is won. One in good shape is enough to play.
+  {
+    const [s, o] = pair('jade', 'orange', { stage: 'young' });
+    s.tama.hunger = 3; // one rice ball
+    o.tama.happy = 5;
+    const res = T.playdate(s, o);
+    if (res.kind !== 'fight' || res.after !== res.before || res.breed || T.hearts(s, o) !== 1) fail('playdate: two low Tamas should fight and win no heart: ' + JSON.stringify(res));
+    o.tama.happy = 6;
+    if (T.playdate(s, o).kind !== 'play') fail('playdate: one side in good shape should be enough to play');
+  }
+  // A predator and its prey: a meal when either is not full. The one eaten goes home clean, with biofuel.
+  {
+    const [s, o] = pair('pink', 'blue', { stage: 'adult' });
+    Object.assign(s.tama, { id: 'gumax', branch: 0 });
+    Object.assign(o.tama, { id: 'otototchi', branch: 2 });
+    o.fuel = 70;
+    o.tama.washAt = 0;
+    if (T.playdate(s, o).kind !== 'play') fail('playdate: a full predator and full prey should simply play');
+    o.tama.hunger = 17; // five rice balls
+    const res = T.playdate(s, o);
+    if (res.kind !== 'eat' || res.eater !== 'pink' || res.eaten !== 'blue' || res.after !== res.before) fail('playdate: a predator should eat its prey when one is not full: ' + JSON.stringify(res));
+    if (o.fuel !== 100 || o.tama.washAt !== o.clock || o.tama.stage !== 'adult' || o.tama.id !== 'otototchi') fail('playdate: the one eaten should come home unhurt, clean and with biofuel');
+    // The other way round, from the prey's own shell.
+    const back = T.playdate(o, s);
+    if (back.kind !== 'eat' || back.eater !== 'pink' || back.eaten !== 'blue') fail('playdate: started from the prey, the predator should still be the one that eats');
+  }
+  // Two adults of the same rank meet at four hearts and may start a family at once; both must say yes (the screen
+  // asks twice), and then both shells get an egg of the two.
+  {
+    const [s, o] = pair('pink', 'white', { stage: 'adult' });
+    Object.assign(s.tama, { hue: 120, pastel: false, eyes: '' });
+    Object.assign(o.tama, { hue: 0, pastel: true, eyes: 'mametchi' });
+    const mine = s.tama.id,
+      theirs = o.tama.id,
+      res = T.playdate(s, o);
+    if (res.kind !== 'play' || res.before !== 4 || !res.breed) fail('playdate: two adults of one rank should be offered a family: ' + JSON.stringify(res));
+    const gens = [s.planet.gens, o.planet.gens],
+      genes = T.breedTogether(s, o);
+    if (!genes || s.tama.stage !== 'egg' || o.tama.stage !== 'egg') fail('playdate: a family did not bring an egg to both shells');
+    if (s.released[MB.pink.start].at(-1).id !== mine || o.released[MB.white.start].at(-1).id !== theirs) fail('playdate: the parents did not move into their own fields');
+    if (s.planet.gens !== gens[0] + 1 || o.planet.gens !== gens[1] + 1) fail('playdate: a new generation was not counted on both shells');
+    for (const [side, g] of [[s, genes.pink], [o, genes.white]]) {
+      if (side.tama.eyes !== g.eyes || side.tama.hue !== g.hue || side.tama.pastel !== g.pastel) fail('playdate: the egg does not carry the genes that were reported');
+      if (![mine, 'mametchi'].includes(g.eyes) || !((g.hue === 120 && g.pastel === false) || (g.hue === 0 && g.pastel === true))) fail('playdate: the egg has genes of neither parent: ' + JSON.stringify(g));
+    }
+    if (s.miss.breed || o.miss.breed) fail('playdate: a family through Connection was counted as the Help menu Breed');
+    if (T.breedTogether(s, o) !== null) fail('playdate: two eggs started a family');
+  }
+  // Adults of different ranks need more playdates first: 4 and 1 start at one heart.
+  {
+    const [s, o] = pair('pink', 'blue', { stage: 'adult' });
+    o.tama.id = AT.fields[o.tama.field].branches[0].adults[3];
+    const seen = [];
+    for (let k = 0; k < 4; k++) {
+      const res = T.playdate(s, o);
+      seen.push(res.before + '>' + res.after + (res.breed ? '!' : ''));
+    }
+    if (seen.join(' ') !== '1>2 2>3 3>4 4>4!') fail('playdate: ranks 4 and 1 should need three playdates before a family: ' + seen.join(' '));
+    // Bbmarutchi cannot.
+    Object.assign(o.tama, { stage: 'bb', id: AT.bb });
+    if (T.playdate(s, o).breed || T.breedTogether(s, o) !== null) fail('playdate: Bbmarutchi was offered a family');
+  }
+  // A save from before playdates kept hearts.
+  {
+    const [s, o] = pair('pink', 'blue', { stage: 'young' });
+    delete s.friends;
+    delete o.friends;
+    const res = T.playdate(s, o);
+    if (!res || res.after !== 2 || T.hearts(o, s) !== 2) fail('playdate: an older save could not keep hearts');
+  }
+}
+
 // Every Kid, Young and adult a shell can raise in its fields, and every adult My Lab's Tama Search can meet, has its
 // sprites in that firmware's collection of a sprite pack, so device graphics never fall back to a guide picture
 // for one of them (tools/sim-data/README.md). The Forest field's Roar Young, Panbootchi and Rushraditchi went

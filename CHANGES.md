@@ -1,5 +1,16 @@
 # Changes to the original guide
 
+## Simulators: food cells, sleep, fields and playdates follow the device · December 11, 2026
+
+The owner’s request for all seven [shell simulators](https://tamaatlas.com/#fun/sim), with a review of how the device works. [Rules, sources and estimates](HANDOFF-gameplay.md#fields-food-cells-sleep-and-playdates-december-11)
+
+- **A specific food makes its own food cell.** A Kid gains points from any food of its shell’s fields. Five points make a cell, and the screen says which: “New food cell: Meat!”. The line under the screen counts the points on the way. A Tama carries four food cells, and a fifth replaces the oldest.
+- **A sleeping Tama can be fed** and given a snack without waking, and poop can be cleaned while it sleeps. A bath and a game still wait.
+- **Changing field no longer changes the character at once.** A Kid comes along as it is. After one hour in the new field it becomes that field’s Kid and its food cells are cleared; going back sooner keeps everything. A Young or an adult stays in the field it was raised in while you look at another, on Neon’s planets too.
+- **Dates lead somewhere.** Space › Connection shows the hearts between two shells’ Tamas. They gain a heart each time they play. Two adults who arrive at four hearts can start a family: both move out, and both shells get an egg with one parent’s eyes and one’s colour. Two hungry or unhappy Tamas fight, and a hungry predator eats its prey, which comes home unhurt.
+
+Older saved games keep their food cells and open with the Tama in its own field. The About fold of each simulator names the sources that disagree and what is an estimate.
+
 ## Neon’s planets under both of Bandai’s names · December 11, 2026
 
 Bandai names the three Neon Planets planets two ways. Its [English manual, p. 3](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_neonplanets_IS_EN.pdf#page=3) and [FAQ](https://tamagotchi-official.com/us/series/paradise/faq/) say Cosmic Planet, New Tamagotchi Planet and Tamagotchi Planet, as the guide does. Its [English product page](https://toy.bandai.co.jp/en/item/01_21322/) says Cosmic Star, New Tamagotchi Star and Tamagotchi Star, and [Bandai’s US news of November 20](https://tamagotchi-official.com/us/series/paradise/news/01_1870/) announces Cosmic as a new planet, “Cosmic Star”. The guide keeps its names and now shows the others too.

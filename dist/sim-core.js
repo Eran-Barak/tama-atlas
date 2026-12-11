@@ -40,6 +40,10 @@ const TSIM = (() => {
     dirt: 24 * 60, // minutes without a wash before a Tama looks dirty. The manual says they become dirty, not when (stand-in)
     neonTravel: 3, // simulator threshold for Sweet Planet; Bandai confirms the destination but gives no unlock level
     foodPoint: 5, // five food points make one cell (guide)
+    foodCells: 4, // a Tama carries four food cells at most, and a fifth takes the oldest one's place (Tamagotchi Wiki; TamaVault)
+    kidMove: 60, // waking minutes a Kid spends in another field before it becomes that field's Kid (Tamagotchi Wiki, Tama Field: an hour)
+    kidMixed: 4 * 60, // a Kid still between two fields this long after it was due to grow becomes Bbmarutchi (Tamagotchi Wiki)
+    eatenFuel: 50, // biofuel a Tama eaten on a playdate comes home with: a large part of a tank (Tamagotchi Wiki, Poo). The number is a stand-in.
     labToyPrice: 150, // simulator price for downloaded toys; the manual shows one example rather than a full price list
   };
   // Which firmware collection, and which family of the guide's Play data, each shell uses.
@@ -253,8 +257,10 @@ const TSIM = (() => {
       card: 0,
       notes: [],
       peach: 0,
+      friends: {}, // hearts with another shell's Tama after a playdate: shell to { uid: theirs, me: ours, lv: 1 to 4 }
     };
   }
+  const newUid = () => Math.random().toString(36).slice(2, 10);
   // A saved game from an earlier version of the simulators gains whatever has been added since.
   const game = (shell) => {
     const s = store.shells[shell];
@@ -269,6 +275,10 @@ const TSIM = (() => {
     const soft = { 320: 1, 195: 1, 270: 1 };
     if (s.tama && soft[s.tama.hue]) s.tama.pastel = true;
     if (s.sets && Array.isArray(s.sets.colors)) s.sets.colors = [...new Set(s.sets.colors.map((k) => (soft[k.slice(1)] && k[0] === 'h' ? 'p' + k.slice(1) : k)))];
+    // A Tama saved before food cells were kept in the order they were earned gets its cells from its food points,
+    // and one saved before playdates kept hearts gets the mark a playdate knows it by.
+    if (s.tama && !Array.isArray(s.tama.icons)) s.tama.icons = iconsFromPoints(s.tama);
+    if (s.tama && !s.tama.uid) s.tama.uid = newUid();
     return s;
   };
   function start(shell) {
@@ -309,6 +319,7 @@ const TSIM = (() => {
   function newEgg(s, genes = {}) {
     s.tama = {
       id: ATLAS.baby,
+      uid: newUid(), // stays the same until the next egg: a playdate knows a Tama by it
       stage: 'egg',
       field: s.field,
       born: s.clock,
@@ -319,7 +330,9 @@ const TSIM = (() => {
       pAcc: 0,
       cAcc: 0,
       cells: {}, // field cells gathered as a Baby
-      pts: [0, 0, 0], // food points per food cell
+      pts: [0, 0, 0], // food points per food cell of its own field
+      fpt: {}, // food points for another field's food cells: "field:cell" to points
+      icons: [], // the food cells it carries, oldest first: "field:cell"
       rice: 0,
       sun: 0,
       mistakes: 0,
@@ -352,11 +365,72 @@ const TSIM = (() => {
 
   /* ---------- Growth ---------- */
   const fieldData = (fid) => ATLAS.fields[fid];
+  // Where the Tama is. A Baby or a Kid goes wherever its owner goes. A Young or an adult cannot move (Bandai's manual,
+  // Fields: "Young and Adult Tamagotchi characters can't move"): it waits in its own field while its owner looks at
+  // another one (owners' reports: "When he is young or adult he will wait for you in his field",
+  // https://www.reddit.com/r/tamagotchi/comments/1m16t1f/moving_fields_paradise/).
+  const STAYS = ['young', 'adult', 'bb'];
+  const tamaField = (s) => (s.tama && STAYS.includes(s.tama.stage) ? s.tama.field : s.field);
+  const tamaHere = (s) => tamaField(s) === s.field;
+
+  /* ---------- Food cells ---------- */
+  // A Kid's food decides its Young. Each food adds points to a hidden counter for its kind, and five points add one
+  // food cell of that kind. A Tama carries four food cells at most: a fifth takes the place of the oldest. The kind
+  // with the most cells when the Kid grows up decides the Young; none, or a tie, gives the field's fourth Young.
+  // (Tamagotchi Wiki, Paradise character list, Young Stage: https://tamagotchi.fandom.com/wiki/Tamagotchi_Paradise/Character_list;
+  // TamaVault's food guide: https://tamavault.com/paradise/food-guide/.) A food from another field of the shell adds
+  // its own kind of cell too, and that kind cannot decide the Young: whether the device shows such a cell is this
+  // simulator's reading of "removes every food cell tied to the previous field" (TamaVault, food cells).
+  const cellKey = (fid, i) => fid + ':' + i;
+  // The cells of a Tama saved before they were kept in the order they were earned: at most four, with the same kind
+  // in the lead (or the same tie) as its points gave it.
+  function iconsFromPoints(t) {
+    const had = (t.pts || []).map((p) => Math.floor(p / TUNE.foodPoint)),
+      top = Math.max(0, ...had);
+    if (!top) return [];
+    const lead = had.filter((n) => n === top).length,
+      most = Math.min(top, Math.floor(TUNE.foodCells / lead)),
+      keep = had.map((n) => (n === top ? most : 0));
+    let room = TUNE.foodCells - most * lead;
+    had.forEach((n, i) => {
+      if (n === top) return;
+      keep[i] = Math.max(0, Math.min(n, most - 1, room));
+      room -= keep[i];
+    });
+    // The leading kind last, so that it is the newest.
+    return keep
+      .map((n, i) => [n, i])
+      .sort((a, b) => a[0] - b[0])
+      .flatMap(([n, i]) => Array(n).fill(cellKey(t.field, i)));
+  }
+  const foodIcons = (t) => (Array.isArray(t.icons) ? t.icons : iconsFromPoints(t));
+  function clearFood(t) {
+    t.pts = [0, 0, 0];
+    t.fpt = {};
+    t.icons = [];
+  }
+  // A Kid eats a food that belongs to a food cell. Returns what it did to that cell.
+  function addFoodPoints(t, info) {
+    if (!Array.isArray(t.icons)) t.icons = iconsFromPoints(t);
+    const key = cellKey(info.field, info.cell),
+      own = info.field === t.field,
+      was = own ? t.pts[info.cell] : (t.fpt ||= {})[key] || 0,
+      now = was + info.points,
+      gained = Math.floor(now / TUNE.foodPoint) - Math.floor(was / TUNE.foodPoint);
+    if (own) t.pts[info.cell] = now;
+    else t.fpt[key] = now;
+    for (let k = 0; k < gained; k++) t.icons.push(key);
+    while (t.icons.length > TUNE.foodCells) t.icons.shift();
+    return { key, name: FOOD_CELLS[info.field][info.cell].cell, points: now, gained, own };
+  }
   function youngBranch(t) {
-    const cells = t.pts.map((p) => Math.floor(p / TUNE.foodPoint));
-    const top = Math.max(...cells);
-    const lead = cells.map((c, i) => (c === top ? i : -1)).filter((i) => i >= 0);
-    return top >= 1 && lead.length === 1 ? lead[0] : 3;
+    const count = {};
+    for (const key of foodIcons(t)) count[key] = (count[key] || 0) + 1;
+    const top = Math.max(0, ...Object.values(count)),
+      lead = Object.keys(count).filter((key) => count[key] === top);
+    if (top < 1 || lead.length !== 1) return 3;
+    const [fid, i] = lead[0].split(':');
+    return fid === t.field ? Number(i) : 3;
   }
   function adultFor(s, t) {
     const f = fieldData(t.field),
@@ -416,9 +490,53 @@ const TSIM = (() => {
       if (t.ready && t.up >= TUNE.babyAuto) hatchKid(s);
       else if (!t.ready && t.up >= TUNE.bb) evolve(s, ATLAS.bb, { stage: 'bb' });
     } else if (t.stage === 'kid' && age >= TUNE.kid) {
+      if (s.field !== t.field) {
+        // Away from its own field, a Kid waits to grow up until it has settled there (an hour at most) or gone
+        // home: the wait is this simulator's reading. One kept between fields for four more hours becomes
+        // Bbmarutchi instead (Tamagotchi Wiki, Tama Field: a Kid whose field cells are still mixed four hours
+        // past the usual Kid stage).
+        if (age < TUNE.kid + TUNE.kidMixed) return;
+        // Bbmarutchi keeps the mixed field cells that made it, and lives where it stands.
+        const mixed = {};
+        for (const fid of fieldCells(t)) mixed[fid] = (mixed[fid] || 0) + 1;
+        if (Object.keys(mixed).length < 2) ((mixed[t.field] = 3), (mixed[s.field] = 1));
+        t.cells = mixed;
+        t.field = s.field;
+        delete t.move;
+        return evolve(s, ATLAS.bb, { stage: 'bb' });
+      }
       const b = youngBranch(t);
+      delete t.move;
       evolve(s, fieldData(t.field).branches[b].id, { stage: 'young', branch: b, fullH: 0, fullP: 0 });
     } else if (t.stage === 'young' && age >= TUNE.young) evolve(s, adultFor(s, t), { stage: 'adult' });
+  }
+  // A Kid moved to another field keeps its character at first. After an hour there without a break it becomes that
+  // field's Kid: its four field cells turn into that field's, and its food cells are cleared. Going to any other field
+  // starts the hour again. The change is quiet: no animation, and the screen does not turn on. (Tamagotchi Wiki, Tama
+  // Field, Influence on Growth, https://tamagotchi.fandom.com/wiki/Tama_Field, and the Paradise character list,
+  // Young Stage. Owners in the Reddit thread linked at tamaField report the same: after some time in a field a Kid
+  // becomes that field's Kid.)
+  // How the cells look on the way, and that going home ends the change at once, are this simulator's reading.
+  function kidMove(s) {
+    const t = s.tama;
+    if (s.field === t.field) {
+      if (t.move) delete t.move;
+      return;
+    }
+    if (!t.move || t.move.field !== s.field) t.move = { field: s.field, mins: 0 };
+    if (++t.move.mins < TUNE.kidMove) return;
+    const from = t.id;
+    t.field = s.field;
+    t.id = fieldData(s.field).kid;
+    delete t.move;
+    clearFood(t);
+    logChar(s, t.id);
+    note(s, 'moved', { from, to: t.id });
+  }
+  // The four field cells a Kid shows: its own field's, with one of the new field's for every 15 minutes of a move.
+  function fieldCells(t) {
+    const n = t.stage === 'kid' && t.move ? Math.min(3, Math.floor(t.move.mins / TUNE.cell)) : 0;
+    return [...Array(4 - n).fill(t.field), ...Array(n).fill(t.move && t.move.field)];
   }
   // The player presses the evolve mark in Cell view (or the Baby's time runs out).
   function hatchKid(s) {
@@ -426,7 +544,7 @@ const TSIM = (() => {
     if (!t || t.stage !== 'baby' || !t.ready) return false;
     // The four matching cells earned this offer, even if the Baby has since visited another habitat.
     s.field = t.ready;
-    evolve(s, fieldData(t.ready).kid, { stage: 'kid', field: t.ready, pts: [0, 0, 0], mistakes: 0, ready: '' });
+    evolve(s, fieldData(t.ready).kid, { stage: 'kid', field: t.ready, pts: [0, 0, 0], fpt: {}, icons: [], mistakes: 0, ready: '' });
     return true;
   }
 
@@ -546,6 +664,7 @@ const TSIM = (() => {
         note(s, 'ready');
       }
     }
+    if (t.stage === 'kid') kidMove(s);
     // The Tama Sitter holds everything below while the page is closed.
     if (cared) return;
     const [hr, pr] = rates(t);
@@ -574,9 +693,11 @@ const TSIM = (() => {
     }
     if (t.squat && s.clock - t.squat >= MIN) {
       t.squat = 0;
-      const here = s.poops.filter((p) => p.field === s.field).length;
+      // It lands where the Tama is, which need not be the field on screen.
+      const at = tamaField(s),
+        here = s.poops.filter((p) => p.field === at).length;
       for (let k = 0; k < (t.heap ? 3 : 1) && here + k < 9; k++)
-        s.poops.push({ field: s.field, x: 0.12 + Math.random() * 0.76, y: 0.2 + Math.random() * 0.6, at: s.clock, dark: false });
+        s.poops.push({ field: at, x: 0.12 + Math.random() * 0.76, y: 0.2 + Math.random() * 0.6, at: s.clock, dark: false });
       t.heap = false;
       t.poopAt = s.clock + (TUNE.poop[t.stage] || 180) * MIN * (0.75 + Math.random() * 0.5);
       note(s, 'poop');
@@ -646,7 +767,8 @@ const TSIM = (() => {
   }
 
   /* ---------- Care ---------- */
-  const awake = (s) => s.tama && !s.tama.asleep && !['egg', 'dead'].includes(s.tama.stage);
+  const alive = (s) => !!s.tama && !['egg', 'dead'].includes(s.tama.stage);
+  const awake = (s) => alive(s) && !s.tama.asleep;
   function foodInfo(s, key) {
     // hunger: rice balls filled. Milk, pellets and ingredients fill one and a cooked meal six (the Paradise Complete
     // Guide's food list). The neutral shop meals are not in that list: three is this simulator's stand-in.
@@ -657,8 +779,9 @@ const TSIM = (() => {
     const shop = SHOP_FOOD.find((r) => r[0] === key);
     if (shop) return { key, name: shop[1], hunger: 3, points: 0, cell: -1, price: shop[2] };
     // One ingredient can belong to more than one field: Neon's New Tamagotchi planet shares ten with Land, Water and
-    // Sky. Look in the Tama's own field first, then the field on screen, so its food counts toward the right cell.
-    const order = [s.tama && s.tama.field, s.field, ...Object.keys(FOOD_CELLS)].filter((f, i, all) => f && FOOD_CELLS[f] && all.indexOf(f) === i);
+    // Sky. Look in the Tama's own field first, then the field on screen, then the shell's other fields, so its food
+    // counts toward the right cell.
+    const order = [s.tama && s.tama.field, s.field, ...modelsById[s.shell].fields, ...Object.keys(FOOD_CELLS)].filter((f, i, all) => f && FOOD_CELLS[f] && all.indexOf(f) === i);
     for (const fid of order)
       for (let i = 0; i < FOOD_CELLS[fid].length; i++) {
         const it = FOOD_CELLS[fid][i].items.find((x) => String(x.id) === String(key));
@@ -710,7 +833,8 @@ const TSIM = (() => {
   function feed(s, key) {
     const t = s.tama,
       info = foodInfo(s, key);
-    if (!info || !awake(s)) return { ok: false, why: 'asleep' };
+    // A sleeping Tama can be fed, and it sleeps on (the owner's instruction, December 10, 2026).
+    if (!info || !alive(s)) return { ok: false, why: 'gone' };
     // A Baby drinks Baby Milk and nothing else, and the bottle is for Babies only (the owner's own device, Dec 8, 2026).
     if ((t.stage === 'baby') !== (key === 'milk')) return { ok: false, why: t.stage === 'baby' ? 'baby' : 'grown' };
     if (key === 'peach') {
@@ -723,9 +847,10 @@ const TSIM = (() => {
       s.food[key]--;
     }
     const full = fill(s, 'hunger', info.hunger);
-    if (info.cell >= 0 && info.field === t.field && t.stage === 'kid') t.pts[info.cell] += info.points;
+    // Only a Kid's food makes food cells, and only food of this shell's own fields has a cell here.
+    const cell = info.cell >= 0 && t.stage === 'kid' && modelsById[s.shell].fields.includes(info.field) ? addFoodPoints(t, info) : null;
     bump(s, 'fed-food');
-    return { ok: true, info, full };
+    return { ok: true, info, full, cell };
   }
   // The Golden Peach is a snack that takes one care mistake away and leaves Happy alone. Bandai's research note 17:
   // eating it clears the haze from a Tama cell at once. Yuu's report: "unlike ordinary snacks, it is not an item for
@@ -736,7 +861,8 @@ const TSIM = (() => {
   function snack(s, key) {
     const t = s.tama,
       row = key === 'peach' ? PEACH : snacksFor(s).find((r) => r[0] === key);
-    if (!row || !awake(s)) return { ok: false, why: 'asleep' };
+    if (!row || !alive(s)) return { ok: false, why: 'gone' };
+    const slept = t.asleep; // a sleeping Tama eats its snack and sleeps on
     if (key === 'peach') {
       if (!(s.food.peach > 0)) return { ok: false, why: 'none' };
       s.food.peach--;
@@ -757,6 +883,7 @@ const TSIM = (() => {
     if (fx === 'peach' && t.mistakes > 0) t.mistakes--;
     if (fx === 'vitamin') t.vitamin = true;
     if (fx === 'love') t.love = true;
+    if (fx === 'nap' && slept) fx = ''; // already asleep: the tea is only a treat
     if (fx === 'nap') ((t.asleep = true), (t.nap = s.clock + 30 * MIN));
     // "Lots of poop": the next one comes at once and is a heap of three (how many is a stand-in).
     if (fx === 'poop') ((t.heap = true), (t.poopAt = s.clock));
@@ -802,7 +929,7 @@ const TSIM = (() => {
     const here = s.poops.filter((p) => p.field === s.field);
     const t = s.tama;
     let quick = false;
-    if (t && t.squat) {
+    if (t && t.squat && tamaHere(s)) {
       // Caught just before it poops: a Shirotama tidies up at once (mission 7).
       t.squat = 0;
       t.poopAt = s.clock + (TUNE.poop[t.stage] || 180) * MIN;
@@ -835,20 +962,25 @@ const TSIM = (() => {
     bump(s, 'wake');
     return true;
   }
+  // Fields. Bandai's manual (p. 15) lets the owner move from the current field to another and adds that Young and
+  // adult characters cannot move; Neon's manual says the same of its planets (p. 12). So the owner can always go and
+  // look at another field. An egg, a Baby or a Kid comes along. A Young, an adult or Bbmarutchi stays in the field
+  // it was raised in, and is there again when its owner comes back (see tamaField above).
   function switchField(s, fid) {
     if (!s.fields.includes(fid) || fid === s.field) return false;
     const t = s.tama;
-    if (s.shell === 'neon' && (!t || (t.stage !== 'baby' && t.stage !== 'kid'))) return false;
-    if (t && t.stage === 'young') return false; // a Young cannot change field (guide)
     s.field = fid;
     s.planet.switched = true;
-    if (t && t.stage === 'kid') {
-      // A Kid takes on the new field, and food cells from the old field do not carry over.
+    if (t && (t.stage === 'egg' || t.stage === 'baby')) {
       t.field = fid;
-      t.id = fieldData(fid).kid;
-      t.pts = [0, 0, 0];
-      logChar(s, t.id);
-    } else if (t && (t.stage === 'baby' || t.stage === 'egg')) t.field = fid;
+      // A Baby's 15 minutes toward its next field cell start again (Tamagotchi Wiki, Tama Field: "This timer resets
+      // upon switching to another field").
+      t.cAcc = 0;
+    } else if (t && t.stage === 'kid') {
+      // The Kid keeps its character for now: see kidMove.
+      if (fid === t.field) delete t.move;
+      else t.move = { field: fid, mins: 0 };
+    }
     levelUp(s);
     return true;
   }
@@ -973,14 +1105,117 @@ const TSIM = (() => {
     nextEgg(s, genes);
     return { ok: true, genes };
   }
-  // Playdate with another shell's simulator in this browser. Two different shells during Young open the way to the shell's secret adult.
+  /* ---------- Playdates ---------- */
+  // What a playdate does follows GMMan's notes from the firmware:
+  // https://github.com/GMMan/tama-para-research/blob/master/gameplay/playdate.md
+  //  - Two characters have a friendship level, shown as hearts. At a first meeting it comes from their species rank:
+  //    0 from Baby to Young, 1 to 4 for adults ("with less care mistakes ranking higher"), 5 for a secret character.
+  //    A rank 5 on either side starts at four hearts; otherwise a rank 0 on either side starts at one; otherwise it is
+  //    four less the difference between the two ranks.
+  //  - Eat: when either one's Hunger is not full and one is a predator and the other its prey, the predator eats.
+  //  - Fight: when each of the two has Hunger of 2 or less, or Happy of 5 or less (not necessarily the same one).
+  //    Hunger is out of 6 and Happy out of 20 there, as here.
+  //  - Otherwise they play, and afterwards the friendship level rises by 1, by 2 if one side has the love status
+  //    (Love-Love Ice Cream) and by 3 if both have, up to 4. A fight or a meal leaves it as it was.
+  //  - After normal play, two adults at friendship level 4 are offered a family, unless one cannot breed (only
+  //    Bbmarutchi), and both sides must accept.
+  // The Tamagotchi Wiki's Connection section reads three points differently: a fight when *either* side has poor
+  // gauges, a meal only when the predator's Hunger is 0 to 2, and no family at a first meeting
+  // (https://tamagotchi.fandom.com/wiki/Tamagotchi_Paradise). The simulators follow the firmware notes and the
+  // "About" fold says so.
+  // Which characters are predators and which are prey: the "Predator or Prey?" column of the Tamagotchi Wiki's
+  // Paradise character list, read December 10, 2026
+  // (https://tamagotchi.fandom.com/wiki/Tamagotchi_Paradise/Character_list).
+  // prettier-ignore
+  const PREDATORS = ['gumax', 'sebiretchi', 'kujiratchi', 'sharktchi', 'eagletchi', 'kuchipatchi', 'tigaotchi', 'tarantytchi', 'crocotchi', 'kuikuitchi', 'polakumatchi', 'azaratchi', 'rakkotchi', 'kumarstchi'];
+  // prettier-ignore
+  const PREY = ['ratchi', 'potsunentchi', 'otototchi', 'kuraratchi', 'kabutotchi', 'tentotchi', 'peatchi', 'rushraditchi', 'namakemotchi', 'tropical-potsunentchi', 'ananatchi', 'hoppentchi', 'lemmingtchi', 'yukiusatchi', 'quepealetchi'];
+  // An adult's rank is its place among its family's four adults: 4 for the one that needs perfect care, down to 1 for
+  // the one that comes of six care mistakes or more. Bbmarutchi's rank is not in the notes: 1 is a stand-in.
+  function speciesRank(t) {
+    if (!t || !['adult', 'bb'].includes(t.stage)) return 0;
+    if (t.stage === 'bb') return 1;
+    if (ATLAS.specials.some((sp) => sp.id === t.id)) return 5;
+    const home = fieldData(t.field),
+      families = [home && home.branches[t.branch < 0 ? 3 : t.branch], ...(home ? home.branches : []), ...Object.values(ATLAS.fields).flatMap((f) => f.branches)];
+    for (const family of families) {
+      const tier = family ? family.adults.indexOf(t.id) : -1;
+      if (tier >= 0) return 4 - tier;
+    }
+    return 1;
+  }
+  const firstHearts = (a, b) => (a === 5 || b === 5 ? 4 : a === 0 || b === 0 ? 1 : 4 - Math.abs(a - b));
+  // The hearts between this shell's Tama and another shell's. They belong to the two characters: a new egg on
+  // either side starts again. (On the devices each keeps its own record of the other, by device and character.)
+  function hearts(s, other) {
+    if (!alive(s) || !alive(other)) return 0;
+    const first = firstHearts(speciesRank(s.tama), speciesRank(other.tama)),
+      seen = (s.friends || {})[other.shell];
+    return seen && seen.uid === other.tama.uid && seen.me === s.tama.uid ? Math.max(seen.lv, first) : first;
+  }
+  const met = (s, other) => {
+    const seen = alive(s) && alive(other) && (s.friends || {})[other.shell];
+    return !!seen && seen.uid === other.tama.uid && seen.me === s.tama.uid;
+  };
+  const canBreed = (t) => !!t && t.stage === 'adult';
+  // One playdate, for both shells at once. Returns what happened: 'play', 'fight' or 'eat', the hearts before and
+  // after, and whether the two may start a family.
   function playdate(s, other) {
-    const t = s.tama;
-    if (!awake(s) || !other || !other.tama || ['egg', 'dead'].includes(other.tama.stage)) return false;
-    fill(s, 'happy', 4);
-    if (t.stage === 'young' && !t.linked.includes(other.shell)) t.linked.push(other.shell);
-    bump(s, 'connection');
-    return true;
+    if (!awake(s) || !other || other.shell === s.shell || !alive(other)) return null;
+    const a = s.tama,
+      b = other.tama,
+      before = hearts(s, other),
+      hungry = riceBalls(a) < BALLS || riceBalls(b) < BALLS,
+      low = (t) => riceBalls(t) <= 2 || t.happy <= 5,
+      eater = PREDATORS.includes(a.id) && PREY.includes(b.id) ? s : PREDATORS.includes(b.id) && PREY.includes(a.id) ? other : null;
+    const res = { kind: 'play', before, after: before, breed: false };
+    if (hungry && eater) {
+      // The Tamagotchi Wiki's Poo page (https://tamagotchi.fandom.com/wiki/Poo) says the prey "is not harmed by this
+      // and will return home safely": a raincloud cleans it up and the biofuel fills by a large part. How large is a
+      // stand-in, and that it is the eaten one's own tank is how that sentence reads.
+      const eaten = eater === s ? other : s;
+      res.kind = 'eat';
+      res.eater = eater.shell;
+      res.eaten = eaten.shell;
+      eaten.fuel = Math.min(100, eaten.fuel + TUNE.eatenFuel);
+      eaten.tama.washAt = eaten.clock;
+    } else if (low(a) && low(b)) res.kind = 'fight';
+    else {
+      const love = (a.love ? 1 : 0) + (b.love ? 1 : 0);
+      res.after = Math.min(4, before + 1 + love);
+      // Asked "after normal play", with the hearts the two arrived with.
+      res.breed = before >= 4 && canBreed(a) && canBreed(b);
+      for (const side of [s, other]) fill(side, 'happy', 4);
+    }
+    for (const [mine, theirs] of [[s, other], [other, s]]) {
+      (mine.friends ||= {})[theirs.shell] = { uid: theirs.tama.uid, me: mine.tama.uid, lv: res.after };
+      // The other device's type is recorded after every playdate (the same notes): two different shells met during
+      // Young open the way to the shell's secret adult.
+      if (mine.tama.stage === 'young' && !mine.tama.linked.includes(theirs.shell)) mine.tama.linked.push(theirs.shell);
+      bump(mine, 'connection');
+    }
+    return res;
+  }
+  // The baby of two Tamas takes the eye shape of one parent and the body colour of one (BEEP's breeding write-up:
+  // https://www.beep-shop.com/tamagotchi/paradise_bleed/). Its body is decided afresh, by how it is raised.
+  function mixGenes(a, b) {
+    const eyes = Math.random() < 0.5 ? a : b,
+      coat = Math.random() < 0.5 ? a : b;
+    return { eyes: eyes.eyes || eyes.id, hue: coat.hue || 0, pastel: !!coat.pastel };
+  }
+  // Both owners said yes after a playdate at four hearts: both adults move into their own fields and each shell
+  // gets an egg of the two. That each device gets one is this simulator's reading of the firmware notes, where both
+  // sides must accept and both then play the breeding out, and of the Playdate entry in Bandai's manual (p. 13),
+  // which lists a new member of the family among its outcomes.
+  function breedTogether(s, other) {
+    if (!s.tama || !other || !other.tama || !canBreed(s.tama) || !canBreed(other.tama)) return null;
+    const a = { id: s.tama.id, eyes: s.tama.eyes, hue: s.tama.hue, pastel: s.tama.pastel },
+      b = { id: other.tama.id, eyes: other.tama.eyes, hue: other.tama.hue, pastel: other.tama.pastel },
+      genes = { [s.shell]: mixGenes(a, b), [other.shell]: mixGenes(b, a) };
+    // The "Times you used Breed" mission is the Help menu's Breed; whether a family made on a playdate counts for it
+    // is not known, so it is left alone.
+    for (const side of [s, other]) nextEgg(side, genes[side.shell]);
+    return genes;
   }
   function travel(s, trip) {
     if (s.fuel < 100) return false;
@@ -1029,9 +1264,9 @@ const TSIM = (() => {
     get store() { return store; },
     save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
     dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,
-    youngBranch, adultFor, heading, hatchKid, levelUp, hunters, capacity, expandField, EXPANSION_PRICE, lateShell, cookingLevel, difficulty, playList,
+    youngBranch, foodIcons, fieldCells, tamaField, tamaHere, adultFor, heading, hatchKid, levelUp, hunters, capacity, expandField, EXPANSION_PRICE, lateShell, cookingLevel, difficulty, playList,
     missionValue, checkMissions, bump, earn, addSet, note, logChar,
-    awake, foodInfo, fieldPellets, fill, feed, snack, bath, dirty, played, cure, cleanPoop, sleepNow, wakeNow, switchField,
-    canHunt, huntPool, hunt, priceOf, shopRows, buy, recipes, cook, release, nextEgg, breed, playdate, travel, tripList, sendGift, collectGifts, die, rescue, rates,
+    awake, alive, foodInfo, fieldPellets, fill, feed, snack, bath, dirty, played, cure, cleanPoop, sleepNow, wakeNow, switchField,
+    canHunt, huntPool, hunt, priceOf, shopRows, buy, recipes, cook, release, nextEgg, breed, playdate, hearts, met, speciesRank, firstHearts, breedTogether, PREDATORS, PREY, travel, tripList, sendGift, collectGifts, die, rescue, rates,
   }; // prettier-ignore
 })();

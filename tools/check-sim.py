@@ -11,6 +11,9 @@ Opens every simulator the way a visitor would, on a phone-sized screen, with gui
   - the four zoom levels, the pop-up menus and Lab mode open, and feeding fills Hunger;
   - the care screens that follow the device work with the buttons and the dial: the zoom gauge, the two status
     pages, an illness of five germs, Clean Poop, Clean Tama and the Golden Peach among the snacks;
+  - the device rules work through the menus: a Kid's food makes a named food cell, a sleeping Tama can be fed and
+    its field cleaned, a Kid keeps its character when it changes field while a grown Tama stays at home, and a
+    playdate keeps hearts and ends in a family for both shells;
   - every Tama Play game and every Lab minigame on that shell's menus starts and always ends,
     with a simple robot pressing buttons;
   - a Tama raised with care grows into an adult, and the planet level rises.
@@ -82,7 +85,7 @@ window.__sim = {
     if (S.tama.stage !== 'kid') return ['no Kid'];
     S.planet.level = Math.max(1, S.planet.level);
     T.HUNT_SITES.forEach((site, row) => {
-      S.huntFree = 1; S.food = {}; S.tama.hunger = 5; S.tama.pts = [0, 0, 0];
+      S.huntFree = 1; S.food = {}; S.tama.hunger = 5; S.tama.pts = [0, 0, 0]; S.tama.icons = []; S.tama.fpt = {};
       D.goZoom(1); this.run(1.2); this.clear();
       D.press('A'); D.press('A'); D.press('B');
       const list = D.top;
@@ -138,6 +141,9 @@ window.__sim = {
     const D = tamaSim.debug, S = D.S;
     this.clear(); this.noon(); S.released = {};
     Object.assign(S.tama, { hunger: 20, happy: 20, ill: 0, squat: 0, poopAt: S.clock + 864e5, call: { hunger: 0, happy: 0 } });
+    // Arriving at Field view is what sends the released Tamas home, so arrive afresh. A Kid keeps its character from
+    // field to field now, so a visitor left over from groundPrep would be counted as the Tama itself.
+    if (D.zoom === lv) { D.goZoom(lv === 2 ? 1 : 2); this.run(1.2); this.clear(); }
     D.goZoom(lv); this.run(1.2); this.clear();
   },
   petBox(secs) {
@@ -327,6 +333,165 @@ window.__sim = {
     delete S.food.peach;
     return out;
   },
+  // The device rules of December 10, 2026, driven through the menus with the buttons, as a visitor would: a Kid's
+  // food makes a named food cell; a sleeping Tama can be fed and its field cleaned; a Kid keeps its character when
+  // it changes field, while a grown Tama stays at home; a playdate keeps hearts and ends in a family for both shells.
+  // Returns what went wrong, one line each, and leaves this shell's game and the other shell's as they were.
+  deviceRules() {
+    const D = tamaSim.debug, S = D.S, T = TSIM, out = [], shell = S.shell, fields = modelsById[shell].fields, [home, away] = fields;
+    const say = () => (D.top && D.top.describe ? D.top.describe() : '');
+    const line = () => document.querySelector('.ts-say').textContent;
+    const partner = shell === 'blue' ? 'pink' : 'blue';
+    const mine = JSON.stringify(S), theirs = T.store.shells[partner] ? JSON.stringify(T.store.shells[partner]) : '';
+    const pick = (label) => {
+      D.press('A');
+      for (let k = 0; k < 12 && D.top && D.top.kind === 'menu' && !say().startsWith('Menu: ' + label + '.'); k++) D.press('A');
+      if (!D.top || D.top.kind !== 'menu' || !say().startsWith('Menu: ' + label + '.')) { out.push('no "' + label + '" in the menu'); this.clear(); return false; }
+      D.press('B');
+      return true;
+    };
+    const until = (test, limit) => { let secs = 0; while (!test() && secs < limit) { this.run(0.25); secs += 0.25; } return test(); };
+    const view = (lv) => { this.clear(); D.goZoom(lv); this.run(1.2); this.clear(); };
+    // Everything a message says, paged through with B until it has gone.
+    const read = () => { let all = ''; for (let k = 0; k < 9 && D.top && D.top.kind === 'message'; k++) { all += ' ' + say().replace(/ Press B\.$/, ''); D.press('B'); } return all.trim(); };
+    // A question: its words, then Yes.
+    const yes = () => { const asked = read(); if (!D.top || D.top.kind !== 'menu' || !say().startsWith('Menu: Yes.')) return asked + ' (no Yes or No)'; D.press('B'); return asked; };
+    // How often one frame draws this shell's own Tama.
+    const petDrawn = () => {
+      const real = simArt.drawChar; let n = 0;
+      simArt.drawChar = function (c, fw, id) { if (id === S.tama.id) n++; return real.apply(this, arguments); };
+      try { D.step(1 / 30); } finally { simArt.drawChar = real; }
+      return n;
+    };
+    // A fresh Tama of a given stage, raised in its first field, at noon, with nothing else going on.
+    const tama = (stage) => {
+      this.clear(); this.noon(); S.field = home; S.poops = []; S.released = {};
+      const f = ATLAS.fields[home], t = T.newEgg(S);
+      Object.assign(t, { stage, field: home, branch: stage === 'kid' ? -1 : 0, id: stage === 'kid' ? f.kid : stage === 'young' ? f.branches[0].id : f.branches[0].adults[0],
+        since: S.clock, hunger: 20, happy: 20, poopAt: S.clock + 864e5 });
+      return t;
+    };
+    try {
+      S.fields = [...fields]; S.planet.level = Math.max(6, S.planet.level);
+      // 1. Food cells. Two points, then a cooked meal of four: the second makes the cell, and the screen says which.
+      let t = tama('kid');
+      const cell = FOOD_CELLS[home][1], two = cell.items.find((x) => x.points === 2), four = cell.items.find((x) => x.points === 4);
+      S.food = { [two.id]: 1, [four.id]: 1 };
+      view(2);
+      const eat = (id) => {
+        t.hunger = 0;
+        if (!pick('Food')) return null;
+        const at = D.top && D.top.kind === 'list' ? D.top.rows.findIndex((r) => r.key === String(id)) : -1;
+        if (at < 0) { this.clear(); return null; }
+        for (let k = 0; k < at; k++) D.press('A');
+        D.press('B');
+        const spoken = line(); this.run(5);
+        const after = read(); this.clear();
+        return { spoken, after };
+      };
+      const first = eat(two.id), second = eat(four.id);
+      if (!first || !first.spoken.includes(cell.cell + ' food cell: 2 of 5 points.') || first.after) out.push('food cell: two points should be counted under the screen and nothing more: ' + JSON.stringify(first));
+      if (!second || !second.spoken.includes('New ' + cell.cell + ' food cell!') || !second.after.includes('New food cell: ' + cell.cell + '!')) out.push('food cell: the fifth point should announce the new cell: ' + JSON.stringify(second));
+      if (T.foodIcons(t).join() !== home + ':1' || T.heading(S) !== ATLAS.fields[home].branches[1].id) out.push('food cell: fed through the menu, the Kid has cells ' + T.foodIcons(t) + ' and heads for ' + T.heading(S));
+      view(3);
+      const icon = simArt.field.foodCell(T.SHELLS[shell].fw, home, 1);
+      if (this.drawn().filter(([sp]) => sp === icon).length !== 1) out.push('food cell: the new cell is not in Cell view');
+      // 2. Asleep. The Tama is fed and has a snack without waking; a bath waits; the field is cleaned.
+      const night = new Date(S.clock); night.setHours(23, 30, 0, 0); S.clock = night.getTime(); T.advance(S, 1, true);
+      if (!t.asleep) out.push('asleep: the Kid is not asleep at 11:30 PM');
+      view(2);
+      t.hunger = 0; t.happy = 0;
+      if (pick('Food')) {
+        D.press('B');
+        const spoken = line(); this.run(5.5);
+        if (!/ in its sleep\. Hunger 1 of 6 rice balls\./.test(spoken) || T.riceBalls(t) !== 1 || !t.asleep || D.stack.length) out.push('asleep: feeding a sleeping Tama: "' + spoken + '", Hunger ' + T.riceBalls(t) + ', asleep ' + t.asleep);
+      }
+      this.clear();
+      S.snack[T.snacksFor(S)[0][0]] = 1;
+      if (pick('Snack')) {
+        D.press('B'); this.run(5.5);
+        if (t.happy <= 0 || !t.asleep) out.push('asleep: a snack for a sleeping Tama left Happy ' + t.happy + ', asleep ' + t.asleep);
+      }
+      this.clear();
+      if (pick('Clean Tama') && !/Your Tama is asleep/.test(say())) out.push('asleep: a sleeping Tama should not be bathed: "' + say() + '"');
+      view(1);
+      S.poops = [{ field: S.field, x: 0.4, y: 0.5, at: S.clock, dark: false }];
+      if (pick('Clean Poop') && (!until(() => !D.stack.length, 12) || S.poops.length || !t.asleep)) out.push('asleep: Clean Poop while the Tama sleeps left ' + S.poops.length + ' poop, asleep ' + t.asleep);
+      // 3. Fields. Open the list of fields (on Neon, of planets) and choose the second.
+      const second2 = () => {
+        view(shell === 'neon' ? -1 : 1);
+        if (!pick(shell === 'neon' ? 'Switch Planets' : 'Fields')) return false;
+        D.press('A'); D.press('B');
+        return true;
+      };
+      t = tama('kid'); t.pts = [5, 0, 0]; t.icons = [home + ':0'];
+      if (second2()) {
+        const told = read();
+        if (S.field !== away || t.id !== ATLAS.fields[home].kid || t.field !== home || !/came along\. After one hour in /.test(told)) out.push('fields: a Kid should come along as it is and be told about the hour: ' + t.id + ' in ' + S.field + ', "' + told + '"');
+        view(1);
+        if (petDrawn() < 1) out.push('fields: the Kid that came along is not in the picture');
+        // 58 minutes and then two more: the simulator's own clock may add a minute of its own in between.
+        T.advance(S, 58, true); this.run(0.4);
+        if (t.id !== ATLAS.fields[home].kid || D.stack.length) out.push('fields: the Kid changed before its hour was up');
+        T.advance(S, 2, true); this.run(0.6);
+        const news = read();
+        if (t.id !== ATLAS.fields[away].kid || t.field !== away || T.foodIcons(t).length || !/ and is now /.test(news) || !/food cells are cleared/.test(news)) out.push('fields: after an hour the Kid should be the new field\'s, with no food cells: ' + t.id + ', "' + news + '"');
+      }
+      t = tama('adult');
+      if (second2()) {
+        const told = read();
+        if (S.field !== away || t.field !== home || T.tamaHere(S) || !/ stays in /.test(told) || !/cannot move to another /.test(told)) out.push('fields: an adult should stay at home: Tama in ' + t.field + ', looking at ' + S.field + ', "' + told + '"');
+        view(1);
+        if (petDrawn() !== 0) out.push('fields: an adult was drawn in a field it is not in');
+        D.press('C');
+        if (!/ is at home in /.test(line())) out.push('fields: Field view should say where the Tama is: "' + line() + '"');
+        D.goZoom(2); const back = line(); this.run(1.2); this.clear();
+        if (S.field !== home || !/^Back in /.test(back)) out.push('fields: zooming in to Tama view should go back to the Tama: ' + S.field + ', "' + back + '"');
+        view(1);
+        if (petDrawn() < 1) out.push('fields: back at home, the adult is not in the picture');
+      }
+      // 4. Playdates, with another shell's game. Two Young win a heart; two adults at four hearts start a family
+      // when both say yes, and both shells then hold an egg.
+      const o = T.start(partner), of = modelsById[partner].start;
+      Object.assign(o, { boot: 2, clock: S.clock }); o.planet.name = 'PAL';
+      Object.assign(T.newEgg(o), { stage: 'young', id: ATLAS.fields[of].branches[0].id, field: of, branch: 0, hunger: 20, happy: 20 });
+      t = tama('young');
+      const date = () => {
+        view(0);
+        if (!pick('Connection')) return null;
+        const at = D.top && D.top.kind === 'list' ? D.top.rows.findIndex((r) => r.key === partner) : -1;
+        if (at < 0) { this.clear(); return null; }
+        for (let k = 0; k < at; k++) D.press('A');
+        D.press('B');
+        const spoken = line(); this.run(8.5);
+        return spoken;
+      };
+      const young = date(), news = read();
+      if (!young || !/Not friends yet\. 2 of 4 hearts\./.test(young) || !/met while Young: 1 of 2\./.test(young) || !/^2 of 4 hearts with /.test(news)) out.push('playdate: two Young: "' + young + '" then "' + news + '"');
+      if (T.hearts(S, o) !== 2 || T.hearts(o, S) !== 2 || !o.tama.linked.includes(shell)) out.push('playdate: the hearts were not kept on both shells');
+      this.clear();
+      t.stage = 'adult'; t.id = ATLAS.fields[home].branches[0].adults[0];
+      o.tama.stage = 'adult'; o.tama.id = ATLAS.fields[of].branches[0].adults[0];
+      const gens = [S.planet.gens, o.planet.gens], grown = date();
+      const asked = grown ? yes() : '', again = grown ? yes() : '';
+      this.run(0.3);
+      const egg = read();
+      if (!grown || !/They dance! 4 of 4 hearts\./.test(grown) || !/Start a family\?/.test(asked) || !/ moves out too /.test(again) || !/^A new egg! /.test(egg)) out.push('playdate: two adults at four hearts: "' + grown + '", "' + asked + '", "' + again + '", "' + egg + '"');
+      const kept = JSON.parse(localStorage.getItem('paradise-sim-v1')).shells;
+      if (S.tama.stage !== 'egg' || o.tama.stage !== 'egg' || S.planet.gens !== gens[0] + 1 || o.planet.gens !== gens[1] + 1 || kept[partner].tama.stage !== 'egg' || kept[shell].tama.stage !== 'egg')
+        out.push('playdate: a family should leave an egg on both shells, and keep it: ' + S.tama.stage + ' and ' + o.tama.stage);
+      if (D.zoom !== 2) out.push('playdate: the new egg should be shown in Tama view');
+    } catch (err) {
+      out.push('device rules: ' + (err && err.stack ? err.stack.split('\n').slice(0, 3).join(' | ') : err));
+    } finally {
+      this.clear();
+      Object.assign(S, JSON.parse(mine));
+      if (theirs) T.store.shells[partner] = JSON.parse(theirs); else delete T.store.shells[partner];
+      T.save();
+      D.goZoom(2); this.run(1.2); this.clear();
+    }
+    return out;
+  },
   // Raise the Tama with care, a minute at a time, as tools/check-sim-rules.mjs does.
   raise() {
     const S = tamaSim.debug.S; this.noon(); let guard = 0;
@@ -358,7 +523,7 @@ def check_kid_cells(page, shell, label, still_frame=False):
     page.evaluate("""() => {
       const S = tamaSim.debug.S; __sim.noon();
       Object.assign(TSIM.newEgg(S), { stage: 'baby', cells: { [S.field]: 4 }, ready: S.field }); TSIM.hatchKid(S);
-      Object.assign(S.tama, { pts: [10, 5, 0], rice: 2, sun: 1, mistakes: 1, ill: 0, vitamin: false });
+      Object.assign(S.tama, { pts: [10, 5, 0], icons: [S.field + ':0', S.field + ':1', S.field + ':0'], rice: 2, sun: 1, mistakes: 1, ill: 0, vitamin: false });
       tamaSim.debug.goZoom(3); __sim.run(1.2); __sim.clear();
     }""")
     page.wait_for_timeout(500)
@@ -505,6 +670,8 @@ with sync_playwright() as p:
         check_kid_cells(page, shell, shell)
         # The screens drawn after the device: zoom gauge, status, germs, Clean Poop, Clean Tama, the Golden Peach.
         for line in ev("__sim.careScreens()"): bad(shell, line)
+        # Food cells, a sleeping Tama, fields and playdates, through the menus.
+        for line in ev("__sim.deviceRules()"): bad(shell, line)
         # Guide graphics fetch the whole family of the field's portraits ahead of need, so a Tama is never a blank
         # shape at a hatch or an evolution. Give the pictures a few seconds to arrive.
         wanted = """(() => { const f = ATLAS.fields[tamaSim.debug.S.field];
