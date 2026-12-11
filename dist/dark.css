@@ -314,6 +314,7 @@ html[data-theme="dark"] .destination-bar > strong:not(.lit,.lit *){color:var(--a
 html[data-theme="dark"] .travel-card:not(.lit,.lit *){background:#0c0e06}
 html[data-theme="dark"] .deco-planet:not(.lit,.lit *){border:2px solid #191f12;background:#050505}
 html[data-theme="dark"] .souvenir:not(.lit,.lit *){border-bottom:1px solid #192117}
+html[data-theme="dark"] .souvenir .device-name:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .souvenir input:not(.lit,.lit *){accent-color:var(--accent)}
 html[data-theme="dark"] .collection-note:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .planet-card:not(.lit,.lit *){border:1px solid var(--line)}

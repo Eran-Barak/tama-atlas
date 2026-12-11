@@ -449,6 +449,8 @@ function scorePanel(id) {
       ['Rank', score.unit, 'Easy', 'Normal', 'Hard'],
       [3, 2, 1, 0].map((i) => [starWord(i), score.tiers[i], SCORE_REWARDS.Easy[i], SCORE_REWARDS.Normal[i], SCORE_REWARDS.Hard[i]]),
     ) +
+    '<p class="muted">Fan sources differ on two stars on Easy: this table gives 100 G, and the Japanese Paradise Complete Guide gives 150 G. Bandai’s Neon manual (p. 22) pictures 250 G for three stars after an Easy round, as both say.</p>' +
+    '<div class="play-sources">' + sourceLink('https://tamapara-wiki.com/ミニゲーム/', 'Paradise Complete Guide · Mini games (Japanese)') + sourceLink(PLAY_BOOKS.neon + '#page=22', 'Bandai · Neon manual, p. 22') + '</div>' +
     '</details></section>'
   );
 }
@@ -597,8 +599,9 @@ function travelPanel() {
       '<ol class="steps"><li>' + ic('drop') + '<b>Fill the tank</b><small>Clean up your Tama’s poop for biofuel.</small></li><li>' +
       ic('planet') + '<b>Open Travel</b><small>Bandai’s Neon manual shows Sugar Land on Sweet Planet.</small></li><li>' +
       ic('gift') + '<b>Collect a souvenir</b><small>Equip it in Tama Space › Deco Planet for a chance to see an alien Tama.</small></li></ol>' +
-      '<p class="muted">Neon’s unlock level, other destinations and exact souvenir and visitor names are unconfirmed.</p>' +
-      '<div class="play-sources">' + playManual(mid) + guideLink('play/pink/travel/sweet', 'See the original shells’ travel chart') + '</div></section>'
+      '<p class="sheet-p"><b>More destinations, fan-reported.</b> Bandai’s manual pictures only Sweet. TamaVault lists seven that open as the Galaxy Level rises: Sweets, Space, Gourmet, Monster, Ice, Angel and Music, each with two souvenirs.</p>' +
+      '<p class="muted">The level each one opens at, and the visitors they bring, are unconfirmed.</p>' +
+      '<div class="play-sources">' + playManual(mid) + sourceLink('https://tamavault.com/paradise/neon-planets/egg-hunt-poop-travel/', 'TamaVault · Neon travel (fan-reported)') + guideLink('play/pink/travel/sweet', 'See the original shells’ travel chart') + '</div></section>'
     );
   }
   const [name, items, visitors] = TRAVEL_PAIRS[id];
@@ -621,6 +624,7 @@ function travelPanel() {
         (illustrated ? playArt('travel', id + '-' + i, 'item-art') : '') +
         '<span>' +
         esc(item) +
+        (DEVICE_SOUVENIRS[item] ? '<small class="device-name">On the device: ' + esc(DEVICE_SOUVENIRS[item]) + '</small>' : '') +
         '</span><input type="checkbox" data-trip-mark="' +
         i +
         '" aria-label="' +
@@ -649,7 +653,7 @@ function travelPanel() {
         tableMarkup(
           'Original travel chart',
           ['Planet', 'Souvenir pair', 'Possible visitors'],
-          ORIGINAL_TRIPS.map((k) => [TRAVEL_PAIRS[k][0], TRAVEL_PAIRS[k][1].join(' + '), TRAVEL_PAIRS[k][2].join(' or ')]),
+          ORIGINAL_TRIPS.map((k) => [TRAVEL_PAIRS[k][0], TRAVEL_PAIRS[k][1].map((x) => (DEVICE_SOUVENIRS[x] ? x + ' (device: ' + DEVICE_SOUVENIRS[x] + ')' : x)).join(' + '), TRAVEL_PAIRS[k][2].join(' or ')]),
         ) +
         guideLink('play/pink/travel/sweet', 'Explore the seven illustrated destinations') +
         '</details>';
@@ -690,6 +694,7 @@ function travelPanel() {
     playManual(mid) +
     sourceLink(SOURCES.menuLevels[2], 'Travel unlock levels') +
     sourceLink('https://redfreshet.com/tamagotchi-paradise-guest-characters/', 'Visitor and souvenir pairs') +
+    sourceLink(DEVICE_ITEMS_URL, 'English item names, read from the device by GMMan') +
     '</div></section>'
   );
 }
