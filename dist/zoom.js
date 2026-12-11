@@ -775,7 +775,7 @@ const zoomArcade = (() => {
         R(c, x - 2, y + 3, 1, 1, K);
         R(c, x + 2, y + 3, 1, 1, K);
         R(c, x - 5, y + 1, 1, 2, '#5aa9e6');
-        for (let i = -1; i <= 1; i++) R(c, x + i * 3, y - 8, 1, 3, '#8a4fc0');
+        for (let i = -1; i <= 1; i++) R(c, x + i * 3, y - 8, 1, 3, '#2b2350');
       } else {
         R(c, x - 2, y + 2, 1, 1, K);
         R(c, x + 2, y + 2, 1, 1, K);
@@ -912,12 +912,57 @@ const zoomArcade = (() => {
     ['ECO PLANET', '#6fc36a', '#4fa85a', '#6fc36a'],
     ['MUSIC PLANET', '#4a8fe0', '#7cb6f2', '#4a8fe0'],
   ];
+  // Each planet wears a little of its name: icing on Sweet, steam on Relax, a plate on Foodie, paint on Art, a
+  // headband on Ninja, a sprout on Eco and rings on Music. These are this guide's own pictures, not the device's.
+  function planetDress(c, k, o, r, phase) {
+    const inBall = (x, y) => (x - o) * (x - o) + (y - o) * (y - o) <= r * r;
+    if (k === 0 && phase === 1) {
+      // icing over the top, dripping, with sprinkles
+      for (let x = o - r; x <= o + r; x++)
+        for (let y = o - r; y <= o - 3 + (x % 3 === 0 ? 3 : x % 5 === 0 ? 5 : 0); y++) if (inBall(x, y)) R(c, x, y, 1, 1, '#fffafc');
+      [[-6, -6, '#e5484d'], [2, -8, '#3d7dd8'], [7, -5, '#57b85a'], [-1, -10, '#ffd23f']].forEach(([dx, dy, col]) => R(c, o + dx, o + dy, 2, 1, col));
+    } else if (phase === 1 && k === 1) {
+      // a hot spring pool and steam
+      disc(c, o + 2, o + 3, 6, 3, '#2f8fb0');
+      disc(c, o + 2, o + 2, 5, 2, '#7fd8f0');
+    } else if (k === 2 && phase === 2) {
+      // a bite taken out of the top, with crumbs
+      c.globalCompositeOperation = 'destination-out';
+      disc(c, o + 9, o - 9, 5, 5, '#000000');
+      c.globalCompositeOperation = 'source-over';
+      R(c, o + 13, o - 2, 1, 1, '#f5b84a');
+      R(c, o + 15, o - 4, 1, 1, '#e58a3a');
+      R(c, o + 3, o - 15, 1, 1, '#f5b84a');
+    } else if (k === 3 && phase === 1) {
+      [[-6, -3, 4, '#e5484d'], [5, -5, 3, '#3d7dd8'], [3, 6, 4, '#ffd23f'], [-5, 7, 3, '#57b85a']].forEach(([dx, dy, rr, col]) => disc(c, o + dx, o + dy, rr, rr - 1, col));
+    } else if (k === 4 && phase === 1) {
+      for (let x = o - r; x <= o + r; x++) for (let y = o - 2; y <= o + 1; y++) if (inBall(x, y)) R(c, x, y, 1, 1, '#c43a54');
+      R(c, o + r - 1, o - 1, 4, 1, '#c43a54');
+      R(c, o + r, o + 1, 3, 1, '#c43a54');
+    } else if (k === 5 && phase === 1) {
+      [[-5, -4, 4, 3], [4, 3, 5, 3], [-3, 7, 3, 2]].forEach(([dx, dy, rx, ry]) => disc(c, o + dx, o + dy, rx, ry, '#3f8f4a'));
+      R(c, o, o - r - 4, 1, 4, '#2f7d4f');
+      disc(c, o - 2, o - r - 4, 2, 1, '#8ee06a');
+      disc(c, o + 2, o - r - 5, 2, 1, '#8ee06a');
+    } else if (k === 6 && phase === 0) {
+      disc(c, o, o, r + 8, 4, '#bfe6ff');
+      disc(c, o, o, r + 6, 3, '#4a8fe0');
+    } else if (k === 6) {
+      // the front half of the rings, over the world
+      for (let x = o - r - 8; x <= o + r + 8; x++) {
+        const dy = Math.round(4 * Math.sqrt(Math.max(0, 1 - ((x - o) / (r + 8)) ** 2)));
+        R(c, x, o + dy, 1, 1, '#bfe6ff');
+        if (Math.abs(x - o) > 2) R(c, x, o + dy - 1, 1, 1, '#7cb6f2');
+      }
+    }
+  }
   function buildPlanets() {
     TRIPS.forEach(([, base, band], k) => {
-      const m = mk(33, 33),
+      const m = mk(41, 41),
         c = m.c,
-        o = 16,
+        o = 20,
         r = 13;
+      planetDress(c, k, o, r, 0);
       blob(c, o, o, r, r, base);
       for (const [dy, hh] of [
         [-8, 2],
@@ -929,10 +974,19 @@ const zoomArcade = (() => {
             hw = Math.round(r * Math.sqrt(Math.max(0, 1 - (yy / (r + 0.5)) * (yy / (r + 0.5)))));
           R(c, o - hw, o + yy, hw * 2 + 1, 1, band);
         }
+      planetDress(c, k, o, r, 1);
       shadeBall(c, o, o, r);
+      planetDress(c, k, o, r, 2);
+      if (k === 1)
+        for (let i = 0; i < 3; i++) {
+          // steam rising from the spring
+          const sx = o - 3 + i * 4;
+          R(c, sx, o - r - 2 - (i % 2), 1, 2, '#ffffff');
+          R(c, sx + 1, o - r - 5 - (i % 2), 1, 2, '#e8f8ff');
+        }
       dots(c, o, o, r + 2, 'rgba(255,255,255,.32)', 32);
       R(c, o - 6, o - 7, 2, 1, 'rgba(255,255,255,.65)');
-      spr(c, S.glyph[k], o, o);
+      if (k !== 3) spr(c, S.glyph[k], o, o);
       DEST[k] = m.cv;
     });
   }
@@ -1884,7 +1938,8 @@ const zoomArcade = (() => {
   // Paradise how-to page, img_care_01.gif), as the shell simulators draw it (drawGauge in sim.js); here it is the
   // same bar, laid above the Play button. It fades in and out over about 1.7 seconds.
   const GAUGE = { ink: '#000060', parts: ['#006ff7', '#4ffb50', '#f8ac00', '#d068f8'], tip: '#2004a4', show: 1.7 };
-  let gaugeT = 0;
+  let gaugeT = 0,
+    flashT = 0; // the white flash as a zoom arrives, as on the device
   function zoomGauge(c, lv, alpha) {
     const x0 = 17,
       y0 = 118,
@@ -2284,7 +2339,7 @@ const zoomArcade = (() => {
           blob(c, W - 7, ry, 3, 3, TRIPS[p.k][3], '#ffffff');
           R(c, W - 3, ry - 1, 2, 3, '#ffffff');
         } else {
-          c.drawImage(DEST[p.k], Math.round(p.x) - 16, Math.round(p.y) - 16);
+          c.drawImage(DEST[p.k], Math.round(p.x) - 20, Math.round(p.y) - 20);
           if (!p.got) {
             const rr = 19 + Math.round(Math.sin(t * 6));
             dots(c, p.x, p.y, rr, '#ffffff', 26, t);
@@ -2371,7 +2426,7 @@ const zoomArcade = (() => {
       R(c, x + i, y + 28, 3, 2, '#ffffff');
       R(c, x + i + 3, y + 28, 3, 2, base);
     }
-    c.drawImage(DEST[card.k], x - 15, y - 2);
+    c.drawImage(DEST[card.k], x - 19, y - 6);
     text(c, name, x + 20, y + 6, '#173f3d');
     if (gift) {
       spr(c, S.gift, x + 23, y + 20);
@@ -4402,9 +4457,11 @@ const zoomArcade = (() => {
         z = zAnim.to;
         zAnim = null;
         gaugeT = GAUGE.show;
+        flashT = reduced ? 0 : 0.18;
         settled();
       }
     }
+    if (flashT > 0) flashT -= dt;
     if (gaugeT > 0) {
       gaugeT -= dt;
       if (mode !== 'menu' || zAnim) gaugeT = 0;
@@ -4453,6 +4510,11 @@ const zoomArcade = (() => {
     else if (mode === 'menu') {
       const G = PLAYS[level()];
       drawZoom(g, z, sceneTime);
+      if (flashT > 0) {
+        g.globalAlpha = Math.min(1, flashT / 0.18) * 0.9;
+        R(g, 0, 0, W, H, '#ffffff');
+        g.globalAlpha = 1;
+      }
       drawMenuUI(g, sceneTime, z, G, starsOf(G, bestOf(G)), bestOf(G), teach);
     } else {
       game.draw(g);
