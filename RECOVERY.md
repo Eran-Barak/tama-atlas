@@ -1,6 +1,6 @@
 # Back up and restore Tama Atlas
 
-If the guide breaks, **find the last working version in GitHub**, open a restore pull request for it, and merge when **Safe to merge?** is green. The live site changes only after the merge. You can do this in Safari on an iPhone while signed in to GitHub with repository write access.
+If the guide breaks, **find the last working version in GitHub**, open a restore pull request for it, and merge when **Safe to merge?** is green. GitHub keeps the merge locked until then. The live site changes only after the merge. You can do this in Safari on an iPhone while signed in to GitHub with repository write access.
 
 [Find a backup](https://github.com/Eran-Barak/tama-atlas/actions/workflows/backup-versions.yml) · [Start a restore](https://github.com/Eran-Barak/tama-atlas/actions/workflows/restore-guide.yml) · [Check the live release](https://github.com/Eran-Barak/tama-atlas/actions/workflows/deploy.yml)
 
@@ -27,7 +27,7 @@ recovery/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8
 
 1. Open [Restore a guide version](https://github.com/Eran-Barak/tama-atlas/actions/workflows/restore-guide.yml). Tap **Run workflow**, keep **Branch** on **main**, paste the complete recovery ID in the version field (`version`), and tap **Run workflow** again. For a main-branch backup, the full commit ID alone also works.
 2. Open the new run and its **Summary**. Tap **Open the restore pull request**, then **Create pull request**. The comparison is already set to restore into `main`. If the summary says the guide already matches, you are finished. If the same restore already has an open pull request, use that one.
-3. Review **Files changed** and confirm the version you selected. Wait for **Safe to merge?** to turn green. A red result gives the next agent a failing check to investigate. If `main` advanced since the restore branch was prepared, start a fresh restore for the same ID against the new `main` and close the superseded pull request.
+3. Review **Files changed** and confirm the version you selected. Wait for **Safe to merge?** to turn green: **Merge pull request** stays locked until it is ([the rule on main](HANDOFF.md#the-rule-on-main-december-10)). A red result gives the next agent a failing check to investigate. If `main` advanced since the restore branch was prepared, start a fresh restore for the same ID against the new `main` and close the superseded pull request.
 4. Tap **Merge pull request** and confirm. Open the new merge commit’s [deployment](https://github.com/Eran-Barak/tama-atlas/actions/workflows/deploy.yml). Confirm both jobs passed, read the website version in the **Live check** notice and try the affected feature at [tamaatlas.com](https://tamaatlas.com).
 
 For the next agent, the generated branch is `restore-guide/<recovery ID>/<full main commit ID>`, where the recovery ID includes the `recovery/` or `draft-recovery/` prefix. The **Check recovery branches and the saved guide** step in **Checks (rules, accounts and games)** compares the proposed merge tree with the selected guide and its base on `main`. It also checks that today’s build reproduces the saved guide. If a historical version needs a different builder or includes a symbolic link or submodule under `dist/`, choose another checkpoint or prepare a separate compatibility pull request.

@@ -10,7 +10,7 @@ Tama Atlas is published entirely from GitHub. Claude, Anthropic’s assistant, h
 
 | Part | How it works today |
 | --- | --- |
-| Repository | [Eran-Barak/tama-atlas](https://github.com/Eran-Barak/tama-atlas) is public and stores Git objects in the SHA-256 format. `main` is what [tamaatlas.com](https://tamaatlas.com) serves. Branch protection is off, so a push to `main` would publish at once: always work on a branch and open a pull request. |
+| Repository | [Eran-Barak/tama-atlas](https://github.com/Eran-Barak/tama-atlas) is public and stores Git objects in the SHA-256 format. `main` is what [tamaatlas.com](https://tamaatlas.com) serves. Since December 10, 2026 GitHub refuses anything into `main` whose **Safe to merge?** has not passed ([the rule on main](HANDOFF.md#the-rule-on-main-december-10)): work on a branch and open a pull request. |
 | Checks | Every pull request runs **Check a pull request** (its gate is **Safe to merge?**), **Preview on Vercel** (a private copy of the site, linked in a comment) and **Back up versions**. |
 | Publishing | A merge into `main` runs **Back up versions** and **Deploy to Cloudflare**: `deploy` publishes with Wrangler, then `live-check` tests tamaatlas.com. Cloudflare’s and Vercel’s own Git builds can’t fetch a SHA-256 repository, so these workflows are the only way code reaches the live site. |
 | Secrets | `CLOUDFLARE_API_TOKEN` (publishes the Worker) and `VERCEL_TOKEN` (previews only) are repository secrets. The workflows use them. Nobody can read them back, agents included, and you never need them. |
@@ -54,7 +54,7 @@ Ask for one step at a time and send the link to the page where it happens.
 | A pull request opened, without the GitHub plugin | Tap **Create pull request** | `https://github.com/Eran-Barak/tama-atlas/compare/main...BRANCH?expand=1`, with your branch name |
 | Checks that wait at **Approve and run workflows** | Tap it | The pull request’s page |
 | The change tried on a phone | Open the preview while signed in to Vercel | The **Preview on Vercel** comment on the pull request |
-| A merge | Tap **Merge pull request** once **Safe to merge?** is green on the latest commit | The pull request’s page |
+| A merge | Tap **Merge pull request** once **Safe to merge?** is green on the latest commit. GitHub keeps the button locked until then | The pull request’s page |
 | A release undone | Run **Restore a guide version** with the recovery key from the backup run | [Restore a guide version](https://github.com/Eran-Barak/tama-atlas/actions/workflows/restore-guide.yml) · [how](RECOVERY.md) |
 | A new Cloudflare token, only when a deploy warns that Cloudflare refused the saved one | Create a token from the **Edit Cloudflare Workers** template for the zone tamaatlas.com, adding **Zone › DNS › Edit**, then paste it into the secret `CLOUDFLARE_API_TOKEN` | [Cloudflare API tokens](https://dash.cloudflare.com/profile/api-tokens) · [repository secrets](https://github.com/Eran-Barak/tama-atlas/settings/secrets/actions) |
 | A new Vercel token, only when a preview run says Vercel refused it | Create a token limited to the `tama-atlas` project, then paste it into the secret `VERCEL_TOKEN` | [Vercel tokens](https://vercel.com/account/tokens) · [repository secrets](https://github.com/Eran-Barak/tama-atlas/settings/secrets/actions) |

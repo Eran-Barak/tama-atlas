@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## GitHub waits for Safe to merge? before a merge · December 10, 2026
+
+Nothing changes on the site. Since 10:16 PM Eastern on December 10, a pull request cannot be merged into `main` until **Safe to merge?** is green on its latest version. The owner switched the rule on in the repository’s Rulesets, with nobody allowed to skip it. Read back from GitHub, it is active on `main` and waits for **Safe to merge?** from GitHub Actions. [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
+
 ## A guard for Safe to merge?, and the rule for main kept as a file · December 10, 2026
 
 Nothing changes on the site. The owner has said yes to a GitHub rule on `main` that refuses a merge until **Safe to merge?** is green. It is not on yet: an agent cannot switch it on, so the owner imports the rule under Settings, Rules, Rulesets. [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
