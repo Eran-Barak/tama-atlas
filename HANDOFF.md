@@ -61,7 +61,7 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 ### Zoom Arcade colours of the toy, December 11
 
-A second round coloured the [arcade](https://tamaatlas.com/#fun/zoom) like the pictures on [Bandai's how-to page](https://tamagotchi-official.com/us/series/paradise/howto/): the cell level and Germ Guard are soft blue with a pink-ringed cell, poop is golden with stink lines, the biofuel tank has a face and fills with poop, Tama Space is deeper blue with yellow stars and a planet with a face, and Feed and Grow's Tama eats on the Tama view's mat. [Details](HANDOFF-gameplay.md#zoom-arcade-colours-of-the-toy-december-11)
+A second round coloured the [arcade](https://tamaatlas.com/#fun/zoom) like the pictures on [Bandai's how-to page](https://tamagotchi-official.com/us/series/paradise/howto/): the cell level and Germ Guard are soft blue with a pink-ringed cell, poop is golden with stink lines, the biofuel tank has a face and fills with poop, Tama Space is deeper blue with yellow stars and a planet with a face, the Field level has a tyre swing, and Feed and Grow's Tama eats on the Tama view's mat. [Details](HANDOFF-gameplay.md#zoom-arcade-colours-of-the-toy-december-11)
 
 ### Simulators closer to the device, December 11
 
