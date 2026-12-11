@@ -4,6 +4,10 @@
 
 Nothing changes on the site. The handoff now says that [PR #77](https://github.com/Eran-Barak/tama-atlas/pull/77) is live: its merge commit under its new ID, the deployment and its 56 live checks, the site version `tama-atlas-d989143d110c`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)
 
+## Copilot browser setup · December 11, 2026
+
+An unrelated Microsoft APT feed returned HTTP 403 and [stopped Copilot setup](https://github.com/Eran-Barak/tama-atlas/actions/runs/48886832726/job/150342745522) before Chromium downloaded. Setup now downloads Chromium without refreshing APT and checks that the browser starts. The site is unchanged.
+
 ## The simulators sell Happy Pancakes, Sunsun Orange and White Slushy · December 11, 2026
 
 The [shell simulators](https://tamaatlas.com/#fun/sim)’ snack shop was missing three items the device sells.
