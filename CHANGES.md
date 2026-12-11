@@ -28,6 +28,10 @@ The December 11 fact-check left eight points that only fan sources support. Band
 - **Tamagotchi Planet tiers.** Yuu Channel corrected its page on December 10 and now agrees with the guide; only Gamerch differs.
 - **Neon’s planet names.** Model details adds that the device’s own menus, pictured in the manual on pages 25 and 27, read COSMIC★, NEW TAMA★ and TAMA★.
 
+## Guide Search remembers the result you opened · December 11, 2026
+
+Opening a character from Guide Search gives the sheet its own shareable address. Switching routes updates that address, and reopening it from browser history preserves the search’s shell selection. Browser Back or closing the sheet returns to the selected result, including characters under **Show more**. Search keeps focus in the field or shell selector while the results update. A single status region reports exact matches, close matches, no matches and a cleared search.
+
 ## History rewritten to take out a personal address · December 11, 2026
 
 Nothing changes on the site. The owner’s personal email address was recorded on 34 commits from December 3 to 9. Every branch, tag and saved version was rewritten so that those commits carry the owner’s private GitHub address instead. Every commit got a new ID; files, messages, dates and names are the same. Each saved version keeps its recovery point, restore accepts its earlier or its new ID, and the backups never save an earlier ID again. The recovery tags made before still carry the earlier IDs, because Claude’s cloud sessions cannot push tags. Every agent needs a fresh copy. [What changed](HANDOFF.md#history-rewrite-december-11)

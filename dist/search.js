@@ -212,22 +212,23 @@ function guideResult(entry) {
     ? '<a class="lookup-result" href="' + esc(entry.href) + '"' + (entry.attr ? ' ' + entry.attr : '') + '>' + content + '</a>'
     : '<button class="lookup-result" type="button" ' + entry.attr + '>' + content + '</button>';
 }
-function renderLookupResults() {
+function lookupResults() {
   const raw = state.searchQuery.trim(),
     scope = state.searchScope;
   const scopeName = scope === 'all' ? 'all models' : modelsById[scope].name;
   if (!raw) {
     const mid = scope === 'all' ? state.model : scope;
-    return (
-      '<div class="lookup-start"><h2>Browse ' +
-      esc(scopeName) +
-      '</h2><div class="browse-links">' +
-      guideLink('characters/' + scope, 'Character index') +
-      guideLink('find-food/' + mid + '/all/all', 'Ingredient locations · ' + modelsById[mid].name) +
-      guideLink('play/' + mid + '/games', 'Minigames · ' + modelsById[mid].name) +
-      guideLink('codes', 'Codes') +
-      '</div></div>'
-    );
+    return {
+      className: 'lookup-start',
+      summary: '<h2>Browse ' + esc(scopeName) + '</h2>',
+      items:
+        '<div class="browse-links">' +
+        guideLink('characters/' + scope, 'Character index') +
+        guideLink('find-food/' + mid + '/all/all', 'Ingredient locations · ' + modelsById[mid].name) +
+        guideLink('play/' + mid + '/games', 'Minigames · ' + modelsById[mid].name) +
+        guideLink('codes', 'Codes') +
+        '</div>',
+    };
   }
   // As typed first. If that finds nothing: without the question words, then with forgiving spelling, then the
   // longest word alone, as typed and forgiving. The first try that finds anything is shown.
@@ -260,14 +261,11 @@ function renderLookupResults() {
   const allLink = scope !== 'all' ? '<a class="food-link" href="' + esc(searchAddress('all', raw)) + '">Search all seven models</a>' : '';
   const otherModels = otherCharacterModels(raw, scope);
   if (!total)
-    return (
-      '<div class="lookup-empty"><h2>No matches on ' +
-      esc(scopeName) +
-      '</h2>' +
-      (otherModels || '<p>Try a shorter name or another spelling.</p>') +
-      allLink +
-      '</div>'
-    );
+    return {
+      className: 'lookup-empty',
+      summary: '<h2>No matches on ' + esc(scopeName) + '</h2>',
+      items: (otherModels || '<p>Try a shorter name or another spelling.</p>') + allLink,
+    };
   const sections = groupsFound
     .map(([title, list]) => {
       const rest = list.length - 5;
@@ -292,22 +290,31 @@ function renderLookupResults() {
     .join('');
   // A search that was not taken as typed says what it looked for: "3 close matches for “kuchipachi”".
   const asTyped = used === tries[0];
-  return (
-    '<p class="lookup-count" role="status">' +
-    total +
-    ' ' +
-    (used[1] ? 'close ' : '') +
-    (total === 1 ? 'match' : 'matches') +
-    (asTyped ? '' : ' for “' + esc(used[2]) + '”') +
-    ' on ' +
-    esc(scopeName) +
-    '</p>' +
-    otherModels +
-    sections +
-    (allLink ? '<div class="lookup-wider">' + allLink + '</div>' : '')
-  );
+  return {
+    className: '',
+    summary:
+      '<p class="lookup-count">' +
+      total +
+      ' ' +
+      (used[1] ? 'close ' : '') +
+      (total === 1 ? 'match' : 'matches') +
+      (asTyped ? '' : ' for “' + esc(used[2]) + '”') +
+      ' on ' +
+      esc(scopeName) +
+      '</p>',
+    items: otherModels + sections + (allLink ? '<div class="lookup-wider">' + allLink + '</div>' : ''),
+  };
+}
+// Keep the live region itself mounted while the visitor types or changes shells.
+function updateLookupResults() {
+  const results = lookupResults();
+  const summary = document.getElementById('lookup-status');
+  document.getElementById('lookup-results').className = results.className;
+  if (summary.innerHTML !== results.summary) summary.innerHTML = results.summary;
+  document.getElementById('lookup-items').innerHTML = results.items;
 }
 function guideSearchPage() {
+  const results = lookupResults();
   const options = choice('all', 'All seven models', state.searchScope === 'all') + attrModelOptions(state.searchScope);
   return (
     '<div class="lookup-page">' +
@@ -318,8 +325,8 @@ function guideSearchPage() {
     '<label class="control"><span>Search on</span><select data-change="searchScope">' +
     options +
     '</select></label></div>' +
-    '<div id="lookup-results">' +
-    renderLookupResults() +
-    '</div></div>'
+    '<div id="lookup-results" class="' + results.className + '"><div id="lookup-status" role="status" aria-atomic="true">' +
+    results.summary + '</div><div id="lookup-items">' + results.items +
+    '</div></div></div>'
   );
 }
