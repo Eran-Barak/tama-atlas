@@ -600,6 +600,12 @@
   cursor: pointer;
   border-bottom: 1px solid #dce5d9;
 }
+.souvenir .device-name {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
 .souvenir input {
   accent-color: var(--accent);
   width: 18px;
