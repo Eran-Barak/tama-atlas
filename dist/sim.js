@@ -261,7 +261,11 @@ const tamaSim = (() => {
         c.fillStyle = NAVY;
         c.fillRect(0, 0, W, 16);
         txt(c, o.title, 5, 0, WHITE);
-        if (o.right) txt(c, o.right(), W - 4, 0, GOLD, { align: 'right' });
+        if (o.right) {
+          const rStr = o.right();
+          txt(c, rStr, W - 4, 0, GOLD, { align: 'right' });
+          if (o.coin) put(c, 'gcoin', 0, W - 7 - txtW(rStr) - 16, 0);
+        }
         box(c, 2, 17, W - 4, SHOW * 16 + 6);
         if (!rows.length) txt(c, o.empty || 'Nothing here yet', W / 2, 50, '#6a6f9a', { align: 'center' });
         for (let i = first; i < Math.min(rows.length, first + SHOW); i++) {
@@ -294,7 +298,10 @@ const tamaSim = (() => {
           foot.split('\n').slice(0, 2).forEach((line, k) => txt(c, fitLabel(line, W - 14), W / 2, FOOT + 4 + k * 17, NAVY, { align: 'center' }));
         } else if (foot) {
           box(c, 2, 104, W - 4, 22, 'box24');
-          txt(c, foot, W / 2, 107, NAVY, { align: 'center' });
+          if (o.sale && o.sale()) {
+            put(c, 'sale', 0, 6, 107);
+            txt(c, foot, W / 2 + 18, 107, '#b0306a', { align: 'center' });
+          } else txt(c, foot, W / 2, 107, NAVY, { align: 'center' });
         }
       },
       move(d) {
@@ -473,11 +480,8 @@ const tamaSim = (() => {
       c.fillRect(x + size * 0.22, y + size - 3, size * 0.56, 2);
       c.fillRect(x + size * 0.3, y + size - 4, size * 0.4, 4);
     }
-    // A Tama dyed by a Be Juice keeps its colour. Canvas filters are a recent addition in Safari; without them the dye is not shown.
-    const dyed = (t.hue || t.pastel) && 'filter' in c;
-    if (dyed) c.filter = (t.pastel ? 'saturate(55%) brightness(112%) ' : '') + (t.hue ? 'hue-rotate(' + t.hue + 'deg)' : '');
-    A.drawChar(c, fw, t.id, p, x + (p.dx || 0), y + (p.dy || 0), { small: o.small, flip: o.flip, eyesFrom: t.eyes });
-    if (dyed) c.filter = 'none';
+    // A Tama dyed by a Be Juice keeps its colour across every browser, leaving its eyes and mouth untouched.
+    A.drawChar(c, fw, t.id, p, x + (p.dx || 0), y + (p.dy || 0), { small: o.small, flip: o.flip, eyesFrom: t.eyes, hue: t.hue, pastel: t.pastel });
     if (p.mark && !o.noMark) {
       const s = spr(p.mark[0]);
       A.draw(c, s, p.mark[1], x + size - (o.small ? 8 : 16), y - (o.small ? 4 : 2) + (s.h > 16 ? -8 : 0));
@@ -507,6 +511,12 @@ const tamaSim = (() => {
       dx = Math.floor(time * 3) % 128;
     A.draw(c, s, 0, -dx, 0);
     A.draw(c, s, 0, 128 - dx, 0);
+    const far = spr('stars3');
+    if (!far.lite) {
+      const dx2 = Math.floor(time * 1.4) % 128;
+      A.draw(c, far, 0, -dx2, 0);
+      A.draw(c, far, 0, 128 - dx2, 0);
+    }
     const tw = spr('stars2');
     if (tick2() % 3) A.draw(c, tw, 0, 0, 0);
   }
@@ -711,10 +721,7 @@ const tamaSim = (() => {
       c.fillRect(x - 6, y - 2, 12, 4);
     }
     // A released Tama keeps the colour a Be Juice gave it.
-    const dyed = (who.hue || who.pastel) && 'filter' in c;
-    if (dyed) c.filter = (who.pastel ? 'saturate(55%) brightness(112%) ' : '') + (who.hue ? 'hue-rotate(' + who.hue + 'deg)' : '');
-    A.drawChar(c, fw, who.id, look.pose, x - 16, y - 30, { small: true, flip: look.flip, eyesFrom: who.eyes });
-    if (dyed) c.filter = 'none';
+    A.drawChar(c, fw, who.id, look.pose, x - 16, y - 30, { small: true, flip: look.flip, eyesFrom: who.eyes, hue: who.hue, pastel: who.pastel });
     const mk = look.pose && look.pose.mark;
     if (mk) {
       const s = spr(mk[0]);
@@ -1604,21 +1611,32 @@ const tamaSim = (() => {
       pad: 'rub', // rub the screen from side to side: each side is a button, and every press is a scrub
       draw(c) {
         viewTama(c, { noPet: true });
+        const devTub = !spr('tub').lite;
         if (!shine) {
           drawPet(c, 32, 42, { pose: { b: 17, e: -1, m: -1 }, noMark: true });
+          if (devTub) put(c, 'tub', 0, 0, 0);
           if (dirty) drawDirt(c, 32, 42, 1 - scrubs / NEED);
+          if (devTub && scrubs > 0 && !spr('bubbles').lite) {
+            c.save();
+            c.globalAlpha = Math.min(0.9, 0.25 + (scrubs / NEED) * 0.65);
+            put(c, 'bubbles', 0, 0, 0);
+            c.restore();
+          }
           for (let i = 0; i < scrubs; i++) {
             const [x, y, r] = FOAM[i],
               grow = still ? 1 : Math.min(1, (time - (i === scrubs - 1 ? scrubAt : -9)) / 0.18);
             A.live.foam(c, x, y + (still ? 0 : Math.round(Math.sin(time * 2.4 + i) * 1)), Math.max(2, Math.round(r * grow)));
           }
-          // The sponge slides to wherever it scrubs next, and rocks while it waits.
+          // The brush (device pack) or sponge slides to wherever it scrubs next, and rocks while it waits.
           const [tx, ty] = FOAM[scrubs % NEED],
             [fx, fy] = FOAM[(scrubs + NEED - 1) % NEED],
             k = scrubs && !still ? Math.min(1, (time - scrubAt) / 0.14) : 1,
-            rock = still ? 0 : Math.round(Math.sin(time * 9) * (time - scrubAt < 0.4 ? 2 : 1));
-          put(c, 'sponge', 0, Math.round(fx + (tx - fx) * k) - 16 + rock, Math.round(fy + (ty - fy) * k) - 18);
-          if (spr('sponge').lite) A.live.foam(c, Math.round(fx + (tx - fx) * k) - 9 + rock, Math.round(fy + (ty - fy) * k) + 1, 4);
+            rock = still ? 0 : Math.round(Math.sin(time * 9) * (time - scrubAt < 0.4 ? 2 : 1)),
+            sx = Math.round(fx + (tx - fx) * k) - 16 + rock,
+            sy = Math.round(fy + (ty - fy) * k) - 18;
+          if (!spr('brush').lite && spr('sponge').lite) put(c, 'brush', still ? 0 : tick2() % 2, sx, sy + 6);
+          else put(c, 'sponge', 0, sx, sy);
+          if (spr('sponge').lite && spr('brush').lite) A.live.foam(c, sx + 7, sy + 19, 4);
           glints(c, tx, ty - 8, time - scrubAt, '#bfeeff');
           label(c, touchy ? 'Rub, or any button' : 'Any button or the dial', W / 2, 108, { align: 'center', color: GOLD });
           bar(c, 24, 122, 80, 3, '#ffffff');
@@ -2038,7 +2056,7 @@ const tamaSim = (() => {
         const calm = motionPreference.matches;
         const guide = spr('evobg').lite;
         const face = { b: el > 2.6 && !calm ? (tick2() % 2 ? 3 : 10) : 0, e: el > 2.6 ? 2 : 0, m: el > 2.6 ? 1 : 0 };
-        const paint = (id) => A.drawChar(c, fw, id, face, 32, 34, { eyesFrom: S.tama.eyes });
+        const paint = (id) => A.drawChar(c, fw, id, face, 32, 34, { eyesFrom: S.tama.eyes, hue: S.tama.hue, pastel: S.tama.pastel });
         if (guide && !calm && reveal > 0 && reveal < 1) {
           // A rising seam uncovers the new portrait. Only the revealed pixels of each form are painted.
           const seam = Math.round(98 - 64 * reveal);
@@ -2170,6 +2188,7 @@ const tamaSim = (() => {
         c.fillStyle = 'rgba(10,10,50,.45)';
         c.fillRect(0, 0, W, H);
         const x = 96 - Math.min(40, el * 8) + hits * 3;
+        put(c, 'e_shock', tick2() % 2, 18, 22);
         A.draw(c, spr('grim'), tick2() % 2, x, 30 + Math.round(Math.sin(time * 4) * 2));
         label(c, touchy ? 'Tap, tap, tap!' : 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
         if (el > 6) {
@@ -2206,8 +2225,14 @@ const tamaSim = (() => {
         const y = 70 - Math.min(60, el * 12);
         if (el < 5) {
           A.drawChar(c, fw, star.id, { b: 0, e: 1, m: 1 }, 32, y, { alpha: clamp(1 - (el - 3) / 2, 0, 1) });
-          A.draw(c, spr('angel'), tick2() % 2, 14, y + 6);
-          A.draw(c, spr('angel'), tick2() % 2, 82, y + 6, true);
+          A.draw(c, spr('angel'), tick2() % 2, 12, y + 8);
+          A.draw(c, spr('angel'), tick2() % 2, 84, y + 8, true);
+          if (el > 2.4) {
+            c.save();
+            c.globalAlpha = clamp((el - 2.4) / 1.4, 0, 0.85);
+            put(c, 'angelbig', 0, 40, Math.max(4, Math.round(y - 26)));
+            c.restore();
+          }
         } else {
           A.draw(c, spr('tamastar'), star.smile ? 2 : tick2() % 2, 48, 20);
           box(c, 2, 70, W - 4, 56, 'box64');
@@ -2316,8 +2341,8 @@ const tamaSim = (() => {
         put(c, 'hearts', 0, 0, 0);
         const k = tick2();
         drawPet(c, 4, 40, { pose: { b: k % 2 ? 3 : 10, e: 2, m: 1 }, noMark: true });
-        // The visitor is drawn with its own shell's graphics.
-        A.drawChar(c, ofw, o.tama.id, { b: k % 2 ? 10 : 3, e: 2, m: 1 }, 60, 40, { flip: true, eyesFrom: o.tama.eyes });
+        // The visitor is drawn with its own shell's graphics and Be Juice colour.
+        A.drawChar(c, ofw, o.tama.id, { b: k % 2 ? 10 : 3, e: 2, m: 1 }, 60, 40, { flip: true, eyesFrom: o.tama.eyes, hue: o.tama.hue, pastel: o.tama.pastel });
         put(c, 'e_heartbig', k % 2, 48, 24);
         box(c, 2, 104, W - 4, 22, 'box24');
         txt(c, 'Playdate!', W / 2, 107, NAVY, { align: 'center' });
@@ -2371,8 +2396,11 @@ const tamaSim = (() => {
       draw(c) {
         put(c, 'menubg2', 0, 0, 0);
         txt(c, 'Tamagotchi Lab', W / 2, 3, WHITE, { align: 'center' });
-        txt(c, S.gp + ' G', W / 2, 19, GOLD, { align: 'center' });
+        const gpStr = S.gp + ' G';
+        put(c, 'gcoin', 0, Math.round(W / 2 - txtW(gpStr) / 2) - 10, 18);
+        txt(c, gpStr, W / 2 + 7, 19, GOLD, { align: 'center' });
         A.draw(c, spr(LAB[at][0]), tick2() % 2 ? 1 : 0, 40, 46);
+        if (at === 0 && T.saleToday(S.clock)) put(c, 'sale', 0, 78, 38);
         put(c, 'arrows', 2, 14, 62);
         put(c, 'arrows', 3, 98, 62);
         box(c, 14, 100, 100, 22, 'box24');
@@ -2425,7 +2453,7 @@ const tamaSim = (() => {
       };
     });
     list(rows(), {
-      title: 'Expansion', right: () => S.gp + 'G', foot: () => '8 Tamas + 8 toys',
+      title: 'Expansion', coin: true, right: () => S.gp + 'G', foot: () => '8 Tamas + 8 toys',
       onPick(row, i, scene) {
         if (!T.expandField(S, row.key)) return snd.no();
         snd.coin();
@@ -2447,10 +2475,12 @@ const tamaSim = (() => {
       );
     list(rows(), {
       title,
+      coin: true,
+      sale: () => T.saleToday(S.clock) === kind,
       right: () => S.gp + 'G',
       empty: 'Sold out',
       foot: (r) =>
-        T.saleToday(S.clock) === kind ? '50% off today!' : tab === 'food' ? 'You have ' + (S.food[r.key] || 0) : tab === 'snack' ? 'You have ' + (S.snack[r.key] || 0) : sizeWords(r.key),
+        T.saleToday(S.clock) === kind ? '50% off!' : tab === 'food' ? 'You have ' + (S.food[r.key] || 0) : tab === 'snack' ? 'You have ' + (S.snack[r.key] || 0) : sizeWords(r.key),
       onPick(r, i, scene) {
         if (!T.buy(S, r)) return snd.no();
         snd.coin();
@@ -2496,7 +2526,12 @@ const tamaSim = (() => {
           put(c, 'e_sparkle', Math.floor(time * 6) % 4, 110, 46);
           box(c, 2, 126 - 6 - lines.length * 13, W - 4, lines.length * 13 + 6, 'box40');
           lines.forEach((ln, i) => txt(c, ln, W / 2, 126 - 4 - (lines.length - i) * 13, NAVY, { align: 'center' }));
-        } else label(c, 'Cooking...', W / 2, 106, { align: 'center', color: GOLD });
+        } else {
+          const rise = motionPreference.matches ? 0 : Math.round((el * 14) % 10);
+          put(c, 'e_steam', 0, 88, 36 - rise);
+          put(c, 'e_steam', 0, 102, 42 - ((rise + 5) % 10));
+          label(c, 'Cooking...', W / 2, 106, { align: 'center', color: GOLD });
+        }
         if (el > 3.8) pop(scene);
       },
       press() {
@@ -2598,6 +2633,7 @@ const tamaSim = (() => {
           ['Missions', Object.keys(S.done).length + '/22'],
         ].forEach(([k, v], i) => {
           txt(c, k, 9, 26 + i * 15);
+          if (i === 1) put(c, 'gcoin', 0, W - 12 - txtW(String(v)) - 16, 25 + i * 15);
           txt(c, String(v), W - 9, 26 + i * 15, '#b0306a', { align: 'right' });
         });
       },
