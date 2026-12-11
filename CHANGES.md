@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## A closed pull request’s checks say it is closed · December 10, 2026
+
+Running the checks of [PR #27](https://github.com/Eran-Barak/tama-atlas/pull/27) again after it was closed turned all five parts and **Safe to merge?** red with “This change conflicts with the site’s current files.” The real reason: GitHub keeps no merged version of a closed pull request, so there was nothing to check. **Check a pull request** now reads the pull request when that merged version is missing and names the cause: closed (reopen it to check it), in conflict with `main` (update the branch), or not prepared yet (it retries for a minute). A closed or conflicting pull request still fails, so nothing unchecked can look safe. **Preview on Vercel** makes no preview of a closed pull request. Nothing changes for visitors. [Pull request #51](https://github.com/Eran-Barak/tama-atlas/pull/51)
+
 ## A collector’s sticker book, diary and Tama card · December 10, 2026
 
 The [sticker book](https://tamaatlas.com/#fun/stickers) now displays every habitat, including New Tamagotchi Planet. It shows shared characters in each eligible habitat and counts each character once in the overall collection. Returning from a sticker updates its portrait, counts and badges and puts keyboard focus back on that sticker. The character route uses the shell selected in the book.
