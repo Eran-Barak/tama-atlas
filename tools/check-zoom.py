@@ -142,7 +142,7 @@ def check_pack(browser):
     pg.wait_for_function("typeof simArt !== 'undefined' && simArt.has('water')")
     expect(pg.evaluate("typeof tamaSim === 'undefined'"), "the arcade loaded shell gameplay for a sprite pack")
     # Capture drawImage only on the isolated test canvas. Gameplay and site drawing keep their normal entry points.
-    pg.wait_for_function("""() => {
+    cue_check = """enabled => {
       const [blast, scoop, feed, guard] = zoomArcade.debug.PLAYS;
       const cv = document.createElement('canvas'); cv.width = 150; cv.height = 220;
       const c = cv.getContext('2d'), drawn = new Set(), draw = c.drawImage.bind(c);
@@ -154,18 +154,38 @@ def check_pack(browser):
         blast.card = { k, gift: TRAVEL_PAIRS[ORIGINAL_TRIPS[k]][1][0], t: 1, low: false };
         blast.draw(c);
       }
-      if (!ORIGINAL_TRIPS.every((_, k) => saw(role('t' + k)))) return false;
+      if (enabled && !ORIGINAL_TRIPS.every((_, k) => saw(role('t' + k)))) return false;
       scoop.init(); scoop.poops[1].dark = true; scoop.draw(c);
-      if (![0, 1].every(pal => saw(role('poop', pal)))) return false;
+      if (enabled && ![0, 1].every(pal => saw(role('poop', pal)))) return false;
       feed.init();
       const lines = zoomArcade.debug.LINES;
       lines.forEach((_, i) => { feed.line = i; feed.draw(c); });
-      if (!lines.every(line => line.ingredients.every(it => saw(simArt.food('water', it.id))))) return false;
+      if (enabled && !lines.every(line => line.ingredients.every(it => saw(simArt.food('water', it.id))))) return false;
       guard.init();
       guard.friends = ['vit', 'sun', 'rice'].map(kind => ({kind, x: 50, y: 80, ph: 0, out: 0}));
       guard.draw(c);
-      return ['vitamin', 'ic_sun', 'ic_rice'].every(name => saw(role(name)));
-    }""", timeout=20000)
+      if (enabled) return ['vitamin', 'ic_sun', 'ic_rice'].every(name => saw(role(name)));
+      return ![...drawn].some(img => img instanceof HTMLImageElement && img.src.startsWith('blob:'));
+    }"""
+    pg.wait_for_function(cue_check, arg=True, timeout=20000)
+    settings = ctx.new_page()
+    settings.goto(URL + "#fun/sim")
+    settings.wait_for_function("typeof simArt !== 'undefined' && simArt.packReady('water')")
+    settings.locator("details.ts-pack").evaluate("(el) => el.open = true")
+    settings.get_by_role("button", name="Switch to Guide graphics").click()
+    pg.bring_to_front()
+    pg.wait_for_function("!simArt.usingPack()")
+    pg.wait_for_function(cue_check, arg=False)
+    pg.reload()
+    pg.wait_for_function("typeof simArt !== 'undefined' && simArt.packReady('water') && !simArt.usingPack()")
+    pg.wait_for_function(cue_check, arg=False)
+    settings.bring_to_front()
+    settings.get_by_role("button", name="Switch to Device graphics").click()
+    pg.bring_to_front()
+    pg.wait_for_function("simArt.usingPack()")
+    pg.wait_for_function(cue_check, arg=True, timeout=20000)
+    expect(pg.evaluate("typeof tamaSim === 'undefined'"), "changing arcade graphics loaded a shell")
+
     ctx.close()
 
 

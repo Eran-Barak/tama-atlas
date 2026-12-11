@@ -1683,11 +1683,17 @@ function syncRequest(path, body) {
       .json()
       .catch(() => ({}))
       .then((data) => {
-        if (!r.ok) throw new Error(data.error || 'The server did not answer properly. Try again in a minute.');
+        if (!r.ok) {
+          const err = new Error(data.error || 'The server did not answer properly. Try again in a minute.');
+          err.status = r.status;
+          throw err;
+        }
         return data;
       }),
   );
 }
+// navigator.onLine can read false while the network works (some in-app browsers and VPNs), so a code is always tried.
+// A reply from the server (it has a status) is never an offline problem.
 const SYNC_OFFLINE = 'You seem to be offline. Moving data with a code needs an internet connection.';
 function sendSync() {
   const actionId = startBackupAction();
@@ -1700,7 +1706,6 @@ function sendSync() {
   if (Object.values(backup.data).some((value) => value.length > SYNC_SECTION_LIMIT) || JSON.stringify(backup).length > SYNC_BODY_LIMIT) {
     return backupMessage('<p class="note">Your saved progress exceeds the transfer code limit. Use Download backup to move the complete file.</p>');
   }
-  if (!navigator.onLine) return backupMessage('<p class="note">' + SYNC_OFFLINE + '</p>');
   backupMessage('<p class="note">Making a code…</p>');
   syncRequest('/api/sync', backup)
     .then((res) => {
@@ -1717,7 +1722,7 @@ function sendSync() {
         '. It works once. Data saved here after this moment is not included.</div>', actionId,
       );
     })
-    .catch((err) => backupMessage('<p class="note">' + esc(navigator.onLine ? err.message : SYNC_OFFLINE) + '</p>', actionId));
+    .catch((err) => backupMessage('<p class="note">' + esc(!err.status && navigator.onLine === false ? SYNC_OFFLINE : err.message) + '</p>', actionId));
 }
 function receiveSync(raw) {
   const code = String(raw || '').toUpperCase().replace(/[\s-]/g, '');
@@ -1727,7 +1732,6 @@ function receiveSync(raw) {
     backupMessage('<p class="note">A code is 8 letters and numbers, like 4KQ7-M2XP.</p>');
     return;
   }
-  if (!navigator.onLine) return backupMessage('<p class="note">' + SYNC_OFFLINE + '</p>');
   restoreCode = code;
   backupMessage('<p class="note">Fetching your data…</p>');
   syncRequest('/api/sync/claim', { code })
@@ -1743,7 +1747,7 @@ function receiveSync(raw) {
     .catch((err) => {
       if (actionId !== backupAction) return;
       restoreCode = '';
-      backupMessage('<p class="note">' + esc(navigator.onLine ? err.message : SYNC_OFFLINE) + '</p>');
+      backupMessage('<p class="note">' + esc(!err.status && navigator.onLine === false ? SYNC_OFFLINE : err.message) + '</p>');
     });
 }
 document.addEventListener('submit', (e) => {

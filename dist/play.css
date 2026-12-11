@@ -394,6 +394,77 @@
 .clock-result h3 {
   margin: 5px 0;
 }
+.day-bar {
+  margin: 17px 0 0;
+}
+.day-track {
+  position: relative;
+  height: 26px;
+  border-radius: 13px;
+  overflow: visible;
+  background: #7161a0;
+  box-shadow: inset 0 0 0 1px #1b2a3326;
+}
+.day-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--from);
+  width: calc(var(--to) - var(--from));
+  display: grid;
+  place-items: center;
+  background: var(--period);
+  color: #1b2a33;
+}
+.day-seg:first-child {
+  border-radius: 13px 0 0 13px;
+}
+.day-seg:nth-last-child(2) {
+  border-radius: 0 13px 13px 0;
+}
+.day-seg.period-night {
+  color: #ffffff;
+}
+.day-seg .ic {
+  width: 15px;
+  height: 15px;
+}
+.day-pin {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: var(--now-pct);
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #1b2a33;
+  box-shadow: 0 0 0 2px #ffffff;
+  transition: left 0.3s ease;
+}
+.day-bar.no-time .day-pin {
+  display: none;
+}
+.day-ticks {
+  position: relative;
+  height: 1.2em;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.day-ticks span {
+  position: absolute;
+  left: var(--at);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.day-ticks span:first-child {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-pin {
+    transition: none;
+  }
+}
 .day-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

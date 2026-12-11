@@ -6,7 +6,7 @@
 //
 //   - each shell's Lab Shop toy list keeps the sourced names, prices, sizes and lines
 //     (GMMan's tama-paradise-items-list; the Tamagotchi Wiki item list), with the Level 3 toys gated;
-//   - a field has four spots (eight on an expanded Orange or White field), a small toy takes one
+//   - a field has four spots (eight on an expanded Orange, White or Neon field), a small toy takes one
 //     and a large toy two side by side, and Place and Remove keep to those spots;
 //   - an older save, written before spots, keeps its toys where they fit and puts the rest away;
 //   - toys made in My Lab arrive as small toys and keep their spot.
@@ -116,8 +116,9 @@ function field(shell, placed, owned = placed.filter(Boolean)) {
   if (T.removeToy(s, s.field, 'toy_tramp')) bad('a toy was removed twice');
   if (!s.toys.includes('toy_tramp')) bad('a toy put away is no longer owned');
 }
-// Orange and White fields can be expanded to eight spots (the Orange/White manual); the others keep four.
-for (const [shell, slots] of [['orange', 8], ['white', 8], ['neon', 4], ['pink', 4]]) {
+// Orange, White and Neon fields can be expanded to eight spots (the Orange/White manual; Bandai's FAQ, "or later";
+// the Neon manual, p. 25); the others keep four.
+for (const [shell, slots] of [['orange', 8], ['white', 8], ['neon', 8], ['pink', 4], ['jade', 4]]) {
   const s = field(shell, []);
   s.expanded = [s.field];
   if (T.toyLayout(s, s.field).length !== slots) bad(shell, 'an expanded field has', T.toyLayout(s, s.field).length, 'spots');

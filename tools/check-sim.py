@@ -540,16 +540,24 @@ def check_kid_cells(page, shell, label, still_frame=False):
 # Stand-in pictures for the device-graphics check: every sprite a simulator asks the site for is a plain block,
 # one colour on its left half and another on its right, so the two frames of a wide sprite differ. No Bandai art.
 STAND_INS = {}
-def stand_in(route):
+def stand_in_png(key):
     import hashlib, struct, zlib
-    key = route.request.url.split("/art/sim/", 1)[1]
     if key not in STAND_INS:
         h = hashlib.sha256(key.encode()).digest()
         row = b"\x00" + (bytes(h[0:3]) + b"\xff") * 256 + (bytes(h[3:6]) + b"\xff") * 256
         chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
         STAND_INS[key] = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 512, 256, 8, 6, 0, 0, 0))
                           + chunk(b"IDAT", zlib.compress(row * 256, 1)) + chunk(b"IEND", b""))
-    route.fulfill(status=200, content_type="image/png", body=STAND_INS[key])
+    return STAND_INS[key]
+def stand_in(route):
+    route.fulfill(status=200, content_type="image/png", body=stand_in_png(route.request.url.split("/art/sim/", 1)[1]))
+# The same stand-ins as a zip a visitor would load, laid out like Paradise-Sprite-Browser.zip's "extracted" folder.
+def stand_in_zip(paths):
+    import io, zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+        for path in paths: z.writestr("Paradise-Sprite-Browser/" + path, stand_in_png(path))
+    return out.getvalue()
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -883,6 +891,42 @@ with sync_playwright() as p:
                 dpage.wait_for_timeout(600)
                 box = dv("__sim.petBox(40)")
                 if box[0] < 0 or box[1] < 0 or box[2] > 128 or box[3] > 128 or box[2] < 0: bad(label, "the Tama left the screen at zoom", lv, box)
+            if shell in ("white", "neon"):
+                expanded = dv("""
+                () => {
+                  const D = tamaSim.debug, S = D.S, fw = TSIM.SHELLS[S.shell].fw, problems = [];
+                  const saved = { field: S.field, expanded: S.expanded };
+                  // On each 512 × 256 pack picture, one clear patch and one obstacle or stretch of water.
+                  const landmarks = {
+                    forest: [[248, 162], [455, 207]], tropical: [[264, 146], [255, 238]],
+                    ice: [[160, 139], [239, 180]], cosmic: [[259, 149], [495, 115]],
+                    newtama: [[150, 115], [244, 154]], tama: [[245, 169], [450, 167]],
+                  };
+                  for (const [fid, f] of Object.entries(SIM_DATA.fw[fw].fields)) {
+                    if (!f.wide) continue;
+                    S.field = fid; S.expanded = [fid];
+                    const g = D.ground(), [clear, obstacle] = landmarks[fid];
+                    if (g.height !== 256 || !g.device || !g.on(...clear) || g.on(...obstacle)) problems.push(fid + ': expanded terrain');
+                    if (g.toys.length !== 8 || new Set(g.toys.map(p => p.join(','))).size !== 8 || g.toys.some(p => !g.on(...p))) problems.push(fid + ': eight toy spots');
+                    for (let i = 0; i < 8; i += 2) {
+                      const [a, b] = g.toys.slice(i, i + 2);
+                      if (!g.line(...a, ...b)) problems.push(fid + ': large toy straddles water');
+                    }
+                    D.focus = [510, 470];
+                    const edge = D.camera();
+                    if (edge.y < 0 || edge.y + 128 > 256) problems.push(fid + ': camera outside image');
+                    for (let variant = 0; variant < 7; variant++) {
+                      const m = simArt.field.map(fw, fid, variant, false, true);
+                      if (m.w !== 512 || m.h !== 256) problems.push(fid + ': wrong map size for ' + variant);
+                    }
+                    S.expanded = [];
+                    if (D.ground().height !== 512) problems.push(fid + ': regular map');
+                  }
+                  S.field = saved.field; S.expanded = saved.expanded; D.focus = null;
+                  return problems;
+                }
+                """)
+                for problem in expanded: bad(label, problem)
             # The four views draw for a few seconds each.
             for lv in ((-1, 0, 1, 2, 3) if shell == "neon" else (0, 1, 2, 3)):
                 dv("(tamaSim.debug.goZoom(%d), __sim.run(3))" % lv)
@@ -1246,6 +1290,41 @@ with sync_playwright() as p:
         page.locator("dialog[open] .ts-screen").wait_for()
         if "sim-pink" in selector:
             ev("tamaSim.debug.S.planet.level = 9")
+        if selector == ".sim-edition":
+            # TAKEPARA & SHINAKO: Purple Sky's save and rules in its own glitter case (Bandai Toys item 01_5996).
+            shinako = ev("""() => {
+              const root = document.querySelector('dialog[open] .ts'), out = [];
+              if (!root || root.dataset.edition !== 'shinako') return ['the TAKEPARA & SHINAKO case is missing: ' + (root && root.dataset.edition)];
+              if (root.dataset.game !== 'sim-purple') out.push('the edition should run Purple Sky, not ' + root.dataset.game);
+              if (!root.querySelector('.ts-name').textContent.includes('TAKEPARA')) out.push('the shell is not named TAKEPARA & SHINAKO');
+              const pills = root.querySelectorAll('.ts-pills .ts-pill').length;
+              if (pills !== 5) out.push('the sprite pack panel should list 5 collections, not ' + pills);
+              return out;
+            }""")
+            for line in shinako: bad("shinako", line)
+            # A sprite pack loaded from the shell's own panel, then the Guide/Device switch: the look changes both ways
+            # and the sprites stay in this browser.
+            page.locator("dialog[open] .ts-pack summary").click()
+            paths = ev("[...simArt.neededFiles(TSIM.SHELLS.purple.fw).values()]")
+            page.locator("dialog[open] .ts-file-input").set_input_files(
+                {"name": "stand-in-pack.zip", "mimeType": "application/zip", "buffer": stand_in_zip(paths)})
+            page.wait_for_function("""() => {
+              const fw = TSIM.SHELLS.purple.fw, map = simArt.field.map(fw, tamaSim.debug.S.field, 0);
+              return simArt.has(fw) && !map.lite && !!map.src;
+            }""", timeout=20000)
+            panel = page.locator("dialog[open] .ts-pack")
+            if not panel.locator('.ts-pill[data-fw="water"].is-ready').count(): bad("shinako", "loaded collection was not marked ready")
+            kept = ev("simArt.storedCount()")
+            if kept < 1: bad("shinako", "no sprites were saved")
+            for device, name in [(False, "Switch to Guide graphics"), (True, "Switch to Device graphics")]:
+                panel.get_by_role("button", name=name).click()
+                page.wait_for_function("""device => {
+                  const s = simArt.field.map(TSIM.SHELLS.purple.fw, tamaSim.debug.S.field, 0);
+                  return simArt.usingPack() === device && TSIM.store.set.usePack === device && !!s.src && !s.lite === device;
+                }""", arg=device)
+                if ev("simArt.storedCount()") != kept: bad("shinako", name, "changed the number of stored sprites")
+            ev("simArt.clearPacks()")
+            if errors: bad("shinako", errors[:4]); errors.clear()
         page.get_by_role("button", name="Back", exact=True).click()
         if not tile.evaluate("e => e === document.activeElement") or ev("tamaSim.debug.open || tamaLab.debug.open"):
             bad("picker Back did not stop the device and restore focus", selector)
