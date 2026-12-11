@@ -115,9 +115,18 @@ const HABITATS = {
   forest: { name: 'Forest', short: 'Forest', tone: '#d7f0dc', ink: '#326950', symbol: '♧' },
   tropical: { name: 'Tropical', short: 'Tropical', tone: '#ffe6ce', ink: '#8c532f', symbol: '✺' },
   ice: { name: 'Ice', short: 'Ice', tone: '#e0f4f7', ink: '#386573', symbol: '❄' },
-  cosmic: { name: 'Cosmic Planet', short: 'Cosmic', tone: '#e7e2ff', ink: '#5f4a88', symbol: '✦' },
-  newtama: { name: 'New Tamagotchi Planet', short: 'New Tamagotchi', tone: '#fae2ec', ink: '#845166', symbol: '◒' },
-  tama: { name: 'Tamagotchi Planet', short: 'Tamagotchi', tone: '#f6efcf', ink: '#716237', symbol: '◎' },
+  // Bandai names the Neon planets two ways. `name` follows its English manual (p. 3) and FAQ; `aka` is the name its
+  // English product page uses (SOURCES.neonen). Model details and the Quick answer `planet-names` show both.
+  cosmic: { name: 'Cosmic Planet', short: 'Cosmic', aka: 'Cosmic Star', tone: '#e7e2ff', ink: '#5f4a88', symbol: '✦' },
+  newtama: {
+    name: 'New Tamagotchi Planet',
+    short: 'New Tamagotchi',
+    aka: 'New Tamagotchi Star',
+    tone: '#fae2ec',
+    ink: '#845166',
+    symbol: '◒',
+  },
+  tama: { name: 'Tamagotchi Planet', short: 'Tamagotchi', aka: 'Tamagotchi Star', tone: '#f6efcf', ink: '#716237', symbol: '◎' },
 };
 const PLANET_CELL_NAMES = { cosmic: 'Neon Planet', newtama: 'New Tama Planet', tama: 'Tama Planet' };
 const CHARACTER_ALIASES = { furawatchi: 'Violetchi' };
@@ -270,6 +279,16 @@ const SOURCES = {
     'Bandai · Neon Planets',
     'Japanese release, planet switching, new games, items and the Premium Set.',
     'https://tamagotchi-official.com/jp/news/01_1717/',
+  ],
+  neonmanual: [
+    'Bandai · Neon Planets manual',
+    'Page 3 names the three planets Cosmic Planet, New Tamagotchi Planet and Tamagotchi Planet.',
+    'https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_neonplanets_IS_EN.pdf#page=3',
+  ],
+  neonen: [
+    'Bandai · Neon Planets product page',
+    'English product details. It names the three planets Cosmic Star, New Tamagotchi Star and Tamagotchi Star, and says play starts on Cosmic Planet.',
+    'https://toy.bandai.co.jp/en/item/01_21322/',
   ],
   mylab: [
     'Bandai · My Lab research guide',

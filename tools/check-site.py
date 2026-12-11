@@ -322,7 +322,8 @@ with sync_playwright() as p:
     page = context.new_page()
     for route, want in (("search/all/kuchipachi", "Kuchipatchi"), ("search/all/how%20to%20get%20mametchi", "Mametchi"),
                         ("search/all/carots", "Carrot"), ("search/all/xyzzy", "No matches"),
-                        ("search/neon/ﾌﾗﾜｯﾁ", "Violetchi")):
+                        ("search/neon/ﾌﾗﾜｯﾁ", "Violetchi"),
+                        ("search/neon/cosmic%20star", "Are Cosmic Star and Cosmic Planet the same?")):
         page.goto(URL + "#" + route)
         page.wait_for_timeout(350)
         expect_text("#" + route, page.inner_text("#lookup-results"), want)
@@ -344,6 +345,17 @@ with sync_playwright() as p:
     if page.locator('.lookup-start a').evaluate_all("links => links.map(link => link.hash)") != ["#search/pink/Chodracotchi"]:
         problems += 1
         print("A character unavailable on White Glacier did not point to its Pink Land raising route")
+    # Bandai's two names for the Neon planets (HABITATS aka in meta.js): Neon's Model details shows both.
+    page.goto(URL + "#growth/neon/cosmic/0/guided")
+    page.wait_for_timeout(350)
+    page.evaluate("showModelInfo()")
+    page.locator("dialog[open]").wait_for()
+    details = page.inner_text("dialog[open]")
+    for want in ("Cosmic Planet", "Cosmic Star", "New Tamagotchi Star", "Tamagotchi Star", "Neon Planets manual"):
+        if want not in details:
+            problems += 1
+            print("Neon's Model details should name", repr(want))
+    page.keyboard.press("Escape")
     # A chart alias opens different routes on different shells. A copied character link must keep the habitat.
     page.goto(URL + "#search/neon/Violetchi")
     result = page.locator('.lookup-result[data-id="furawatchi"]')
