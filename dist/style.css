@@ -943,6 +943,9 @@ select {
 .matrix th:first-child {
   width: 18%;
 }
+.sprite-ids th:first-child {
+  width: 43%;
+}
 .matrix thead th {
   background: #f4f7ef;
   color: #3e5747;

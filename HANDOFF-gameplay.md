@@ -2,6 +2,39 @@
 
 Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
 
+## Sprite Browser v2 archive review, December 11
+
+The owner supplied the exact `Paradise-Sprite-Browser.zip` used for this round. Its SHA-256 is `a8e74e66563d82684de1780df6f801e3f2b771fff18e6314630127187a002ce7`. The five collections below are the ones in `catalog.js`. Each catalog record’s binary length and SHA-256, its preview path, and each palette sheet’s dimensions and frame grid were checked against the archive. All ZIP entries passed CRC verification. The complete catalog has 3,731 distinct binary contents among its 10,108 records. A resource may recur in several collections. The archive supplies artwork and its dimensions. Device care, growth rules, rewards and timing still use the sources for those mechanics. [Creator’s Sprite Browser v2](https://ko-fi.com/s/d48fe485c7)
+
+| Collection | Simulator | Sprite records | Palette sheets |
+| --- | --- | ---: | ---: |
+| Water / Original | Pink Land, Blue Water, Purple Sky | 1,449 | 1,774 |
+| Jade Forest | Jade Forest | 1,688 | 2,023 |
+| Tropical / Glacier | Orange Tropics, White Glacier | 2,284 | 2,691 |
+| Neon Fields v10 | Neon Planets | 2,670 | 3,144 |
+| MyLab Paradise v15 Dial | My Lab | 2,017 | 3,691 |
+| **Total** | **Seven shells and My Lab** | **10,108** | **13,323** |
+
+The reviewed ZIP contains 10,108 preview PNGs in addition to the 13,323 palette sheets. All 23,431 PNGs decoded. The current guide selects 6,125 distinct sheets for import: 804 Water / Original, 984 Jade, 1,312 Tropical / Glacier, 1,563 Neon and 1,462 My Lab. Only numeric mappings ship with this change. The ZIP and its artwork stay in the visitor’s browser.
+
+**Shell simulators.** Hatch scenes use the 64 × 64 intact, cracked and scattered egg frames for the active field. In main-table order these are 132–134 in Water, 133–136 in Jade, 138–140 in Tropical and 147–149 in Neon. Each was compared with its field’s resting egg. A partial pack uses the guide’s illustrated hatch. Field and Tama views request just the character layers for their own zoom. A missing required face layer falls back to the whole guide portrait. On My Lab, a delayed field sheet can appear during an Egg Hunt or Tama Search already in progress.
+
+**Expanded fields.** Orange, White and Neon share six distinct expanded layouts across their two collections. Each has seven 512 × 256 pictures. Each regular counterpart is 512 × 512. The camera follows the height of the picture being drawn, including when a partial pack falls back to a regular field. Walkable areas and toy positions follow the visible clearings, banks and ice floes. Exact device toy positions remain an estimate. Touch Chromium exercised 63 shell/lighting combinations, 72 toy spots and 36 paired placements. The Graphics switch was also exercised mid-simulation in Chromium and WebKit. Turning it off keeps the saved pictures and returns all four arcade games to their original drawings.
+
+**My Lab crafts.** The 30 material sheets (1473–1502) are 16 × 16 and the five potion sheets (1409–1413) are 32 × 64. The Astronaut doll is 32 × 64 in each of its ten palettes (`embedded_00a376ec`, sprite 2). The workbench and lists now fit the whole picture in the available space. Item dimensions come from the source catalog when building the craft list.
+
+**Outside toys and snacks.** Named item pictures in GMMan’s English list were compared with decoded pack pixels. The field shop, inventory and placement picker use the matching images for 60 toy designs. Four former matches pictured other items. In Water / Original, Pool is 747, Hot Spring 751, Swim Ring 765 and Tree Stump 773. The catalog establishes the pictures. Availability, prices and toy motion each have separate sources or estimates. [GMMan’s Paradise item list](https://github.com/GMMan/tama-paradise-items-list/blob/main/index.md)
+
+The same named-picture comparison identified Love-Love Ice Cream (Water / Original 1100) and Large Soft Serve (1102). Jade, Orange and White have distinct pictures for Be Dark Green Juice and Random Boba. The catalog has frames for the Golden Peach. Its Happy effect is still covered by the [existing source comparison](#the-golden-peach-and-happy-december-10).
+
+**Zoom Arcade.** With the Water / Original collection loaded, seven destination pictures appear on Biofuel Blast-off postcards, Poop Scoop uses fresh and decayed palettes, Feed and Grow shows six Land ingredients, and Germ Guard uses its three care pickups. Each game keeps an original drawing for any missing picture. The arcade still sets its own scores and rules. In particular, dirt that the flush has reached is collected before checking field overload. A growth celebration stops simultaneous food catches. A lethal germ hit ends the round before any pickup can heal the player.
+
+**Character routes.** Open *Find this character in the Sprite Browser* to see the Tama-view and Field-view body IDs for each mapped collection. These decimal numbers can be searched in the offline browser with *Main sprite table* selected. The guide loads the numeric manifest only when the fold opens. The growth route above it identifies which shells can raise the character. For example, Mametchi has Water / Original IDs 363 and 366, and Neon IDs 387 and 390. [Mametchi’s route](https://tamaatlas.com/#characters/pink/mametchi/land)
+
+**Recheck with a personal copy.** Under **Fun zone → Shell simulators → Graphics**, choose the ZIP, then reload and reopen a shell. For older imports, load the ZIP again to add any newly mapped sheets. The browser keeps an import or removal together in one local storage transaction. Open the four games from the arcade, then remove the pack and repeat a round with guide graphics. The automated importer test uses generated pixels and covers partial packs and failed writes. To check the four games with a real pack on the local server, set `PARADISE_SPRITE_ZIP` to the ZIP’s absolute path when running `tools/check-zoom.py`. Keep all archive files outside the checkout.
+
+**Tested locally with that ZIP.** Touch Chromium rendered all three hatch frames on all 21 playable shell/environment combinations, 30 materials, five potions and 20 crafted items. It also rendered 268 shell shop entries matching their named sample pictures. Both Chromium and WebKit drew the 18 expected arcade sheets in their four games and opened Mametchi’s catalog reference at 382 × 580 and 951 × 585. These are emulated screen sizes. Physical-device animation timing remains unmeasured.
+
 ## Shell cases, the dial and sprite packs, December 11
 
 The owner asked for Copilot’s [PR #50](https://github.com/Eran-Barak/tama-atlas/pull/50) to be finished and replaced: its three commits carried onto `main`, the dial arrows its review flagged turned opposite ways, the same false-offline fix for My Tama’s transfer codes, checks, and these notes with the sources. `main` moved while the work was under way (PRs #59 to #65), so the branch was rebuilt on `fdc3445`. PR #50’s sign-in change was already on `main` from PR #54. Every picture is code or CSS; no picture file was added and no firmware art is used.
@@ -16,7 +49,7 @@ The owner asked for Copilot’s [PR #50](https://github.com/Eran-Barak/tama-atla
 
 **Checks.** `tools/check-sim.py`, in the picker loop, opens TAKEPARA & SHINAKO and requires `data-edition="shinako"` on Purple Sky, the name and the five pills. It then loads a zip of stand-in pictures (plain blocks the test makes for the 780 sprites Purple Sky’s collection needs, no Bandai art) through the shell’s own pack panel, and requires `simArt.setUsePack(false)` and `setUsePack(true)` to switch the field picture to guide graphics and back while `simArt.storedCount()` stays at 780. Each part was seen to fail in a scratch copy: a wrong name, four pills, a switch that changed nothing, no edition attribute, and a switch that emptied the pack. `check-sim-rules.mjs` and `check-toys.mjs` expect eight spots on an expanded Neon field (from PR #50). The transfer codes were tried by script against the local server with `navigator.onLine` forced false: a code was made and received, a wrong code got the server’s own message, and with the network really off the offline note showed; with `main`’s `tracker.js` the code stopped at the offline note. Both dials were looked at in Chromium screenshots. Nothing was tried on an iPhone or compared with the owner’s toy or sprite pack.
 
-**Open.** The pixel size of a pack’s `wide` field pictures. Neon’s real expansion level and the Galaxy goals before it.
+The archive review above measured all 42 `wide` field pictures at 512 × 256, with one frame each. Neon’s real expansion level and the Galaxy goals before it are still open.
 
 ## Zoom Arcade colours of the toy, December 11
 
