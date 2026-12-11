@@ -105,10 +105,12 @@ esac
     run('old run selects its immutable merge after the PR moves', resolve, tip=first,
         expected=f'test_sha={first}\ntest_base={base}\ntest_tree={tree}')
     run('matrix uses the same revision', checkout, TEST_SHA=first, tip=first)
+    run('matrix passes a verified landed revision to the restore check', checkout, TEST_SHA=squash,
+        LANDED_SHA=squash, tip=squash, expected='landed_sha=' + squash)
     run('matrix cannot substitute a different merge ref', checkout, TEST_SHA=absent, ok=False)
     recorded = dict(TEST_SHA=absent, TEST_BASE=base, TEST_TREE=tree)
     run('a matrix-only retry uses a squash with the original base, tree and PR head', checkout,
-        **recorded, info='\t'.join(['true', old, squash]), tip=squash, expected='Recovered the tested revision')
+        **recorded, info='\t'.join(['true', old, squash]), tip=squash, expected='landed_sha=' + squash)
     for why, merged, final_head, recorded_sha in [
         ('open PR', 'false', old, squash),
         ('other PR head', 'true', new, squash),
@@ -120,7 +122,7 @@ esac
     run('missing old merge cannot select the current head', resolve, GITHUB_SHA=absent,
         info=status(), ok=False, expected='revision was superseded')
     run('merged PR can test the recorded squash', resolve, GITHUB_SHA=absent,
-        info=status('closed', 'true', head=old, merge=squash), tip=squash, expected='test_sha=' + squash)
+        info=status('closed', 'true', head=old, merge=squash), tip=squash, expected=f'landed_sha={squash}\ntest_sha={squash}')
     run('merged PR at another head cannot substitute its squash', resolve, GITHUB_SHA=absent,
         info=status('closed', 'true', head=new, merge=squash), ok=False, expected='No verified merge')
     run('unmerged closure is distinguished from a conflict', resolve, GITHUB_SHA=absent,

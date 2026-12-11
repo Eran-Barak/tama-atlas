@@ -116,7 +116,11 @@ def restore_branch(branch):
 def verify(branch):
     tag, base = restore_branch(branch)
     merge_parents = parents("HEAD")
-    if len(merge_parents) != 2 or merge_parents[0] != base:
+    # A normal proposal must be a two-parent merge. GitHub can discard that commit after a squash.
+    # Only the checkout step that verified GitHub's recorded merge can identify that one-parent revision.
+    landed = os.environ.get("VERIFIED_LANDED_SHA")
+    verified_squash = len(merge_parents) == 1 and landed == value("rev-parse", "HEAD")
+    if (len(merge_parents) != 2 and not verified_squash) or merge_parents[0] != base:
         raise ValueError("Main changed. Run Restore a guide version again from current main.")
     _, saved_tree, _ = saved_version(tag)
     if value("rev-parse", "HEAD^{tree}") != root_with_saved_guide(base, saved_tree):

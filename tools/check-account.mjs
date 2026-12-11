@@ -67,10 +67,10 @@ check('bad emails are refused', [null, '', 'a', 'a@b', 'a b@c.de', '@c.de', 'a@.
   check('a choice left from before browsers were noted settles on its newest version', settleUnmarked(leftover) && leftover.k.v === 'c' && !leftover.k.versions && leftover.j.versions.length === 2, JSON.stringify(leftover));
   const sent = mergeEntries({ k: { v: 'a', t: 1, versions: [{ v: 'a', t: 1 }, { v: 'b', t: 2 }] } }, { k: { v: 'mine', t: 5, base: 1 } }, 'phone').out.k;
   check('…and a newer save settles it as well', sent.v === 'mine' && !sent.versions, JSON.stringify(sent));
-  const cleaned = cleanEntries({ 'paradise-ok': { v: 'x', t: 9e15 }, evil: { v: 'x', t: 1 }, 'paradise-bad': { v: 5, t: 1 }, 'paradise-none': { v: 'x' } }, 1000);
+  const { entries: cleaned } = cleanEntries({ 'paradise-ok': { v: 'x', t: 9e15 }, evil: { v: 'x', t: 1 }, 'paradise-bad': { v: 5, t: 1 }, 'paradise-none': { v: 'x' } }, 1000);
   check('only well-formed guide keys are kept, and a clock that runs ahead is pulled back', Object.keys(cleaned).join() === 'paradise-ok' && cleaned['paradise-ok'].t === 1000 + 300000);
   const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['paradise-k' + i, { v: 'x', t: 1 }]));
-  check('too many keys are refused', cleanEntries(many, 1000) === null);
+  check('too many keys are refused', cleanEntries(many, 1000).error?.status === 400);
 }
 
 /* ---- sign up ---- */
@@ -187,8 +187,21 @@ r = await A('/sync', { rev: 5, entries: { 'not-ours': { v: 'x', t: 1 } } });
 check('keys that are not the guide\'s are ignored', r.status === 200 && !JSON.stringify(JSON.parse(env.DB.raw.prepare('SELECT data FROM saves').get().data)).includes('not-ours'));
 r = await A('/sync', { rev: 5, entries: 'nonsense' });
 check('malformed saved data is refused', r.status === 400);
-r = await A('/sync', { rev: 5, entries: { 'paradise-big': { v: 'x'.repeat(100001), t: 5 } } });
-check('an oversized value is ignored', r.status === 200 && !('paradise-big' in JSON.parse(env.DB.raw.prepare('SELECT data FROM saves').get().data)));
+{
+  const current = env.DB.raw.prepare('SELECT data, rev FROM saves').get();
+  const batch = {
+    'paradise-small': { v: 'another change', t: Date.now(), base: null },
+    'paradise-big': { v: 'x'.repeat(100001), t: Date.now() },
+  };
+  r = await A('/sync', { rev: current.rev, entries: batch });
+  check('oversized progress is refused with a backup option', r.status === 413 && /Download backup/.test(r.body.error));
+  const after = env.DB.raw.prepare('SELECT data, rev FROM saves').get();
+  check('rejecting a mixed batch leaves its previous values and revision intact', after.data === current.data && after.rev === current.rev);
+  batch['paradise-big'].v = 'x'.repeat(100000);
+  r = await A('/sync', { rev: current.rev, entries: batch });
+  const copy = await B('/sync', { rev: current.rev, entries: {} });
+  check('a retry at the size limit saves the whole batch for the other device', r.status === 200 && copy.body.entries?.['paradise-big']?.v === batch['paradise-big'].v && copy.body.entries?.['paradise-small']?.v === 'another change');
+}
 {
   const C = device(env);
   r = await C('/sync', { rev: 0, entries: {} });

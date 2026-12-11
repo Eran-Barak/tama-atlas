@@ -56,9 +56,11 @@ jobs:
       TZ: America/New_York
     steps:
       - name: Get the verified revision
+        id: checkout
         env:
           GH_TOKEN: ${{ github.token }}
           TEST_SHA: ${{ needs.touches.outputs.test_sha }}
+          LANDED_SHA: ${{ needs.touches.outputs.landed_sha }}
           TEST_BASE: ${{ needs.touches.outputs.test_base }}
           TEST_TREE: ${{ needs.touches.outputs.test_tree }}
         run: |
@@ -67,6 +69,7 @@ jobs:
           if { git fetch --depth 2 origin "$TEST_SHA" || git fetch --depth 2 origin "refs/pull/$PR/merge"; } &&
              [ "$(git rev-parse FETCH_HEAD)" = "$TEST_SHA" ]; then
             git checkout --quiet --detach "$TEST_SHA"
+            if [ "$LANDED_SHA" = "$TEST_SHA" ]; then echo "landed_sha=$TEST_SHA" >> "$GITHUB_OUTPUT"; fi
           else
             # Retrying only a failed matrix job reuses the successful resolver's outputs. GitHub may have
             # discarded its synthetic merge in the meantime. The recorded merge must represent the same inputs.
@@ -79,6 +82,7 @@ jobs:
               exit 1
             fi
             git checkout --quiet --detach "$merge_sha"
+            echo "landed_sha=$merge_sha" >> "$GITHUB_OUTPUT"
             echo "::notice title=Recovered the tested revision::The recorded merge has the same base and files that the other jobs tested."
           fi
           git log -1 --format='%H %s'
@@ -97,6 +101,7 @@ jobs:
         if: matrix.run == 'quick accounts games' && startsWith(github.head_ref, 'restore-guide/')
         env:
           HEAD_BRANCH: ${{ github.head_ref }}
+          VERIFIED_LANDED_SHA: ${{ steps.checkout.outputs.landed_sha }}
         run: python3 tools/restore-guide.py verify "$HEAD_BRANCH"
 
       # A restored main-branch guide is held to the checks main ran when it was saved: today's checks expect
@@ -123,6 +128,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       test_sha: ${{ steps.source.outputs.test_sha }}
+      landed_sha: ${{ steps.source.outputs.landed_sha }}
       test_base: ${{ steps.source.outputs.test_base }}
       test_tree: ${{ steps.source.outputs.test_tree }}
     steps:
@@ -152,6 +158,7 @@ jobs:
                 echo "::error title=Cannot load merged pull request::No verified merge commit for this run's pull request head."
                 exit 1
               fi
+              echo "landed_sha=$merge_sha" >> "$GITHUB_OUTPUT"
               break
             fi
             if [ "$state" = closed ]; then
