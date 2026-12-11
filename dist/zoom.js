@@ -1825,6 +1825,7 @@ const zoomArcade = (() => {
     R(c, 110 + Math.round(Math.sin(t) * 2), 102, 6, 1, '#c4e8ff');
     R(c, 121 - Math.round(Math.sin(t) * 2), 106, 5, 1, '#c4e8ff');
     tree(c, 20, 104);
+    outsideToys(c, t);
     drawTama(c, 40 + Math.sin(t * 0.5) * 12, 121, { r: 5, type: 'rabbit', t, step: true, ph: 1 });
     spr(c, S.poop, 99, 110);
     drawTama(c, 110 + Math.sin(t * 0.4 + 2) * 13, 127, { r: 5, type: 'lizard', t, step: true, ph: 2 });
@@ -1871,6 +1872,26 @@ const zoomArcade = (() => {
     for (let x = 42; x < 109; x += 6) R(c, x, 120, 3, 1, '#e4eef5');
     R(c, 39, 136, 72, 2, '#93adc0');
     return m.cv;
+  }
+  // Outside Toys stand on the field, as on the device (Bandai's manual, p. 15: "You can arrange the things you get in
+  // the field!"): a parasol by the pond and a ball in the grass, drawn in this site's own style.
+  function outsideToys(c, t) {
+    const px = 136,
+      py = 118;
+    R(c, px, py - 17, 1, 17, '#8a5a3c');
+    for (let i = 0; i < 8; i++) {
+      const w = 2 + i * 1.6;
+      R(c, Math.round(px - w), py - 25 + i, Math.round(w * 2) + 1, 1, i % 2 ? '#ffffff' : '#e5484d');
+    }
+    for (let x = -12; x <= 12; x += 6) R(c, px + x - 1, py - 17, 3, 1, '#e5484d');
+    disc(c, px, py + 1, 6, 1.5, 'rgba(27,42,51,.18)');
+    const bx = 56 + Math.round(Math.sin(t * 0.8) * 3),
+      by = 104;
+    disc(c, bx, by + 3, 4, 1, 'rgba(27,42,51,.2)');
+    blob(c, bx, by, 3, 3, '#ffffff', P.k);
+    R(c, bx - 2, by - 1, 2, 3, '#3d7dd8');
+    R(c, bx + 1, by - 2, 2, 2, '#ffd23f');
+    R(c, bx, by + 1, 2, 2, '#e5484d');
   }
   function sceneTama(c, t) {
     c.drawImage(once('tamaview', tamaViewArt), 0, 0);
