@@ -170,10 +170,12 @@ const simTouch = (() => {
     }
     const whenHidden = () => { if (document.hidden) cancel(); };
     window.addEventListener('blur', cancel);
+    window.addEventListener('pagehide', cancel);
     document.addEventListener('visibilitychange', whenHidden);
     return () => {
       cancel();
       window.removeEventListener('blur', cancel);
+      window.removeEventListener('pagehide', cancel);
       document.removeEventListener('visibilitychange', whenHidden);
       pairs.forEach(([type, fn]) => cv.removeEventListener(type, fn, { passive: false }));
     };
@@ -211,12 +213,13 @@ const simTouch = (() => {
       fingers.clear();
       for (const k of caps.keys()) syncKey(k);
     };
+    const keyboardDown = (k, source = k) => {
+      hold('keyboard-' + source, k);
+      o.press(k);
+    };
     return {
-      keyboardDown(k) {
-        hold('keyboard-' + k, k);
-        o.press(k);
-      },
-      // Shell buttons answer on contact. Clicks from a keyboard or assistive control also work.
+      keyboardDown,
+      // Both a finger and a focused keyboard button stay down until released.
       bindButtons(root, on) {
         for (const cap of root.querySelectorAll('.ts-key')) {
           const k = cap.dataset.ts;
@@ -231,6 +234,15 @@ const simTouch = (() => {
             o.press(k);
           });
           for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) on(cap, event, (e) => release(e.pointerId));
+          on(cap, 'keydown', (e) => {
+            if ((e.key !== 'Enter' && e.key !== ' ') || e.ctrlKey || e.altKey || e.metaKey) return;
+            e.preventDefault();
+            if (!e.repeat) keyboardDown(k, e.key.toUpperCase());
+          });
+          on(cap, 'blur', () => {
+            release('keyboard-ENTER');
+            release('keyboard- ');
+          });
           on(cap, 'click', (e) => {
             const alreadyPressed = e.detail !== 0 && pointerPress;
             pointerPress = false;
@@ -239,6 +251,7 @@ const simTouch = (() => {
         }
         on(document, 'keyup', (e) => release('keyboard-' + e.key.toUpperCase()));
         on(window, 'blur', releaseAll);
+        on(window, 'pagehide', releaseAll);
         on(document, 'visibilitychange', () => { if (document.hidden) releaseAll(); });
         return () => { releaseAll(); caps.clear(); };
       },

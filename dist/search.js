@@ -191,7 +191,7 @@ function searchSections(query, scope) {
         href: '#fun/' + id,
       });
   }
-  sections.Codes = codeMatches(query);
+  sections.Codes = codeMatches(query, model);
   sections.Answers = answerMatches(query);
   for (const list of Object.values(sections)) list.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title, 'en'));
   return sections;
