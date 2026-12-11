@@ -146,13 +146,12 @@ export async function planBackup(api, eventName, event, workflowSha) {
 export const sweepDays = 14;
 const plain = name => String(name).replace(/[^\w./#-]/g, '?');
 
-async function listPages(api, path) {
-  const rows = [];
+async function* listRows(api, path) {
   for (let page = 1; ; page++) {
     const batch = await api('GET', path + (path.includes('?') ? '&' : '?') + 'per_page=100&page=' + page);
     if (!Array.isArray(batch)) throw new Error('Unexpected list from ' + path);
-    rows.push(...batch);
-    if (batch.length < 100) return rows;
+    yield* batch;
+    if (batch.length < 100) return;
   }
 }
 
@@ -188,29 +187,32 @@ export async function planSweep(api, now = Date.now()) {
     if (!points.has(sha)) points.set(sha, label);
   };
   const main = commitId(await api('GET', 'git/ref/heads/main'), 'main');
-  const heads = new Map();
-  for (const branch of await listPages(api, 'branches')) {
+  const ranges = new Map();
+  const includeRange = (base, head, name) => {
+    const key = base + '...' + head;
+    if (!ranges.has(key)) ranges.set(key, { base, head, name });
+  };
+  for await (const branch of listRows(api, 'branches')) {
     if (branch.name === 'main' || branch.name === 'recovery-store') continue;
-    const sha = fullSha(branch.commit?.sha);
-    if (!heads.has(sha)) heads.set(sha, { name: branch.name, branch: true });
+    includeRange(main, fullSha(branch.commit?.sha), branch.name);
   }
   const since = now - sweepDays * 24 * 3600 * 1000;
-  for (const pr of await api('GET', 'pulls?state=all&sort=updated&direction=desc&per_page=100')) {
+  for await (const pr of listRows(api, 'pulls?state=all&sort=updated&direction=desc')) {
     if (!(Date.parse(pr.updated_at) >= since)) break;
     // A fork's pull request is not this repository's work, and its branch is not ours to keep.
     if (!pr.head?.repo?.id || pr.head.repo.id !== pr.base?.repo?.id) continue;
-    const sha = fullSha(pr.head.sha);
-    if (!heads.has(sha)) heads.set(sha, { name: '#' + pr.number, branch: false });
+    // After a regular merge, comparing the PR with current main returns no commits. The base
+    // recorded for that merge still identifies the working versions that preceded it.
+    const base = pr.merged_at && pr.base.ref === 'main' ? fullSha(pr.base.sha) : main;
+    includeRange(base, fullSha(pr.head.sha), '#' + pr.number);
   }
   const saved = await savedIds(api);
-  // A branch is compared again on every sweep, so a version that failed to save is tried again. The saved
-  // head of a pull request whose branch is gone cannot move any more and is not looked at twice.
-  for (const [head, { name, branch }] of heads) {
-    if (!branch && saved.has(head)) continue;
+  // A partial backup can save the head and miss an earlier version, even after its branch is deleted.
+  for (const { base, head, name } of ranges.values()) {
     const where = ' (' + plain(name) + ')';
     let range;
     try {
-      range = await firstParentRange(api, main, head);
+      range = await firstParentRange(api, base, head);
     } catch (err) {
       // A head with no history in common with main still keeps its own. Anything else is tried again in full
       // by the next sweep.
@@ -224,12 +226,12 @@ export async function planSweep(api, now = Date.now()) {
       }
       continue;
     }
-    if (!range.edits.length) continue; // already part of main, which keeps its own recovery points
+    if (!range.edits.length) continue;
     if (range.base && range.base !== head) add(range.base, 'Working branch base' + where);
     for (const sha of range.edits) add(sha, (sha === head ? 'Proposed version' : 'Intermediate working version') + where);
   }
   for (const sha of [...points.keys()]) if (saved.has(sha)) points.delete(sha);
-  const looked = heads.size === 1 ? '1 working branch or pull request' : heads.size + ' working branches and pull requests';
+  const looked = ranges.size === 1 ? '1 working branch or pull request' : ranges.size + ' working branches and pull requests';
   return { prefix: 'draft-recovery', points, notes, errors, intro: 'Checked ' + looked + '.',
     nothing: 'Every version on them already has a recovery point. Nothing new was saved.' };
 }
@@ -417,7 +419,7 @@ export async function savePlan(api, plan, origin, archive) {
   if (plan.intro) rows.push(plan.intro, '');
   const failed = [...(plan.errors || [])];
   if (!plan.points.size) {
-    rows.push(plan.nothing || 'Nothing new was saved.');
+    rows.push(failed.length ? 'The check was incomplete. Nothing new was saved.' : (plan.nothing || 'Nothing new was saved.'));
     for (const note of new Set(plan.notes)) rows.push('', note);
     return { summary: rows.join('\n') + '\n', failed };
   }
