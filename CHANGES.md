@@ -13,6 +13,7 @@ A second pass over every arcade screen against the pictures on [Bandai's how-to 
 - **Clean Poop.** The flush is a narrow bright column of water with white zigzag ripples, outlined dark and pushed by a helper Tama on a green pole, as in the page's cleaning picture. It was a wide pale sheet with a grey wiper.
 - **Biofuel tank.** The tank in Poop Scoop and on the Space level is a glass tank with a face on its lid and a pink bar, filling with golden poop, as the page's recycling picture shows. It filled with green liquid.
 - **Tama Space.** Space is a deeper royal blue, big stars are yellow, and the New Tamagotchi Planet has a face that blinks, as in the page's Tama Space pictures. The face is the guide's own drawing.
+- **Tama Field.** A tyre swing hangs from the field's tree, next to the parasol and ball, like the installation in the page's Land field picture ("Set up installations, and Tamagotchi will come play!"). The guide's own drawing.
 - **Feed and Grow.** The Tama eats on the grey-blue mat of the Tama view ([manual, p. 16](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=16)) instead of a picnic runner. The sky stays, so green food remains easy to see as it falls.
 
 ## Simulators: food cells, sleep, fields and playdates follow the device · December 11, 2026
