@@ -1251,7 +1251,7 @@ const ANSWERS = [
       [
         'items',
         'Can I send any item to any shell?',
-        'Almost. Items and characters that arrived with Jade Forest cannot be sent to or scanned on Pink Land, Blue Water or Purple Sky.',
+        'Almost. Bandai’s Japanese FAQ says an item added with a newer shell cannot be sent to a shell released before it. Characters added with Jade Forest also cannot be scanned on Pink Land, Blue Water or Purple Sky.',
         ['gift', 'trade', 'items', 'jade'],
       ],
       [
@@ -1392,7 +1392,7 @@ function showAnswers(openId) {
   ).join('');
   showSheet(
     'Quick answers',
-    '<p class="sheet-p">Short answers to the questions players ask most. Unmarked answers come from Bandai.</p>' +
+    '<p class="sheet-p">Short answers to the questions players ask most. The planet level, mission and six-mistake answers come from community guides. Other unmarked answers come from Bandai.</p>' +
       body +
       '<div class="source-links">' +
       sourceLink(FAQ_URL, 'Bandai · Paradise FAQ') +

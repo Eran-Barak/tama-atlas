@@ -130,6 +130,16 @@ for (const shell of ['neon', 'pink']) {
     if (!T.switchField(restored, visited) || t.id !== AT.fields[visited].kid) fail(shell + ': evolved Kid could not make its own later move');
   }
 }
+// Bandai's manual, p. 15: "Young and Adult Tamagotchi characters can't move." An egg, a Baby and a Kid can.
+for (const shell of ['pink', 'orange', 'neon']) {
+  const fields = M.find((m) => m.id === shell).fields;
+  for (const stage of ['young', 'adult']) {
+    const s = T.start(shell);
+    s.fields.push(fields[1]);
+    T.newEgg(s).stage = stage;
+    if (T.switchField(s, fields[1]) || s.field !== fields[0]) fail(shell + ': a ' + stage + ' changed field');
+  }
+}
 // Follow the alternate evolution and measure each gauge while Bbmarutchi is awake.
 {
   const s = T.start('pink');
