@@ -629,6 +629,9 @@ with sync_playwright() as p:
     KIKI = "kiki%d@tamaatlas.com" % int(time.time())
     NEWKIKI = KIKI.replace("kiki", "kiki-new")
     K = device("K")
+    large_key = "paradise-history-v1"
+    large_history = json.dumps([{"name": "x" * 100000}])
+    put(K, large_key, large_history)
     open_account(K, "signup")
     K.fill("#acct-email", KIKI[:-1] + "n")  # …@tamaatlas.con
     K.locator("#acct-pass").click()  # leaving the box
@@ -642,6 +645,13 @@ with sync_playwright() as p:
     check("…one tap puts the suggestion in", K.input_value("#acct-email") == KIKI and K.locator("#acct-email-hint").inner_text() == "")
     K.locator('form[data-acct="signup"] button[type=submit]').click()
     K.wait_for_selector(".acct-who", timeout=20000)
+    check("an oversized first save explains how to back up the local copy", says(K, "Download backup", 5000) and "waiting to sync" in K.locator(".tama-privacy").first.inner_text(), msg(K))
+    check("the oversized progress stays on the device and queued, and was never acknowledged online", get(K, large_key) == large_history and K.evaluate("account.debug.dirty.has('paradise-history-v1')") and large_key not in held(K))
+    use(K)
+    put(K, large_key, "[]")
+    sync(K)
+    open_account(K)
+    check("a smaller retry completes the save and clears the waiting notice", held(K).get(large_key) == "[]" and K.evaluate("account.debug.dirty.size") == 0 and "in your account" in K.locator(".tama-privacy").first.inner_text())
     mail = json.load(urllib.request.urlopen(URL + "__test/mail"))
     check("a new account gets a welcome email that confirms the address", mail["to"] == KIKI and "Confirm your email" in mail["subject"] and "#account/confirm/" in mail["text"], mail.get("subject", ""))
     check("…and the sheet asks to confirm it, with a way to send it again or change the address", K.locator(".acct-confirm [data-action='acct-confirm-send']").count() == 1 and K.locator(".acct-confirm [data-view='email']").count() == 1)
