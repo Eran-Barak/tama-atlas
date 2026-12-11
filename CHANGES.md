@@ -1,13 +1,5 @@
 # Changes to the original guide
 
-## A lucky robot no longer turns a pull request red · December 10, 2026
-
-Nothing changes on the site. One part of the checks failed on [PR #55](https://github.com/Eran-Barak/tama-atlas/pull/55) for a reason that had nothing to do with its change: the Zoom Arcade test’s careful robot outlasted the test’s fifteen-minute limit at Feed and Grow, where hearts give lives back. The rule on `main` kept that pull request locked until the part was run again. [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
-
-- **The careful robot lets go after five minutes.** The round then ends the way doing nothing ends it. Of 40 careful Feed rounds measured before the change, one ran 1,036 seconds. Of 200 measured after it, the longest ran 322.
-- **One lucky idle round is allowed.** Food keeps landing on a Tama left standing: of 150 idle Feed rounds, one earned two stars, which the test counted as a fault. It now tries once more, as it already did for the careful robot, and reports two in a row. Doing nothing may also take up to five minutes to end a round, not two: the longest idle Feed round measured ran 79 seconds.
-- **Running a failed part again** works from an agent’s session: `gh api --method POST repos/Eran-Barak/tama-atlas/actions/runs/<run id>/rerun-failed-jobs`. Read the part’s note first.
-
 ## Simulator pictures raised again, and Be Juice colours in every browser · December 10, 2026
 
 A Tama that has drunk a Be Juice now shows its colour in every browser. The [shell simulators](https://tamaatlas.com/#fun/sim) used a canvas filter for the dye, which older iPhone Safari lacks, so the colour never showed there; elsewhere the filter turned every colour by one angle, so Be Red Juice left a yellow Tama yellow. Each named juice now takes the body to its own colour (red, blue, green, pink, sky blue, purple), Be Vivid Juice shifts and deepens it and Be Pastel Juice softens it. The colour stays during an evolution and on a playdate. The exact colours are the simulator’s estimate.
@@ -17,6 +9,14 @@ With guide graphics, nearly fifty small pictures that were plain stand-ins are d
 In [My Lab](https://tamaatlas.com/#fun/sim-lab) Fieldwork’s list shows a picture of the chosen field, the Lab Log is a notebook, each part-time job has its own room, a shift ends with the helper and a bag of Gotchi Points, and the Craft Room shows its potions and materials. In the [Zoom Arcade](https://tamaatlas.com/#fun/zoom) planets have a halo and the next one is marked at the screen’s edge, the meadow has a fence and a brook, CELL FULL! throws confetti and the vitamin shield is a gold ring. Rules, scores and controls are unchanged.
 
 With a visitor’s own sprite pack, Tree Stump and Hot Spring show the device’s pictures, Space view has a far layer of stars, Clean Tama has the tub, brush and bubbles, and My Lab shows the pack’s materials, potions and field thumbnails. No picture file was added to the guide, and none of this was compared with a real pack. Signing in no longer refuses to try when a browser wrongly reports that it is offline. Gemini wrote the change as a patch; it was applied to the current guide, reviewed and tested before the pull request. [What changed, checks and what was left](HANDOFF-gameplay.md#simulator-pictures-and-be-juice-colours-december-10)
+
+## A lucky robot no longer turns a pull request red · December 10, 2026
+
+Nothing changes on the site. One part of the checks failed on [PR #55](https://github.com/Eran-Barak/tama-atlas/pull/55) for a reason that had nothing to do with its change: the Zoom Arcade test’s careful robot outlasted the test’s fifteen-minute limit at Feed and Grow, where hearts give lives back. The rule on `main` kept that pull request locked until the part was run again. [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
+
+- **The careful robot lets go after five minutes.** The round then ends the way doing nothing ends it. Of 40 careful Feed rounds measured before the change, one ran 1,036 seconds. Of 200 measured after it, the longest ran 322.
+- **One lucky idle round is allowed.** Food keeps landing on a Tama left standing: of 150 idle Feed rounds, one earned two stars, which the test counted as a fault. It now tries once more, as it already did for the careful robot, and reports two in a row. Doing nothing may also take up to five minutes to end a round, not two: the longest idle Feed round measured ran 79 seconds.
+- **Running a failed part again** works from an agent’s session: `gh api --method POST repos/Eran-Barak/tama-atlas/actions/runs/<run id>/rerun-failed-jobs`. Read the part’s note first.
 
 ## GitHub waits for Safe to merge? before a merge · December 10, 2026
 
