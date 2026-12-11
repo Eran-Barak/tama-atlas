@@ -4,6 +4,10 @@
 
 On the owner’s yes, `www.tamaatlas.com` now sends visitors to `tamaatlas.com`. A browser with nothing saved at www goes straight to the same page there. One with saved progress gets a sheet offering **Move my progress**, which carries the tracker, collection, games and settings over with a one-time code and opens My Tama on `tamaatlas.com` ready to restore them, or **Go without it**. Nothing changed in Cloudflare or DNS. [Details](HANDOFF.md#www-moves-to-tamaatlascom-december-11)
 
+## The handoff names the shell cases release · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #66](https://github.com/Eran-Barak/tama-atlas/pull/66) is live: its merge commit, the deployment and its 49 live checks, the site version `tama-atlas-43fdb697cda6`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. Copilot’s PR #50 was closed in its favour. [The release in the handoff](HANDOFF.md#shell-cases-the-dial-and-sprite-packs-december-11)
+
 ## Sprite Browser v2 in the simulators, arcade and character guide · December 11, 2026
 
 - Each shell’s hatch scene uses its field’s egg sequence. With device graphics loaded, Field view can show a complete face while the close-up sheets are still loading. Outside Toy menus show the verified shop pictures, including the corrected Pool, Tree Stump, Hot Spring and Swim Ring.
