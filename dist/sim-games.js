@@ -120,11 +120,19 @@
         A.draw(c, stars, shown, 32, 8);
         if (stars.lite && shown) K.glints(c, 44 + (shown - 1) * 20, 16, el - shown * 0.45);
         if (shown > rung) ((rung = shown), snd.step(shown * 3));
-        if (rank === 3 && el > 1.6) put(c, 'cheerstars', 0, 0, 30 + (tick2() % 2));
-        else if (rank > 0) K.drawPet(c, 48, 42, { small: true, pose: K.pose('joy'), noShadow: true });
+        if (id === 'cloud' && rank >= 2) put(c, 'cl_pile', 0, 16, 26);
+        if (rank === 3 && el > 1.6) {
+          put(c, 'cheerstars', 0, 0, 30 + (tick2() % 2));
+          const s3 = spr('star3');
+          A.draw(c, s3, K.reducedMotion ? 0 : anim(s3, 6), 48, 40);
+        } else if (rank > 0) K.drawPet(c, 48, 42, { small: true, pose: K.pose('joy'), noShadow: true });
+        else put(c, 'g_face1', 0, 52, 46);
         box(c, 6, 82, W - 12, 42, 'box48');
-        txt(c, score + ' ' + unit, W / 2, 85, NAVY, { align: 'center' });
-        txt(c, '+' + pay + ' G', W / 2, 100, PINK, { align: 'center' });
+        put(c, rank > 0 ? 'g_face0' : 'g_face1', 0, 11, 91);
+        txt(c, score + ' ' + unit, W / 2 + 6, 85, NAVY, { align: 'center' });
+        const payStr = '+' + pay + ' G';
+        put(c, 'gcoin', 0, Math.round(W / 2 + 6 - K.txtW(payStr) / 2) - 14, 100);
+        txt(c, payStr, W / 2 + 10, 100, PINK, { align: 'center' });
         if (!SCORE_GAMES[id]) label(c, 'Practice rank', W / 2, 66, { align: 'center' });
       },
       press() {
@@ -959,6 +967,7 @@
         A.draw(c, bg, 0, 0, scroll - 128);
         A.draw(c, bg, 0, 0, scroll);
         const sy = (i) => Math.round(98 - (i - cam) * GAP);
+        if (!space && sy(ROWS) > -24 && sy(ROWS) < H + 32) put(c, 'v_chute', 0, 32, sy(ROWS) - 44);
         for (let i = Math.max(0, Math.floor(cam) - 1); i <= Math.min(ROWS, Math.ceil(cam) + 4); i++) {
           const r = rows[i],
             s = role(r.look);
@@ -1100,7 +1109,10 @@
       put(c, 'k_d' + face, 0, x + 1, y + 4);
     },
     cursor: (c, x, y) => put(c, 'k_fork', 0, x + 12, y + 14 + (tick2() % 2)),
-    helper: (c, mood) => A.draw(c, spr('k_chef'), mood === 2 ? 3 : mood ? 1 : tick2() % 2 ? 4 : 0, 64, 66),
+    helper(c, mood) {
+      put(c, 'k_table', 0, 0, 80);
+      A.draw(c, spr('k_chef'), mood === 2 ? 3 : mood ? 1 : tick2() % 2 ? 4 : 0, 64, 66);
+    },
   });
   const fish = pairs({
     kinds: 7,
@@ -1256,6 +1268,15 @@
             if (cl.who) A.draw(c, cat, anim(cat, 3), k * 32 + 4 + Math.round(Math.sin(now() * 3 + cl.wob) * 2), y + 16);
           });
         for (const f of freed) A.draw(c, cat, anim(cat, 6), f.x - 12, f.y - 12);
+        const shx = vx > 72 ? 4 : 82,
+          shy = 78 + (suck > 0 && !K.reducedMotion ? Math.floor(now() * 8) % 2 : 0);
+        c.strokeStyle = '#6b7896';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(shx + 24, shy + 36);
+        c.quadraticCurveTo((shx + 24 + vx) / 2, H - 2, Math.round(vx), H - 5);
+        c.stroke();
+        A.draw(c, spr('d_shiro'), 0, shx, shy, vx < 72);
         put(c, 'd_vac', 0, Math.round(vx) - 16, H - 10);
         scoreBox(c, g.score, W - 34);
         const left = clamp(1 - el / LIMIT, 0, 1);
@@ -1346,7 +1367,10 @@
           gx = hit ? TO[punch.lane][0] : 64,
           gy = hit ? TO[punch.lane][1] - 6 : 78;
         put(c, 'glove', 0, gx - 16, gy - 16);
-        booms.forEach((b) => put(c, 'boom', now() - b.t > 0.15 ? 1 : 0, b.x - 16, b.y - 16));
+        booms.forEach((b) => {
+          if (b.bits) put(c, 'c_bits', Math.min(2, Math.floor((now() - b.t) * 10)), b.x - 32, b.y - 32);
+          put(c, 'boom', now() - b.t > 0.15 ? 1 : 0, b.x - 16, b.y - 16);
+        });
         hearts(c, lives);
         scoreBox(c, g.score);
       },
@@ -1362,7 +1386,7 @@
           r.gone = true;
           g.score++;
           snd.step(g.score % 12);
-          booms.push({ x: TO[lane][0], y: TO[lane][1] - 8, t: now() });
+          booms.push({ x: TO[lane][0], y: TO[lane][1] - 8, t: now(), bits: true });
         } else snd.key();
       },
     };
@@ -1424,6 +1448,7 @@
           if (x >= 384) x -= 512;
           if (x > -128 && x < 128) A.draw(c, bg, 2 + ((4 - i) % 4), x, 0);
         }
+        if (sent >= TOTAL - 2) put(c, 'cl_goal', 0, 62, 52);
         for (const o of things) put(c, o.kite ? 'cl_kite' : 'coin', 0, o.x - 16, o.y - 16);
         const shake = !K.reducedMotion && now() - bump < 0.4 ? Math.round(Math.sin(now() * 40) * 2) : 0,
           cl = spr('ridecloud'),
@@ -1509,6 +1534,7 @@
       },
       draw(c) {
         put(c, 'cu_bg', 0, 0, 0);
+        put(c, 'cu_goal', 0, 0, 0);
         for (const b of blocks) if (b.on) put(c, 'cu_ice', 0, b.x, b.y);
         for (const p of sparks) put(c, 'cu_spark', 0, p.x - 16, p.y);
         for (const r of reds) put(c, 'cu_red', 0, r.x - 12, r.y - 12);
@@ -1631,6 +1657,8 @@
         const donut = spr('do_donut');
         rack.forEach((cell, i) => A.draw(c, donut, cell.f, CX(i % 5) - 3, -2 + Math.floor(i / 5) * 24));
         put(c, 'do_kuchi', 0, CX(kuchi.at % 5) + 12, 16 + Math.floor(kuchi.at / 5) * 24 + (Math.floor(now() * 8) % 2));
+        const baker = spr('do_chef');
+        A.draw(c, baker, now() - got < 0.35 ? Math.min(1, baker.n - 1) : 0, 74, 62);
         for (const d of falling) A.draw(c, donut, 1, CX(d.col) - 3, d.y - 16);
         const cup = spr('do_cup');
         A.draw(c, cup, now() - got < 0.3 ? 1 : 0, Math.round(x) - 3, 96);
@@ -1691,6 +1719,8 @@
       },
       draw(c) {
         put(c, 'co_bg', 0, 0, 0);
+        const crowd = spr('co_crowd');
+        A.draw(c, crowd, K.reducedMotion ? 0 : Math.floor(now() * (now() - got < 0.4 ? 9 : 4)) % crowd.n, 0, 64);
         for (let i = 0; i < 3; i++) {
           A.draw(c, spr('co_beam', 2 - i), 0, LX[i] - 16, 0);
           A.draw(c, spr('co_spot', 2 - i), 0, LX[i] - 16, 98);

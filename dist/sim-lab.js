@@ -297,12 +297,24 @@ const tamaLab = (() => {
         return true;
       },
       draw(c) {
-        put(c, 'menubg', 0, 0, 0);
-        put(c, 'menubg', 0, 128, 0);
+        if (o.bg) put(c, o.bg, 0, 0, 0);
+        else {
+          put(c, 'menubg', 0, 0, 0);
+          put(c, 'menubg', 0, 128, 0);
+        }
         c.fillStyle = NAVY;
         c.fillRect(0, 0, W, 16);
-        txt(c, o.title, 5, 0, WHITE);
-        if (o.right) txt(c, o.right(), W - 4, 0, GOLD, { align: 'right' });
+        let tx = 5;
+        if (o.headIcon) {
+          put(c, o.headIcon, 0, 4, 0);
+          tx = 22;
+        }
+        txt(c, o.title, tx, 0, WHITE);
+        if (o.right) {
+          const rStr = o.right();
+          txt(c, rStr, W - 4, 0, GOLD, { align: 'right' });
+          if (o.coin) put(c, 'gcoin', 0, W - 7 - txtW(rStr) - 16, 0);
+        }
         box(c, 2, 17, W - 4, SHOW * 16 + 6);
         if (!rows.length) txt(c, o.empty || 'Nothing here yet', W / 2, 50, '#6a6f9a', { align: 'center' });
         for (let i = first; i < Math.min(rows.length, first + SHOW); i++) {
@@ -336,7 +348,16 @@ const tamaLab = (() => {
         const foot = rows[at] && o.foot ? o.foot(rows[at]) : '';
         if (foot) {
           box(c, 2, 104, W - 4, 22, 'box24');
-          txt(c, foot, W / 2, 107, NAVY, { align: 'center' });
+          if (o.thumb && rows[at]) {
+            const th = A.lab.thumb(),
+              tf = A.lab.thumbFrame(rows[at].fid);
+            if (th && th.src) {
+              c.fillStyle = NAVY;
+              c.fillRect(7, 106, 38, 18);
+              c.drawImage(th.src, (tf % th.cols) * th.w, Math.floor(tf / th.cols) * th.h, th.w, th.h, 8, 107, 36, 16);
+            }
+            txt(c, fitLabel(foot, W - 56), W / 2 + 18, 107, NAVY, { align: 'center' });
+          } else txt(c, foot, W / 2, 107, NAVY, { align: 'center' });
         }
       },
       press(b) {
@@ -370,13 +391,14 @@ const tamaLab = (() => {
     tell(scene.describe());
     return scene;
   }
-  function message(str, then) {
+  function message(str, then, o = {}) {
     const lines = A.wrapText(FW, str, W - 26);
     let page = 0;
     const pages = Math.ceil(lines.length / 3);
     const scene = {
       kind: 'message',
       draw(c) {
+        if (o.back) o.back(c);
         box(c, 1, 74, W - 2, 53, 'box48');
         lines.slice(page * 3, page * 3 + 3).forEach((ln, i) => txt(c, ln, 10, 79 + i * 14));
         if (page < pages - 1 && (motion.matches || tick2() % 2)) put(c, 'tri', 0, W - 20, 112);
@@ -425,9 +447,10 @@ const tamaLab = (() => {
     if (visitor) tama(c, visitor.id, { b: tick2() % 2, e: 0, m: 1 }, 118, 80, { small: true });
     box(c, 2, 2, txtW('Lv.' + L.level) + 14, 20, 'box24');
     txt(c, 'Lv.' + L.level, 8, 4, NAVY);
-    const gw = txtW(L.gp + 'G') + 14;
+    const gw = txtW(L.gp + 'G') + 28;
     box(c, W - gw - 2, 2, gw, 20, 'box24');
-    txt(c, L.gp + 'G', W - 9, 4, PINK, { align: 'right' });
+    put(c, 'gcoin', 0, W - gw + 3, 4);
+    txt(c, L.gp + 'G', W - 8, 4, PINK, { align: 'right' });
   }
   function roomUpdate(dt) {
     if (motion.matches) return;
@@ -498,7 +521,7 @@ const tamaLab = (() => {
         frame: i < 7 ? i : 8,
       };
     });
-    list(rows, { title, foot: (r) => haveFor(r.fid) + ' foods in the basket', onPick: (r) => then(r.fid) });
+    list(rows, { title, thumb: true, foot: (r) => haveFor(r.fid) + ' in basket', onPick: (r) => then(r.fid) });
   }
   // Bandai's My Lab manual, pp. 11–13 and 20–21, gives the inputs and goals.
   // Round lengths, speeds, scores and payouts are tuned for practice on the guide screen.
@@ -567,7 +590,8 @@ const tamaLab = (() => {
         const s = A.food(FW, f.key);
         if (s.src) c.drawImage(s.src, 0, 0, s.w, s.h, 16 + (k % 5) * 27, 30 + Math.floor(k / 5) * 34, 24, 24);
       });
-      txt(c, 'Into the basket', W / 2, 102, PINK, { align: 'center' });
+      put(c, 'l_basket', 0, 12, 96);
+      txt(c, 'Into the basket', W / 2 + 12, 102, PINK, { align: 'center' });
     }, () => 'Egg Hunt in ' + HABITATS[fid].name + ': ' + found.map((f) => f.name).join(', ') + '.');
   }
   function fluffyCatch(fid) {
@@ -582,7 +606,16 @@ const tamaLab = (() => {
       },
       draw(c) {
         A.draw(c, pic, 0, 0, -31);
-        if (!collected) icon(c, 'egg', 18, x - 9, target - 9);
+        c.fillStyle = 'rgba(255,255,255,.45)';
+        for (let i = 0; i < 3; i++) {
+          const wx = ((W - Math.round((motion.matches ? 0 : time * 38) + i * 58)) % (W + 24) + W + 24) % (W + 24) - 12;
+          c.fillRect(wx, 38 + i * 24, 14, 2);
+        }
+        if (!collected) {
+          c.fillStyle = 'rgba(255,244,180,.45)';
+          c.fillRect(Math.round(x) - 10, Math.round(target) - 10, 20, 20);
+          icon(c, 'egg', 18, x - 9, target - 9);
+        }
         icon(c, 'fluff', 25, 27, y - 12);
         if (!motion.matches && held.A) icon(c, 'wing', 10, 22, y + 6);
       },
@@ -604,11 +637,20 @@ const tamaLab = (() => {
       },
       draw(c) {
         A.draw(c, pic, 0, 0, -42);
+        for (let bx = 12; bx < W; bx += 26) {
+          c.fillStyle = '#2d6e4e';
+          c.fillRect(bx - 12, 22, 24, 7);
+          c.fillStyle = '#56b874';
+          c.fillRect(bx - 10, 22, 20, 4);
+        }
         icon(c, 'egg', 15, landing - 7, 27);
         const sx = start + (landing - start) * step, sy = 84 - 39 * Math.sin(step * Math.PI);
         icon(c, 'fluff', 20, sx - 10, sy - 10);
-        bar(c, Math.round(x) - 17, 95, 34, 8, '#344165');
-        bar(c, Math.round(x) - 15, 95, 30, 4, '#9df2c6');
+        const px = Math.round(x);
+        bar(c, px - 18, 94, 36, 10, '#344165');
+        bar(c, px - 16, 95, 32, 5, '#9df2c6');
+        c.fillStyle = '#ffffff';
+        c.fillRect(px - 12, 96, 10, 1);
         if (bounce && step < 0.25) icon(c, 'sparkle', 13, start, 78);
       },
       hint: () => 'A ←  Pad  → B', status: () => got + '/' + total, done: () => round >= total, score: () => got,
@@ -628,6 +670,15 @@ const tamaLab = (() => {
       },
       draw(c) {
         A.draw(c, pic, 0, 0, -34);
+        c.fillStyle = 'rgba(58,150,210,.55)';
+        c.fillRect(14, 92, 122, 14);
+        c.fillStyle = 'rgba(255,255,255,.6)';
+        for (let i = 0; i < 5; i++) c.fillRect(20 + ((i * 25 + (motion.matches ? 0 : Math.floor(time * 24))) % 108), 96 + (i % 2) * 4, 9, 1);
+        bar(c, 0, target + 5, 22, 32, '#5c6b7a');
+        bar(c, 134, target + 5, 26, 32, '#5c6b7a');
+        c.fillStyle = '#8fa0b0';
+        c.fillRect(2, target + 6, 18, 3);
+        c.fillRect(136, target + 6, 22, 3);
         c.fillStyle = '#315669';
         for (let i = 0; i < 10; i++) c.fillRect(21 + i * 12, target, 6, 1);
         for (let i = 0; i <= column; i++) icon(c, 'bubble', 22, 6 + i * 22, target - 11);
@@ -819,7 +870,10 @@ const tamaLab = (() => {
           box(c, 4, 94, W - 8, 30, 'box40');
           txt(c, fitLabel(charName(id), W - 16), W / 2, 96, NAVY, { align: 'center' });
           txt(c, isNew ? 'New in the Lab Log!' : 'Welcome back', W / 2, 109, PINK, { align: 'center' });
-          if (isNew && !spr('new').lite) put(c, 'new', 0, 100, 22);
+          if (isNew) {
+            put(c, 'new', 0, 114, 24);
+            put(c, 'l_popper', motion.matches ? 0 : tick2() % 2, 2, 26);
+          }
         }
       },
       press() {
@@ -1224,6 +1278,8 @@ const tamaLab = (() => {
     panel(
       (c) => {
         put(c, 'l_craft', 0, 0, 0);
+        for (let i = 0; i < 5; i++) A.draw(c, A.lab.potion(i), 0, 8 + i * 16, 94);
+        for (let i = 0; i < 3; i++) A.draw(c, A.lab.mat(i), 0, 92 + i * 21, 90);
         box(c, 2, 2, W - 4, 20, 'box24');
         txt(c, 'Craft Room', W / 2, 4, NAVY, { align: 'center' });
       },
@@ -1248,7 +1304,7 @@ const tamaLab = (() => {
         off: L.gp < price ? 'Not enough Gotchi Points. A part-time job pays well.' : '',
         icon: () => craftPicture(pack, id, 0),
       }));
-    list(rows, { title: kind === 'toy' ? 'Outside Toys' : 'Deco Items', right: () => L.gp + 'G', foot: () => 'B: choose a colour', onPick: (r) => sprayPick(r, kind, price) });
+    list(rows, { title: kind === 'toy' ? 'Outside Toys' : 'Deco Items', coin: true, right: () => L.gp + 'G', foot: () => 'B: choose a colour', onPick: (r) => sprayPick(r, kind, price) });
   }
   function sprayPick(r, kind, price) {
     let pal = 1;
@@ -1293,12 +1349,14 @@ const tamaLab = (() => {
         c.fillRect(84, 70, 56, 4);
         c.fillStyle = color;
         c.fillRect(85, 72, 54, 2);
+        A.draw(c, A.lab.potion(pal % 5), 0, 50, 50);
+        A.draw(c, A.lab.mat((r.id || 0) % 30), 0, 44, 24);
         const cans = SIM_DATA.fw.mylab.spray;
         A.draw(
           c,
           A.byId(FW, cans[pal], 64, 64, 1, () => A.liteIcon('bottle', 64, 64, 1, { p: PAINT[pal], c: PAINT[pal] })),
           0,
-          6,
+          2,
           26 + (tick2() % 2),
         );
         A.draw(
@@ -1413,6 +1471,7 @@ const tamaLab = (() => {
     list(
       rows,
       {
+        bg: 'l_notes',
         title: 'Lab Log',
         right: () => L.log.length + '/' + rows.length,
         foot: (r) => (r.found ? (LAB_EXCLUSIVES.has(r.id) ? 'My Lab exclusive' : 'B: look closer') : 'Not found yet'),
@@ -1458,7 +1517,13 @@ const tamaLab = (() => {
     L.jobs++;
     earn(pay);
     snd.good();
-    message('Shift over. ' + n + ' of ' + total + ' correct. You earned ' + pay + ' Gotchi Points.');
+    message('Shift over. ' + n + ' of ' + total + ' correct. You earned ' + pay + ' Gotchi Points.', null, {
+      back(c) {
+        put(c, 'l_bg0', 0, 0, 0);
+        A.draw(c, spr('l_shirobig'), n > 0 ? 3 : 5, 22, 8);
+        put(c, 'gbag', 0, 96, 18);
+      },
+    });
   }
   function digFossils() {
     let lane = 1, target = irnd(3), pos = 0, rows = 0, got = 0, judged = false;
@@ -1474,16 +1539,21 @@ const tamaLab = (() => {
       },
       press(b) { lane = clamp(lane + (b === 'A' ? -1 : 1), 0, 2); snd.step(lane); },
       draw(c) {
-        c.fillStyle = '#976e53'; c.fillRect(0, 0, W, H);
+        put(c, 'l_bg2', 0, 0, 0);
+        c.fillStyle = 'rgba(130,90,58,.78)'; c.fillRect(0, 22, W, H - 22);
         for (let i = 0; i < 8; i++) {
-          const y = Math.round(i * 18 - (motion.matches ? 0 : pos * 18));
-          c.fillStyle = i % 2 ? '#b88967' : '#a37b60'; c.fillRect(0, y, W, 2);
-          c.fillStyle = '#e1bd8b'; c.fillRect((27 * i) % W, y + 6, 4, 2);
+          const y = Math.round(22 + i * 16 - (motion.matches ? 0 : pos * 16));
+          c.fillStyle = i % 2 ? '#b88967' : '#9c6e4e'; c.fillRect(0, y, W, 3);
+          c.fillStyle = '#e6c594'; c.fillRect((29 * i + 11) % (W - 8), y + 5, 5, 2);
+        }
+        for (let k = 0; k < 3; k++) {
+          c.fillStyle = k === lane ? 'rgba(255,235,175,.16)' : 'rgba(40,24,14,.14)';
+          c.fillRect(laneX(k) - 18, 22, 36, H - 22);
         }
         const y = Math.round(118 - 89 * pos);
         if (!judged || lane !== target) { icon(c, 'rock', 22, laneX(target) - 11, y - 11); icon(c, 'spiral', 14, laneX(target) - 7, y - 7, { n: '#fff0c4' }); }
-        icon(c, 'bot', 27, laneX(lane) - 13, 29);
-        if (judged && lane === target) icon(c, 'sparkle', 12, laneX(lane) + 11, 46);
+        A.draw(c, spr('l_shiro'), motion.matches ? 0 : Math.floor(time * 6) % 3, laneX(lane) - 16, 25);
+        if (judged && lane === target) icon(c, 'sparkle', 14, laneX(lane) + 11, 44);
       },
       hint: () => 'A ←        → B', status: () => got + '/' + total, done: () => rows >= total, score: () => got,
     }, (n) => jobResult(n, total));
@@ -1505,9 +1575,12 @@ const tamaLab = (() => {
         if (!removed && Math.abs(x - 80) < 14) { removed = true; batches[round] ? snd.good() : snd.no(); }
       },
       draw(c) {
-        put(c, 'l_bg1', 0, 0, 0);
-        bar(c, 4, 76, 152, 12, '#314760');
-        for (let i = 0; i < 11; i++) bar(c, 8 + i * 14, 79, 6, 6, '#a1c7ce');
+        put(c, 'l_bg3', 0, 0, 0);
+        bar(c, 58, 22, 44, 10, '#546e82');
+        bar(c, 62, 30, 36, 4, '#88a8bc');
+        bar(c, 4, 76, 152, 13, '#314760');
+        const roll = motion.matches ? 0 : Math.floor(time * 18) % 14;
+        for (let i = 0; i < 12; i++) bar(c, 6 + ((i * 14 - roll + 168) % 154), 79, 6, 6, '#a1c7ce');
         bar(c, 75, arm ? 57 : 85, 10, arm ? 41 : 13, '#efc885');
         bar(c, 67, arm ? 56 : 83, 26, 6, '#916949');
         if (!removed) {
@@ -1539,7 +1612,7 @@ const tamaLab = (() => {
         moves++; snd.step(correct());
       },
       draw(c) {
-        put(c, 'l_bg0', 0, 0, 0);
+        put(c, 'l_bg2', 0, 0, 0);
         for (let i = 0; i < 4; i++) {
           spine(c, i, 52 + 14 * i, 28, 14, 14);
           const x = 17 + 32 * i;
@@ -1569,9 +1642,11 @@ const tamaLab = (() => {
         if (dirt && Math.abs(x - 80) <= 19 && Math.abs(y - 70) <= 15 && b !== last) { dirt--; last = b; snd.step(3 - dirt); }
       },
       draw(c) {
-        put(c, 'l_bg0', 0, 0, 0);
-        bar(c, 43, 25, 74, 79, '#87bcc8');
-        bar(c, 46, 26, 68, 76, '#c9e9df');
+        put(c, 'l_bg3', 0, 0, 0);
+        bar(c, 41, 24, 78, 82, '#6d9fad');
+        bar(c, 45, 26, 70, 77, '#d4f2ec');
+        c.fillStyle = '#ffffff';
+        c.fillRect(48, 28, 64, 2);
         icon(c, tools[round] || 'bottle', 25, 68, y - 12);
         c.fillStyle = '#75534b';
         for (let i = 0; i < dirt; i++) c.fillRect(73 + 5 * i, Math.round(y) - 3 + (i % 2) * 4, 4, 3);
@@ -1592,7 +1667,7 @@ const tamaLab = (() => {
         round++; odd = irnd(6); cursor = 0;
       },
       draw(c) {
-        put(c, 'l_bg0', 0, 0, 0);
+        put(c, 'l_bg4', 0, 0, 0);
         for (let i = 0; i < 6; i++) {
           const x = 17 + (i % 3) * 47, y = 27 + Math.floor(i / 3) * 38;
           bar(c, x, y, 32, 34, i === cursor ? GOLD : '#a5c1c9');
@@ -1688,6 +1763,8 @@ const tamaLab = (() => {
         icon: () => A.liteIcon(stationIcons[i], 16, 16, 1),
       }));
     list(rows(), {
+      headIcon: 'l_pc',
+      coin: true,
       title: 'Room shop',
       right: () => L.gp + 'G',
       foot: () => 'B: preview room',
@@ -1700,7 +1777,9 @@ const tamaLab = (() => {
           draw(c) {
             room(c, i);
             box(c, 2, 2, W - 4, 20, 'box24');
-            txt(c, r.label, 8, 4, NAVY);
+            put(c, 'l_pc', 0, 6, 4);
+            txt(c, r.label, 24, 4, NAVY);
+            put(c, 'gcoin', 0, W - 11 - txtW(L.gp + 'G') - 16, 4);
             txt(c, L.gp + 'G', W - 8, 4, PINK, { align: 'right' });
             box(c, 2, H - 24, W - 4, 22, 'box24');
             txt(c, 'C: back', 8, H - 21);
@@ -1796,7 +1875,7 @@ const tamaLab = (() => {
         return true;
       },
       draw(c) {
-        put(c, 'l_bg0', 0, 0, 0);
+        put(c, 'l_bg4', 0, 0, 0);
         box(c, 2, 2, W - 4, 20, 'box24'); txt(c, 'Playdate practice', 8, 4, NAVY);
         txt(c, hit + '/3', W - 8, 4, PINK, { align: 'right' });
         if (phase === 'answer') {
@@ -1969,6 +2048,8 @@ const tamaLab = (() => {
         if (!art.lite) A.draw(c, art, 0, 0, 0);
         else if (phase) {
           drawRoom(c);
+          A.draw(c, spr('l_coatbig'), 0, 14, 34);
+          A.draw(c, spr('l_shirobig'), 3, 84, 36);
           box(c, 2, 2, W - 4, 20, 'box24');
           txt(c, 'Researcher’s room', W / 2, 4, NAVY, { align: 'center' });
         } else notebookCover(c);
