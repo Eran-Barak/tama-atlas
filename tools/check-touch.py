@@ -471,14 +471,13 @@ with sync_playwright() as p:
     if ev("tamaSim.debug.S.tama.id") != ev("ATLAS.fields.newtama.kid") or ev("tamaSim.debug.S.tama.field") != "newtama": bad("Neon: an hour on the new planet did not change the Kid")
     if ev("tamaSim.debug.S.tama.pts") != [0, 0, 0] or ev("TSIM.foodIcons(tamaSim.debug.S.tama).length"): bad("Neon: old Kid food cells survived the change")
     ev("__t.clear()")
-    # A Young, an adult and Bbmarutchi stay on their own planet while their owner looks at another (Neon manual,
-    # p. 12: "Young and Adult Tamas cannot move to a different planet"). A Baby and an egg come along.
-    for stage in ("young", "adult", "bb"):
-        went = ev("stage => { const S = tamaSim.debug.S; S.tama.stage = stage; return [TSIM.switchField(S, 'cosmic'), S.field, S.tama.field, TSIM.tamaHere(S), TSIM.switchField(S, 'newtama'), TSIM.tamaHere(S)]; }", stage)
-        if went != [True, "cosmic", "newtama", False, True, True]: bad("Neon: a grown Tama should stay on its planet while its owner looks at another", stage, went)
-    for stage in ("baby", "egg"):
-        went = ev("stage => { const S = tamaSim.debug.S; S.tama.stage = stage; return [TSIM.switchField(S, 'cosmic'), S.tama.field, TSIM.switchField(S, 'newtama'), S.tama.field]; }", stage)
-        if went != [True, "cosmic", True, "newtama"]: bad("Neon: a Baby or an egg should come along to another planet", stage, went)
+    # Only a Baby or a Kid moves between Neon's planets (Neon manual, p. 12: "Young and Adult Tamas cannot move to a
+    # different planet").
+    for stage in ("young", "adult", "bb", "dead", "egg"):
+        if ev("stage => { tamaSim.debug.S.tama.stage = stage; return TSIM.switchField(tamaSim.debug.S, 'cosmic'); }", stage):
+            bad("Neon: prohibited stage switched planets", stage)
+    went = ev("(() => { const S = tamaSim.debug.S; S.tama.stage = 'baby'; return [TSIM.switchField(S, 'cosmic'), S.tama.field, TSIM.switchField(S, 'newtama'), S.tama.field]; })()")
+    if went != [True, "cosmic", True, "newtama"]: bad("Neon: a Baby should come along to another planet", went)
     ev("(tamaSim.debug.S.tama.stage = 'kid', __t.clear())")
     F.pinch(64, 64, 40, 62)
     ev("__t.run(1)")
