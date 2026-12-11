@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The handoff names the simulator pictures release · December 10, 2026
+
+Nothing changes on the site. The handoff now says that [PR #54](https://github.com/Eran-Barak/tama-atlas/pull/54) is live: its merge commit, the deployment and its 49 live checks, the site version `tama-atlas-46c1a30fdc2e`, the two recovery IDs, and what was seen on tamaatlas.com in Chromium after the release. [The release in the handoff](HANDOFF.md#simulator-pictures-and-be-juice-colours-december-10)
+
 ## Simulator pictures raised again, and Be Juice colours in every browser · December 10, 2026
 
 A Tama that has drunk a Be Juice now shows its colour in every browser. The [shell simulators](https://tamaatlas.com/#fun/sim) used a canvas filter for the dye, which older iPhone Safari lacks, so the colour never showed there; elsewhere the filter turned every colour by one angle, so Be Red Juice left a yellow Tama yellow. Each named juice now takes the body to its own colour (red, blue, green, pink, sky blue, purple), Be Vivid Juice shifts and deepens it and Be Pastel Juice softens it. The colour stays during an evolution and on a playdate. The exact colours are the simulator’s estimate.
