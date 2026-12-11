@@ -631,9 +631,10 @@ function planetControl(el) {
     (el.dataset.step ? '[data-step="' + el.dataset.step + '"]' : '');
 }
 // Draws one box again. Focus, the control an open sheet returns to and the sheet's scroll stay where they were.
-function redrawPlanetBox(root, cls, html) {
+function redrawPlanetBox(root, cls, make) {
   const box = root.querySelector(cls);
   if (!box) return null;
+  const html = make();
   const focus = box.contains(document.activeElement) ? planetControl(document.activeElement) : '',
     back = returnFocus && box.contains(returnFocus) ? planetControl(returnFocus) : '',
     assign = box.querySelector('[data-jr-assign-model]')?.value || '',
@@ -653,12 +654,12 @@ function redrawPlanetBox(root, cls, html) {
 }
 // After a change: My planets, and the levels or missions sheet if one is open. `shell` moves the sheet to that shell.
 function refreshPlanetViews(shell, withSheet = true) {
-  redrawPlanetBox(guide, '.planet-panel', planetPanel());
+  redrawPlanetBox(guide, '.planet-panel', planetPanel);
   if (!withSheet || !sheet.open) return;
   const levels = sheetBody.querySelector('.levels'),
     missions = sheetBody.querySelector('.missions');
-  if (levels) redrawPlanetBox(sheetBody, '.levels', levelsBody(shell || levels.dataset.model));
-  if (missions) redrawPlanetBox(sheetBody, '.missions', missionsBody(shell || missions.dataset.model));
+  if (levels) redrawPlanetBox(sheetBody, '.levels', () => levelsBody(shell || levels.dataset.model));
+  if (missions) redrawPlanetBox(sheetBody, '.missions', () => missionsBody(shell || missions.dataset.model));
 }
 // Another tab can update a shell's level or missions.
 window.addEventListener('storage', (e) => {
