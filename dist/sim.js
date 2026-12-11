@@ -261,6 +261,9 @@ const tamaSim = (() => {
         c.fillStyle = NAVY;
         c.fillRect(0, 0, W, 16);
         txt(c, o.title, 5, 0, WHITE);
+        const titleX = 7 + txtW(o.title);
+        if (o.headerCoin) A.draw(c, spr('gcoin'), 0, titleX, 0);
+        if (o.headerBadge) A.draw(c, spr(o.headerBadge), 0, titleX + (o.headerCoin ? 15 : 0), 0);
         if (o.right) txt(c, o.right(), W - 4, 0, GOLD, { align: 'right' });
         box(c, 2, 17, W - 4, SHOW * 16 + 6);
         if (!rows.length) txt(c, o.empty || 'Nothing here yet', W / 2, 50, '#6a6f9a', { align: 'center' });
@@ -2447,6 +2450,8 @@ const tamaSim = (() => {
       );
     list(rows(), {
       title,
+      headerCoin: true,
+      headerBadge: T.saleToday(S.clock) === (tab === 'toys' ? 'toys' : 'food') ? 'sale' : null,
       right: () => S.gp + 'G',
       empty: 'Sold out',
       foot: (r) =>

@@ -1034,6 +1034,7 @@
       },
       draw(c, el) {
         put(c, cfg.bg, 0, 0, 0);
+        if (cfg.bg === 'k_bg') A.draw(c, spr('k_table'), 0, W - 30, H - 31);
         const peek = PEEK && (!g.t0 || el < PEEK), guide = spr(cfg.bg).lite;
         for (let i = 0; i < 15; i++) {
           const x = cfg.x0 + (i % 5) * 25,
@@ -1354,7 +1355,10 @@
           gx = hit ? TO[punch.lane][0] : 64,
           gy = hit ? TO[punch.lane][1] - 6 : 78;
         put(c, 'glove', 0, gx - 16, gy - 16);
-        booms.forEach((b) => put(c, 'boom', now() - b.t > 0.15 ? 1 : 0, b.x - 16, b.y - 16));
+        booms.forEach((b) => {
+          put(c, 'boom', now() - b.t > 0.15 ? 1 : 0, b.x - 16, b.y - 16);
+          A.draw(c, spr('c_bits'), Math.floor(now() * 8) % 3, b.x - 5, b.y - 6);
+        });
         hearts(c, lives);
         scoreBox(c, g.score);
       },
