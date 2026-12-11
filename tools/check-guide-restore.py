@@ -143,6 +143,24 @@ def test_store(root, origin, source, saved, candidate, base, early):
     git(root, "clone", "--quiet", "--no-tags", "--branch", "main", origin.as_uri(), str(renamed_preview))
     merged(renamed_preview, base, "origin/" + renamed_branch)
     restore_with(renamed, renamed_preview, "verify", renamed_branch)
+    # Tags made before the rewrite keep their earlier IDs. The new ID finds such a tag, and so does the earlier one.
+    renamed_candidate = git(source, "commit-tree", git(source, "rev-parse", candidate + "^{tree}"), "-m", "Rewritten proposal")
+    git(source, "push", "--quiet", "origin", renamed_candidate + ":refs/heads/rewritten-proposal")
+    tagged_early = renamed_copy(root, "tagged-early-tools", [(candidate, renamed_candidate)])
+    for asked in ("draft-recovery/" + renamed_candidate, "draft-recovery/" + candidate):
+        report = restore_with(tagged_early, fresh, "prepare", asked)
+        assert f"Git tag under its earlier ID {candidate[:12]}, checked against the new commit" in report, report
+        assert f"compare/main...restore-guide/draft-recovery/{renamed_candidate}/{base}" in report, report
+    early_branch = f"restore-guide/draft-recovery/{renamed_candidate}/{base}"
+    assert git(origin, "rev-parse", early_branch + ":dist") == git(source, "rev-parse", candidate + ":dist")
+    early_preview = root / "tagged-early-preview"
+    git(root, "clone", "--quiet", "--no-tags", "--branch", "main", origin.as_uri(), str(early_preview))
+    merged(early_preview, base, "origin/" + early_branch)
+    restore_with(tagged_early, early_preview, "verify", early_branch)
+    wrong_files = git(source, "commit-tree", current_tree, "-m", "Not the proposal's files")
+    git(source, "push", "--quiet", "origin", wrong_files + ":refs/heads/wrong-proposal")
+    restore_with(renamed_copy(root, "tagged-wrong-tools", [(candidate, wrong_files)]), fresh, "prepare",
+                 "draft-recovery/" + wrong_files, ok=False)
     # A new ID whose files differ from the version archived under its earlier ID is refused, and so is a bad list.
     wrong = git(source, "commit-tree", current_tree, "-m", "Not the same files")
     git(source, "push", "--quiet", "origin", wrong + ":refs/heads/wrong-rewrite")

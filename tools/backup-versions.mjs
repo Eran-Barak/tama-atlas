@@ -9,8 +9,8 @@ const recentDepth = 8;
 // On December 11, 2026 the whole history was rewritten to take a personal email address out of old commits.
 // Every commit got a new ID; its files stayed exactly the same. tools/rewritten-commits.txt lists each earlier ID
 // with its new one. The earlier commits stay readable on GitHub through old pull requests, so the backups must
-// never save one of them again: that would put the old history back in this repository's tags. Each saved version
-// was given a tag under its new ID, and the restore helper accepts either ID.
+// never save one of them again: that would put the old history back in this repository's tags. The tags made before
+// the rewrite still carry the earlier IDs, and the restore helper accepts either ID.
 export const renamesFile = 'tools/rewritten-commits.txt';
 export function parseRenames(text) {
   const renames = new Map();
@@ -25,7 +25,7 @@ export function parseRenames(text) {
   return renames;
 }
 export const rewriteNote = 'Versions from before the history rewrite of December 11, 2026 were left out. Each one that was saved ' +
-  'keeps its recovery point under its new commit ID (tools/rewritten-commits.txt), and restore accepts either ID.';
+  'keeps its recovery point, and restore accepts its earlier or its new commit ID (tools/rewritten-commits.txt).';
 
 // Leave out every earlier ID. A planner that met one says so once in the summary.
 function dropRenamed(plan, renames) {
@@ -225,7 +225,7 @@ async function savedIds(api, renames = new Map()) {
       }
     }
   }
-  // A version archived under its earlier ID is saved under its new one too.
+  // A version tagged or archived under its earlier ID is saved under its new one too.
   for (const id of [...saved]) if (renames.has(id)) saved.add(renames.get(id));
   return saved;
 }
@@ -246,8 +246,8 @@ async function planWorkingVersions(api, now, renames) {
   const ranges = new Map();
   let renamedHeads = 0;
   const includeRange = (base, head, name) => {
-    // Closed pull requests still show their heads from before the rewrite. Those versions were saved then, and
-    // their tags moved to the new IDs. Comparing them would only walk the earlier history.
+    // Closed pull requests still show their heads from before the rewrite. Those versions were saved then, under
+    // their earlier IDs. Comparing them would only walk the earlier history.
     if (renames.has(head)) {
       renamedHeads++;
       return;
