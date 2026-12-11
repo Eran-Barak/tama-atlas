@@ -604,6 +604,63 @@ def stand_in_zip(paths):
         for path in paths: z.writestr("Paradise-Sprite-Browser/" + path, stand_in_png(path))
     return out.getvalue()
 
+def check_rescue_on_return(browser):
+    # Start on an old save with a star that has never been used. The rules, rather than
+    # a manually injected message, must spend it and tell the returning player once.
+    for opening in (True, False):
+        context = browser.new_context(service_workers="block")
+        page = context.new_page()
+        page.goto(URL + "#fun/sim-pink")
+        page.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open")
+        if opening:
+            page.goto(URL + "#growth")
+            page.wait_for_function("!tamaSim.debug.open")
+        page.evaluate("""opening => {
+          const s = TSIM.game('pink');
+          s.boot = 2;
+          s.clock = new Date().setHours(10, 0, 0, 0);
+          Object.assign(TSIM.newEgg(s), { stage: 'adult', id: 'mametchi', dying: 'Hunger' });
+          s.stars = [{ id: 'kuchipatchi', age: 30, smile: true }];
+          TSIM.store.set.sitter = false;
+          // A long absence produces more than twelve ordinary care notes after this rescue.
+          s.seen = Date.now() - (opening ? 3 * 1440 : 3) * 60000;
+          TSIM.save();
+          if (!opening) {
+            tamaSim.kit.clearScenes();
+            document.dispatchEvent(new Event('visibilitychange'));
+          }
+        }""", opening)
+        if opening:
+            page.reload()
+            page.goto(URL + "#fun/sim-pink")
+            page.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open")
+        result = page.evaluate("""() => {
+          const d = tamaSim.debug;
+          d.step(0.1);
+          const first = d.top;
+          const text = first && first.describe();
+          // Advance through every page of this message. The next event may describe time away.
+          for (let i = 0; first && d.top === first && i < 20; i++) d.press('B');
+          d.step(0.1);
+          return [text, d.top && d.top.describe(), !!d.S.stars[0].rescueUsed];
+        }""")
+        if 'rescued your Tama' not in (result[0] or '') or 'rescued your Tama' in (result[1] or '') or not result[2]:
+            bad('star rescue on ' + ('reopen' if opening else 'tab return'), result)
+        page.goto(URL + "#growth")
+        page.wait_for_function("!tamaSim.debug.open")
+        page.goto(URL + "#fun/sim-pink")
+        page.wait_for_function("tamaSim.debug.open")
+        repeat = page.evaluate("""() => {
+          const d = tamaSim.debug;
+          d.step(0.1);
+          return [JSON.parse(localStorage.getItem('paradise-sim-v1')).shells.pink.stars[0].rescueUsed,
+            d.top && d.top.describe()];
+        }""")
+        if not repeat[0] or 'rescued your Tama' in (repeat[1] or ''):
+            bad('spent rescue was lost or announced again on reopen', repeat)
+        context.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     # A dropped script during the first visit must not require a page reload.
@@ -619,6 +676,7 @@ with sync_playwright() as p:
         if cold_errors or cold.locator('script[src="sim-core.js"]').count() != 1:
             bad('retry loaded a simulator script twice', cold_errors)
         retry.close()
+        check_rescue_on_return(browser)
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
     ctx.add_init_script("try{localStorage.setItem('paradise-theme','%s')}catch(e){}" % THEME)
     ctx.add_init_script(HELP)

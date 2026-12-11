@@ -2,7 +2,7 @@
 // Live check:   node tools/check-live.mjs [https://tamaatlas.com]
 //
 // Asks a running copy of the site two things from outside, the way browsers would:
-//   1. Is it serving this commit? (the version line in sw.js; run node tools/build-offline.mjs first)
+//   1. Is it serving this release’s exact sw.js? (run node tools/build-offline.mjs first)
 //      And can a browser read that service worker? One with a syntax error is never installed, so new
 //      visitors get no offline copy and returning ones keep an old one, while every page still opens.
 //   2. Does the account server work from start to finish? One throwaway account is walked through it
@@ -24,6 +24,7 @@ import { promises as dns } from 'node:dns';
 import { randomBytes, webcrypto } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForServiceWorker } from './deploy-checks.mjs';
 import { generatedCounts, scriptFault } from './build-guard.mjs';
 
 const base = (process.argv[2] || 'https://tamaatlas.com').replace(/\/+$/, '');
@@ -157,21 +158,16 @@ const show = (r) => r.status + ' ' + r.text.replace(/\s+/g, ' ').slice(0, 220);
 
 /* ---- 1. is the site serving this commit? ---- */
 const versionOf = (text) => (/VERSION\s*=\s*"(tama-atlas-[0-9a-f]+)"/.exec(text) || [])[1] || '';
-const mine = versionOf(readFileSync(join(root, 'dist', 'sw.js'), 'utf8'));
-let theirs = '',
-  served = '';
-for (let tries = 0; tries < 12 && (!theirs || theirs !== mine); tries++) {
-  if (tries) await sleep(5000); // a new deploy can take a few seconds to reach every Cloudflare location
-  try {
-    const res = await fetch(base + '/sw.js?check=' + Date.now(), { headers: { 'user-agent': AGENT, 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(30000) });
-    served = res.ok ? await res.text() : '';
-    theirs = versionOf(served) || 'no version line (status ' + res.status + ')';
-  } catch (err) {
-    served = '';
-    theirs = 'no answer: ' + (err.cause?.code || err.message);
-  }
-}
-check('the site serves this commit', Boolean(mine) && theirs === mine, 'this commit is ' + (mine || 'unknown') + ', the site says ' + theirs);
+const expectedWorker = readFileSync(join(root, 'dist', 'sw.js'));
+const mine = versionOf(expectedWorker.toString('utf8'));
+const { bytes, problem } = await waitForServiceWorker(
+  expectedWorker,
+  () => fetch(base + '/sw.js?check=' + Date.now(), { headers: { 'user-agent': AGENT, 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(30000) }),
+  () => sleep(5000),
+);
+const served = bytes.toString('utf8');
+check('the site serves the exact service worker for this release', Boolean(mine) && !problem,
+  'expected ' + (mine || 'unknown') + ', received ' + (versionOf(served) || 'no version') + (problem ? ' (' + problem + ')' : ''));
 // The version line alone was found in a file no browser could read (December 10, 2026: a merge collision left in sw.js).
 const workerFault = served ? scriptFault(served, 'sw.js') : 'no file was received',
   workerLines = generatedCounts(served);
@@ -245,6 +241,10 @@ try {
   const t0 = Date.now() - 60000;
   r = await A('/sync', { rev: 0, entries: { 'paradise-live-check': { v: 'one', t: t0 }, 'paradise-live-check-2': { v: '{"n":1}', t: t0 } } });
   check('the first save is accepted', r.status === 200 && r.body.rev === 1 && r.body.entries === undefined, show(r));
+
+  // A refused update must leave the account's existing value and revision intact.
+  r = await A('/sync', { rev: 1, entries: { 'paradise-live-check': { v: 'x'.repeat(100_001), t: t0 + 1 } } });
+  check('an oversized progress update is reported to its sender', r.status === 413, 'status ' + r.status);
 
   r = await B('/sync', { rev: 0, entries: {} });
   check('saving needs a sign-in', r.status === 401, show(r));

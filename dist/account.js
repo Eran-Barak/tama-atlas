@@ -286,7 +286,7 @@ const account = (() => {
       else if (!pending) hideBanner();
     } catch (err) {
       if (err.status === 401) lapsed();
-      else if (navigator.onLine === false) note = 'Offline. Your progress is safe on this device and will be sent when you are back online.';
+      else if (!err.status && navigator.onLine === false) note = 'Offline. Your progress is safe on this device and will be sent when you are back online.';
       else note = err.message === UNREACHED ? 'The server could not be reached just now. Your progress is safe on this device and will be sent again.' : err.message;
     }
   }
@@ -410,6 +410,10 @@ const account = (() => {
     scan(now()); // everything on this device goes up
     await sync();
     view = 'home';
+    if (dirty.size) {
+      note = 'Your account is ready. ' + (note || 'Changes on this device are waiting to be saved to your account.');
+      return;
+    }
     // With mail on, the box under the address asks to confirm it; without, at least ask for a look at it.
     note = res.mailed
       ? 'Your account is ready, and your progress on this device is saved to it.'
@@ -812,9 +816,13 @@ const account = (() => {
     if (first) first.focus({ preventScroll: true });
   }
   // What My Tama says about where progress is saved.
+  function storageLine() {
+    if (!live()) return 'Saved on this device only.';
+    return dirty.size ? 'Saved on this device. Changes are waiting to sync to your account.' : 'Saved on this device and in your account.';
+  }
   function lines() {
     document.querySelectorAll('[data-acct-line]').forEach((el) => (el.innerHTML = line()));
-    document.querySelectorAll('.tama-privacy').forEach((el) => (el.textContent = live() ? 'Saved on this device and in your account.' : 'Saved on this device only.'));
+    document.querySelectorAll('.tama-privacy').forEach((el) => (el.textContent = storageLine()));
   }
   // Redraw those lines, and the account sheet if it is the one on screen. Not while something is typed in one of its
   // forms: a save finishing in the background (or coming back from another app) must not empty the boxes.
@@ -848,7 +856,7 @@ const account = (() => {
   // The short line shown in My Tama.
   const line = () =>
     live()
-      ? 'Signed in as <b>' + esc(meta.email) + '</b>. Your progress is saved to your account.'
+      ? 'Signed in as <b>' + esc(meta.email) + '</b>. ' + storageLine()
       : meta.hold
         ? 'Signed in as <b>' + esc(meta.email) + '</b>. One step left: choose which progress to keep.'
         : meta.was
@@ -1205,5 +1213,5 @@ const account = (() => {
   });
   setTimeout(route, 0);
 
-  return { click, open, line, signedIn: live, debug: { get meta() { return meta; }, get pending() { return pending; }, get choice() { return choice; }, get awake() { return awake; }, get busy() { return Boolean(running); }, dirty, sync, scan, load } }; // prettier-ignore
+  return { click, open, line, storageLine, signedIn: live, debug: { get meta() { return meta; }, get pending() { return pending; }, get choice() { return choice; }, get awake() { return awake; }, get busy() { return Boolean(running); }, dirty, sync, scan, load } }; // prettier-ignore
 })();

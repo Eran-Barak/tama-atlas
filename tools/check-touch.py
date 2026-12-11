@@ -30,7 +30,7 @@ Needs Python Playwright with Chromium.
 """
 import math
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 THEME = sys.argv[1] if len(sys.argv) > 1 else "light"
 PORT = sys.argv[2] if len(sys.argv) > 2 else "8766"
@@ -164,8 +164,16 @@ def check_button_holds(page, fingers, debug):
     page.keyboard.up("a")
     if held() != [False, False]: bad(debug, "button stuck after both sources lifted", held())
     fingers.send("touchStart", {1: a})
+    try:
+        page.wait_for_function(f"{debug}.held.A && !{debug}.held.B", timeout=1000)
+    except PlaywrightTimeoutError:
+        bad(debug, "A did not hold before touch cancellation", held())
     fingers.send("touchCancel", {})
-    if held() != [False, False]: bad(debug, "cancelled fingertip left a cap held")
+    # Chromium can acknowledge Input.dispatchTouchEvent before delivering pointercancel to the cap.
+    try:
+        page.wait_for_function(f"!{debug}.held.A && !{debug}.held.B", timeout=1000)
+    except PlaywrightTimeoutError:
+        bad(debug, "cancelled fingertip left a cap held", held())
 
     # A focused cap should work like the physical button, including in hold-based games.
     clear = "__t.clear()" if debug == "tamaSim.debug" else "tamaLab.debug.clear()"

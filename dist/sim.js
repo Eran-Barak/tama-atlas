@@ -3622,7 +3622,7 @@ const tamaSim = (() => {
           ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>swipe or pinch</b> it to zoom, <b>hold</b> it for Lab mode. In games, tap, hold or slide where you play.'],
           ...(id === 'neon' ? [['planet', 'Zoom out past Space to <b>Tama Galaxy</b>. Switch planets during Baby or Kid. Galaxy progression and travel unlock levels here are simulator estimates.']] : []),
           ...(T.SHELLS[id].family === 'late' ? [['planet', 'From level 5, starting each new generation raises your level, following Paradise Tools. The Japanese Paradise Complete Guide instead counts adults. At level 10, expand a field in the Lab shop for 10,000 G.']] : []),
-          ...(T.STAR_RESCUE.includes(id) ? [['star', 'As Bandai describes, a Tama that dies at <b>30 or older</b> leaves a shining star, and a later Tama near death is saved once. Which star helps, what it restores and one rescue per star are estimates.']] : []),
+          ...(T.STAR_RESCUE.includes(id) ? [['star', 'A Tama that dies at <b>30 or older</b> leaves a shining star in this simulator. It can save a later Tama near death. The simulator uses the intended behavior at every qualifying age, including the ages affected by <a href="https://tamagotchi-official.com/jp/news/01_1496/" target="_blank" rel="noopener">Bandai’s device fault</a>. Which star helps, what it restores and one rescue per star are estimates.']] : []),
           ['food', 'Hunger is <b>six rice balls</b>, as on the device’s status screen. Milk, pellets and an ingredient fill one; a cooked meal fills all six. Shop meals filling three is an estimate.'],
           ['drop', 'An illness is <b>five germs</b> to knock away in Cell view, and <b>Clean Tama</b> scrubs with any button or the dial, as Bandai shows them. How many presses each takes, and a Tama looking dirty after a day unwashed, are estimates.'],
           ['info', 'Hunger and Happy use community-reported rates where available. Snack and toy prices are the device’s. Other drain speeds and poop timing are estimates, as are the heap after a Large Soft Serve and the hour a Sparkling Drink sparkles.'],
@@ -3667,7 +3667,6 @@ const tamaSim = (() => {
     banner = null;
     zoomGauge = null;
     T.wakeUp(S);
-    S.notes = S.notes.filter((n) => n.kind === 'away' || n.kind === 'evolve' || n.kind === 'moved' || n.kind === 'death' || n.kind === 'level');
     zoom = 2;
     pet.x = pet.tx = 256;
     pet.y = pet.ty = 290;
@@ -3715,10 +3714,7 @@ const tamaSim = (() => {
     // Coming back to a tab that was in the background: catch up as if the simulator had been reopened.
     on(document, 'visibilitychange', () => {
       if (document.hidden) { stopDial(); return keep(); }
-      if (S && S.boot >= 2 && Date.now() - S.seen > 90000) {
-        T.wakeUp(S);
-        S.notes = S.notes.filter((n) => ['away', 'evolve', 'death', 'level'].includes(n.kind));
-      }
+      if (S && S.boot >= 2 && Date.now() - S.seen > 90000) T.wakeUp(S);
       last = performance.now();
     });
     on(window, 'pagehide', keep);
