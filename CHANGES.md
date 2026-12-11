@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Guide Search remembers the result you opened · December 11, 2026
+
+Opening a character from Guide Search gives the sheet its own shareable address. Switching routes updates that address, and reopening it from browser history preserves the search’s shell selection. Browser Back or closing the sheet returns to the selected result, including characters under **Show more**. Search keeps focus in the field or shell selector while the results update. A single status region reports exact matches, close matches, no matches and a cleared search.
+
 ## History rewritten to take out a personal address · December 11, 2026
 
 Nothing changes on the site. The owner’s personal email address was recorded on 34 commits from December 3 to 9. Every branch, tag and saved version was rewritten so that those commits carry the owner’s private GitHub address instead. Every commit got a new ID; files, messages, dates and names are the same. Each saved version keeps its recovery point under its new ID, restore accepts the earlier IDs too, and the backups never save an earlier ID again. Every agent needs a fresh copy. [What changed](HANDOFF.md#history-rewrite-december-11)

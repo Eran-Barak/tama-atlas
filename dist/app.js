@@ -228,7 +228,7 @@ function compatible(r, mid) {
   return !mid || mid === 'all' || (r.lockedModel ? r.lockedModel === mid : !r.field || modelsById[mid].fields.includes(r.field));
 }
 function routeModel(route, scope) {
-  const preferred = Object.hasOwn(modelsById, scope) ? scope : state.model;
+  const preferred = Object.hasOwn(modelsById, scope) ? scope : history.state?.searchModel || state.model;
   return route.lockedModel || (compatible(route, preferred) ? preferred : available(route.field)[0].id);
 }
 function characterAddress(id, route, scope) {
@@ -240,6 +240,7 @@ function routeMatches(r, mid, fid, kind) {
 function routeScope() {
   const origin = sheet.open && sheetHistory.findLast((entry) => entry.modelScope);
   if (origin) return origin.modelScope;
+  if (atCharacterSheet() && history.state?.fromGuideSearch) return history.state.fromGuideSearch;
   if (state.view === 'characters') return state.indexModel;
   if (state.view === 'search') return state.searchScope;
   if (state.view === 'codes') return codesState.model;
@@ -1810,6 +1811,10 @@ function focusAfterRender(el) {
 }
 document.addEventListener('click', (e) => {
   if (sheet.open && e.target.closest('a[data-dismiss-sheet]')) closeSheet();
+  const result = e.target.closest('#lookup-results a.lookup-result');
+  if (result && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+    history.replaceState({ ...history.state, searchResult: result.hash, searchCharacter: result.dataset.action === 'detail' ? result.dataset.id : null }, '');
+  }
   const a = e.target.closest('[data-action]');
   if (!a) return;
   const d = a.dataset;
@@ -1977,7 +1982,9 @@ document.addEventListener('click', (e) => {
       if (a.tagName === 'A') {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        if (a.classList.contains('diary-art')) {
+        if (a === result) {
+          history.pushState({ fromGuideSearch: state.searchScope, searchModel: state.model }, '', a.href);
+        } else if (a.classList.contains('diary-art')) {
           history.replaceState({ diaryRow: Number(d.row) }, '');
           history.pushState({ fromDiary: true }, '', a.href);
           applyHash();
@@ -2011,9 +2018,18 @@ document.addEventListener('click', (e) => {
       } else selectLink();
       return;
     }
-    case 'detail-route':
+    case 'detail-route': {
       routeDetail(state.detail, Number(d.index));
+      if (!sheetHistory.length && atCharacterSheet()) {
+        const path = sheetBody.querySelector('[data-action="copy-route"]').dataset.path;
+        history.replaceState(history.state, '', path);
+      }
+      const choice = sheetBody.querySelector('[data-action="detail-route"][data-index="' + state.detailRoute + '"]');
+      const fold = choice?.closest('details');
+      if (fold) fold.open = true;
+      choice?.focus();
       return;
+    }
     case 'save': {
       const id = state.detail;
       if (saved.has(id)) saved.delete(id);
@@ -2127,7 +2143,7 @@ document.addEventListener('input', (e) => {
   if (e.target.dataset.input === 'guide-query') {
     state.searchQuery = e.target.value;
     rememberHash();
-    document.getElementById('lookup-results').innerHTML = renderLookupResults();
+    updateLookupResults();
     return;
   }
   if (e.target.dataset.playInput) {
@@ -2172,6 +2188,9 @@ document.addEventListener('change', (e) => {
       selectModel(state.searchScope);
       rememberModel(state.searchScope);
     }
+    rememberHash();
+    updateLookupResults();
+    return;
   } else if (k === 'codeModel' && Object.hasOwn(modelsById, e.target.value)) {
     codesState.model = e.target.value;
   } else if (k === 'left' || k === 'right') {
@@ -2213,8 +2232,8 @@ sheet.addEventListener('click', (e) => {
 sheet.addEventListener('close', () => {
   if (sheet.open) return;
   if (closePlayDestination()) return;
-  if (state.view === 'characters' && atCharacterSheet()) {
-    if (history.state?.fromCharacterIndex || history.state?.fromDiary) {
+  if (atCharacterSheet() && (state.view === 'characters' || history.state?.fromGuideSearch)) {
+    if (history.state?.fromCharacterIndex || history.state?.fromDiary || history.state?.fromGuideSearch) {
       returnFocus = null;
       history.back();
       return;
@@ -2228,6 +2247,17 @@ window.addEventListener('hashchange', () => {
   const fromFeedingTab = document.activeElement?.closest('.guide-tabs');
   closeSheet();
   applyHash();
+  if (state.view === 'search' && history.state?.searchResult) {
+    const links = [...guide.querySelectorAll('#lookup-results a.lookup-result')];
+    const result = links.find(link => link.hash === history.state.searchResult) ||
+      links.find(link => link.dataset.action === 'detail' && link.dataset.id === history.state.searchCharacter);
+    if (result) {
+      const fold = result.closest('details');
+      if (fold) fold.open = true;
+      result.focus();
+      return;
+    }
+  }
   if (state.view === 'play' && focusPlayLaunch(history.state?.playLaunch)) return;
   if (state.view === 'tama' && Number.isInteger(history.state?.diaryRow) && restoreDiaryRow(history.state.diaryRow)) return;
   if (state.view === 'characters' && !sheet.open && history.state?.indexCard) {
