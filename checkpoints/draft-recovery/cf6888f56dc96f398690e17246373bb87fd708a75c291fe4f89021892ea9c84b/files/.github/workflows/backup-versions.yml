@@ -1,0 +1,58 @@
+name: Back up versions
+
+# GitHub holds every run that Copilot's cloud agent starts, on its copilot/ branches, until the owner taps
+# "Approve and run workflows". A run still waiting when the pull request closes ends as a red "Failure" with no
+# jobs and saves nothing (PR #70, December 11, 2026). So this workflow leaves copilot/ branches alone, and
+# Back up drafts (backup-drafts.yml) saves them from main every hour instead, with no tap needed.
+on:
+  push:
+    branches: ['**', '!recovery-store', '!copilot/**']
+  workflow_run:
+    workflows: [Check a pull request]
+    types: [in_progress]
+    # The branch of the pull request being checked.
+    branches: ['**', '!copilot/**']
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Optional full main commit ID. Leave blank for the current version.'
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  backup:
+    name: Save recovery points
+    if: >-
+      github.repository == 'Eran-Barak/tama-atlas' && (
+      (github.event_name == 'push' && !github.event.deleted) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.id == github.event.repository.id))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Save and verify each recovery point
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # For workflow_run GitHub supplies the trusted default branch revision in GITHUB_SHA.
+          # For a push on a working branch, resolve main independently. No draft code runs here.
+          trusted_sha="$GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" != refs/heads/main ]]; then
+            trusted_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+            has_helper=$(gh api "repos/$GITHUB_REPOSITORY/contents/tools?ref=$trusted_sha" \
+              --jq 'any(.[]; .name == "backup-versions.mjs")')
+            if [[ "$has_helper" == false ]]; then
+              echo "The backup helper has not been installed on main. No draft backup was created." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/tools/backup-versions.mjs?ref=$trusted_sha" \
+            > "$RUNNER_TEMP/backup-versions.mjs"
+          node "$RUNNER_TEMP/backup-versions.mjs"

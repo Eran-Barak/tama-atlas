@@ -1,0 +1,1332 @@
+/* Short screens and sideways screens: a folding phone's two screens, and any phone turned on its side.
+   Loaded after every other light stylesheet, so its rules win where they overlap.
+
+   The sizes this was built around are the ones Safari gives a page on iPhone Duo (WebKit, "WebKit Features
+   for Safari 27.1"), in CSS pixels with the toolbars showing:
+     outer screen, upright   382 x 580        outer screen, sideways   594 x 368
+     inner screen, opened like a book (sideways)   951 x 585
+     inner screen, turned upright   669 x 867        two windows side by side   385 x 571 each
+   Nothing here asks which device it is. Two kinds of screen get their own layout:
+     "Short and upright": portrait, at most 640px tall. Sheets use the whole height and games are packed
+       tighter, so the part you play with fits without scrolling.
+     "Two pages": landscape, at most 700px tall and at least 560px wide. A game or simulator opens like a
+       book: the picture on the left page at full height, the controls on the right page. On an opened
+       folding phone the fold then runs between the two pages, not through the picture.
+   HANDOFF.md, section 7, "Folding phones and sideways screens", has the rules for adding to this file. */
+
+/* ---------- Every screen: keep clear of a camera cut-out or a rounded corner ---------- */
+/* The page asks for the whole screen (viewport-fit=cover in index.html), so it must step in from any edge
+   the device reserves. These are all zero in an ordinary browser window, and the two sides need not be equal. */
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.masthead {
+  margin-left: calc(0px - env(safe-area-inset-left, 0px));
+  margin-right: calc(0px - env(safe-area-inset-right, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+html {
+  scroll-padding-top: calc(72px + env(safe-area-inset-top, 0px));
+}
+.footer {
+  padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+}
+dialog {
+  top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
+  max-width: calc(100% - 28px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  max-height: min(86dvh, calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  overscroll-behavior: contain;
+}
+dialog:has(.za),
+dialog:has(.ts),
+dialog:has(.ts-wait) {
+  max-width: calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  max-height: min(96dvh, calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+}
+.badge-toast {
+  bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+}
+
+/* ---------- Every screen: touch ---------- */
+/* Quick taps on game buttons must not zoom the page in Safari. */
+.arc button,
+.quiz button,
+.evo button {
+  touch-action: manipulation;
+}
+/* A touch screen has no pointer to move away, so a tile that lifts under the pointer would stay lifted. */
+@media (hover: none) {
+  .arc-tile:hover,
+  .fun-mini:hover .arc-art {
+    transform: none;
+    box-shadow: none;
+  }
+}
+/* Safari on a phone zooms the page when a box with letters under 16px is tapped. */
+@media (pointer: coarse) {
+  .topbar .navigation a,
+  .search-guide-link,
+  .sheet-top .close,
+  .sheet-top .sheet-back {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sheet-top h2,
+  .route-cover h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .quiz-scope select {
+    font-size: 1rem;
+  }
+  /* A fingertip needs about 40px. The smallest links and chips were 18 to 30px tall on a phone; they keep their
+     text size and gain the height, and the rows they sit in lose the gaps that height now gives. */
+  .footer-actions,
+  .source-links,
+  .play-sources {
+    row-gap: 0;
+  }
+  .footer .text-link,
+  .small-links > a,
+  .small-links > button,
+  .related > button,
+  .planner-actions button,
+  .source-links a,
+  .play-sources a,
+  .food-link,
+  .step-head .text-link,
+  .compare-actions .text-link,
+  .arc-fact .text-link,
+  .arc-page-foot .text-link {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+  }
+  .stage,
+  .secret-name {
+    min-height: 34px;
+  }
+  .food-references summary {
+    padding-block: 10px;
+  }
+  /* Links inside a line of text: the padding widens what a finger can hit without moving the line. */
+  .field-models a {
+    padding-block: 10px;
+  }
+}
+
+.navigation .nav-short {
+  display: none;
+}
+
+/* Use the space beside the page gutter for the tabs. The folded screen and a mini iPhone
+   have room for eight fingertip targets when the character index uses its short name. */
+@media (pointer: coarse) and (max-width: 480px) {
+  .topbar .navigation {
+    flex-wrap: wrap;
+    margin-inline: calc((100% - 100vw + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)) / 2 + 1px);
+  }
+  .topbar .navigation a {
+    flex: 1 0 auto;
+    padding-inline: 1px;
+    font-size: 0.75rem;
+    letter-spacing: -0.015em;
+  }
+}
+@media (pointer: coarse) and (min-width: 375px) and (max-width: 402px) {
+  .navigation .nav-name {
+    display: none;
+  }
+  .navigation .nav-short {
+    display: inline;
+  }
+}
+/* Below the width of eight adjacent targets, keep the eight sections in reading order.
+   On a short screen these two rows scroll away so they never cover a care table. */
+@media (pointer: coarse) and (max-width: 374px) {
+  .topbar .navigation {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, auto));
+    justify-content: stretch;
+    margin-inline: 0;
+  }
+  .topbar .navigation a {
+    flex-direction: row;
+    gap: 3px;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .navigation a .ic {
+    width: 16px;
+    height: 16px;
+  }
+  .nav-dot {
+    right: 3px;
+  }
+  html {
+    scroll-padding-top: calc(98px + env(safe-area-inset-top, 0px));
+  }
+}
+@media (pointer: coarse) and (max-width: 374px) and (max-height: 640px) {
+  .masthead {
+    position: static;
+  }
+  html {
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+/* ---------- Every screen: the evolution celebration ---------- */
+/* It must be possible to reach its button on a screen shorter than the card: the card starts at the top
+   and the backdrop scrolls. The automatic margins centre it whenever there is room. */
+.evo {
+  place-items: start center;
+  padding: max(18px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px))
+    max(18px, env(safe-area-inset-left, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.evo-card {
+  margin: auto;
+}
+
+/* ---------- Every screen: scenes that can be drawn larger or smaller ---------- */
+/* The Flags, UFO and egg scenes are laid out in pixels. --scene enlarges or shrinks everything in them
+   together; the layouts below set it. */
+.flag-stage > *,
+.ufo-sky > *,
+.puzzle-egg > *,
+.egg-stage > :not(.quiz-rays) {
+  zoom: var(--scene, 1);
+}
+.ufo-sky {
+  height: calc(236px * var(--scene, 1));
+}
+
+/* ---------- Wide screens: the Fun zone's headline games side by side ---------- */
+/* On an opened folding phone, a tablet or a computer, the Zoom Arcade and the simulators share a row
+   under today's puzzle on the Fun page (three in a row would break their names over two lines), and the
+   home banner puts today's puzzle beside its five quick games. */
+@media (min-width: 700px) {
+  .arc-daily {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .arc-daily > .fun-daily {
+    grid-column: 1 / -1;
+  }
+  .arc-daily > .zoom-card {
+    margin-top: 0;
+  }
+  .fun-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 14px;
+    align-items: center;
+  }
+  .fun-banner > .fun-banner-head {
+    grid-column: 1 / -1;
+  }
+  .fun-banner > .fun-minis {
+    margin-top: 0;
+  }
+}
+
+/* ---------- The homepage's two cards (Fun zone, My Tama) and the New here? card ---------- */
+/* On a computer the two cards are stacked, each the full width. Up to 1040 pixels wide they are a pair of equal
+   height: side by side where each can be about 300 pixels wide or more (an opened folding phone, a tablet, a phone
+   on its side), and on a narrower phone a row to swipe, where the second card shows at the right edge and two dots
+   under the row tell which card is in view. The New here? card follows as one line that opens. */
+.home-dots {
+  display: none;
+}
+.start-links {
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.start-dismiss {
+  margin-left: auto;
+  color: var(--muted);
+}
+@media (max-width: 1040px) {
+  .home-shortcuts {
+    /* The cards hold labels for screen readers that are placed out of sight. Unless the row is their anchor,
+       those sit outside it, beyond the right edge, and the whole page scrolls sideways. */
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 12px 0 0;
+  }
+  .home-shortcuts > .fun-banner,
+  .home-shortcuts > .tama-home-wrap {
+    min-width: 0;
+    margin: 0;
+  }
+  /* Fun zone: its title, today's puzzle and the five quick games share out the card's height. */
+  .home-shortcuts > .fun-banner {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    border-radius: 16px;
+  }
+  .home-shortcuts .fun-banner-head,
+  .home-shortcuts .fun-minis {
+    margin: 0;
+  }
+  .home-shortcuts .fun-banner h2 {
+    font-size: 1.2rem;
+  }
+  .home-shortcuts .fun-all {
+    min-height: 40px;
+  }
+  .home-shortcuts .fun-daily {
+    min-height: 64px;
+    padding: 7px 10px 7px 8px;
+    gap: 10px;
+  }
+  .home-shortcuts .fun-daily .arc-art,
+  .home-shortcuts .fun-mini .arc-art {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+  }
+  .home-shortcuts .fun-mini {
+    gap: 4px;
+    padding: 2px 0 0;
+  }
+  /* My Tama: slimmer rows, and the last one takes whatever height is left. */
+  .home-shortcuts > .tama-home-wrap {
+    display: flex;
+    flex-direction: column;
+  }
+  .home-shortcuts .tama-daily {
+    flex: 1;
+  }
+  .home-shortcuts .tama-home {
+    min-height: 52px;
+    padding: 7px 12px 7px 8px;
+  }
+  .home-shortcuts .tama-home .portrait,
+  .home-shortcuts .tama-daily-main .portrait {
+    width: 38px;
+    height: 38px;
+  }
+  .home-shortcuts .tama-egg {
+    width: 28px;
+    height: 34px;
+  }
+  .home-shortcuts .tama-progress,
+  .home-shortcuts .tama-today,
+  .home-shortcuts .tama-time-row {
+    padding: 6px 12px;
+  }
+  .home-shortcuts .tama-daily-main {
+    padding: 6px 10px;
+  }
+  .home-shortcuts .tama-daily-quiz {
+    padding: 4px 10px;
+  }
+  .start-card {
+    margin: 12px 0 4px;
+    padding: 4px 14px;
+  }
+  .start-card[open] {
+    padding-bottom: 12px;
+  }
+}
+/* Where a card is narrower than about 400 pixels, today's puzzle keeps to one line of small print beside its picture. */
+@media (max-width: 860px) {
+  .home-shortcuts .fun-daily {
+    min-height: 62px;
+  }
+  .home-shortcuts .fun-daily .arc-art {
+    width: 44px;
+    height: 44px;
+  }
+  .home-shortcuts .fun-daily-text b {
+    font-size: 0.98rem;
+  }
+  .home-shortcuts .fun-daily-text small {
+    font-size: 0.76rem;
+  }
+  .home-shortcuts .fun-cta {
+    padding: 7px 13px;
+    font-size: 0.9rem;
+  }
+  .home-shortcuts .fun-mini .arc-art {
+    width: 50px;
+    height: 50px;
+  }
+}
+/* A narrower phone: one card at a time, the next one showing at the right edge. */
+@media (max-width: 659px) {
+  .home-shortcuts {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .home-shortcuts::-webkit-scrollbar {
+    display: none;
+  }
+  .home-shortcuts > .fun-banner,
+  .home-shortcuts > .tama-home-wrap {
+    flex: 0 0 calc(100% - 34px);
+    scroll-snap-align: start;
+  }
+  .home-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .home-dots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: #c3d0c6;
+  }
+  .home-dots i.on {
+    width: 16px;
+    background: #174c48;
+  }
+}
+/* The smallest phones: a little less of the next card, and a puzzle title that still fits on one line. */
+@media (max-width: 374px) {
+  .home-shortcuts > .fun-banner,
+  .home-shortcuts > .tama-home-wrap {
+    flex-basis: calc(100% - 26px);
+  }
+  .home-shortcuts .fun-daily .arc-art {
+    width: 36px;
+    height: 36px;
+  }
+  .home-shortcuts .fun-daily-text b {
+    font-size: 0.9rem;
+  }
+  .home-shortcuts .fun-cta {
+    padding: 6px 10px;
+  }
+  .home-shortcuts .fun-mini .arc-art {
+    width: 42px;
+    height: 42px;
+  }
+}
+/* On a short screen (a folding phone's outer screen, or its inner screen opened like a book) the Fun zone's title,
+   puzzle and games keep to the top of their card, so they stay in the first view however tall the My Tama card
+   beside it is that day: its lines about today's sale and the Tama's bedtime are longer on some days and hours. */
+@media (max-width: 1040px) and (max-height: 640px) {
+  .home-shortcuts > .fun-banner {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 659px) and (max-height: 640px) {
+  .home-shortcuts .fun-daily {
+    min-height: 58px;
+  }
+  .home-shortcuts .fun-daily .arc-art {
+    width: 42px;
+    height: 42px;
+  }
+  .home-shortcuts .fun-mini .arc-art {
+    width: 46px;
+    height: 46px;
+  }
+}
+@media (max-width: 659px) and (prefers-reduced-motion: no-preference) {
+  .home-dots i {
+    transition: width 160ms ease-out, background-color 160ms ease-out;
+  }
+}
+@media print {
+  .home-dots {
+    display: none !important;
+  }
+}
+
+/* ---------- Short and upright: a small outer screen, a split window, a compact phone ---------- */
+@media (orientation: portrait) and (max-height: 640px) {
+  /* Sheets may use the whole height, and their title bar is slimmer. */
+  dialog,
+  dialog:has(.za),
+  dialog:has(.ts),
+  dialog:has(.ts-wait) {
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  .sheet-top {
+    padding: 6px 12px 6px 16px;
+  }
+  .sheet-top h2 {
+    font-size: 1.25rem;
+  }
+  .sheet-inner {
+    padding: 12px 16px 16px;
+  }
+
+  /* Games: less air between the parts, and smaller scenes, so the picture and its buttons fit together. */
+  .arc,
+  .quiz {
+    gap: 8px;
+  }
+  .sheet-inner > .flags,
+  .sheet-inner > .ufos {
+    --scene: 0.8;
+  }
+  .quiz-stage {
+    height: 150px;
+  }
+  .quiz-stage .quiz-art {
+    width: 108px;
+    height: 108px;
+  }
+  .flag-stage {
+    height: calc(190px * var(--scene, 1));
+  }
+  .flags > .route-tabs {
+    margin: 0;
+  }
+  .flag-key {
+    min-height: 60px;
+  }
+  .flags .tama-row,
+  .ufos .tama-row,
+  .match .tama-row {
+    margin-top: 0;
+  }
+  .arc > .note {
+    margin-top: 0;
+  }
+  /* When a Flags game is over, "Play again" comes straight after the result. */
+  .flags:has(> .flag-result) > .flag-tip {
+    display: none;
+  }
+  .flags:has(> .flag-result) > :is(.flag-pad, .fold, .arc-foot) {
+    order: 1;
+  }
+  /* Mystery Tama: once there are guesses, the egg makes way for the board. */
+  .puzzle:has(> .guess-form):has(> .guesses) > .puzzle-egg {
+    display: none;
+  }
+  /* Memory match: the largest board six cards wide, four rows deep. */
+  .match > .match-sizes {
+    gap: 4px;
+    margin: 0;
+  }
+  .mgrid.size-hard {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  /* Simulators: a bigger screen. The dial, the three buttons, the zoom buttons and the line that
+     describes the screen stay in view with it; the rest is one short scroll away. */
+  dialog:has(.ts),
+  dialog:has(.ts-wait) {
+    width: calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    max-width: calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+  dialog:has(.ts) .sheet-top {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+  .sheet-inner:has(.ts) {
+    padding: 6px 10px 10px;
+  }
+  .ts {
+    /* What the sheet needs besides the screen, read by simHub.room() (sim-hub.js): the title bar, the
+       device's top row and buttons, the row of zoom buttons and the line under them, which takes two lines
+       here. With 264px and wider gaps, the second line ended under the edge of the sheet on the iPhone Duo's
+       outer screen (382 x 580). */
+    --ts-reserve: 266px;
+    gap: 4px;
+  }
+  .ts.ts-wide {
+    --ts-reserve: 196px;
+  }
+  /* The dial keeps its size; the room for it comes out of the air round the buttons. */
+  .ts-device {
+    --dial: 54px;
+    --step: 36px;
+    padding: 2px 16px 6px;
+  }
+  .ts-head {
+    min-height: 44px;
+    padding-bottom: 2px;
+  }
+  .ts-keys {
+    gap: 22px;
+    padding-top: 3px;
+  }
+  /* Neon's six zoom buttons, Galaxy to Lab, fit one row like the other shells' five. */
+  .ts-zoom:has(> :nth-child(6)) button {
+    padding-inline: 8px;
+  }
+  .ts-key {
+    width: 50px;
+    height: 50px;
+  }
+  .ts-key:nth-child(2) {
+    margin-top: 6px;
+  }
+  .ts > .ts-zoom {
+    order: 1;
+  }
+  .ts > .ts-say {
+    order: 2;
+    min-height: 2.5em;
+    font-size: 0.84rem;
+    line-height: 1.25;
+  }
+  .ts > .ts-tools {
+    order: 3;
+  }
+  .ts > .more,
+  .ts > details {
+    order: 4;
+  }
+}
+
+/* Memory match's three sizes share one line where the screen is wide enough for them. */
+@media (orientation: portrait) and (max-height: 640px) and (min-width: 370px) {
+  .match > .match-sizes {
+    flex-wrap: nowrap;
+  }
+  .match > .match-sizes button {
+    flex: 1 1 auto;
+    padding: 6px 4px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Two pages: an opened folding phone, or any phone on its side ---------- */
+@media (orientation: landscape) and (max-height: 700px) and (min-width: 560px) {
+  /* Every sheet may use the whole height, and its title bar is slimmer. */
+  dialog,
+  dialog:has(.za),
+  dialog:has(.ts),
+  dialog:has(.ts-wait) {
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  .sheet-top {
+    min-height: 44px;
+    padding: 4px 10px 4px 16px;
+  }
+  .sheet-top h2 {
+    font-size: 1.2rem;
+  }
+  .sheet-top .close {
+    width: 32px;
+    height: 32px;
+  }
+  .sheet-inner {
+    padding: 12px 18px 16px;
+  }
+
+  /* A game or simulator opens as two pages, as wide as the screen allows. Its title bar sits over the
+     right page only, so the left page runs from the very top of the sheet to the bottom.
+     The games that do this are named in the lists below; keep the lists the same. */
+  dialog:has(.sheet-inner > :is(.ts, .ts-wait, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) {
+    width: min(980px, calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    max-width: calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+  #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) > .sheet-top {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    height: 44px;
+    border-bottom-color: transparent;
+  }
+  #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) > .sheet-inner {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 8px 10px 10px;
+  }
+  /* The two pages. The right page's first row is the room under the title bar (an empty box keeps it
+     free); its last row takes up whatever height the left page needs beyond the right page's own
+     (minmax(0, 1fr), not 1fr: a plain 1fr adds a few pixels under the picture, and the sheet then scrolls).
+     Everything goes on the right page unless a rule below puts it on the left. */
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) {
+    /* The height of a page: the sheet's tallest, less its border and padding. */
+    --page-h: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 36px repeat(14, auto) minmax(0, 1fr);
+    gap: 0 12px;
+    align-items: start;
+    justify-items: stretch;
+  }
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)::before {
+    content: '';
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) > * {
+    grid-column: 2;
+    margin-top: 8px;
+  }
+  .sheet-inner > .sheet-credit {
+    margin-top: 8px;
+  }
+
+  /* Simulators. Left page: the screen on a plate in the shell's colours. Right page: a second plate
+     with the shell's name and the dial over the three buttons, then the zoom and speed buttons. */
+  .ts {
+    --ts-pages: 2; /* read by simHub.room() (sim-hub.js) */
+    --ts-pad: 13px;
+  }
+  .ts > .ts-device {
+    display: contents;
+  }
+  .ts-device > .ts-bezel {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    justify-self: center;
+    position: sticky;
+    top: 8px;
+    box-sizing: content-box;
+    padding: var(--ts-pad);
+    border-radius: 30px;
+    background: linear-gradient(165deg, var(--ts-a), var(--ts-b));
+    box-shadow:
+      inset 0 3px 0 #ffffff73,
+      inset 0 -6px 0 #0000001a,
+      0 2px 0 #00000024;
+    overflow: visible;
+  }
+  .ts-bezel > .ts-screen {
+    border-radius: 12px;
+    background: #10202a;
+    box-shadow:
+      0 0 0 6px #1d3340,
+      0 0 0 9px #ffffff59;
+  }
+  .ts-bezel > .ts-coach,
+  .ts-device > .ts-bezel::after {
+    inset: var(--ts-pad);
+    border-radius: 12px;
+  }
+  /* The strap loop belongs to the whole device, which is not drawn as one piece on two pages. */
+  .ts > .ts-device::before {
+    display: none;
+  }
+  /* The plate on the right page is two rows: the shell's name and the dial, then the three buttons.
+     They are two boxes that meet without a seam. */
+  .ts-device {
+    --dial: 64px;
+    --step: 42px;
+  }
+  .ts-device > .ts-head {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    margin-top: 8px;
+    padding: 12px 18px 2px 22px;
+    border-radius: 30px 30px 0 0;
+    background: var(--ts-a);
+    box-shadow: inset 0 3px 0 #ffffff73;
+  }
+  .ts-device > .ts-keys {
+    grid-column: 2;
+    grid-row: 3;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 22px;
+    padding: 8px 22px 16px;
+    border-radius: 0 0 30px 30px;
+    background: linear-gradient(180deg, var(--ts-a), var(--ts-b));
+    box-shadow:
+      inset 0 -6px 0 #0000001a,
+      0 2px 0 #00000024;
+  }
+  .ts-head .ts-name {
+    font-size: 0.86rem;
+    line-height: 1.05;
+  }
+  .ts-key {
+    flex: none;
+    width: 60px;
+    height: 60px;
+    font-size: 1.25rem;
+  }
+  .ts > .ts-say {
+    justify-content: flex-start;
+    min-height: 2.6em;
+    text-align: left;
+  }
+  .ts > .ts-zoom,
+  .ts > .ts-tools,
+  .ts-tools .ts-speed {
+    justify-content: flex-start;
+  }
+
+  /* Zoom Arcade. Left page: the screen. Right page: the line that says what to do, the four games
+     with their best scores (zoom.js keeps the list up to date), and the sound button. */
+  .za {
+    --za-pages: 2; /* read by fit() in zoom.js */
+  }
+  .za > .za-stage {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    justify-self: center;
+    position: sticky;
+    top: 14px;
+    margin: 6px;
+  }
+  .za > .arc-foot {
+    display: contents;
+  }
+  .za .arc-status {
+    grid-column: 2;
+    grid-row: 2;
+    align-items: flex-start;
+    min-height: 3.9em;
+    margin-top: 8px;
+    font-size: 0.95rem;
+  }
+  .za .arc-status:empty::before {
+    content: 'Turn the dial, or pick a game.';
+  }
+  .za > .za-side {
+    display: grid;
+    grid-row: 3;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .za .arc-sound {
+    grid-column: 2;
+    grid-row: 4;
+    justify-self: start;
+    margin-top: 10px;
+  }
+
+  /* The picture of each game goes on the left page and stays there while the right page scrolls. */
+  .flags > .flag-stage,
+  .ufos > .ufo-sky,
+  .quiz > .quiz-stage,
+  .you > .quiz-stage,
+  .eggs > .egg-stage,
+  .match > .mgrid,
+  .trivia > .trivia-q,
+  .trivia > .trivia-score,
+  .card-maker > .card-preview,
+  .puzzle > .puzzle-reveal {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    position: sticky;
+    top: 8px;
+    margin: 0;
+  }
+  /* A scene is as tall as the page, less the line of picture credit that some sheets end with. */
+  .flags > .flag-stage,
+  .quiz > .quiz-stage,
+  .you > .quiz-stage,
+  .eggs > .egg-stage,
+  .puzzle > .puzzle-reveal {
+    height: min(calc(var(--page-h) - 36px), 500px);
+  }
+
+  /* Flags practice. */
+  .flags > .route-tabs,
+  .match > .route-tabs {
+    margin-bottom: 0;
+  }
+  .flag-status {
+    min-height: 2.6em;
+    text-align: left;
+  }
+  .flag-tip {
+    text-align: left;
+  }
+  .flags:has(> .flag-result) > .flag-tip {
+    display: none;
+  }
+  .flags:has(> .flag-result) > :is(.flag-pad, .fold, .arc-foot) {
+    order: 1;
+  }
+
+  /* Who's that Tama? and the result of Which Tama are you?: the silhouette on the left page. */
+  .quiz-stage .quiz-art {
+    width: calc(132px * var(--scene, 1));
+    height: calc(132px * var(--scene, 1));
+  }
+  .quiz > .quiz-prompt {
+    text-align: left;
+  }
+  .quiz > .quiz-scope {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+  .quiz-feedback .quiz-verdict,
+  .quiz-feedback .quiz-route,
+  .quiz-feedback .quiz-hint-text {
+    text-align: left;
+  }
+  .quiz-feedback .growth-strip {
+    justify-content: flex-start;
+  }
+
+  /* Which Tama are you?: the question on the left page, the answers on the right. */
+  .you > .you-steps {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    margin: 0;
+  }
+  .arc.you > .you-question {
+    grid-column: 1;
+    grid-row: 2 / -1;
+    align-self: center;
+    margin: 0;
+    padding: 0 12px;
+    font-size: 2rem;
+  }
+  .you .overline,
+  .you .sheet-p,
+  .you .sheet-note,
+  .arc.you .you-name {
+    text-align: left;
+  }
+  .you .match-bar {
+    justify-content: flex-start;
+  }
+
+  /* Memory match. The board on the left page, as large as fits its height. */
+  .match > .mgrid {
+    justify-self: center;
+    width: 100%;
+  }
+  .match > .mgrid.size-easy {
+    max-width: calc((var(--page-h) - 52px) * 4 / 3 + 24px);
+  }
+  .match > .mgrid.size-normal {
+    max-width: calc(var(--page-h) - 36px);
+  }
+  .match > .mgrid.size-hard {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    max-width: calc((var(--page-h) - 60px) * 6 / 4 + 40px);
+  }
+
+  /* Growth trivia. The question on the left page, the answers on the right. */
+  .trivia > .trivia-q,
+  .trivia > .trivia-score {
+    align-self: center;
+    justify-content: center;
+    padding: 0 10px;
+  }
+  .trivia-q h3 {
+    font-size: 1.5rem;
+  }
+  .trivia-q .trivia-art {
+    width: calc(66px * var(--scene, 1));
+    height: calc(66px * var(--scene, 1));
+  }
+  .trivia-q .trivia-art img {
+    width: calc(46px * var(--scene, 1));
+    height: calc(46px * var(--scene, 1));
+  }
+  .trivia .quiz-verdict,
+  .trivia .trivia-why,
+  .trivia .trivia-best {
+    text-align: left;
+  }
+
+  /* Mystery egg and My Tama card. */
+  .eggs > .egg-count,
+  .eggs > .quiz-prompt,
+  .eggs > .quiz-route {
+    text-align: left;
+  }
+  .eggs > .growth-strip {
+    justify-content: flex-start;
+  }
+  .card-maker > .card-preview {
+    min-height: 0;
+  }
+  .card-maker .card-img {
+    width: auto;
+    max-width: 100%;
+    max-height: calc(var(--page-h) - 8px);
+  }
+  .card-maker .card-actions {
+    justify-content: flex-start;
+  }
+
+  /* Mystery Tama. While guessing, the board builds up on the left page and the box for a name stays on
+     the right page, at the top, where an on-screen keyboard does not cover it or its suggestions.
+     When the puzzle is finished the answer has the left page, like the other games. */
+  .puzzle > .guess-form {
+    grid-row: 2 / -1;
+    position: sticky;
+    top: 52px;
+  }
+  .puzzle:has(> .guess-form) > :not(.guess-form) {
+    grid-column: 1;
+  }
+  .puzzle:has(> .guess-form) > .overline {
+    grid-row: 1;
+    align-self: center;
+    margin-top: 0;
+  }
+  .puzzle > .puzzle-egg {
+    height: calc(124px * var(--scene, 1));
+  }
+  /* Once there are guesses, the egg and the question make way for the board, and the count of guesses
+     left moves up beside the puzzle's number. */
+  .puzzle:has(> .guess-form):has(> .guesses) > :is(.puzzle-egg, .quiz-prompt) {
+    display: none;
+  }
+  .puzzle:has(> .guess-form):has(> .guesses) > .puzzle-left {
+    grid-row: 1;
+    justify-self: end;
+    align-self: center;
+    margin: 0;
+  }
+  .puzzle .puzzle-art {
+    width: calc(112px * var(--scene, 1));
+    height: calc(112px * var(--scene, 1));
+  }
+  .puzzle:not(:has(> .guess-form)) > :is(.quiz-prompt, .quiz-route, .puzzle-next) {
+    text-align: left;
+  }
+  .puzzle:not(:has(> .guess-form)) > .growth-strip {
+    justify-content: flex-start;
+  }
+
+  /* Sheets that are lists or grids are not two pages, but they use the width. */
+  dialog:has(.sheet-inner > :is(.sim-pick, .stickers, .missions, .levels)),
+  dialog:has(.lab-row) {
+    width: min(980px, calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    max-width: calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+  .sim-pick > .sim-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .missions > .mission-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  /* The evolution celebration: the picture on the left, the words and the button on the right. */
+  .evo-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) repeat(5, auto) minmax(0, 1fr);
+    gap: 0 18px;
+    width: min(700px, 100%);
+    text-align: left;
+  }
+  .evo-card > .evo-stage {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    height: min(calc(100dvh - 76px), 300px);
+    margin: 0;
+  }
+  .evo-card > .overline {
+    grid-area: 2 / 2;
+  }
+  .evo-card > h2 {
+    grid-area: 3 / 2;
+  }
+  .evo-card > p:not(.overline, .evo-badge) {
+    grid-area: 4 / 2;
+  }
+  .evo-card > .evo-badge {
+    grid-area: 5 / 2;
+    justify-content: flex-start;
+  }
+  .evo-card > .primary {
+    grid-area: 6 / 2;
+    justify-self: start;
+  }
+}
+
+/* Unfold to read the target and its growth steps side by side. Both columns stay in
+   the same sheet, so folding it again preserves the selected character and route. */
+@media (orientation: landscape) and (min-width: 780px) and (max-height: 700px) {
+  dialog:has(.character-route) {
+    width: min(980px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  }
+  .character-route {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    align-items: start;
+  }
+  .route-directions > .route-steps {
+    margin-top: 0;
+  }
+}
+
+/* A roomy sideways screen (a folding phone's inner screen, a short laptop window): larger scenes
+   and larger buttons. */
+@media (orientation: landscape) and (max-height: 700px) and (min-height: 500px) and (min-width: 880px) {
+  /* A camera on just one edge would centre the sheet on the remaining space and
+     push the picture across the fold. Keep the binding at the screen's midpoint. */
+  #sheet {
+    --book-edge: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    inset-inline: var(--book-edge);
+    max-width: calc(100% - 12px - var(--book-edge) - var(--book-edge));
+  }
+  .sheet-inner > :is(.ufos, .quiz, .eggs, .trivia, .you, .puzzle) {
+    --scene: 1.8;
+  }
+  /* A raised flag reaches further sideways than anything in the other scenes. */
+  .sheet-inner > .flags {
+    --scene: 1.5;
+  }
+  .sheet-inner > :is(.flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) {
+    gap: 0 16px;
+  }
+  .sheet-inner > :is(.flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) > * {
+    margin-top: 12px;
+  }
+  .puzzle:has(> .guess-form) > .overline {
+    margin-top: 0;
+  }
+  .ts-device {
+    --dial: 76px;
+    --step: 46px;
+  }
+  .ts-device > .ts-keys {
+    gap: 26px;
+  }
+  .ts-key {
+    width: 68px;
+    height: 68px;
+    font-size: 1.4rem;
+  }
+  .ts-head .ts-name {
+    font-size: 0.95rem;
+  }
+  .flag-key {
+    min-height: 84px;
+  }
+  .quiz > .quiz-options .quiz-option,
+  .trivia .quiz-options .quiz-option {
+    min-height: 60px;
+    font-size: 1.05rem;
+  }
+  .quiz > .quiz-prompt {
+    font-size: 1.6rem;
+  }
+  .you-option {
+    min-height: 62px;
+  }
+  .za > .za-side {
+    gap: 8px;
+  }
+  .za-row {
+    min-height: 68px;
+    gap: 12px;
+  }
+  .za-row .arc-art {
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+  }
+  .za-row b {
+    font-size: 1.12rem;
+  }
+  .za-row small {
+    font-size: 0.86rem;
+  }
+  .za .arc-status {
+    font-size: 1.02rem;
+  }
+  .evo-card > .evo-stage img {
+    width: 176px;
+    height: 176px;
+  }
+  /* Levels read down the first column, then down the second. */
+  .levels > .level-ladder {
+    display: block;
+    columns: 2;
+    column-gap: 10px;
+  }
+  .levels > .level-ladder > li {
+    break-inside: avoid;
+    margin-bottom: 8px;
+  }
+}
+
+/* A small sideways screen (a phone's outer screen on its side, or a narrow window): smaller controls, less air. */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px),
+  (orientation: landscape) and (max-height: 700px) and (min-width: 560px) and (max-width: 760px) {
+  .sheet-top h2 {
+    font-size: 1.05rem;
+  }
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) {
+    gap: 0 8px;
+  }
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) > * {
+    margin-top: 6px;
+  }
+  .puzzle:has(> .guess-form) > .overline {
+    margin-top: 0;
+  }
+  .ts {
+    --ts-pad: 11px;
+  }
+  .ts-device > .ts-bezel {
+    border-radius: 24px;
+  }
+  .ts-device {
+    --dial: 46px;
+    --step: 34px;
+  }
+  .ts-device > .ts-keys {
+    gap: 14px;
+    padding: 4px 12px 10px;
+    border-radius: 0 0 24px 24px;
+  }
+  .ts-device > .ts-head {
+    gap: 6px;
+    margin-top: 6px;
+    padding: 8px 12px 2px 16px;
+    border-radius: 24px 24px 0 0;
+  }
+  .ts-head .ts-name {
+    font-size: 0.72rem;
+  }
+  .ts-wheel {
+    gap: 6px;
+  }
+  .ts-where {
+    display: none;
+  }
+  .ts-coach {
+    padding: 8px;
+  }
+  .ts-coach-card {
+    gap: 4px;
+    font-size: 0.76rem;
+    line-height: 1.25;
+  }
+  .ts-coach-card > b {
+    font-size: 0.84rem;
+  }
+  .ts-coach-card ul {
+    gap: 2px;
+  }
+  .ts-coach-ok {
+    min-height: 32px;
+    margin-top: 2px;
+    padding: 6px 18px;
+    font-size: 0.82rem;
+  }
+  .ts-key {
+    width: 46px;
+    height: 46px;
+    font-size: 1.05rem;
+  }
+  .ts-key:nth-child(2) {
+    margin-top: 6px;
+  }
+  .ts > .ts-say {
+    min-height: 0;
+    font-size: 0.8rem;
+  }
+  .ts-zoom button,
+  .ts-speed button {
+    min-height: 30px;
+    padding: 4px 9px;
+    font-size: 0.78rem;
+  }
+  .ts .arc-sound,
+  .za .arc-sound {
+    min-height: 30px;
+  }
+  .za .arc-status {
+    min-height: 2.6em;
+    margin-top: 2px;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+  .za > .za-side {
+    gap: 4px;
+  }
+  .za-row {
+    min-height: 40px;
+    padding: 2px 8px 2px 3px;
+  }
+  .za-row .arc-art {
+    width: 34px;
+    height: 34px;
+  }
+  .za-row b {
+    font-size: 0.92rem;
+  }
+  .za-row small {
+    margin-top: 0;
+    font-size: 0.74rem;
+  }
+  .za .arc-sound {
+    margin-top: 6px;
+  }
+  .sim-pick > .sim-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .flag-key {
+    min-height: 52px;
+  }
+  .flag-status,
+  .flag-tip {
+    font-size: 0.82rem;
+  }
+  /* Mystery Tama: on half a small screen a name needs the whole line, so the four best matches are shown. */
+  .puzzle .guess-suggest {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .puzzle .guess-suggest .suggest {
+    min-height: 40px;
+    padding: 4px 8px;
+  }
+  .puzzle .guess-suggest .suggest:nth-child(n + 5) {
+    display: none;
+  }
+  .puzzle .guess-form input {
+    padding: 8px 12px;
+  }
+  .arc.you > .you-question {
+    font-size: 1.3rem;
+  }
+  .trivia-q h3 {
+    font-size: 1.05rem;
+  }
+  .evo-card > .evo-stage img {
+    width: 104px;
+    height: 104px;
+  }
+  .evo-card h2 {
+    font-size: 1.5rem;
+  }
+  .evo-card p {
+    font-size: 0.92rem;
+  }
+}
+
+/* A roomy landscape screen, such as the Duo's inner screen held sideways: the page may use more of the width. */
+@media (min-width: 880px) and (max-height: 700px) {
+  .tama-page {
+    max-width: 960px;
+  }
+}
