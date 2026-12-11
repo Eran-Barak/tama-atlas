@@ -1,5 +1,15 @@
 # Changes to the original guide
 
+## Simulator pictures raised again, and Be Juice colours in every browser · December 10, 2026
+
+A Tama that has drunk a Be Juice now shows its colour in every browser. The [shell simulators](https://tamaatlas.com/#fun/sim) used a canvas filter for the dye, which older iPhone Safari lacks, so the colour never showed there; elsewhere the filter turned every colour by one angle, so Be Red Juice left a yellow Tama yellow. Each named juice now takes the body to its own colour (red, blue, green, pink, sky blue, purple), Be Vivid Juice shifts and deepens it and Be Pastel Juice softens it. The colour stays during an evolution and on a playdate. The exact colours are the simulator’s estimate.
+
+With guide graphics, about sixty small pictures that were plain stand-ins are drawn pixel by pixel: the Gotchi Point coin and bag, SALE and NEW! badges, the minigame lock, the milk bottle, the angels and Tama Star of a farewell, and the pieces of the Lab minigames. Every card of the three pairs games has its own picture: eight dishes in Matching Meals, seven sea creatures in Fish Matching and eight space photos in Photo Match, where the same eight symbols served all three. A coin stands beside Gotchi Points, a SALE badge marks the shop on sale days, a minigame’s result shows a face and a coin, cooking steams, and several minigames gained a piece of their stage: an audience, a baker, the helper with the vacuum’s hose, a finish gate, a table.
+
+In [My Lab](https://tamaatlas.com/#fun/sim-lab) Fieldwork’s list shows a picture of the chosen field, the Lab Log is a notebook, each part-time job has its own room, a shift ends with the helper and a bag of Gotchi Points, and the Craft Room shows its potions and materials. In the [Zoom Arcade](https://tamaatlas.com/#fun/zoom) planets have a halo and the next one is marked at the screen’s edge, the meadow has a fence and a brook, CELL FULL! throws confetti and the vitamin shield is a gold ring. Rules, scores and controls are unchanged.
+
+With a visitor’s own sprite pack, Tree Stump and Hot Spring show the device’s pictures, Space view has a far layer of stars, Clean Tama has the tub, brush and bubbles, and My Lab shows the pack’s materials, potions and field thumbnails. No picture file was added to the guide, and none of this was compared with a real pack. Signing in no longer refuses to try when a browser wrongly reports that it is offline. Gemini wrote the change as a patch; it was applied to the current guide, reviewed and tested before the pull request. [What changed, checks and what was left](HANDOFF-gameplay.md#simulator-pictures-and-be-juice-colours-december-10)
+
 ## A guard for Safe to merge?, and the rule for main kept as a file · December 10, 2026
 
 Nothing changes on the site. The owner has said yes to a GitHub rule on `main` that refuses a merge until **Safe to merge?** is green. It is not on yet: an agent cannot switch it on, so the owner imports the rule under Settings, Rules, Rulesets. [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
