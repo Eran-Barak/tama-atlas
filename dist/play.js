@@ -40,8 +40,65 @@ function setPlayRoute(mid, section, item) {
     playState.item = choices.includes(item) ? item : choices[0];
   } else playState.item = '';
 }
-function playPath() {
-  return [state.model, playState.section, playState.item].filter(Boolean).join('/');
+// The guide numbers patterns from one. An omitted or unsupported selection starts at the first row.
+function readPlayPattern(params) {
+  const index = (name, count) => {
+    const value = Number(params.get(name));
+    return Number.isInteger(value) && value > 0 && value <= count ? value - 1 : 0;
+  };
+  if (playState.item === 'flags') {
+    playState.set = index('set', FLAG_SETS.length);
+    playState.row.flags = index('round', FLAG_SETS[playState.set].length);
+  } else if (playState.item === 'ufos') playState.row.ufos = index('run', UFO_PATTERNS.length);
+  else if (playState.item === 'matching') playState.row.matching = index('row', CARD_PATTERNS.length);
+}
+function playPath(destination = '') {
+  const path = [state.model, playState.section, playState.item, destination].filter(Boolean).join('/');
+  const params = new URLSearchParams();
+  if (playState.item === 'flags') {
+    if (playState.set) params.set('set', playState.set + 1);
+    if (playState.row.flags) params.set('round', playState.row.flags + 1);
+  } else if (playState.item === 'ufos' && playState.row.ufos) params.set('run', playState.row.ufos + 1);
+  else if (playState.item === 'matching' && playState.row.matching) params.set('row', playState.row.matching + 1);
+  return path + (params.size ? '?' + params : '');
+}
+function playLaunch(destination, label, cls = 'bookmark play-launch') {
+  return '<a class="' + cls + '" data-action="play-launch" data-id="' + destination +
+    '" href="#play/' + esc(playPath(destination)) + '">' + label + '</a>';
+}
+function openPlayDestination(destination) {
+  const id = playState.item;
+  if (destination === 'practice') {
+    if (id === 'flags') openGame('flags', playState.set);
+    else openGame('ufo', playState.row.ufos);
+  } else if (destination === 'simulator') {
+    const group = playGroup(id, playMenu(state.model));
+    openGame('sim-' + (group === 'companion' ? 'lab' : state.model));
+  }
+}
+function playSheetName() {
+  const [view, model, section, game, destination] = location.hash.split('?')[0].split('/');
+  if (view !== '#play' || model !== state.model || section !== 'games' || game !== playState.item) return '';
+  if (destination === 'practice' && (game === 'flags' || game === 'ufos')) return destination;
+  if (destination === 'simulator' && playGroup(game, playMenu(model)) !== 'link') return destination;
+  return '';
+}
+function focusPlayLaunch(destination) {
+  if (destination !== 'practice' && destination !== 'simulator') return false;
+  const link = (sheet.open ? sheetBody : guide).querySelector('[data-action="play-launch"][data-id="' + destination + '"]');
+  if (link) link.focus();
+  return !!link;
+}
+function closePlayDestination() {
+  const destination = playSheetName();
+  if (!destination) return false;
+  returnFocus = null;
+  if (history.state?.fromPlayGuide) history.back();
+  else {
+    history.replaceState(null, '', '#play/' + playPath());
+    focusPlayLaunch(destination);
+  }
+  return true;
 }
 function guideLink(hash, title, cls = 'food-link') {
   return '<a class="' + cls + '" href="#' + hash + '">' + esc(title) + '</a>';
@@ -137,9 +194,8 @@ function gamesPanel() {
     '<p>' +
     esc(g[2]) +
     '</p></details>';
-  const simulator = group === 'companion' ? 'lab' : mid;
   const simulatorButton = group === 'link' ? '' :
-    packed('arc-open', 'game', 'sim-' + simulator, ic('play') + (simulator === 'lab' ? ' Open My Lab simulator' : ' Open ' + esc(m.name) + ' simulator'), 'bookmark play-launch');
+    playLaunch('simulator', ic('play') + ' Open ' + (group === 'companion' ? 'My Lab' : esc(m.name)) + ' simulator');
   let body = '';
   if (Object.hasOwn(playState.row, id)) body = solutionPanel(id);
   if (group === 'lab' && SCORE_GAMES[id]) body = scorePanel(id);
@@ -318,8 +374,8 @@ function solutionPanel(id) {
     rowChooser(rows.length, i, label) +
     '</div>' +
     answer +
-    (cards ? '' : packed('play-practice', 'id', id, ic(isFlags ? 'flag' : 'ufo') +
-      (isFlags ? ' Practice set ' + (set + 1) : ' Practice run ' + (i + 1)), 'bookmark play-launch')) +
+    (cards ? '' : playLaunch('practice', ic(isFlags ? 'flag' : 'ufo') +
+      (isFlags ? ' Practice set ' + (set + 1) : ' Practice run ' + (i + 1)))) +
     '<details class="play-details"><summary>All ' +
     rows.length +
     ' ' +
@@ -665,12 +721,19 @@ function focusPlayControl(key) {
   const el = guide.querySelector('[data-play-control="' + key + '"]');
   if (el) el.focus({ preventScroll: true });
 }
-function playClick(button) {
+function playClick(button, event) {
   const { action: act, id } = button.dataset;
   switch (act) {
-    case 'play-practice':
-      if (id === 'flags') openGame('flags', playState.set);
-      if (id === 'ufos') openGame('ufo', playState.row.ufos);
+    case 'play-launch':
+    case 'play-return':
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (act === 'play-return') closeSheet();
+      else {
+        history.replaceState({ ...history.state, playLaunch: id }, '', '#play/' + playPath(playSheetName()));
+        history.pushState({ fromPlayGuide: true }, '', button.href);
+        openPlayDestination(id);
+      }
       return;
     case 'play-section':
       setPlayRoute(state.model, id);

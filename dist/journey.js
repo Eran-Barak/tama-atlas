@@ -57,27 +57,26 @@ function diaryPanel() {
   if (!tamaLog.length) return '';
   const line = tamaLog
     .slice(0, 8)
+    .map((e, i) => '<li>' + nimg(e.id) + '<span class="sr-only">Generation ' + (tamaLog.length - i) + ', ' + esc(nm(e.id)) + '</span></li>')
     .reverse()
-    .map((e) => '<li>' + nimg(e.id) + '</li>')
     .join('');
   const rows = tamaLog
     .map((e, i) => {
-      const young = e.branch == null ? '' : nm(ATLAS.fields[e.field].branches[e.branch].id),
-        tier = e.branch == null ? null : ATLAS.fields[e.field].branches[e.branch].adults.indexOf(e.id);
+      const young = e.branch == null ? '' : nm(ATLAS.fields[e.field].branches[e.branch].id);
+      const route = collectibleRoute(e.id, e.model);
+      const generation = tamaLog.length - i;
+      const link = route && (!route.field || route.field === e.field) && characterAddress(e.id, route, e.model);
       const when = e.done ? new Date(e.done).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
       const took = e.born && e.done > e.born ? ' · raised in ' + spanText(e.done - e.born) : '';
       return (
         '<li>' +
-        imgButton(
-          e.id,
-          e.field,
-          e.branch,
-          tier != null && tier >= 0 ? tier : null,
-          '<span class="portrait" style="' + toneVars('tile', HABITATS[e.field].tone) + '">' + nimg(e.id) + '</span>',
-          'diary-art',
-        ) +
-        '<div><small>Generation ' +
-        (tamaLog.length - i) +
+        (link
+          ? '<a class="diary-art" data-action="detail" data-row="' + i + '" href="' + esc(link) + '" aria-label="' +
+            esc('Open ' + nm(e.id) + ' on ' + modelsById[e.model].name + ', generation ' + generation) + '">'
+          : '<div class="diary-art">') +
+        '<span class="portrait" style="' + toneVars('tile', HABITATS[e.field].tone) + '">' + nimg(e.id) + '</span>' +
+        '<span class="diary-details"><small>Generation ' +
+        generation +
         (when ? ' · ' + esc(when) : '') +
         '</small><strong>' +
         esc(nm(e.id)) +
@@ -93,8 +92,9 @@ function diaryPanel() {
         e.happy +
         ' Happy refills' +
         took +
-        '</span></div>' +
-        packed('jr-log-remove', 'i', i, 'Remove', 'text-link', 'aria-label="Remove generation ' + (tamaLog.length - i) + ', ' + esc(nm(e.id)) + '"') +
+        '</span></span>' +
+        (link ? '</a>' : '</div>') +
+        packed('jr-log-remove', 'i', i, 'Remove', 'text-link', 'aria-label="Remove generation ' + generation + ', ' + esc(nm(e.id)) + '"') +
         '</li>'
       );
     })
@@ -102,29 +102,86 @@ function diaryPanel() {
   return (
     '<details class="fold tama-diary"><summary>My generations (' +
     tamaLog.length +
-    ')</summary><p>Every adult you record here is added to this diary.</p><ol class="family-line" aria-label="Your latest generations, oldest first">' +
+    ')</summary><p>Open an adult to revisit its route on the shell where you raised it.</p><ol class="family-line" aria-label="Your latest generations, oldest first">' +
     line +
     '</ol><ul class="diary">' +
     rows +
     '</ul></details>'
   );
 }
+function restoreDiaryRow(row) {
+  const diary = guide.querySelector('.tama-diary');
+  if (!diary) return false;
+  diary.open = true;
+  const entry = diary.querySelector('a[data-row="' + row + '"]');
+  (entry || diary.querySelector('summary')).focus();
+  return true;
+}
 
 /* ---------- Planet levels and missions ---------- */
-const PLANET_KEY = 'paradise-planet-v1';
-const planet = { level: 0, missions: {} };
-try {
-  const stored = JSON.parse(localStorage.getItem(PLANET_KEY) || 'null');
-  if (stored && typeof stored === 'object') {
-    if (Number.isInteger(stored.level) && stored.level >= 0 && stored.level <= 10) planet.level = stored.level;
-    if (stored.missions && typeof stored.missions === 'object')
-      for (const k of Object.keys(stored.missions)) if (/^[a-z0-9-]{1,30}$/.test(k) && stored.missions[k] === true) planet.missions[k] = true;
+const EARLIER_PLANET_KEY = 'paradise-planet-v1';
+const SHELL_PLANETS_KEY = 'paradise-planets-v2';
+const planetRecords = new Map();
+function readPlanetData(key) {
+  const cached = planetRecords.get(key);
+  let raw = cached?.raw ?? null;
+  try { raw = localStorage.getItem(key); } catch {}
+  if (cached && raw === cached.raw) return cached.data;
+  let stored;
+  try { stored = JSON.parse(raw); } catch {}
+  const data = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  planetRecords.set(key, { raw, data });
+  return data;
+}
+function planetRecord(stored) {
+  const level = Number.isInteger(stored?.level) && stored.level >= 0 && stored.level <= 10 ? stored.level : 0;
+  const missions = {};
+  for (const [id, done] of Object.entries(stored?.missions || {})) {
+    if (/^[a-z0-9-]{1,30}$/.test(id) && done === true) missions[id] = true;
   }
-} catch {}
-function savePlanet() {
+  const record = { level, missions };
+  if (typeof stored?.assignmentId === 'string') record.assignmentId = stored.assignmentId;
+  return record;
+}
+const planetProgress = (mid) => planetRecord(readPlanetData(SHELL_PLANETS_KEY)[mid]);
+function savePlanet(mid, record, requireStorage = false) {
+  // Fetch the current map before each edit so a second tab can update its own shell.
+  const shells = readPlanetData(SHELL_PLANETS_KEY);
   try {
-    localStorage.setItem(PLANET_KEY, JSON.stringify(planet));
-  } catch {}
+    const data = { ...shells, [mid]: record };
+    const raw = JSON.stringify(data);
+    localStorage.setItem(SHELL_PLANETS_KEY, raw);
+    planetRecords.set(SHELL_PLANETS_KEY, { raw, data });
+    return true;
+  } catch {
+    if (!requireStorage) shells[mid] = record;
+    return false;
+  }
+}
+function earlierPlanet() {
+  const stored = readPlanetData(EARLIER_PLANET_KEY), old = planetRecord(stored);
+  if (!old.level && !Object.keys(old.missions).length) return null;
+  const assignment = stored.assignment;
+  if (Object.hasOwn(modelsById, assignment?.model) && typeof assignment.id === 'string' && assignment.id) {
+    if (planetProgress(assignment.model).assignmentId === assignment.id) return null;
+    return { old, assignment };
+  }
+  return { old, assignment: null };
+}
+function earlierPlanetPanel() {
+  const earlier = earlierPlanet();
+  if (!earlier) return '';
+  if (earlier.assignment)
+    return '<div class="note"><strong>Earlier progress for ' + esc(modelsById[earlier.assignment.model].name) +
+      '</strong><p>The save was interrupted. Your earlier level and missions are still here.</p>' +
+      action('jr-assign', 'Finish saving', 'bookmark') + '</div>';
+  const count = Object.keys(earlier.old.missions).length;
+  return '<div class="note"><strong>Earlier progress needs a shell</strong><p>Your earlier tracker saved level ' +
+    earlier.old.level + ' and ' + count + ' completed mission' + (count === 1 ? '' : 's') +
+    ' without a shell name. Choose its shell to keep the higher level and all completed missions.</p>' +
+    '<label class="control"><span>Shell for earlier progress</span><select data-jr-assign-model>' +
+    '<option value="">Choose a shell</option>' + MODELS.map((m) => choice(m.id, m.name, false)).join('') +
+    '</select></label><div class="tama-row">' + action('jr-assign', 'Add earlier progress', 'bookmark', 'disabled') + '</div></div>';
 }
 // [what raises the planet to this level, extra unlocks recorded for the first four shells]
 const PLANET_STEPS = [
@@ -187,20 +244,23 @@ function planetLadder(mid) {
     return { req: step[0], unlocks };
   });
 }
-const planetModel = () => (run ? run.model : state.model);
+const planetModel = () => run?.model || (state.view === 'tama' && draft.model) || state.model;
 function planetNext(mid) {
+  const planet = planetProgress(mid);
   if (planet.level >= 10) return mid === 'neon' ? '<b>Galaxy Level 10.</b> Field expansion is available in the Lab shop.' : '<b>Level 10.</b> Your planet is fully grown.';
   const next = planetLadder(mid)[planet.level + 1];
   if (!next.req) return '<b>Galaxy Level ' + (planet.level + 1) + '.</b> Check the next goal under Galaxy Lv. on your device.' + (next.unlocks.length ? ' This level opens field expansion.' : '');
   return '<b>To reach Level ' + (planet.level + 1) + ':</b> ' + esc(next.req) + '.' + (next.unlocks.length ? ' Opens ' + esc(next.unlocks[0].replace(/^Your /, 'your ').replace(/^[A-Z]/, (c) => c.toLowerCase())) + (next.unlocks.length > 1 ? ' and more.' : '.') : '');
 }
-const missionsDone = () => MISSIONS.filter((m) => planet.missions[m[0]]).length;
+const missionsDone = (planet) => MISSIONS.filter((m) => planet.missions[m[0]]).length;
 function planetPanel() {
   const mid = planetModel(),
+    planet = planetProgress(mid),
     galaxy = mid === 'neon',
     label = galaxy ? 'Galaxy level' : 'Planet level';
   return (
-    '<section class="tama-panel planet-panel"><h3>' + (galaxy ? 'My galaxy' : 'My planet') + '</h3><div class="tama-counter"><span class="tama-counter-label"><span class="planet-globe lit" aria-hidden="true"></span><span>' + label + '<small class="tama-max">Shown on your device under ' + (galaxy ? 'Galaxy Lv.' : 'Planet Lv.') + '</small></span></span><div class="tama-stepper">' +
+    '<section class="tama-panel planet-panel"><h3>' + (galaxy ? 'My galaxy' : 'My planet') + ' · ' + esc(modelsById[mid].name) + '</h3>' +
+    earlierPlanetPanel() + '<div class="tama-counter"><span class="tama-counter-label"><span class="planet-globe lit" aria-hidden="true"></span><span>' + label + '<small class="tama-max">Shown on your device under ' + (galaxy ? 'Galaxy Lv.' : 'Planet Lv.') + '</small></span></span><div class="tama-stepper">' +
     packed('jr-level', 'step', -1, '−', '', 'aria-label="' + label + ' down"' + (planet.level ? '' : ' disabled')) +
     '<output aria-label="' + label + '">' +
     planet.level +
@@ -210,12 +270,13 @@ function planetPanel() {
     planetNext(mid) +
     '</p><div class="tama-row">' +
     action('jr-levels', 'All levels', 'bookmark') +
-    action('jr-missions', 'Missions ' + missionsDone() + ' / ' + MISSIONS.length, 'bookmark') +
+    action('jr-missions', 'Missions ' + missionsDone(planet) + ' / ' + MISSIONS.length, 'bookmark') +
     '</div></section>'
   );
 }
 function levelsBody(mid) {
   const ladder = planetLadder(mid),
+    planet = planetProgress(mid),
     book = bookForModel(mid);
   const rows = ladder
     .map((step, level) =>
@@ -293,7 +354,8 @@ const MISSIONS = [
 ];
 function missionsBody(mid) {
   const m = modelsById[mid],
-    done = missionsDone();
+    planet = planetProgress(mid),
+    done = missionsDone(planet);
   const rows = MISSIONS.map(([id, name, target, note, fieldIndex]) => {
     const fid = fieldIndex == null ? null : m.fields[fieldIndex];
     let hint = '';
@@ -319,7 +381,7 @@ function missionsBody(mid) {
   return (
     '<div class="missions" data-model="' +
     esc(mid) +
-    '"><p class="sheet-p">Each finished mission gives a trophy and 1,000 Gotchi Points. Find them on your device, then tick them off here.</p><p class="mission-count"><b id="mission-done">' +
+    '"><p class="overline">' + esc(m.name) + '</p><p class="sheet-p">Each finished mission gives a trophy and 1,000 Gotchi Points. Find them on your device, then tick them off here.</p><p class="mission-count"><b id="mission-done">' +
     done +
     '</b> of ' +
     MISSIONS.length +
@@ -488,16 +550,48 @@ document.addEventListener('keydown', (e) => {
 function journeyClick(a) {
   const d = a.dataset;
   switch (d.action) {
-    case 'jr-level':
+    case 'jr-assign': {
+      const earlier = earlierPlanet();
+      const mid = earlier?.assignment?.model || guide.querySelector('[data-jr-assign-model]')?.value;
+      if (!Object.hasOwn(modelsById, mid) || !earlier) return;
+      const assignment = earlier.assignment || { model: mid, id: Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-') };
+      // Remember this particular choice before writing the destination. Separately imported files can have identical totals.
+      if (!earlier.assignment) {
+        try { localStorage.setItem(EARLIER_PLANET_KEY, JSON.stringify({ ...earlier.old, assignment })); }
+        catch { broadcast('This browser could not save your earlier progress. Try again.'); return; }
+      }
+      const current = planetProgress(mid);
+      const merged = {
+        level: Math.max(current.level, earlier.old.level),
+        missions: { ...current.missions, ...earlier.old.missions },
+        assignmentId: assignment.id,
+      };
+      if (!savePlanet(mid, merged, true)) {
+        renderPage();
+        guide.querySelector('[data-action="jr-assign"]')?.focus({ preventScroll: true });
+        broadcast('This browser could not save your earlier progress. Try again.');
+        return;
+      }
+      try { localStorage.removeItem(EARLIER_PLANET_KEY); } catch {}
+      renderPage();
+      guide.querySelector('[data-action="jr-levels"]')?.focus({ preventScroll: true });
+      broadcast('Earlier progress added to ' + modelsById[mid].name);
+      return;
+    }
+    case 'jr-level': {
+      const mid = planetModel(), planet = planetProgress(mid);
       planet.level = Math.min(10, Math.max(0, planet.level + Number(d.step)));
-      savePlanet();
+      savePlanet(mid, planet);
       if (state.view === 'tama') {
         renderPage();
-        guide.querySelector('[data-action="jr-level"][data-step="' + d.step + '"]:not(:disabled), [data-action="jr-level"]:not(:disabled)')?.focus({ preventScroll: true });
+        const next = guide.querySelector('[data-action="jr-level"][data-step="' + d.step + '"]:not(:disabled)') ||
+          guide.querySelector('[data-action="jr-level"]:not(:disabled)');
+        next?.focus({ preventScroll: true });
       }
-      broadcast((planetModel() === 'neon' ? 'Galaxy level ' : 'Planet level ') + planet.level);
+      broadcast((mid === 'neon' ? 'Galaxy level ' : 'Planet level ') + planet.level);
       if (d.step === '1') sfx('good');
       return;
+    }
     case 'jr-levels':
       showSheet('Shell levels', levelsBody(planetModel()));
       return;
@@ -529,17 +623,23 @@ function journeyClick(a) {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (!t.matches) return;
-  if (t.matches('[data-jr-mission]')) {
+  if (t.matches('[data-jr-assign-model]')) {
+    const button = guide.querySelector('[data-action="jr-assign"]');
+    if (button) button.disabled = !Object.hasOwn(modelsById, t.value);
+  } else if (t.matches('[data-jr-mission]')) {
+    const mid = t.closest('.missions')?.dataset.model;
+    if (!Object.hasOwn(modelsById, mid)) return;
+    const planet = planetProgress(mid);
     if (t.checked) planet.missions[t.dataset.jrMission] = true;
     else delete planet.missions[t.dataset.jrMission];
-    savePlanet();
-    const done = missionsDone(),
+    savePlanet(mid, planet);
+    const done = missionsDone(planet),
       count = document.getElementById('mission-done'),
       bar = document.getElementById('mission-bar');
     if (count) count.textContent = done;
     if (bar) bar.style.width = Math.round((done / MISSIONS.length) * 100) + '%';
     if (t.checked) sfx('good');
-    if (state.view === 'tama') {
+    if (state.view === 'tama' && mid === planetModel()) {
       const button = guide.querySelector('[data-action="jr-missions"]');
       if (button) button.textContent = 'Missions ' + done + ' / ' + MISSIONS.length;
     }

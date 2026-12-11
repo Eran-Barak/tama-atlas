@@ -227,17 +227,22 @@ ATLAS.genes.forEach((g) =>
 function compatible(r, mid) {
   return !mid || mid === 'all' || (r.lockedModel ? r.lockedModel === mid : !r.field || modelsById[mid].fields.includes(r.field));
 }
-function characterAddress(id, route, scope) {
+function routeModel(route, scope) {
   const preferred = Object.hasOwn(modelsById, scope) ? scope : state.model;
-  const model = route.lockedModel || (compatible(route, preferred) ? preferred : available(route.field)[0].id);
-  return '#characters/' + model + '/' + id + (route.field ? '/' + route.field : '');
+  return route.lockedModel || (compatible(route, preferred) ? preferred : available(route.field)[0].id);
+}
+function characterAddress(id, route, scope) {
+  return '#characters/' + routeModel(route, scope) + '/' + id + (route.field ? '/' + route.field : '');
 }
 function routeMatches(r, mid, fid, kind) {
   return compatible(r, mid) && (fid === 'all' || r.field === fid || !r.field) && (kind === 'all' || r.kind === kind);
 }
 function routeScope() {
+  const origin = sheet.open && sheetHistory.findLast((entry) => entry.modelScope);
+  if (origin) return origin.modelScope;
   if (state.view === 'characters') return state.indexModel;
   if (state.view === 'search') return state.searchScope;
+  if (state.view === 'codes') return codesState.model;
   if (state.view === 'compare') return 'all';
   if (state.view === 'tama' && run) return run.model;
   return state.model;
@@ -895,6 +900,32 @@ function searchKey(s) {
     .replace(/[ァ-ヶ]/g, (kana) => String.fromCharCode(kana.charCodeAt(0) - 0x60))
     .replace(/[\s\-’']/g, '');
 }
+const INDEX_STAGES = ['Baby', 'Kid', 'Young', 'Adult', 'Secret', 'Gene', 'Alternate'];
+function indexAddress() {
+  const params = new URLSearchParams();
+  if (state.query) params.set('q', state.query);
+  if (state.indexField !== 'all') params.set('field', state.indexField);
+  if (state.indexStage !== 'all') params.set('stage', state.indexStage);
+  if (state.savedOnly) params.set('saved', '1');
+  if (state.raisedFilter !== 'all') params.set('raised', state.raisedFilter);
+  if (state.page) params.set('page', String(state.page + 1));
+  const model = state.indexModel === 'all' && !params.size ? '' : '/' + state.indexModel;
+  return '#characters' + model + (params.size ? '?' + params : '');
+}
+function readIndexAddress(model, params) {
+  state.indexModel = Object.hasOwn(modelsById, model) ? model : 'all';
+  const fields = state.indexModel === 'all' ? habitatIds : modelsById[model].fields;
+  const page = Number(params.get('page'));
+  state.query = params.get('q') || '';
+  state.indexField = fields.includes(params.get('field')) ? params.get('field') : 'all';
+  state.indexStage = INDEX_STAGES.includes(params.get('stage')) ? params.get('stage') : 'all';
+  state.savedOnly = params.get('saved') === '1';
+  state.raisedFilter = ['done', 'todo'].includes(params.get('raised')) ? params.get('raised') : 'all';
+  state.page = Number.isSafeInteger(page) && page > 0 ? page - 1 : 0;
+}
+function atCharacterSheet() {
+  return /^#characters\/[^/?]+\/[^/?]+/.test(location.hash);
+}
 function characterResults() {
   const q = searchKey(state.query.trim());
   const pick = () =>
@@ -999,12 +1030,11 @@ function characters() {
     choice('all', 'All environments', state.indexField === 'all') +
     fs.map((f) => choice(f, labelField(f), state.indexField === f)).join('') +
     '</select></label>';
-  const stages = ['Baby', 'Kid', 'Young', 'Adult', 'Secret', 'Gene', 'Alternate'];
   const stageNames = { Adult: 'Standard adult', Secret: 'Shell secret', Gene: 'Gene adult', Alternate: 'Alternate growth' };
   const stageControl =
     '<label class="control"><span>Stage or route</span><select data-change="indexStage">' +
     choice('all', 'All stages', state.indexStage === 'all') +
-    stages.map((k) => choice(k, stageNames[k] || k, state.indexStage === k)).join('') +
+    INDEX_STAGES.map((k) => choice(k, stageNames[k] || k, state.indexStage === k)).join('') +
     '</select></label>';
   const count = [state.indexStage, state.indexField].filter((x) => x !== 'all').length;
   const filters =
@@ -1126,8 +1156,10 @@ function renderPage() {
   document.title = 'Tama Atlas · Tamagotchi Paradise ' + slugView[state.view];
 }
 function applyHash() {
-  const tokens = location.hash.replace(/^#/, '').split('/');
-  const [view, model, field, branch, layout] = tokens;
+  const fragment = location.hash.slice(1);
+  const queryStart = /^(?:characters|play|codes)(?:\/|\?|$)/.test(fragment) ? fragment.indexOf('?') : -1;
+  const path = queryStart < 0 ? fragment : fragment.slice(0, queryStart);
+  const [view, model, field, branch, layout] = path.split('/');
   if (Object.hasOwn(slugView, view)) state.view = view;
   else if (!view) state.view = 'growth';
   else return;
@@ -1156,26 +1188,23 @@ function applyHash() {
     } catch {
       state.searchQuery = field || '';
     }
-  } else if (view === 'characters' && (model === 'all' || Object.hasOwn(modelsById, model))) {
-    Object.assign(state, {
-      indexModel: model,
-      indexField: 'all',
-      indexStage: 'all',
-      query: '',
-      savedOnly: false,
-      raisedFilter: 'all',
-      page: 0,
-    });
+  } else if (view === 'characters') {
+    readIndexAddress(model, new URLSearchParams(queryStart < 0 ? '' : fragment.slice(queryStart + 1)));
   } else if (view === 'play') {
     if (Object.hasOwn(modelsById, model) && state.model !== model) selectModel(model);
     setPlayRoute(state.model, field, branch);
+    readPlayPattern(new URLSearchParams(queryStart < 0 ? '' : fragment.slice(queryStart + 1)));
   } else if (view === 'codes') {
-    setCodesRoute(model, field, branch);
+    setCodesRoute(model, field, branch, new URLSearchParams(queryStart < 0 ? '' : fragment.slice(queryStart + 1)));
   } else if (view === 'compare' && Object.hasOwn(modelsById, model) && Object.hasOwn(modelsById, field) && model !== field) {
     state.left = model;
     state.right = field;
   }
   renderPage();
+  if (view === 'characters' && !field && queryStart >= 0 && indexAddress() !== location.hash) {
+    // The recipient may have fewer locally saved or raised characters than the person who shared the link.
+    history.replaceState(history.state, '', indexAddress());
+  }
   if (view === 'characters' && Object.hasOwn(modelsById, model) && groups.has(field)) {
     const index = groups.get(field).findIndex((r) => compatible(r, model) && (!branch || r.field === branch));
     if (index >= 0) {
@@ -1183,6 +1212,7 @@ function applyHash() {
       returnFocus = guide.querySelector('[data-input="query"]');
     }
   }
+  if (view === 'play') openPlayDestination(playSheetName());
   // #fun/<game> opens that game straight away.
   if (view === 'fun' && GAMES.some((g) => g[0] === model)) openGame(model);
 }
@@ -1194,7 +1224,7 @@ function rememberHash() {
   if (h === 'play') h += '/' + playPath();
   if (h === 'codes') h += '/' + codesPath();
   if (h === 'search') h = searchAddress(state.searchScope, state.searchQuery).slice(1);
-  if (h === 'characters' && state.indexModel !== 'all') h += '/' + state.indexModel;
+  if (h === 'characters') h = indexAddress().slice(1);
   if (h === 'compare') h += '/' + [state.left, state.right].join('/');
   history.replaceState(null, '', '#' + h);
 }
@@ -1223,7 +1253,8 @@ const BANDAI_PICTURE = /^art\/(characters|foods|hero|models|field-cells|play|sho
 function syncSheetCredit() {
   const inner = sheetBody.querySelector('.sheet-inner');
   if (!inner) return;
-  const needsCredit = Array.from(inner.querySelectorAll('img[src]')).some((img) => BANDAI_PICTURE.test(img.getAttribute('src')));
+  const needsCredit = Array.from(inner.querySelectorAll('img[src]')).some((img) =>
+    BANDAI_PICTURE.test(img.getAttribute('src')) || img.matches('.card-maker .card-img'));
   const existing = inner.querySelector('.sheet-credit');
   if (!needsCredit) existing?.remove();
   else if (!existing) {
@@ -1255,6 +1286,14 @@ function showSheet(title, body) {
 }
 function closeSheet() {
   if (sheet.open) sheet.close();
+}
+// A fold or rotation can move the original control outside the saved scroll position.
+function restoreSheetFocus(control, scroll) {
+  sheet.scrollTop = scroll;
+  control.focus({ preventScroll: true });
+  const rect = control.getBoundingClientRect();
+  if (rect.top < sheetBody.querySelector('.sheet-top').getBoundingClientRect().bottom || rect.bottom > sheet.getBoundingClientRect().bottom)
+    control.scrollIntoView({ block: 'center' });
 }
 function steps(lines) {
   return '<ol class="route-steps">' + lines.map((l) => '<li><div>' + l + '</div></li>').join('') + '</ol>';
@@ -1444,7 +1483,7 @@ function routeDetail(id, routeIndex) {
     tail +=
       '<div class="note">On the original English screens the Flap and Chirp names are swapped. Follow the food cell and sprite shown here.</div>';
   if (NEEDS[id]) tail = needsNote(id) + tail;
-  tail += labSearchNote(id) + labCodeNote(id);
+  tail += labSearchNote(id) + labCodeNote(id, routeModel(r, scope));
   const actions =
     '<div class="route-actions">' +
     action('save', saved.has(id) ? '★ Saved character' : '☆ Save character', 'bookmark', selected(saved.has(id))) +
@@ -1475,14 +1514,18 @@ function routeDetail(id, routeIndex) {
     '</details></div></div>';
   showSheet('Character route', body);
 }
-function openDetail(data) {
+function openDetail(data, indexCard = false) {
   const routes = groups.get(data.id);
   if (!routes) return;
   const fid = data.field,
     br = data.br == null ? null : Number(data.br),
     t = data.tier == null ? null : Number(data.tier);
-  const index = routes.findIndex((r) => (!fid || r.field === fid) && (br == null || r.branch === br) && (t == null || r.tier === t));
-  routeDetail(data.id, Math.max(index, 0));
+  const index = Math.max(0, routes.findIndex((r) => (!fid || r.field === fid) && (br == null || r.branch === br) && (t == null || r.tier === t)));
+  if (indexCard) {
+    history.replaceState({ indexCard: data.id }, '', indexAddress());
+    history.pushState({ fromCharacterIndex: true }, '', characterAddress(data.id, routes[index], state.indexModel));
+  }
+  routeDetail(data.id, index);
 }
 function listSources(keys) {
   return (
@@ -1704,7 +1747,10 @@ function showModelPicker() {
 }
 function renderResults() {
   const div = document.getElementById('results');
-  if (div) div.innerHTML = characterResults();
+  if (div) {
+    div.innerHTML = characterResults();
+    if (!atCharacterSheet()) rememberHash();
+  }
 }
 function updateView(view, scroll = true) {
   state.view = view;
@@ -1728,7 +1774,7 @@ document.addEventListener('click', (e) => {
   if (!a) return;
   const d = a.dataset;
   if (d.action.startsWith('play-')) {
-    playClick(a);
+    playClick(a, e);
     return;
   }
   if (d.action.startsWith('my-')) {
@@ -1891,8 +1937,14 @@ document.addEventListener('click', (e) => {
       if (a.tagName === 'A') {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
+        if (a.classList.contains('diary-art')) {
+          history.replaceState({ diaryRow: Number(d.row) }, '');
+          history.pushState({ fromDiary: true }, '', a.href);
+          applyHash();
+          return;
+        }
       }
-      openDetail(d);
+      openDetail(d, a.classList.contains('character-card') && !sheet.open);
       return;
     case 'copy-route': {
       const url = new URL(d.path, document.querySelector('link[rel="canonical"]').href).href;
@@ -2015,26 +2067,19 @@ document.addEventListener('click', (e) => {
     case 'only-saved':
       state.savedOnly = !state.savedOnly;
       state.page = 0;
-      renderPage();
+      rerender();
       focusAfterRender(a);
       return;
     case 'clear-index':
-      Object.assign(state, {
-        query: '',
-        indexModel: 'all',
-        indexField: 'all',
-        indexStage: 'all',
-        savedOnly: false,
-        raisedFilter: 'all',
-        page: 0,
-      });
-      renderPage();
+      readIndexAddress('all', new URLSearchParams());
+      rerender();
       guide.querySelector('input').focus({ preventScroll: true });
       return;
     case 'page':
       state.page = Number(d.n);
       renderResults();
-      document.getElementById('results').scrollIntoView({ block: 'nearest' });
+      guide.querySelector('.character-card')?.focus({ preventScroll: true });
+      document.getElementById('results').scrollIntoView({ block: 'start' });
       return;
   }
 });
@@ -2087,6 +2132,8 @@ document.addEventListener('change', (e) => {
       selectModel(state.searchScope);
       rememberModel(state.searchScope);
     }
+  } else if (k === 'codeModel' && Object.hasOwn(modelsById, e.target.value)) {
+    codesState.model = e.target.value;
   } else if (k === 'left' || k === 'right') {
     const other = k === 'left' ? 'right' : 'left',
       old = state[k];
@@ -2125,7 +2172,15 @@ sheet.addEventListener('click', (e) => {
 });
 sheet.addEventListener('close', () => {
   if (sheet.open) return;
-  if (state.view === 'characters' && location.hash.split('/').length > 2) rememberHash();
+  if (closePlayDestination()) return;
+  if (state.view === 'characters' && atCharacterSheet()) {
+    if (history.state?.fromCharacterIndex || history.state?.fromDiary) {
+      returnFocus = null;
+      history.back();
+      return;
+    }
+    rememberHash();
+  }
   if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
   returnFocus = null;
 });
@@ -2133,6 +2188,13 @@ window.addEventListener('hashchange', () => {
   const fromFeedingTab = document.activeElement?.closest('.guide-tabs');
   closeSheet();
   applyHash();
+  if (state.view === 'play' && focusPlayLaunch(history.state?.playLaunch)) return;
+  if (state.view === 'tama' && Number.isInteger(history.state?.diaryRow) && restoreDiaryRow(history.state.diaryRow)) return;
+  if (state.view === 'characters' && !sheet.open && history.state?.indexCard) {
+    const card = guide.querySelector('.character-card[data-id="' + CSS.escape(history.state.indexCard) + '"]');
+    (card || guide.querySelector('.character-card') || guide.querySelector('[data-input="query"]'))?.focus();
+    return;
+  }
   if (fromFeedingTab) guide.querySelector('.guide-tabs [aria-current="page"]')?.focus({ preventScroll: true });
   if (location.hash !== '#content') window.scrollTo(0, 0);
 });
