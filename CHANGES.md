@@ -1,5 +1,17 @@
 # Changes to the original guide
 
+## Shell cases, the sprite-pack switch and Neon’s field expansion · December 11, 2026
+
+Copilot’s [PR #50](https://github.com/Eran-Barak/tama-atlas/pull/50), finished on a fresh branch from `main` with the fixes its review asked for. Every picture is code or CSS; no picture file was added. [Sources, estimates and how to recheck](HANDOFF-gameplay.md#shell-cases-the-dial-and-sprite-packs-december-11)
+
+- **The case and the dial.** Each [shell simulator](https://tamaatlas.com/#fun/sim) has the device’s cracked-egg top, and its Zoom Dial a clear window with two curved arrows that turn with it, one clockwise and one counter-clockwise ([Paradise manual, pp. 7 and 9](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=7)).
+- **TAKEPARA & SHINAKO.** The picker’s special edition opens in its own glittering lavender case and plays on Purple Sky’s save, since Bandai describes it as a sparkling Purple Sky that plays the same ([Bandai Toys item 01_5996](https://toy.bandai.co.jp/en/item/01_5996/)).
+- **Sprite packs.** A visitor who keeps a pack can switch between the guide’s pictures and the device’s at once, sees which of its five collections are ready, and watches a bar while the zip is read. The pack still never leaves the browser.
+- **Neon’s field expansion.** From the simulator’s Galaxy Level 10, an estimate, Neon’s Lab shop sells a 10,000 G expansion for each planet: eight Tamas and eight toy spots instead of four ([Neon manual, p. 25](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_neonplanets_IS_EN.pdf#page=25); [Bandai’s FAQ](https://tamagotchi-official.com/us/series/paradise/faq/)).
+- **Zoom Arcade.** The level markers round the dial wear their level’s colour, the dial has the same clear window and arrows, and a glass sheen lies over the screen. The device’s zoom gauge added in PR #60 stays; PR #50’s second gauge across the top was left out.
+- **Timing and My Tama.** [Timing](https://tamaatlas.com/#play/pink/timing) shows a 24-hour ribbon with a pin at the current time, and My Tama may widen to 960 pixels on a short, wide screen such as the Duo’s inner screen held sideways.
+- **Moving progress with a code.** My Tama’s one-time codes now try even when the browser wrongly says it is offline, as some in-app browsers and VPNs do, and show the server’s own message when it answers. Sign-in has worked this way since PR #54.
+
 ## The handoff names the simulator rules release · December 11, 2026
 
 Nothing changes on the site. The handoff now says that [PR #62](https://github.com/Eran-Barak/tama-atlas/pull/62) is live: its merge commit, the deployment and its 49 live checks, the site version `tama-atlas-2fd745f523c7`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#simulators-closer-to-the-device-december-11)
