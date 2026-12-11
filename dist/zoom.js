@@ -2066,10 +2066,10 @@ const zoomArcade = (() => {
     disc(c, x, y, r - 6, r - 6, '#eef8fc');
     const a = ang - Math.PI / 2;
     [
-      [a + 0.55, '#f58fb0'],
-      [a + 0.55 + Math.PI, '#6ee068'],
-    ].forEach(([from, col]) => {
-      const to = from + 1.9,
+      [a + 0.55, 1, '#f58fb0'],
+      [a - 0.55, -1, '#6ee068'],
+    ].forEach(([from, dir, col]) => {
+      const to = from + dir * 1.9,
         rr = r - 10;
       for (let k = 0; k <= 10; k++) {
         const b = from + ((to - from) * k) / 10;
@@ -2077,8 +2077,8 @@ const zoomArcade = (() => {
       }
       const hx = x + Math.cos(to) * rr,
         hy = y + Math.sin(to) * rr,
-        tx = -Math.sin(to),
-        ty = Math.cos(to);
+        tx = -Math.sin(to) * dir,
+        ty = Math.cos(to) * dir;
       triO(c, hx + tx * 4, hy + ty * 4, hx + Math.cos(to) * 3 - tx, hy + Math.sin(to) * 3 - ty, hx - Math.cos(to) * 3 - tx, hy - Math.sin(to) * 3 - ty, col);
     });
     disc(c, x - 4, y - 6, 4, 2, 'rgba(255,255,255,.75)');
