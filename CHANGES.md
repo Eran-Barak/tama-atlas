@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## A guard for Safe to merge?, and the rule for main kept as a file · December 10, 2026
+
+Nothing changes on the site. The owner has said yes to a GitHub rule on `main` that refuses a merge until **Safe to merge?** is green. It is not on yet: an agent cannot switch it on, so the owner imports the rule under Settings, Rules, Rulesets. [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
+
+- **The rule is kept as a file**, [`.github/main-branch-rule.json`](.github/main-branch-rule.json), in the form GitHub imports.
+- **`files` guards the job behind the answer.** GitHub counts a skipped job as passed, even a required one. The check now fails if **Safe to merge?** is renamed or doubled, can be skipped, could pass while a part of the checks failed, or stops answering for some pull requests into `main`. Fifteen ways of weakening the real workflow and rule file were tried, and each was reported.
+- **Three merges ran ahead of the checks on December 10.** PR #45 and PR #51 went in before any check had run, and PR #49 eighteen seconds after its checks were started again. Only PR #45 broke something: PR #52’s checks covered PR #51 afterwards.
+
 ## A closed pull request’s checks say it is closed · December 10, 2026
 
 Running the checks of [PR #27](https://github.com/Eran-Barak/tama-atlas/pull/27) again after it was closed turned all five parts and **Safe to merge?** red with “This change conflicts with the site’s current files.” The real reason: GitHub keeps no merged version of a closed pull request, so there was nothing to check. **Check a pull request** now reads the pull request when that merged version is missing and names the cause: closed (reopen it to check it), in conflict with `main` (update the branch), or not prepared yet (it retries for a minute). A closed or conflicting pull request still fails, so nothing unchecked can look safe. **Preview on Vercel** makes no preview of a closed pull request. Nothing changes for visitors. [Pull request #51](https://github.com/Eran-Barak/tama-atlas/pull/51)
