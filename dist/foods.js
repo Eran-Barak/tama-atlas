@@ -35,10 +35,7 @@ function pointNote(family) {
 }
 
 function modelForFood(fid, locked) {
-  if (locked) return locked;
-  const filtered = modelsById[routeScope()];
-  if (filtered && filtered.fields.includes(fid)) return filtered.id;
-  return modelsById[state.model].fields.includes(fid) ? state.model : available(fid)[0].id;
+  return routeModel({ field: fid, lockedModel: locked }, routeScope());
 }
 function foodLink(fid, index, label, target = '', locked = '') {
   const hash = ['foods', modelForFood(fid, locked), fid, index];

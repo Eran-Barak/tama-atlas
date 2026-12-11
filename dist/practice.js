@@ -12,8 +12,11 @@ let preferredFlagSet = 'any';
 const flagHappy = (n) => (n >= 10 ? 10 : n >= 8 ? 5 : n >= 1 ? 1 : 0);
 const flagSprite = () => (run ? runPortrait() : ATLAS.fields[modelsById[state.model].start].kid);
 // Link to the Play page's solution sheet when the current shell has that game.
-const solutionLink = (game) =>
-  Object.values(playMenu(state.model)).flat().includes(game)
+const solutionLink = (game) => {
+  if (playSheetName() === 'practice' && playState.item === game)
+    return '<a class="text-link" data-action="play-return" href="#play/' + esc(playPath()) + '">Solution sheet</a> ' +
+      playLaunch('simulator', 'Open shell simulator', 'text-link');
+  return Object.values(playMenu(state.model)).flat().includes(game)
     ? '<a class="text-link" href="#play/' +
       esc(state.model) +
       '/games/' +
@@ -22,6 +25,7 @@ const solutionLink = (game) =>
       // The same game, played on the shell itself.
       packed('arc-open', 'game', 'sim-' + state.model, 'Open shell simulator', 'text-link')
     : '';
+};
 function flagsBody() {
   const g = flagGame,
     over = g.phase === 'over',

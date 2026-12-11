@@ -93,6 +93,49 @@ check('every file sw.js saves for offline use is in dist/ (' + listedFiles.lengt
 const repeated = listedFiles.filter((path, i) => listedFiles.indexOf(path) !== i);
 check('sw.js lists no file twice', !repeated.length, repeated.slice(0, 6).join(', '));
 
+// Exercise the installed care-notification handler with the same window ordering the browser
+// supplies. No visitor profile, operating-system notification permission or network is needed.
+async function clickCareNotification(tabs) {
+  const scope = 'https://guide.test/atlas/', actions = [];
+  const windows = tabs.map(([path, result], i) => ({
+    url: new URL(path, scope).href,
+    async navigate(href) {
+      actions.push('route ' + i + ' ' + href);
+      if (result === 'closed') throw new Error('Window closed');
+      return result === 'missing' ? null : this;
+    },
+    async focus() { actions.push('focus ' + i); },
+  }));
+  let click, completed;
+  const self = {
+    registration: { scope },
+    addEventListener(type, callback) { if (type === 'notificationclick') click = callback; },
+    clients: {
+      async matchAll(options) {
+        if (options.type !== 'window' || !options.includeUncontrolled) throw new Error('Expected all open windows');
+        return windows;
+      },
+      async openWindow(href) { actions.push('open ' + href); },
+    },
+  };
+  vm.runInNewContext(sw, { self, URL });
+  click({ notification: { close() { actions.push('close'); } }, waitUntil(promise) { completed = promise; } });
+  await completed;
+  return actions.join(' | ');
+}
+const notificationCases = [
+  ['prefers the tracker and corrects a stale creation hash', [['#foods'], ['index.html#tama']], 'route 1 https://guide.test/atlas/index.html#tama | focus 1'],
+  ['returns an existing guide to My Tama', [['?shell=blue#growth']], 'route 0 https://guide.test/atlas/?shell=blue#tama | focus 0'],
+  ['skips unrelated pages', [['info.html'], ['/other/index.html'], ['https://outside.test/atlas/']], 'open https://guide.test/atlas/index.html#tama'],
+  ['uses a surviving guide after a tab closes', [['#tama', 'closed'], ['#codes']], 'route 0 https://guide.test/atlas/#tama | route 1 https://guide.test/atlas/#tama | focus 1'],
+  ['opens My Tama when navigation returns no window', [['#foods', 'missing']], 'route 0 https://guide.test/atlas/#tama | open https://guide.test/atlas/index.html#tama'],
+  ['opens My Tama with no windows', [], 'open https://guide.test/atlas/index.html#tama'],
+];
+for (const [name, tabs, expected] of notificationCases) {
+  const actions = await clickCareNotification(tabs);
+  check('care notification ' + name, actions === 'close | ' + expected, actions);
+}
+
 /* ---- 4. the page's own files ---- */
 const page = read('dist/index.html');
 const local = (path) => !/^(https?:|mailto:|data:|#|\/\/)/.test(path);
