@@ -379,7 +379,7 @@ function levelsBody(mid) {
   });
   const about =
     book === 'jade'
-      ? '<p class="note">Jade Forest follows the same steps as the first three shells, with Deco items and space travel arriving earlier.</p>'
+      ? '<p class="note">Jade Forest follows the same steps as the first three shells, with Deco items and space travel arriving earlier. The fan tables don’t agree on when Jade Forest opens selling, so its Level 6 here is carried over from the first shells.</p>'
       : galaxy
         ? '<p class="note">Neon starts on Cosmic Planet, then opens New Tamagotchi Planet and Tamagotchi Planet. TamaVault records the first three goals and the Level 10 expansion. The exact goals for Levels 4–10 are still unconfirmed.</p>'
         : '';

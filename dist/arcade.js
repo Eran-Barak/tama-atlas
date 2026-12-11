@@ -378,7 +378,7 @@ const FACTS = [
   'The fourth Young of every field comes from mixed food or pellets. It cannot become the shell secret.',
   'A Tama Field holds four released Tamas, or eight after the expansion on the newer shells.',
   'Bbmarutchi is a Babymarutchi that went four hours without becoming a Kid. It cannot breed.',
-  'A Golden Peach removes one care mistake. It comes from Egg Hunt on Orange Tropics and White Glacier.',
+  'A Golden Peach removes one care mistake. It comes from Egg Hunt on Orange Tropics and White Glacier, and fans find it on Neon Planets too.',
   'In Flags, counting the feint beeps tells you the answer before the flags settle.',
   '3 UFOs cycles through 15 fixed runs, so the same answers come round again.',
   'My Lab’s garden holds six adults. Only Neon Planets can release Tamas there.',
@@ -961,7 +961,7 @@ const TRIVIA_FACTS = [
   [
     'What does a Golden Peach do?',
     ['Removes one care mistake', 'Fills both meters', 'Hatches a new egg', 'Doubles Gotchi Points'],
-    'It comes from Egg Hunt on Orange Tropics and White Glacier.',
+    'It comes from Egg Hunt on Orange Tropics and White Glacier, and fans find it on Neon Planets too.',
   ],
   ['Which of these cannot breed?', ['Bbmarutchi', 'Mametchi', 'Kuchipatchi', 'Meowtchi'], 'Release it to start the next generation.'],
   ['At which Planet Level does your second field open?', ['Level 4', 'Level 2', 'Level 6', 'Level 10'], 'The third field opens at Level 6.'],
