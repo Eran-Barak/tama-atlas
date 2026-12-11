@@ -281,6 +281,19 @@ const TRAVEL_PAIRS = {
   ice: ['Ice Planet', ['Snow Flake Tiara', 'Snow Flake Wand'], ['Nonopotchi', 'Yukipatchi']],
 };
 const ORIGINAL_TRIPS = ['sweet', 'relax', 'foodie', 'art', 'ninja', 'eco', 'music'];
+// Where the English device's own item names differ from the chart's, from GMMan's item list read from the device's
+// data (github.com/GMMan/tama-paradise-items-list). Saved checklists and simulator saves keep the chart's names.
+const DEVICE_SOUVENIRS = {
+  'Fruit Balloon': 'Fruit Balloons',
+  'Head Towel': 'Turban',
+  'Onsen Set': 'Hot Spring Set',
+  'Big Rice Scoop': 'Big Rice Paddle',
+  'Electric Band': 'Light Bulb Headband',
+  'Keyboard Bow': 'Keyboard Ribbon',
+  'Devil Horn Headband': 'Monster Horns',
+  'Angel’s welcome hat': 'Ascension Hat',
+};
+const DEVICE_ITEMS_URL = 'https://github.com/GMMan/tama-paradise-items-list';
 // Who first worked out the data behind a game's guide. The guide shows it in its own tables and words; the illustrated
 // sheets stay with the people who made them (the guide does not keep copies).
 const PLAY_CREDITS = {

@@ -283,7 +283,8 @@ function goalStatus() {
   let tone = 'ok',
     text = '';
   const cell = family ? 'the ' + family.cell + ' cell' : 'no leading food cell (' + defaultMeal(run.field) + ' or a tie)';
-  const peachModel = ['orange', 'white'].includes(run.model);
+  // Bandai names the peach on Orange Tropics and White Glacier; fan sources (December 2026) also find it on Neon Planets.
+  const peachModel = ['orange', 'white', 'neon'].includes(run.model);
   const otherTier = alternativeTier(b, tier);
   const limits = [0, 1, 5, Infinity];
   const limit = otherTier == null ? limits[tier] : Math.max(limits[tier], limits[otherTier]);
@@ -299,7 +300,8 @@ function goalStatus() {
         (over === 1 ? 'A Golden Peach removes one care mistake' : over + ' Golden Peaches, one per care mistake,') +
         ' would put ' +
         name +
-        ' back in reach.'
+        ' back in reach' +
+        (run.model === 'neon' ? ', if fans are right that Neon’s Egg Hunt gives one.' : '.')
       : '';
     return lostGoal(r, run.branch != null ? run.branch : r.branch, rule + '.', fix);
   }
@@ -1198,7 +1200,7 @@ const ANSWERS = [
       [
         'mistake',
         'What counts as a care mistake?',
-        'A call from an empty Hunger or Happy meter that goes unanswered for about 15 minutes. Mistakes add up from Kid through Young and cannot be undone, except with a Golden Peach on Orange Tropics and White Glacier.',
+        'A call from an empty Hunger or Happy meter that goes unanswered for about 15 minutes. TamaVault also counts a sickness left untreated (fan-reported). Mistakes add up from Kid through Young and cannot be undone, except with a Golden Peach on Orange Tropics and White Glacier; fan sources find it on Neon Planets too.',
         ['care mistake', 'call', '15 minutes', 'golden peach'],
         true,
       ],

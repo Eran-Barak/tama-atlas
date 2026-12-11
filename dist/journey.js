@@ -304,7 +304,7 @@ function levelsBody(mid) {
     book === 'base'
       ? cooking
       : book === 'jade'
-        ? '<p class="note">Jade Forest follows the same steps as the first three shells, with Deco items and space travel arriving earlier.</p>' + cooking
+        ? '<p class="note">Jade Forest follows the same steps as the first three shells, with Deco items and space travel arriving earlier. The fan tables don’t agree on when Jade Forest opens selling, so its Level 6 here is carried over from the first shells.</p>' + cooking
         : book === 'late'
           ? '<p class="note">Orange Tropics and White Glacier have their own schedule, from Paradise Tools: from Level 6, each level asks for a new generation rather than another adult. The Japanese Paradise Complete Guide’s level table, which adds the field expansion for these two shells, asks for another adult at each of those levels instead.</p>'
           : '<p class="note">Neon starts on Cosmic Planet, then opens New Tamagotchi Planet and Tamagotchi Planet. TamaVault records the first three goals and the Level 10 expansion. The exact goals for Levels 4–10 are still unconfirmed.</p>';
