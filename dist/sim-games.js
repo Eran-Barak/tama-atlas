@@ -22,7 +22,7 @@
     return a;
   };
   const speedUp = () => ({ Easy: 1, Normal: 1.2, Hard: 1.4 })[T.difficulty(S())];
-  const fieldNow = () => (S().tama && S().tama.field) || S().field;
+  const fieldNow = () => S().field; // where the Tama is: a Kid that has just changed field is still its old field's Kid
   const anim = (s, rate = 4) => Math.floor(now() * rate) % s.n;
   const PINK = '#b0306a';
   // Which of the places along a line (their middles) is nearest to where the finger is.

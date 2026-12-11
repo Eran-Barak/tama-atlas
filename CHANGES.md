@@ -1,5 +1,16 @@
 # Changes to the original guide
 
+## Simulators: food cells, sleep, fields and playdates follow the device · December 11, 2026
+
+The owner’s request for all seven [shell simulators](https://tamaatlas.com/#fun/sim), with a review of how the device works. [Rules, sources and estimates](HANDOFF-gameplay.md#fields-food-cells-sleep-and-playdates-december-11)
+
+- **A specific food makes its own food cell.** A Kid gains points from any food of its shell’s fields. Five points make a cell, and the screen says which: “New food cell: Meat!”. The line under the screen counts the points on the way. A Tama carries four food cells, and a fifth replaces the oldest.
+- **A sleeping Tama can be fed** and given a snack without waking, and poop can be cleaned while it sleeps. A bath and a game still wait.
+- **Changing field no longer changes the character at once.** A Kid comes along as it is. After one hour in the new field it becomes that field’s Kid and its food cells are cleared; going back sooner keeps everything. A Young or an adult lives in the field it was raised in and cannot move, on Neon’s planets too.
+- **Dates lead somewhere.** Space › Connection shows the hearts between two shells’ Tamas. They gain a heart each time they play. Two adults who arrive at four hearts can start a family: both move out, and both shells get an egg with one parent’s eyes and one’s colour. Two hungry or unhappy Tamas fight, and a hungry predator eats its prey, which comes home unhurt.
+
+Older saved games keep their food cells, and an adult that had walked into another field is back in its own. The About fold of each simulator names the sources that disagree and what is an estimate.
+
 ## Zoom Arcade closer to the toy · December 11, 2026
 
 The owner asked for Zoom Arcade's pictures to be improved and checked against the real Tamagotchi Paradise, with their Paradise Sprite Browser zip as the reference. The zip was not in the shared folder, Google Drive, Dropbox, OneDrive or the chats, so the device moments were checked against Bandai's own manual and how-to captures instead. No picture file was added and no firmware art is used: every drawing is code in `dist/zoom.js`. [Open the arcade](https://tamaatlas.com/#fun/zoom)
