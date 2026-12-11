@@ -1,0 +1,150 @@
+# Publishes the site to Cloudflare whenever main changes, then checks the live site.
+# Needs one repository secret: CLOUDFLARE_API_TOKEN (Settings > Secrets and variables > Actions).
+# Until that secret exists, the workflow checks the settings and skips the deploy.
+#
+# Two jobs, so two results on each commit:
+#   deploy      publishes.
+#   live-check  runs after a publish. It asks tamaatlas.com whether it serves this commit, and walks one
+#               throwaway account through the account server (tools/check-live.mjs). If it fails, the
+#               site IS published but something on it does not work: read the job's annotation.
+#
+# This repository uses Git's SHA-256 format. Older checkout actions and Cloudflare's own
+# Git builds cannot fetch it, so the code is fetched here with a plain "git clone".
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 6bff2ec6837a9e951def86df4290a862
+    outputs:
+      published: ${{ steps.wrangler.outputs.published }}
+    steps:
+      - name: Get the code
+        run: |
+          git --version
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+          git log -1 --format='%H %s'
+
+      - name: Refresh the generated files
+        run: |
+          # dark.css and sw.js are built from the other files in dist/. Rebuilding them here
+          # means the published site is right even if someone forgot to run the tool.
+          node tools/build-offline.mjs
+
+      - name: Check the Cloudflare settings (no upload)
+        run: |
+          node --version
+          npx --yes wrangler@4 deploy --dry-run
+
+      - name: Check for the Cloudflare token
+        id: token
+        env:
+          NAMED_RIGHT: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NAMED_CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          NAMED_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN }}
+          NAMED_CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          NAMED_API_TOKEN: ${{ secrets.API_TOKEN }}
+          SAVED_AS_VARIABLE: ${{ vars.CLOUDFLARE_API_TOKEN }}
+        run: |
+          # Report which names hold a value. Values are never printed.
+          found=""
+          [ -n "$NAMED_RIGHT" ] && found="CLOUDFLARE_API_TOKEN"
+          [ -z "$found" ] && [ -n "$NAMED_CF_API_TOKEN" ] && found="CF_API_TOKEN"
+          [ -z "$found" ] && [ -n "$NAMED_CLOUDFLARE_TOKEN" ] && found="CLOUDFLARE_TOKEN"
+          [ -z "$found" ] && [ -n "$NAMED_CLOUDFLARE_API_KEY" ] && found="CLOUDFLARE_API_KEY"
+          [ -z "$found" ] && [ -n "$NAMED_API_TOKEN" ] && found="API_TOKEN"
+          if [ -n "$SAVED_AS_VARIABLE" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN is saved as a variable, not a secret. Move it to Repository secrets."
+          fi
+          if [ -z "$found" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Cloudflare token secret found in this repository's Actions secrets, so the deploy was skipped."
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "name=$found" >> "$GITHUB_OUTPUT"
+            echo "::notice::Using the secret named $found."
+          fi
+
+      - name: Deploy with Wrangler
+        id: wrangler
+        if: steps.token.outputs.present == 'true'
+        env:
+          RAW_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN || secrets.CLOUDFLARE_TOKEN || secrets.CLOUDFLARE_API_KEY || secrets.API_TOKEN }}
+        run: |
+          set +e
+          # Tidy the saved value. A pasted token often carries a line break, quotes, the word
+          # "Bearer", the account ID next to it, or the whole test command Cloudflare shows.
+          # Split the value into pieces and keep the piece that looks like a token.
+          pieces=$(printf '%s' "$RAW_TOKEN" | tr -s ' \t\r\n",;:=' '\n' | tr -d "'" | grep -v '^$')
+          token=$(printf '%s\n' "$pieces" | grep -E '^[A-Za-z0-9_-]{35,}$' | grep -vxF "$CLOUDFLARE_ACCOUNT_ID" | head -n 1)
+          if [ -z "$token" ]; then token=$(printf '%s' "$RAW_TOKEN" | tr -d ' \t\r\n"'"'"''); fi
+          echo "::add-mask::$token"
+
+          # Describe the value without revealing it.
+          raw_len=$(printf '%s' "$RAW_TOKEN" | wc -c)
+          clean_len=$(printf '%s' "$token" | wc -c)
+          piece_lengths=$(printf '%s\n' "$pieces" | awk '{printf "%s%d", (NR>1?", ":""), length($0)}')
+          has_account_id=no
+          printf '%s\n' "$pieces" | grep -qxF "$CLOUDFLARE_ACCOUNT_ID" && has_account_id=yes
+          prefix=$(printf '%s' "$token" | grep -oE '^cf[a-z]{2}_' || true)
+          echo "::notice title=Token shape::saved length $raw_len, piece lengths: $piece_lengths, account ID among them: $has_account_id, using a piece of length $clean_len, prefix ${prefix:-none}"
+
+          check() { curl -sS -m 20 -H "Authorization: Bearer $token" "$1" | jq -c '{success, status: .result.status, errors: [.errors[]? | {code, message}]}' 2>/dev/null || echo "no readable answer"; }
+          echo "::notice title=Token check as a user token::$(check https://api.cloudflare.com/client/v4/user/tokens/verify)"
+          echo "::notice title=Token check as an account token::$(check "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")"
+
+          # A saved value that Cloudflare does not accept is treated like a missing token:
+          # skip the deploy with a warning, so pushes do not fail until a real token is saved.
+          ok_user=$(curl -sS -m 20 -H "Authorization: Bearer $token" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r '.success' 2>/dev/null)
+          ok_account=$(curl -sS -m 20 -H "Authorization: Bearer $token" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" | jq -r '.success' 2>/dev/null)
+          if [ "$ok_user" != "true" ] && [ "$ok_account" != "true" ]; then
+            echo "::warning title=Deploy skipped::Cloudflare does not accept the saved token, so nothing was published. Save a valid token as CLOUDFLARE_API_TOKEN to turn on automatic publishing."
+            exit 0
+          fi
+
+          export CLOUDFLARE_API_TOKEN="$token"
+          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Show the end of the log as an annotation so the cause is visible without opening the run.
+            tail -n 40 deploy.log | sed -e 's/\x1b\[[0-9;]*m//g' -e 's/%/%25/g' | awk 'BEGIN{printf "::error title=Wrangler deploy failed::"} {printf "%s%%0A", $0} END{print ""}'
+          else
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+
+  live-check:
+    needs: deploy
+    if: needs.deploy.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        run: |
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+          git log -1 --format='%H %s'
+
+      - name: Refresh the generated files
+        run: |
+          # The same step the deploy job runs, so that sw.js here carries the version that was published.
+          node tools/build-offline.mjs
+
+      - name: Check the live site
+        run: |
+          # Is tamaatlas.com serving this commit, and does the account server work from sign-up to deletion?
+          # The check makes one throwaway account (a made-up address at example.com) and deletes it again.
+          node --version
+          sleep 10
+          node tools/check-live.mjs https://tamaatlas.com
