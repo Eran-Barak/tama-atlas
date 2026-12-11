@@ -4,6 +4,17 @@
 
 Nothing changes on the site. The handoff now says that [PR #62](https://github.com/Eran-Barak/tama-atlas/pull/62) is live: its merge commit, the deployment and its 49 live checks, the site version `tama-atlas-2fd745f523c7`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#simulators-closer-to-the-device-december-11)
 
+## Zoom Arcade: colours of the toy · December 11, 2026
+
+A second pass over every arcade screen against the pictures on [Bandai's how-to page](https://tamagotchi-official.com/us/series/paradise/howto/), opened in a browser on December 11. Every drawing is still code in `dist/zoom.js`; no picture file was added. [Open the arcade](https://tamaatlas.com/#fun/zoom)
+
+- **Cell level and Germ Guard.** The inside of the Tama is soft blue, paler and lilac at the edges, with small dot clusters and streaks of colour, and the pink cell has a paler pink ring, as in the how-to page's Tama Cell pictures and its illness capture. It was dark teal. The cell wall, the guard, the empty sun and rice slots and the cell picture on the dial follow the blue.
+- **Poop.** Poop is golden-brown with two wavy stink lines, as in the page's pictures of cleaning poop and of the biofuel tank. It was dark brown. Old poop is olive; the bonus poop is a paler shining gold.
+- **Clean Poop.** The flush is a narrow bright column of water with white zigzag ripples, outlined dark and pushed by a helper Tama on a green pole, as in the page's cleaning picture. It was a wide pale sheet with a grey wiper.
+- **Biofuel tank.** The tank in Poop Scoop and on the Space level is a glass tank with a face on its lid and a pink bar, filling with golden poop, as the page's recycling picture shows. It filled with green liquid.
+- **Tama Space.** Space is a deeper royal blue, big stars are yellow, and the New Tamagotchi Planet has a face that blinks, as in the page's Tama Space pictures. The face is the guide's own drawing.
+- **Feed and Grow.** The Tama eats on the grey-blue mat of the Tama view ([manual, p. 16](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=16)) instead of a picnic runner. The sky stays, so green food remains easy to see as it falls.
+
 ## Simulators: food cells, sleep, fields and playdates follow the device · December 11, 2026
 
 The owner’s request for all seven [shell simulators](https://tamaatlas.com/#fun/sim), with a review of how the device works. [Rules, sources and estimates](HANDOFF-gameplay.md#fields-food-cells-sleep-and-playdates-december-11)
