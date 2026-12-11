@@ -6,6 +6,51 @@ const shaPattern = /^[0-9a-f]{64}$/;
 const zeroId = /^(?:0{40}|0{64})$/;
 const recentDepth = 8;
 
+// On December 11, 2026 the whole history was rewritten to take a personal email address out of old commits.
+// Every commit got a new ID; its files stayed exactly the same. tools/rewritten-commits.txt lists each earlier ID
+// with its new one. The earlier commits stay readable on GitHub through old pull requests, so the backups must
+// never save one of them again: that would put the old history back in this repository's tags. Each saved version
+// was given a tag under its new ID, and the restore helper accepts either ID.
+export const renamesFile = 'tools/rewritten-commits.txt';
+export function parseRenames(text) {
+  const renames = new Map();
+  for (const line of String(text).split('\n')) {
+    if (!line.trim() || line.startsWith('#')) continue;
+    const [earlier, current, extra] = line.trim().split(/\s+/);
+    if (extra !== undefined || !shaPattern.test(earlier) || !shaPattern.test(current) || renames.has(earlier)) {
+      throw new Error('Unreadable line in ' + renamesFile + '.');
+    }
+    renames.set(earlier, current);
+  }
+  return renames;
+}
+export const rewriteNote = 'Versions from before the history rewrite of December 11, 2026 were left out. Each one that was saved ' +
+  'keeps its recovery point under its new commit ID (tools/rewritten-commits.txt), and restore accepts either ID.';
+
+// Leave out every earlier ID. A planner that met one says so once in the summary.
+function dropRenamed(plan, renames) {
+  if (!plan?.points || !renames.size) return plan;
+  let dropped = false;
+  for (const sha of [...plan.points.keys()]) {
+    if (renames.has(sha)) {
+      plan.points.delete(sha);
+      dropped = true;
+    }
+  }
+  if (dropped && !plan.notes.includes(rewriteNote)) plan.notes.push(rewriteNote);
+  return plan;
+}
+
+// The list as saved on main. Without it nothing is renamed.
+export async function readRenames(api) {
+  const file = await missingAsNull(api, 'contents/' + renamesFile);
+  if (!file) return new Map();
+  if (file.type !== 'file' || file.encoding !== 'base64' || typeof file.content !== 'string') {
+    throw new Error('Unexpected contents for ' + renamesFile + '.');
+  }
+  return parseRenames(Buffer.from(file.content, 'base64').toString('utf8'));
+}
+
 function fullSha(value) {
   if (typeof value !== 'string' || !shaPattern.test(value) || zeroId.test(value)) {
     throw new Error('A full 64-character commit ID from this SHA-256 repository is required.');
@@ -40,7 +85,11 @@ async function firstParentRange(api, reference, tip) {
   return { base, edits: edits.reverse() };
 }
 
-export async function planBackup(api, eventName, event, workflowSha) {
+export async function planBackup(api, eventName, event, workflowSha, renames = new Map()) {
+  return dropRenamed(await planEvent(api, eventName, event, workflowSha, renames), renames);
+}
+
+async function planEvent(api, eventName, event, workflowSha, renames) {
   const points = new Map();
   const notes = [];
   const errors = [];
@@ -68,7 +117,8 @@ export async function planBackup(api, eventName, event, workflowSha) {
     const before = zeroId.test(event.before) ? null : fullSha(event.before);
     if (before) add(before, main ? 'Before main update' : 'Before the edit');
     add(after, main ? 'After main update' : 'Proposed version');
-    if (main && before) {
+    // A push that replaces history from before the rewrite keeps only its new versions.
+    if (main && before && !renames.has(before)) {
       let cursor = before;
       for (let depth = 1; depth < recentDepth; depth++) {
         cursor = await inspect(async () => firstParent(await api('GET', 'git/commits/' + cursor)));
@@ -88,7 +138,7 @@ export async function planBackup(api, eventName, event, workflowSha) {
         const parent = await inspect(async () => firstParent(await api('GET', 'git/commits/' + after)));
         if (parent) add(parent, 'First parent of new branch');
       }
-    } else if (before && !event.forced) {
+    } else if (before && !event.forced && !renames.has(before)) {
       const range = await inspect(() => firstParentRange(api, before, after));
       if (range?.base === before) {
         for (const sha of range.edits) if (sha !== after) add(sha, main ? 'Intermediate main version' : 'Intermediate working version');
@@ -156,7 +206,7 @@ async function* listRows(api, path) {
 }
 
 // IDs a tag or the recovery-store archive already holds. Restore accepts either prefix.
-async function savedIds(api) {
+async function savedIds(api, renames = new Map()) {
   const saved = new Set();
   for (const scope of ['recovery', 'draft-recovery']) {
     const prefix = 'refs/tags/' + scope + '/';
@@ -175,10 +225,16 @@ async function savedIds(api) {
       }
     }
   }
+  // A version archived under its earlier ID is saved under its new one too.
+  for (const id of [...saved]) if (renames.has(id)) saved.add(renames.get(id));
   return saved;
 }
 
-export async function planSweep(api, now = Date.now()) {
+export async function planSweep(api, now = Date.now(), renames = new Map()) {
+  return dropRenamed(await planWorkingVersions(api, now, renames), renames);
+}
+
+async function planWorkingVersions(api, now, renames) {
   const points = new Map();
   const notes = [];
   const errors = [];
@@ -188,7 +244,15 @@ export async function planSweep(api, now = Date.now()) {
   };
   const main = commitId(await api('GET', 'git/ref/heads/main'), 'main');
   const ranges = new Map();
+  let renamedHeads = 0;
   const includeRange = (base, head, name) => {
+    // Closed pull requests still show their heads from before the rewrite. Those versions were saved then, and
+    // their tags moved to the new IDs. Comparing them would only walk the earlier history.
+    if (renames.has(head)) {
+      renamedHeads++;
+      return;
+    }
+    base = renames.get(base) || base;
     const key = base + '...' + head;
     if (!ranges.has(key)) ranges.set(key, { base, head, name });
   };
@@ -206,7 +270,8 @@ export async function planSweep(api, now = Date.now()) {
     const base = pr.merged_at && pr.base.ref === 'main' ? fullSha(pr.base.sha) : main;
     includeRange(base, fullSha(pr.head.sha), '#' + pr.number);
   }
-  const saved = await savedIds(api);
+  if (renamedHeads) notes.push(rewriteNote);
+  const saved = await savedIds(api, renames);
   // A partial backup can save the head and miss an earlier version, even after its branch is deleted.
   for (const { base, head, name } of ranges.values()) {
     const where = ' (' + plain(name) + ')';
@@ -479,12 +544,13 @@ async function run() {
   const repo = process.env.GITHUB_REPOSITORY;
   const api = githubApi(process.env.GITHUB_API_URL + '/repos/' + repo + '/', process.env.GH_TOKEN);
   let plan;
+  const renames = await readRenames(api);
   if (process.argv[2] === 'sweep') {
     if (repo !== 'Eran-Barak/tama-atlas') return;
-    plan = await planSweep(api);
+    plan = await planSweep(api, Date.now(), renames);
   } else {
     const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
-    plan = await planBackup(api, process.env.GITHUB_EVENT_NAME, event, process.env.GITHUB_SHA);
+    plan = await planBackup(api, process.env.GITHUB_EVENT_NAME, event, process.env.GITHUB_SHA, renames);
   }
   if (!plan) return;
   const origin = process.env.GITHUB_SERVER_URL + '/' + repo;

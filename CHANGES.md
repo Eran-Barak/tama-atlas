@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## History rewritten to take out a personal address · December 11, 2026
+
+Nothing changes on the site. The owner’s personal email address was recorded on 34 commits from December 3 to 9. Every branch, tag and saved version was rewritten so that those commits carry the owner’s private GitHub address instead. Every commit got a new ID; files, messages, dates and names are the same. Each saved version keeps its recovery point under its new ID, restore accepts the earlier IDs too, and the backups never save an earlier ID again. Every agent needs a fresh copy. [What changed](HANDOFF.md#history-rewrite-december-11)
+
 ## My planets: each shell keeps its own level · December 11, 2026
 
 The owner reported on December 11, with three iPhone screenshots, that recording planet upgrades while changing between shells was confusing, and that upgrades seemed to unlock all at once, as if one shell's record carried over to another. It did, in effect: the **+** and **−** on [My Tama](https://tamaatlas.com/#tama) always changed the shell of the Tama being tracked, while **All levels** let a visitor look at another shell's ladder without changing it, and missions could be ticked for the tracked shell only. [Details and checks](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)
@@ -290,7 +294,7 @@ The care sheet now describes Tama Stars from Bandai’s [US](https://tamagotchi-
 
 The guide’s own drawings add morning light, field residents playing near placed toys, cell-view details and care effects. My Lab has new room, garden, craft and docking pictures, and the Zoom Arcade adds transitions and feedback to its four games. Neon’s Tama Galaxy view and My Lab’s North American release month were already in the guide. GitHub Copilot’s agent drafted these changes from issue 2; the wording and sources were then corrected.
 
-[Issue 2](https://github.com/Eran-Barak/tama-atlas/issues/2) stays open for its claims without shell-specific sources, among them Neon travel destinations and later-shell unlocks, timings and rewards. [The earlier audit](https://github.com/Eran-Barak/tama-atlas/blob/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8/HANDOFF.md#11-known-gaps-in-the-data) records what was checked.
+[Issue 2](https://github.com/Eran-Barak/tama-atlas/issues/2) stays open for its claims without shell-specific sources, among them Neon travel destinations and later-shell unlocks, timings and rewards. [The earlier audit](https://github.com/Eran-Barak/tama-atlas/blob/336403589c39180633baf4a89c13a976de465f71c3efb12b572a451d6127a712/HANDOFF.md#11-known-gaps-in-the-data) records what was checked.
 
 ## Steadier simulator check · December 9, 2026
 
@@ -316,7 +320,7 @@ Microsoft Copilot Cowork has its own handoff, [COWORK.md](COWORK.md), written as
 
 ## Project handoff and recovery · December 8, 2026
 
-[PR #10](https://github.com/Eran-Barak/tama-atlas/pull/10) shipped the new handoff and version recovery tools. Its deployment passed all 41 live checks for the existing visitor version, `tama-atlas-6ff187559619`. The first backup saved the current main revision (`319a3a0`), then stopped when GitHub denied native tags for older revisions. [Deployment and live check](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839817) · [First backup run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839180)
+[PR #10](https://github.com/Eran-Barak/tama-atlas/pull/10) shipped the new handoff and version recovery tools. Its deployment passed all 41 live checks for the existing visitor version, `tama-atlas-6ff187559619`. The first backup saved the current main revision (`d457eaf`), then stopped when GitHub denied native tags for older revisions. [Deployment and live check](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839817) · [First backup run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48113839180)
 
 Backups first try to tag the original commit. When GitHub refuses a historical tag, the repair saves the exact file tree on the `recovery-store` branch under the same version ID. The accompanying record contains only the format version, source commit SHA and original root tree SHA. Confirm the selected version in a successful backup run before using it. Restoring prepares the visitor files in `dist/` on a review branch. Publishing requires a green pull request and a merge. [Backup and restore instructions](RECOVERY.md)
 

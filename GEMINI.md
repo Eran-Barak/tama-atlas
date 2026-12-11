@@ -2,7 +2,7 @@
 
 @./AGENTS.md
 
-This is the handoff for Gemini, written for Gemini 4 Carbon in Google Antigravity and also read by Gemini CLI. Gemini CLI pulls in the owner’s rules from `AGENTS.md` through the line above; Antigravity loads `AGENTS.md` and this file by itself. Before you change anything, read [AGENTS.md](AGENTS.md), [HANDOFF.md](HANDOFF.md) and [HANDOFF-gameplay.md](HANDOFF-gameplay.md) on the current `main`. This file adds three things: how the owner’s accounts are connected, how you get working access with as little of the owner’s time as possible, and what the owner wants from you.
+This is the handoff for Gemini, written for Gemini 4 Carbon in Google Antigravity and also read by Gemini CLI. Gemini CLI pulls in the owner’s rules from `AGENTS.md` through the line above; Antigravity loads `AGENTS.md` and this file by itself. Before you change anything, read [AGENTS.md](AGENTS.md), [HANDOFF.md](HANDOFF.md) and [HANDOFF-gameplay.md](HANDOFF-gameplay.md) on the current `main`. The history was rewritten on December 11, 2026 and every commit has a new ID: work from a copy fetched after that, and never push a branch from an older one ([why](HANDOFF.md#history-rewrite-december-11)). This file adds three things: how the owner’s accounts are connected, how you get working access with as little of the owner’s time as possible, and what the owner wants from you.
 
 ## 1. How the project is connected
 

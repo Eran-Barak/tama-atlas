@@ -21,7 +21,7 @@ git rev-parse --show-object-format
 git rev-parse HEAD
 ```
 
-The first `rev-parse` should print `sha256`. If an environment picker cannot provision the repository, try the public clone and the session’s available GitHub connection. In a read-only session, the raw files on `main` are accessible from the [repository](https://github.com/Eran-Barak/tama-atlas). Keep the canonical repository and its history intact. A repository migration requires a separate owner decision.
+The first `rev-parse` should print `sha256`. The history was rewritten on December 11, 2026 and every commit has a new ID. A checkout from before then must be replaced: `git pull` there stops with “refusing to merge unrelated histories”. Clone again, and never push a branch from the older copy ([why](HANDOFF.md#history-rewrite-december-11)). If an environment picker cannot provision the repository, try the public clone and the session’s available GitHub connection. In a read-only session, the raw files on `main` are accessible from the [repository](https://github.com/Eran-Barak/tama-atlas). Keep the canonical repository and its history intact. A repository migration requires a separate owner decision.
 
 Check what the session can actually read and write for the task. For an implementation, use a clean branch based on current `main`. A signed-in Git client or a GitHub connection with branch and pull-request access can deliver the work. If a connection writes individual files, include generated files and new binary assets, then verify the remote branch’s tree matches the tested local tree. A public clone alone provides read access. If writing is blocked, report the exact failed step and which work was verified. Credentials belong in the service’s sign-in or secret settings.
 

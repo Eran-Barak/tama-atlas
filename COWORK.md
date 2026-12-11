@@ -19,6 +19,7 @@ This file is a summary written for Cowork. The repository is the source of truth
 2. See what visitors have now. With the cloud browser, open [tamaatlas.com](https://tamaatlas.com) and the latest [Deploy to Cloudflare](https://github.com/Eran-Barak/tama-atlas/actions/workflows/deploy.yml) run. Its `live-check` notice names the version being served.
 3. Look at the [open pull requests](https://github.com/Eran-Barak/tama-atlas/pulls) so you don’t repeat or collide with work in progress.
 4. Work on the owner’s request. Open issues are research leads, not assignments.
+5. The history was rewritten on December 11, 2026 and every commit has a new ID. A copy or patch made from a revision before that must be refreshed from current `main` first ([why](https://github.com/Eran-Barak/tama-atlas/blob/main/HANDOFF.md#history-rewrite-december-11)).
 
 ## How Cowork can work on the guide
 

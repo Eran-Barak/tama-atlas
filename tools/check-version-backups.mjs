@@ -1,7 +1,8 @@
 // Exercise the decisions and immutable-ref writes without credentials or network requests.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { githubApi, planBackup, planSweep, retry, savePlan, saveTag, settle, sweepDays } from './backup-versions.mjs';
+import { githubApi, parseRenames, planBackup, planSweep, readRenames, retry, rewriteNote, savePlan, saveTag, settle,
+  sweepDays } from './backup-versions.mjs';
 
 settle.waits = [0, 0, 0, 0]; // the same retries as on GitHub, without the pauses
 retry.waits = [0, 0, 0];
@@ -329,6 +330,79 @@ assert.match(drafts, /contents\/tools\/backup-versions\.mjs\?ref=\$GITHUB_SHA/, 
 assert.match(drafts, /node "\$RUNNER_TEMP\/backup-versions\.mjs" sweep/);
 assert.deepEqual([...drafts.matchAll(/^      ([a-z-]+): (read|write)$/gm)].map(m => m[1] + ':' + m[2]), ['contents:write', 'pull-requests:read']);
 assert.doesNotMatch(drafts, /actions\/checkout|git clone|git fetch|secrets\.|pull_request_target/, 'the sweep reads no branch code and no secrets');
+
+// December 11, 2026: the history was rewritten and every commit got a new ID (tools/rewritten-commits.txt). The
+// earlier commits stay readable on GitHub through old pull requests, so no backup may save one again.
+const renames = new Map([[sha(9), sha(109)], [sha(8), sha(108)], [sha(42), sha(142)], [sha(40), sha(140)]]);
+const noWalk = async (method, path) => {
+  assert.ok(!path.startsWith('git/commits/') && !path.startsWith('compare/'), 'the earlier history is not walked: ' + path);
+  return history(method, path);
+};
+const replaced = await planBackup(noWalk, 'push', { ...push, forced: true, after: sha(112) }, sha(112), renames);
+assert.deepEqual([...replaced.points], [[sha(112), 'After main update']], 'the push that replaced main saves only its new version');
+assert.deepEqual(replaced.notes, [rewriteNote]);
+const replacedBranch = await planBackup(noWalk, 'push', { ...branchPush, after: sha(112) }, sha(112), renames);
+assert.deepEqual([...replacedBranch.points.keys()], [sha(112)]);
+const unforced = await planBackup(noWalk, 'push', { ...branchPush, forced: false, after: sha(112) }, sha(112), renames);
+assert.deepEqual([...unforced.points.keys()], [sha(112)], 'even a push GitHub calls ordinary does not walk back into the earlier history');
+const oldBase = await checkRun(noApi);
+assert.ok(oldBase.points.has(sha(9)), 'without the list nothing changes');
+const checkedAfter = await planBackup(noApi, 'workflow_run', { action: 'in_progress', repository: repo, workflow_run: run }, sha(12), renames);
+assert.deepEqual([...checkedAfter.points], [[sha(11), 'Proposed version']], 'a check against an earlier main saves its proposal only');
+const unchanged = await planBackup(history, 'push', push, sha(12), new Map());
+assert.deepEqual([...unchanged.points.keys()], [...plan.points.keys()]);
+
+const renamedCalls = [];
+const renamedSweep = await planSweep(async (method, path) => {
+  renamedCalls.push(path);
+  if (path === 'git/ref/heads/main') return { ref: 'refs/heads/main', object: { type: 'commit', sha: sha(109) } };
+  if (path === 'branches?per_page=100&page=1') return [{ name: 'copilot/rewritten', commit: { sha: sha(130) } }];
+  if (path.startsWith('pulls?')) {
+    return [
+      // Merged before the rewrite: its head and base are earlier IDs.
+      { ...pull(34, 42, daysAgo(4)), merged_at: daysAgo(4), base: { repo: ours, ref: 'main', sha: sha(8) } },
+      // Opened before the rewrite and merged after it: its recorded base is an earlier ID, its head a new one.
+      { ...pull(35, 131, daysAgo(1)), merged_at: daysAgo(1), base: { repo: ours, ref: 'main', sha: sha(9) } },
+    ];
+  }
+  // Main's rewritten tip got its tag under the new ID.
+  if (path === 'git/matching-refs/tags/recovery') return [{ ref: 'refs/tags/recovery/' + sha(109), object: { type: 'commit', sha: sha(109) } }];
+  if (path === 'git/matching-refs/tags/draft-recovery') return [];
+  if (path === 'git/ref/heads/recovery-store') return { ref: 'refs/heads/recovery-store', object: { type: 'commit', sha: sha(70) } };
+  if (path === 'contents/checkpoints/recovery?ref=' + sha(70)) return [];
+  // Archived under its earlier ID before the rewrite.
+  if (path === 'contents/checkpoints/draft-recovery?ref=' + sha(70)) return [{ name: sha(40), type: 'dir' }];
+  if (path === 'compare/' + sha(109) + '...' + sha(130) + '?per_page=100&page=1') {
+    return { status: 'ahead', total_commits: 2, commits: [commit(140, 109), commit(130, 140)] };
+  }
+  if (path === 'compare/' + sha(109) + '...' + sha(131) + '?per_page=100&page=1') {
+    return { status: 'ahead', total_commits: 1, commits: [commit(131, 109)] };
+  }
+  assert.fail('unexpected request ' + path);
+}, sweepNow, renames);
+assert.deepEqual([...renamedSweep.points], [[sha(130), 'Proposed version (copilot/rewritten)'], [sha(131), 'Proposed version (#35)']],
+  'a head from before the rewrite is skipped, an earlier base is read under its new ID, and an archived earlier ID counts as saved');
+assert.deepEqual(renamedSweep.notes, [rewriteNote]);
+assert.ok(!renamedCalls.some(path => [8, 9, 42].some(n => path.includes(sha(n)))), 'no request names an earlier ID');
+for (const sha_ of renamedSweep.points.keys()) assert.ok(!renames.has(sha_));
+
+// The list itself: one earlier and one new full ID per line.
+assert.deepEqual([...parseRenames('# comment\n' + sha(1) + ' ' + sha(2) + '\n\n' + sha(3) + '\t' + sha(4) + '\n')],
+  [[sha(1), sha(2)], [sha(3), sha(4)]]);
+for (const bad of [sha(1), sha(1) + ' ' + sha(2) + ' ' + sha(3), sha(1) + ' main', sha(1) + ' ' + sha(2) + '\n' + sha(1) + ' ' + sha(3),
+  sha(1).slice(1) + ' ' + sha(2)]) assert.throws(() => parseRenames(bad), /Unreadable line/);
+assert.equal((await readRenames(async () => { throw Object.assign(new Error('none'), { status: 404 }); })).size, 0);
+const listed = await readRenames(async (method, path) => {
+  assert.equal(path, 'contents/tools/rewritten-commits.txt');
+  return { type: 'file', encoding: 'base64', content: Buffer.from(sha(9) + ' ' + sha(109) + '\n').toString('base64') };
+});
+assert.deepEqual([...listed], [[sha(9), sha(109)]]);
+await assert.rejects(readRenames(async () => ({ type: 'dir' })), /Unexpected contents/);
+await assert.rejects(readRenames(async () => { throw Object.assign(new Error('Bad gateway'), { status: 502 }); }), /Bad gateway/);
+const realList = new URL('./rewritten-commits.txt', import.meta.url);
+const real = parseRenames(readFileSync(realList, 'utf8'));
+assert.ok(real.size >= 326, 'every commit from before the rewrite is listed');
+assert.ok(![...real.values()].some(id => real.has(id)), 'no new ID is also an earlier one');
 
 await import('./check-archive-store.mjs');
 console.log('problems: 0');
