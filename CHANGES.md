@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Neon’s planets under both of Bandai’s names · December 11, 2026
+
+Bandai names the three Neon Planets planets two ways. Its [English manual, p. 3](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_neonplanets_IS_EN.pdf#page=3) and [FAQ](https://tamagotchi-official.com/us/series/paradise/faq/) say Cosmic Planet, New Tamagotchi Planet and Tamagotchi Planet, as the guide does. Its [English product page](https://toy.bandai.co.jp/en/item/01_21322/) says Cosmic Star, New Tamagotchi Star and Tamagotchi Star, and [Bandai’s US news of November 20](https://tamagotchi-official.com/us/series/paradise/news/01_1870/) announces Cosmic as a new planet, “Cosmic Star”. The guide keeps its names and now shows the others too.
+
+- **Model details** on Neon Planets names the Star forms under the unlock order, with the manual, the FAQ and the product page.
+- **Search** for Cosmic Star, New Tamagotchi Star or Tamagotchi Star finds a new Quick answer that links to the [Cosmic Planet chart](https://tamaatlas.com/#growth/neon/cosmic/0/guided). [Try it](https://tamaatlas.com/#search/neon/cosmic%20star)
+- **Sources & credits** lists the manual page and the product page. `check-site.py` searches for Cosmic Star and reads Neon’s Model details.
+
 ## The handoff names the simulator pictures release · December 10, 2026
 
 Nothing changes on the site. The handoff now says that [PR #54](https://github.com/Eran-Barak/tama-atlas/pull/54) is live: its merge commit, the deployment and its 49 live checks, the site version `tama-atlas-46c1a30fdc2e`, the two recovery IDs, and what was seen on tamaatlas.com in Chromium after the release. [The release in the handoff](HANDOFF.md#simulator-pictures-and-be-juice-colours-december-10)

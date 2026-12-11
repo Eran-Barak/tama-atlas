@@ -1546,7 +1546,7 @@ function listSources(keys) {
 }
 function showSources(modelOnly = false) {
   if (modelOnly) {
-    showSheet('Model sources', listSources(['faq', 'faqjp', 'original', 'jade', 'glacier', 'neon', 'shinako', 'labproduct', 'labjp', 'labna', 'mylab', 'labsearch']));
+    showSheet('Model sources', listSources(['faq', 'faqjp', 'original', 'jade', 'glacier', 'neon', 'neonmanual', 'neonen', 'shinako', 'labproduct', 'labjp', 'labna', 'mylab', 'labsearch']));
     return;
   }
   showSheet(
@@ -1571,7 +1571,7 @@ function showSources(modelOnly = false) {
       '<h3>Food cells and artwork</h3>' +
       listSources(['cosmicChart', 'huntManual', 'itemWiki', 'pointTable', 'cooking', 'foodArt', 'forestReport']) +
       '<p class="sheet-p">Food sprites are Bandai’s game graphics, as shown in the English item catalog and the Japanese food list. The field and planet icons are Bandai’s game graphics too, taken from Neo_Mametchi’s illustrated growth charts. Each growth route links to Neo_Mametchi’s chart for its field (and to the overview chart for the original shells and Jade Forest) on Fuzzy N Chic, which publishes them with credit. The care marks are the guide’s own. Game artwork © BANDAI.</p><h3>Minigames, daily timing and space travel</h3><p class="sheet-p">The Play &amp; care guide uses Bandai’s English handheld manuals. The Matching, Flags and 3 UFOs solutions were first shared by Cyanic. The Lab game ranks and the space travel destinations come from Neo_Mametchi’s charts, made with the Tamagotchi Collectors contributors. The guide shows this data in its own tables. The travel pictures are Bandai’s game graphics, and the minigame pictures are screenshots of the games.</p><h3>Fonts</h3><p class="sheet-p">DM Sans and Bricolage Grotesque, under the SIL Open Font License (<a href="fonts/OFL.txt" target="_blank" rel="noopener">licence text</a>).</p><h3>Model and care sources</h3>' +
-      listSources(['faq', 'faqjp', 'how', 'original', 'jade', 'glacier', 'neon', 'mylab', 'labproduct', 'labjp', 'labna', 'labsearch', 'labreview', 'shinako', 'peach']) +
+      listSources(['faq', 'faqjp', 'how', 'original', 'jade', 'glacier', 'neon', 'neonmanual', 'neonen', 'mylab', 'labproduct', 'labjp', 'labna', 'labsearch', 'labreview', 'shinako', 'peach']) +
       '<div class="note">Product photos, character artwork and game graphics © BANDAI. Each character card links to its Bandai profile and an in-game sprite reference. This is an independent guide.</div>',
   );
 }
@@ -1649,6 +1649,17 @@ function showCare() {
     refs('neo', 'wiki', 'peach', 'peachReport', 'peachHappy', 'peachTools', 'vaultDb', 'tropicalSickness', 'iceSickness', 'jpNeeds', 'tamaStars', 'tamaStarsJp');
   showSheet('Care thresholds', body);
 }
+// Bandai’s manual and FAQ name the Neon planets as the guide does; its English product page calls them Stars.
+function planetNames(m) {
+  const names = m.fields.map((fid) => HABITATS[fid].aka).filter(Boolean);
+  if (!names.length) return '';
+  return (
+    '<p class="note">Bandai’s manual and FAQ use these names. Its English product page calls the planets ' +
+    esc(names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]) +
+    '.</p>' +
+    refs('neonmanual', 'faq', 'neonen')
+  );
+}
 function showModelInfo() {
   const m = modelsById[state.model],
     s = specialForModel(m);
@@ -1671,6 +1682,7 @@ function showModelInfo() {
             (i === 0 ? 'starting environment' : m.id === 'neon' ? 'later galaxy unlock' : 'planet level ' + (i === 1 ? '4' : '6')),
         ),
       ) +
+      planetNames(m) +
       '<h3>Shell-exclusive adult</h3>' +
       imgButton(s.id, s.field, null, null, nimg(s.id) + nm(s.id), 'special-button') +
       '<div class="compare-actions">' +
