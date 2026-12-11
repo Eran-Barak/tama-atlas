@@ -1,8 +1,10 @@
 // Exercise the decisions and immutable-ref writes without credentials or network requests.
 import assert from 'node:assert/strict';
-import { planBackup, savePlan, saveTag, settle } from './backup-versions.mjs';
+import { readFileSync } from 'node:fs';
+import { githubApi, planBackup, planSweep, retry, savePlan, saveTag, settle, sweepDays } from './backup-versions.mjs';
 
 settle.waits = [0, 0, 0, 0]; // the same retries as on GitHub, without the pauses
+retry.waits = [0, 0, 0];
 
 const sha = n => n.toString(16).padStart(64, '0');
 const commit = (n, ...parents) => ({ sha: sha(n), parents: parents.map(p => ({ sha: sha(p) })) });
@@ -183,6 +185,132 @@ assert.ok(partial.summary.includes('Verification failed'));
 assert.ok(partial.summary.includes('https://example.com/tree/recovery/' + sha(12)));
 assert.ok(partial.summary.includes('`recovery/' + sha(12) + '`'));
 assert.ok(!partial.summary.includes('`recovery/' + sha(9) + '`'));
+
+// The hourly sweep (Back up drafts) saves what Copilot's held push runs never could (PR #70, December 11).
+const sweepGraph = new Map([...graph, [sha(29), commit(29, 9)], [sha(30), commit(30, 29)]]);
+const sweepCompare = new Map([
+  [sha(9) + '...' + sha(12), { status: 'diverged', rows: [10, 11, 12] }],
+  [sha(9) + '...' + sha(1), { status: 'behind', rows: [] }],
+  [sha(9) + '...' + sha(30), { status: 'ahead', rows: [29, 30] }],
+]);
+const sweepNow = Date.parse('2026-12-11T15:30:00Z');
+const daysAgo = days => new Date(sweepNow - days * 24 * 3600 * 1000).toISOString();
+const ours = { id: 123 };
+const pull = (number, head, updated, repo = ours) => ({ number, updated_at: updated, head: { sha: sha(head), repo }, base: { repo: ours } });
+const pageOne = [
+  { name: 'main', commit: { sha: sha(9) } },
+  { name: 'copilot/visuals', commit: { sha: sha(12) } },
+  { name: 'recovery-store', commit: { sha: sha(70) } },
+  { name: 'copilot/odd`name|x', commit: { sha: sha(50) } },
+  { name: 'copilot/flaky', commit: { sha: sha(60) } },
+  ...Array.from({ length: 95 }, (_, i) => ({ name: 'feature/merged-' + i, commit: { sha: sha(1) } })),
+];
+const sweepCalls = [];
+const sweepApi = async (method, path) => {
+  assert.equal(method, 'GET', 'planning only reads');
+  sweepCalls.push(path);
+  if (path === 'git/ref/heads/main') return { ref: 'refs/heads/main', object: { type: 'commit', sha: sha(9) } };
+  if (path === 'branches?per_page=100&page=1') return pageOne;
+  if (path === 'branches?per_page=100&page=2') return [{ name: 'feature/last', commit: { sha: sha(1) } }];
+  if (path === 'pulls?state=all&sort=updated&direction=desc&per_page=100') {
+    return [pull(31, 30, daysAgo(1)), pull(32, 40, daysAgo(2)), pull(33, 80, daysAgo(3), { id: 321 }),
+      pull(34, 90, daysAgo(sweepDays + 1)), pull(35, 95, daysAgo(1))];
+  }
+  if (path === 'git/matching-refs/tags/recovery') {
+    return [{ ref: 'refs/tags/recovery/' + sha(9), object: { type: 'commit', sha: sha(9) } }];
+  }
+  if (path === 'git/matching-refs/tags/draft-recovery') {
+    return [{ ref: 'refs/tags/draft-recovery/' + sha(10), object: { type: 'commit', sha: sha(10) } },
+      // A tag whose name and target disagree does not count as saving either commit.
+      { ref: 'refs/tags/draft-recovery/' + sha(29), object: { type: 'commit', sha: sha(28) } }];
+  }
+  if (path === 'git/ref/heads/recovery-store') return { ref: 'refs/heads/recovery-store', object: { type: 'commit', sha: sha(70) } };
+  if (path === 'contents/checkpoints/recovery?ref=' + sha(70)) throw Object.assign(new Error('none'), { status: 404 });
+  if (path === 'contents/checkpoints/draft-recovery?ref=' + sha(70)) return [{ name: sha(40), type: 'dir' }];
+  const ids = path.match(/^compare\/(.*?)\?per_page=100&page=1$/)?.[1];
+  if (ids === sha(9) + '...' + sha(50)) throw Object.assign(new Error('No common history'), { status: 404 });
+  if (ids === sha(9) + '...' + sha(60)) throw Object.assign(new Error('Bad gateway'), { status: 502 });
+  const found = sweepCompare.get(ids);
+  assert.ok(found, 'unexpected request ' + path);
+  return { status: found.status, total_commits: found.rows.length, commits: found.rows.map(n => sweepGraph.get(sha(n))) };
+};
+const swept = await planSweep(sweepApi, sweepNow);
+assert.equal(swept.prefix, 'draft-recovery');
+assert.deepEqual([...swept.points], [
+  [sha(12), 'Proposed version (copilot/visuals)'],
+  [sha(50), 'Proposed version (copilot/odd?name?x)'],
+  [sha(29), 'Intermediate working version (#31)'],
+  [sha(30), 'Proposed version (#31)'],
+], 'saved versions, a side branch merged in, and main itself are left out; a branch name cannot add markup');
+assert.equal(swept.intro, 'Checked 6 working branches and pull requests.');
+assert.deepEqual(swept.errors, ['copilot/flaky: Bad gateway'], 'a server error is reported, and that branch waits for the next sweep');
+assert.equal(swept.notes.length, 1);
+for (const absent of [sha(40), sha(80), sha(90), sha(95), sha(70)]) {
+  assert.ok(!sweepCalls.some(path => path.startsWith('compare/') && path.includes(absent)), 'not compared: ' + absent.slice(-2));
+}
+assert.equal(sweepCalls.filter(path => path.startsWith('compare/' + sha(9) + '...' + sha(1))).length, 1, 'one look per head');
+assert.equal(sweepCalls.filter(path => path.startsWith('branches?')).length, 2, 'every page of branches is read');
+const quiet = await planSweep(async (method, path) => {
+  if (path === 'branches?per_page=100&page=1') return [{ name: 'main', commit: { sha: sha(9) } }, { name: 'feature/old', commit: { sha: sha(1) } }];
+  if (path.startsWith('pulls?')) return [];
+  if (path === 'git/ref/heads/recovery-store') throw Object.assign(new Error('none'), { status: 404 });
+  return sweepApi(method, path);
+}, sweepNow);
+assert.equal(quiet.points.size, 0);
+const quietSummary = await savePlan(() => assert.fail('nothing to write'), quiet, 'https://example.com');
+assert.deepEqual(quietSummary.failed, []);
+assert.match(quietSummary.summary, /Checked 1 working branch or pull request\.\n\nEvery version on them already has a recovery point/);
+assert.ok(!quietSummary.summary.includes('| Version |'));
+const failedSweep = await savePlan(() => assert.fail('nothing to write'), { ...quiet, errors: ['copilot/flaky: Bad gateway'] }, 'https://example.com');
+assert.deepEqual(failedSweep.failed, ['copilot/flaky: Bad gateway'], 'a sweep that could not look at a branch does not pass');
+const sweptSummary = await savePlan(async () => ref(), { prefix: 'recovery', points: new Map([[sha(12), 'Proposed version (copilot/visuals)']]),
+  notes: [], errors: [], intro: 'Checked 1 working branch or pull request.' }, 'https://example.com');
+assert.match(sweptSummary.summary, /^## Recovery points\n\nChecked 1 working branch or pull request\.\n\n\| Version \| Browse \| Copy \|/);
+
+// Reads are tried again after a dropped connection or a server error; writes and refusals are not.
+const fakeFetch = answers => {
+  const sent = [];
+  const fetchImpl = async (url, init) => {
+    sent.push(init.method);
+    const next = answers.shift();
+    if (next instanceof Error) throw next;
+    return { ok: next < 300, status: next, json: async () => ({ answered: next }) };
+  };
+  return { fetchImpl, sent };
+};
+const flaky = fakeFetch([502, new TypeError('socket hang up'), 429, 200]);
+assert.deepEqual(await githubApi('https://api.example/', 'token', flaky.fetchImpl)('GET', 'branches'), { answered: 200 });
+assert.equal(flaky.sent.length, 4);
+const down = fakeFetch([503, 503, 503, 503, 200]);
+await assert.rejects(githubApi('https://api.example/', 'token', down.fetchImpl)('GET', 'branches'), err => err.status === 503);
+assert.equal(down.sent.length, 1 + retry.waits.length);
+for (const [method, status] of [['GET', 404], ['GET', 403], ['POST', 502], ['PATCH', 500]]) {
+  const once = fakeFetch([status, 200]);
+  await assert.rejects(githubApi('https://api.example/', 'token', once.fetchImpl)(method, 'git/refs'), err => err.status === status);
+  assert.equal(once.sent.length, 1, method + ' ' + status + ' is not repeated');
+}
+const lost = fakeFetch([new TypeError('socket hang up'), 201]);
+await assert.rejects(githubApi('https://api.example/', 'token', lost.fetchImpl)('POST', 'git/refs'), /socket hang up/);
+assert.equal(lost.sent.length, 1);
+
+// Copilot's pushes must not start Back up versions (GitHub holds those runs for approval, and a held run turns red
+// when its pull request closes). Back up drafts covers those branches from main, on a timer, without branch code.
+const workflow = name => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
+const versions = workflow('backup-versions.yml');
+const onBlock = versions.slice(versions.indexOf('\non:'), versions.indexOf('\npermissions:'));
+const triggerBranches = event => onBlock.match(new RegExp('\\n  ' + event + ':\\n(?:    .*\\n)*?    branches: \\[(.*)\\]'))?.[1] || '';
+assert.match(triggerBranches('push'), /'!copilot\/\*\*'/, 'Back up versions still starts on Copilot pushes');
+assert.match(triggerBranches('push'), /'!recovery-store'/);
+assert.match(triggerBranches('workflow_run'), /'!copilot\/\*\*'/, 'Back up versions still starts when a Copilot pull request is checked');
+const drafts = workflow('backup-drafts.yml');
+assert.match(drafts, /\n  schedule:\n    - cron: '[0-9]{1,2} \* \* \* \*'/, 'Back up drafts runs every hour');
+assert.match(drafts, /\n  workflow_dispatch:/);
+assert.match(drafts, /\npermissions: \{\}\n/);
+assert.match(drafts, /if: github\.repository == 'Eran-Barak\/tama-atlas' && github\.ref == 'refs\/heads\/main'/);
+assert.match(drafts, /contents\/tools\/backup-versions\.mjs\?ref=\$GITHUB_SHA/, 'the sweep runs the helper saved on main');
+assert.match(drafts, /node "\$RUNNER_TEMP\/backup-versions\.mjs" sweep/);
+assert.deepEqual([...drafts.matchAll(/^      ([a-z-]+): (read|write)$/gm)].map(m => m[1] + ':' + m[2]), ['contents:write', 'pull-requests:read']);
+assert.doesNotMatch(drafts, /actions\/checkout|git clone|git fetch|secrets\.|pull_request_target/, 'the sweep reads no branch code and no secrets');
 
 await import('./check-archive-store.mjs');
 console.log('problems: 0');

@@ -1,0 +1,44 @@
+# Saves the versions that Copilot's cloud agent pushes, without waiting for anyone's tap.
+#
+# GitHub holds every run that a push by Copilot starts until the owner taps "Approve and run workflows", and a
+# run still waiting when its pull request closes ends as a red "Failure" with no jobs (PR #70, December 11,
+# 2026). Back up versions therefore skips copilot/ branches, and this sweep saves them from main instead: every
+# hour, and from the Actions tab with "Run workflow" whenever a version should be saved at once. It looks at
+# every working branch, and at pull requests changed in the last two weeks, and saves each version on them that
+# has no recovery point yet as draft-recovery/<full commit ID>, with the main version the branch started from.
+# The run's summary lists what it saved. Restore takes those IDs like any other (RECOVERY.md).
+#
+# It runs only the backup helper saved on main, reads commits and creates tags: no branch code runs, and it uses
+# no repository secret. The sweep is planSweep in tools/backup-versions.mjs, tested by
+# tools/check-version-backups.mjs.
+name: Back up drafts
+
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: backup-drafts
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Save working versions
+    if: github.repository == 'Eran-Barak/tama-atlas' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Save each working version that has no recovery point yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/tools/backup-versions.mjs?ref=$GITHUB_SHA" \
+            > "$RUNNER_TEMP/backup-versions.mjs"
+          node "$RUNNER_TEMP/backup-versions.mjs" sweep
