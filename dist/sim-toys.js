@@ -1671,9 +1671,12 @@ const tamaToys = (() => {
 
   /* ---------- The device's own toy pictures, from a visitor's sprite pack ---------- */
   // Only the toys the sprite builder has named (dist/sim-data.js). They have one frame each.
+  // Two shop keys use shorter names in SIM_DATA (Tree Stump -> toy_tree, Hot Spring -> toy_bath).
+  const PACK_ROLE = { toy_stump: 'toy_tree', toy_hotspring: 'toy_bath' };
   const packSprite = (fw, key) => {
-    if (!fw || !A.has(fw) || SIM_DATA.fw[fw].roles[key] === undefined) return null;
-    const s = A.role(fw, key);
+    const role = PACK_ROLE[key] || key;
+    if (!fw || !A.has(fw) || !SIM_DATA.fw[fw] || SIM_DATA.fw[fw].roles[role] === undefined) return null;
+    const s = A.role(fw, role);
     return s && s.src && !s.lite ? s : s && s.pending ? s : null;
   };
 
