@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The My planets release is live (notes only) · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #77](https://github.com/Eran-Barak/tama-atlas/pull/77) is live: its merge commit under its new ID, the deployment and its 56 live checks, the site version `tama-atlas-d989143d110c`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)
+
 ## Zoom Arcade like the device’s own screens · December 11, 2026
 
 A review of every arcade screen against the captures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/) and the manual. Every drawing is still code in `dist/zoom.js`; no picture file was added. [Open the arcade](https://tamaatlas.com/#fun/zoom) · [Sources and checks](HANDOFF-gameplay.md#zoom-arcade-like-the-devices-own-screens-december-11)
