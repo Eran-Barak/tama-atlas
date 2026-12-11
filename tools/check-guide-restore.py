@@ -2,6 +2,7 @@
 """Exercise recovery on a temporary SHA-256 remote, including the pull-request merge gate."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,19 @@ def git(cwd, *args):
 
 def restore(cwd, *args, ok=True):
     return command(cwd, sys.executable, str(SCRIPT), *args, ok=ok)
+
+
+def renamed_copy(root, name, pairs):
+    # The helper reads the list of rewritten IDs beside itself, so a copy can carry a list made for this test.
+    folder = root / name
+    folder.mkdir()
+    shutil.copy(SCRIPT, folder / "restore-guide.py")
+    (folder / "rewritten-commits.txt").write_text("# Test list\n" + "".join(f"{old} {new}\n" for old, new in pairs))
+    return folder / "restore-guide.py"
+
+
+def restore_with(script, cwd, *args, ok=True):
+    return command(cwd, sys.executable, str(script), *args, ok=ok)
 
 
 def commit(cwd, msg):
@@ -105,6 +119,35 @@ def test_store(root, origin, source, saved, candidate, base, early):
     # A main-branch version kept only in the store brings its own checks too.
     restore(preview, "tests", f"restore-guide/recovery/{candidate}/{base}")
     assert held_checks(preview) == early, held_checks(preview)
+
+    # December 11, 2026: the history was rewritten and every commit got a new ID with exactly the same files. A key
+    # from before is read under its new ID: as a tag there, or in the store under the earlier ID.
+    git(preview, "reset", "--quiet", "--hard")
+    rewritten = git(source, "commit-tree", old_tree, "-m", "Rewritten candidate")
+    git(source, "push", "--quiet", "origin", rewritten + ":refs/heads/rewritten")
+    earlier_saved = git(source, "commit-tree", old_tree, "-m", "The early guide before the rewrite")
+    renamed = renamed_copy(root, "renamed-tools", [(earlier_saved, saved), (draft, rewritten)])
+    for asked in ("recovery/" + earlier_saved, earlier_saved):
+        report = restore_with(renamed, fresh, "prepare", asked)
+        assert f"`recovery/{earlier_saved}` is now `recovery/{saved}`" in report, report
+        assert "Verified source: Git tag" in report and f"compare/main...restore-guide/recovery/{saved}/{base}" in report
+    report = restore_with(renamed, fresh, "prepare", "draft-recovery/" + rewritten)
+    assert f"saved under its earlier ID {draft[:12]} and checked against the new commit" in report, report
+    assert "is now" not in report
+    renamed_branch = f"restore-guide/draft-recovery/{rewritten}/{base}"
+    assert git(origin, "rev-parse", renamed_branch + ":dist") == git(source, "rev-parse", saved + ":dist")
+    report = restore_with(renamed, fresh, "prepare", "draft-recovery/" + draft)
+    assert f"`draft-recovery/{draft}` is now `draft-recovery/{rewritten}`" in report, report
+    assert f"compare/main...{renamed_branch}" in report
+    renamed_preview = root / "renamed-preview"
+    git(root, "clone", "--quiet", "--no-tags", "--branch", "main", origin.as_uri(), str(renamed_preview))
+    merged(renamed_preview, base, "origin/" + renamed_branch)
+    restore_with(renamed, renamed_preview, "verify", renamed_branch)
+    # A new ID whose files differ from the version archived under its earlier ID is refused, and so is a bad list.
+    wrong = git(source, "commit-tree", current_tree, "-m", "Not the same files")
+    git(source, "push", "--quiet", "origin", wrong + ":refs/heads/wrong-rewrite")
+    restore_with(renamed_copy(root, "mismatched-tools", [(draft, wrong)]), fresh, "prepare", "draft-recovery/" + wrong, ok=False)
+    restore_with(renamed_copy(root, "unreadable-tools", [(draft, "main")]), fresh, "prepare", "draft-recovery/" + draft, ok=False)
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -277,6 +320,6 @@ with tempfile.TemporaryDirectory() as tmp:
     test_store(root, origin, source, saved, candidate, base, early)
     git(source, "push", "--quiet", "origin", f"{later}:refs/heads/main")
     restore(runner, "prepare", saved, ok=False)
-print("Direct tags, archived and disconnected versions, exact trees, preserved history, retries, stale restores "
+print("Direct tags, archived and disconnected versions, renamed IDs, exact trees, preserved history, retries, stale restores "
       "and the checks saved with each version passed.")
 print("problems: 0")

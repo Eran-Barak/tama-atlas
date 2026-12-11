@@ -18,10 +18,10 @@ Six main versions saved on December 10, 2026, from [PR 31](https://github.com/Er
 One known working point is the illustrated guide from December 8, 2026, merged in [PR 9](https://github.com/Eran-Barak/tama-atlas/pull/9). The production run recorded **41 passing checks** for `tama-atlas-6ff187559619`. The backup and handoff work in [PR 10](https://github.com/Eran-Barak/tama-atlas/pull/10) and [PR 11](https://github.com/Eran-Barak/tama-atlas/pull/11) kept the same website files. Copy this main-branch recovery ID.
 
 ```text
-recovery/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8
+recovery/336403589c39180633baf4a89c13a976de465f71c3efb12b572a451d6127a712
 ```
 
-[Verified production run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018) · [Browse that commit](https://github.com/Eran-Barak/tama-atlas/tree/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8) · [Download its source ZIP](https://github.com/Eran-Barak/tama-atlas/archive/13b824d9902e059b3c8d401e4ff3c3e9d8464df626811bf0baff46d2ff46eca8.zip)
+[Verified production run](https://github.com/Eran-Barak/tama-atlas/actions/runs/48084972018) · [Browse that commit](https://github.com/Eran-Barak/tama-atlas/tree/336403589c39180633baf4a89c13a976de465f71c3efb12b572a451d6127a712) · [Download its source ZIP](https://github.com/Eran-Barak/tama-atlas/archive/336403589c39180633baf4a89c13a976de465f71c3efb12b572a451d6127a712.zip)
 
 ## Restore from an iPhone
 
@@ -57,6 +57,15 @@ GitHub ordinarily saves the version as a tag. If GitHub refuses to tag an older 
 For a maintainer inspecting the store, the exact source files are under `checkpoints/<scope>/<full commit ID>/files/`. Here `<scope>` is `recovery` or `draft-recovery`. The adjacent `record.json` contains the format version, original commit ID and original source-tree ID. Restore verifies the saved files against that tree ID and cross-checks the original commit when it is available. A conflicting existing tag fails verification and needs a maintainer’s review. The workflow excludes pushes to the store itself. Leave the store branch and existing tags intact.
 
 Right after GitHub creates a tag or moves the store branch, it can briefly report the old value or “not found”. The backup waits and reads again, for about 15 seconds in all, before it marks a version **Verification failed**. If a run still fails that way and the tag now exists, rerun the failed job. The rerun verifies the existing tag without changing it.
+
+## Recovery IDs from before December 11
+
+On December 11, 2026 the repository’s history was rewritten to take a personal email address out of old commits, and every commit got a new ID ([what changed](HANDOFF.md#history-rewrite-december-11)). The files of every version stayed exactly the same. Every saved version now has its recovery tag under its new ID. [`tools/rewritten-commits.txt`](tools/rewritten-commits.txt) lists each earlier ID with its new one.
+
+- **Restore with either ID.** Paste an earlier recovery ID from a run summary dated before December 11, or its new one. The run’s summary says when it read an earlier ID under its new one.
+- **The store.** `recovery-store` still holds 21 versions under their earlier IDs. They now also have tags under their new IDs, and restore finds them under either.
+- **Old run summaries.** Their **Browse** and **ZIP** links name the earlier commits, which GitHub keeps only through old pull requests. Use the new ID instead: open [Tags](https://github.com/Eran-Barak/tama-atlas/tags) and find the tag with the new ID.
+- **New backups** never save an earlier ID, even when a closed pull request still shows one as its head.
 
 ## Keep an independent copy
 

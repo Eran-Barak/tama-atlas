@@ -6,11 +6,16 @@ import re
 import shutil
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlencode
 
 SHA = r"[0-9a-f]{64}"
 TAG = rf"(recovery|draft-recovery)/({SHA})"
+# On December 11, 2026 the history was rewritten to take a personal email address out of old commits. Every commit
+# got a new ID with exactly the same files. This list pairs each earlier ID with its new one. Every saved version
+# has a tag under its new ID; the store still holds some under their earlier IDs. Either ID restores the version.
+RENAMES = Path(__file__).with_name("rewritten-commits.txt")
 
 
 def git(*args, data=None):
@@ -33,6 +38,28 @@ def unique_fields(pairs):
     return record
 
 
+@lru_cache(maxsize=None)
+def renames():
+    mapping = {}
+    if RENAMES.exists():
+        for line in RENAMES.read_text(encoding="ascii").splitlines():
+            if not line.strip() or line.startswith("#"):
+                continue
+            pair = line.split()
+            if len(pair) != 2 or not all(re.fullmatch(SHA, sha) for sha in pair) or pair[0] in mapping:
+                raise ValueError("The list of rewritten commit IDs is unreadable.")
+            mapping[pair[0]] = pair[1]
+    return mapping
+
+
+def current_key(key):
+    """The recovery key under its new commit ID, if it names a commit from before the rewrite."""
+    match = re.fullmatch(TAG, key)
+    if match and match[2] in renames():
+        return f"{match[1]}/{renames()[match[2]]}"
+    return key
+
+
 def check_original(sha, tree):
     if subprocess.run(["git", "cat-file", "-e", sha], stderr=subprocess.DEVNULL).returncode:
         # A draft can disappear after a force push. Network/auth errors must still fail the check.
@@ -49,6 +76,7 @@ def check_original(sha, tree):
 
 
 def saved_version(key):
+    key = current_key(key)
     match = re.fullmatch(TAG, key)
     if not match:
         raise ValueError("Choose a full recovery key or its 64-character published commit ID.")
@@ -68,7 +96,13 @@ def saved_version(key):
     if not remote(store_ref):
         raise ValueError("No saved version was found for that recovery key.")
     git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", store_ref)
-    path = f"FETCH_HEAD:checkpoints/{key}"
+    earlier = next((old for old, new in renames().items() if new == sha), None)
+    archived = sha
+    if earlier and subprocess.run(["git", "cat-file", "-e", f"FETCH_HEAD:checkpoints/{key}"],
+                                  stderr=subprocess.DEVNULL).returncode:
+        # Archived before the rewrite under the earlier ID. Its files are the new commit's files.
+        archived = earlier
+    path = f"FETCH_HEAD:checkpoints/{match[1]}/{archived}"
     try:
         layout = git("ls-tree", "-z", "--format=%(objectmode) %(objecttype) %(path)", path)
         if layout != b"040000 tree files\x00100644 blob record.json\x00":
@@ -77,9 +111,13 @@ def saved_version(key):
         tree = value("rev-parse", "--verify", path + "/files")
     except (ValueError, subprocess.CalledProcessError) as error:
         raise ValueError("The recovery store has no complete, readable record for that key.") from error
-    expected = {"version": 1, "commit": sha, "tree": tree}
+    expected = {"version": 1, "commit": archived, "tree": tree}
     if record != expected or type(record["version"]) is not int or value("cat-file", "-t", tree) != "tree":
         raise ValueError("The archived source tree or record does not match the recovery key.")
+    if archived != sha:
+        if check_original(sha, tree):
+            return sha, tree, f"recovery store, saved under its earlier ID {archived[:12]} and checked against the new commit"
+        return sha, tree, f"recovery store, saved under its earlier ID {archived[:12]}"
     if check_original(sha, tree):
         return sha, tree, "recovery store, checked against the original commit"
     return sha, tree, "recovery store, original commit no longer available"
@@ -173,12 +211,16 @@ def prepare(version):
     tag = version.strip()
     if re.fullmatch(SHA, tag):
         tag = "recovery/" + tag
+    asked, tag = tag, current_key(tag)
     saved, saved_tree, storage = saved_version(tag)
     base = value("rev-parse", "HEAD")
     tree = root_with_saved_guide(base, saved_tree)
     kind = "Main-branch version" if tag.startswith("recovery/") else "Proposed version"
     summary = [f"## {kind}", "", f"Selected recovery key: `{tag}`", "",
                f"Verified source: {storage}", "", f"Current main: `{base}`", ""]
+    if asked != tag:
+        summary[4:4] = [f"This key was renamed when the history was rewritten on December 11, 2026: `{asked}` is now "
+                        f"`{tag}`. The files are the same.", ""]
     if remote("refs/heads/main") != base:
         raise ValueError("Main changed during preparation. Run the workflow again from main.")
     if tree == value("rev-parse", "HEAD^{tree}"):
