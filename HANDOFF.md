@@ -98,7 +98,7 @@ Happy Pancakes (all shells; 3,000 G, +20 Happy, Lv. 7, or Lv. 4 on Orange and Wh
 
 ### History rewrite, December 11
 
-On December 11, 2026 every branch, tag and saved version was rewritten to take the owner’s personal email address out of 34 commits from December 3 to 9, where it was recorded as the author or committer. Those commits now carry the owner’s GitHub-provided noreply address, like most commits since. Git names each commit after its contents and its parents, so every commit got a new ID, back to the first one. Files, messages, dates and names did not change, so the site and its version stamp did not change either.
+On December 11, 2026 every branch, tag and saved version was rewritten to take the owner’s personal email address out of 34 commits from December 3 to 9, where it was recorded as the author or committer. Those commits now carry the owner’s GitHub-provided no-reply address, like most commits since. Git names each commit after its contents and its parents, so every commit got a new ID, back to the first one. Files, messages, dates and names did not change, so the site and its version stamp did not change either.
 
 | Question | Answer |
 | --- | --- |
@@ -303,6 +303,12 @@ Other first attempts recovered on retry. Two runs reported a GitHub billing lock
 - Cloudflare publishing is serialized. A superseded deployment records a skip before upload. Both jobs fetch the release SHA, and rerunning only the live check keeps checking the original release. Read the actual live notice to confirm production. Historical runs keep the workflow that originally ran. Start a fresh deploy from current main for a new publication.
 - **Back up drafts** follows the recorded base for merged PRs and checks a deleted branch for missing intermediate revisions even when its head is saved. It pages through all eligible PRs. The review identified missing draft recovery IDs for PRs #21, #33 and #34. Merging a repair to the sweep starts it immediately. Read its report or verify each tag or archived tree to establish what was recovered.
 - An oversized account save now receives HTTP 413 before anything is written. The browser keeps changes locally, reports that they still need syncing and points to the existing backup download. The production check exercises this with its temporary account and verifies the original save remains available on a second device.
+
+### Guide Search navigation and result announcements, December 11
+
+On [Guide Search](https://tamaatlas.com/#search/all/tchi), expand the extra character results and open one with Enter. The address identifies the character, shell and selected route, including after a route change. An all-model search keeps both Mametchi routes visible when reopened from browser history. Back restores the search, reopens the result's group and focuses the same link. Forward reopens the character. Reload there, then close the sheet to return to the result. Direct character links retain their normal close behavior. The browser history entry for a search stores its selected link locally.
+
+The visible search summary is also a persistent status region. Typing, clearing the box and changing its shell update the result summary in place. Browser tests check the status node, content and input focus, including exact, approximate and empty results. The navigation and search status checks passed in mobile WebKit at 382 × 580. VoiceOver speech and physical iPhone gestures still need a device check. See the [release PR](https://github.com/Eran-Barak/tama-atlas/pulls?q=is%3Apr+head%3Aimprove%2Fguide-search-return) for hosted checks and production verification.
 
 ## Start a new session
 
