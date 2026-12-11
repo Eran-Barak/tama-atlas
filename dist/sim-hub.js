@@ -133,7 +133,7 @@ const simHub = (() => {
         '</div>' +
         packed('sim-choose', 'game', 'sim-purple',
           '<img src="art/models/purple-sky-takepara-shinako.webp" alt="" width="40" height="40">' +
-          '<span><strong>TAKEPARA &amp; SHINAKO</strong><small>Play with your Purple Sky save</small></span>' + ic('play'), 'sim-edition') +
+          '<span><strong>TAKEPARA &amp; SHINAKO</strong><small>Play with your Purple Sky save</small></span>' + ic('play'), 'sim-edition', 'data-edition="shinako"') +
         packPanel() +
         more(
           'About the simulators',
@@ -153,15 +153,39 @@ const simHub = (() => {
   function packState(fw) {
     if (typeof simArt === 'undefined') return 'Guide graphics';
     // A pack loaded before the simulators learned to use more of the zip is topped up by loading the zip again.
-    const stale = (f) => simArt.has(f) && simArt.missing(f) > 0;
+    const stale = (f) => simArt.packReady(f) && simArt.missing(f) > 0;
+    const kept = !simArt.usingPack() && packKept();
     if (fw) {
-      if (simArt.has(fw)) return 'Device graphics' + (stale(fw) ? ' · load the zip again for new parts' : '');
-      return simArt.missing(fw) < simArt.neededFiles(fw).size ? 'Guide graphics · incomplete collection' : 'Guide graphics';
+      if (!simArt.packReady(fw)) return simArt.storedCount(fw) ? 'Guide graphics · incomplete collection' : 'Guide graphics';
+      return kept ? 'Guide graphics · pack kept' : 'Device graphics' + (stale(fw) ? ' · load the zip again for new parts' : '');
     }
     const n = simArt.packCount();
-    if (!n) return simArt.stored ? 'Guide graphics · incomplete collection' : 'Guide graphics';
+    if (!n) return simArt.storedCount() ? 'Guide graphics · incomplete collection' : 'Guide graphics';
+    if (kept) return 'Guide graphics · pack kept';
     return 'Device graphics · ' + n + ' of 5 sets' + (simArt.FWS.some(stale) ? ' · load the zip again for new parts' : '');
   }
+  // The five collections in the zip, by the shells that use them.
+  const PACK_SETS = [
+    ['water', 'Original'],
+    ['jade', 'Jade'],
+    ['tropical', 'Tropics'],
+    ['neon', 'Neon'],
+    ['mylab', 'My Lab'],
+  ];
+  function packPills() {
+    return PACK_SETS.map(([fw, name]) => {
+      const ready = typeof simArt !== 'undefined' && simArt.packReady(fw),
+        part = !ready && typeof simArt !== 'undefined' && simArt.storedCount(fw) > 0,
+        state = ready ? 'ready' : part ? 'part' : 'none';
+      return (
+        '<li class="ts-pill is-' + state + '" data-fw="' + fw + '"><span aria-hidden="true">' + (ready ? '✓' : part ? '◐' : '·') + '</span>' + name +
+        '<span class="sr-only">: ' + (ready ? 'ready' : part ? 'partly loaded' : 'not loaded') + '</span></li>'
+      );
+    }).join('');
+  }
+  // A pack is kept in this browser: offer the other look without removing it.
+  const packKept = () => typeof simArt !== 'undefined' && (simArt.storedCount() > 0 || simArt.packCount() > 0);
+  const switchLabel = () => (simArt.usingPack() ? 'Switch to Guide graphics' : 'Switch to Device graphics');
   function packPanel(fw = '') {
     return (
       '<details class="more ts-pack" data-fw="' +
@@ -179,15 +203,37 @@ const simHub = (() => {
         ...(!fw || fw === 'water' ? [['play', 'Pink Land, Blue Water and Purple Sky share one collection. Zoom Arcade also uses its pictures for food, care and travel.']] : []),
         ['check', 'It is read on this device and <b>never uploaded</b>.'],
       ]) +
+      '<ul class="ts-pills" aria-label="Collections in this browser">' +
+      packPills() +
+      '</ul>' +
       '<div class="ts-pack-row"><label class="primary ts-file">Load sprite pack<input type="file" accept=".zip,application/zip,application/x-zip-compressed" class="ts-file-input" aria-label="Load a sprite pack zip from this device"></label>' +
-      action('sim-pack-clear', 'Remove pack', 'text-link', typeof simArt !== 'undefined' && simArt.stored ? '' : 'hidden') +
-      '</div><p class="ts-pack-note" role="status"></p></div></details>'
+      action('sim-pack-use', packKept() ? switchLabel() : 'Switch to Guide graphics', 'soft-button ts-pack-use', packKept() ? '' : ' hidden') +
+      action('sim-pack-clear', 'Remove pack', 'text-link', typeof simArt !== 'undefined' && simArt.storedCount() ? '' : 'hidden') +
+      '</div><div class="ts-pack-progress" role="progressbar" aria-label="Copying sprites" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span></span></div>' +
+      '<p class="ts-pack-note" role="status"></p></div></details>'
     );
   }
   function paintPacks() {
+    const kept = packKept();
     document.querySelectorAll('.ts-pack').forEach((el) => {
       el.querySelector('.ts-pack-state').textContent = packState(el.dataset.fw);
-      el.querySelector('[data-action="sim-pack-clear"]').hidden = !simArt.stored;
+      el.querySelector('[data-action="sim-pack-clear"]').hidden = !simArt.storedCount();
+      const pills = el.querySelector('.ts-pills');
+      if (pills) pills.innerHTML = packPills();
+      const use = el.querySelector('.ts-pack-use');
+      if (use) {
+        use.hidden = !kept;
+        if (kept) use.textContent = switchLabel();
+      }
+    });
+  }
+  // The bar under the buttons while a zip is copied in: pct 0-100, or null to hide it.
+  function packProgress(pct) {
+    document.querySelectorAll('.ts-pack-progress').forEach((el) => {
+      el.hidden = pct === null;
+      if (pct === null) return;
+      el.setAttribute('aria-valuenow', String(pct));
+      el.style.setProperty('--pct', pct + '%');
     });
   }
   const packNote = (text) => {
@@ -199,13 +245,18 @@ const simHub = (() => {
     if (!input || !input.files || !input.files[0]) return;
     const file = input.files[0];
     packNote('Opening ' + file.name + '…');
+    packProgress(0);
     load()
       .then(() =>
-        simArt.importZip(file, (done, total) =>
-          document.querySelectorAll('.ts-pack-note').forEach((el) => (el.textContent = 'Copying sprites… ' + Math.round((done / total) * 100) + '%')),
-        ),
+        simArt.importZip(file, (done, total) => {
+          const pct = Math.round((done / total) * 100);
+          packProgress(pct);
+          document.querySelectorAll('.ts-pack-note').forEach((el) => (el.textContent = 'Copying sprites… ' + pct + '%'));
+        }),
       )
       .then((res) => {
+        // A freshly loaded pack is shown at once, even if the guide graphics were chosen before.
+        if (!simArt.usingPack()) simArt.setUsePack(true);
         const ready = shells().filter((m) => res.packs.includes(m.id === 'lab' ? 'mylab' : TSIM.SHELLS[m.id].fw));
         const devices = ready.length === shells().length ? 'all seven shells and My Lab' : ready.map((m) => m.name).join(', ');
         const status = devices ? 'Device graphics are ready for ' + devices + '.' : 'Load the complete Paradise Sprite Browser zip to use device graphics.';
@@ -213,7 +264,10 @@ const simHub = (() => {
         paintPacks();
       })
       .catch((err) => packNote(err && err.message ? err.message : 'That file could not be read.'))
-      .finally(() => (input.value = ''));
+      .finally(() => {
+        packProgress(null);
+        input.value = '';
+      });
   });
   function click(a) {
     if (a.dataset.action === 'sim-choose') {
@@ -223,8 +277,16 @@ const simHub = (() => {
         picker();
         restoreSheetFocus(sheetBody.querySelector(selector), scroll);
       } });
-      return openGame(id);
+      return openGame(id, a.dataset.edition);
     }
+    if (a.dataset.action === 'sim-pack-use')
+      return load()
+        .then(() => {
+          simArt.setUsePack(!simArt.usingPack());
+          paintPacks();
+          packNote(simArt.usingPack() ? 'Device graphics on. The pack is read from this browser.' : 'Guide graphics on. Your sprite pack stays in this browser.');
+        })
+        .catch(() => {});
     if (a.dataset.action === 'sim-pack-clear')
       load()
         .then(() => simArt.clearPacks())
@@ -236,18 +298,19 @@ const simHub = (() => {
   }
 
   /* ---------- Opening ---------- */
-  function open(id) {
+  // edition: a special-edition case on its shell's save, such as 'shinako' on Purple Sky.
+  function open(id, edition = '') {
     if (id === 'sim') return picker();
     const m = shellOf(id);
     if (!m) return;
     // The sheet opens at once; the simulator moves in when its files have arrived.
-    showSheet(m.name + ' simulator', '<div class="arc ts-wait" data-game="' + id + '"><p class="arc-status" role="status">Starting the simulator…</p></div>');
+    showSheet((edition === 'shinako' ? 'TAKEPARA & SHINAKO' : m.name) + ' simulator', '<div class="arc ts-wait" data-game="' + id + '"><p class="arc-status" role="status">Starting the simulator…</p></div>');
     const pending = sheetBody.querySelector('.ts-wait');
     load()
       .then(() => {
         if (!sheet.open || !pending.isConnected) return;
         if (m.id === 'lab') tamaLab.open();
-        else tamaSim.open(m.id);
+        else tamaSim.open(m.id, edition || '');
         paintPacks();
       })
       .catch(() => {

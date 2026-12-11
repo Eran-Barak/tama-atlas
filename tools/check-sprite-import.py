@@ -47,6 +47,16 @@ def main():
         assert "Jade Forest" not in report and "My Lab" not in report, report
         assert page.evaluate("simArt.packCount() === 1 && simArt.missing('water') === 0")
         assert remove.is_visible()
+        switch = page.locator('[data-action="sim-pack-use"]')
+        switch.click()
+        page.wait_for_function("!simArt.usingPack() && simArt.packReady('water') && !simArt.has('water')")
+        assert "pack kept" in page.locator(".ts-pack-state").inner_text()
+        page.reload()
+        page.evaluate("simHub.load()")
+        assert page.evaluate("!simArt.usingPack() && simArt.packReady('water')")
+        page.locator(".ts-pack").evaluate("el => el.open = true")
+        switch.click()
+        page.wait_for_function("simArt.has('water') && simArt.missing('water') === 0")
 
         # A late bad entry formerly overwrote 120 existing keys and changed the in-memory count.
         picker.set_input_files(archive(jade[:130], invalid_last=True))
@@ -78,7 +88,7 @@ def main():
         page.evaluate("simHub.load()")
         assert page.evaluate("simArt.stored === 0 && simArt.packCount() === 0")
         browser.close()
-    print("sprite ZIP import, shell availability, interrupted replacement and removal: problems: 0")
+    print("sprite ZIP import, shell availability, retained graphics switch, interrupted replacement and removal: problems: 0")
 
 
 if __name__ == "__main__":
