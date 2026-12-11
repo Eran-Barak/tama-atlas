@@ -5484,6 +5484,21 @@ const simArt = (() => {
     }
     c.restore();
   }
+  // Where a character is painted inside its 64 x 64 cell in Tama view, as drawChar draws it: { x, y, w, h }, or null
+  // while its picture is still on its way. Clean Tama works its foam and sponge round this edge.
+  function charBox(fw, cid) {
+    const ch = character(fw, cid, false);
+    if (ch === PENDING) return null;
+    if (ch) return inkBox(ch.big[0]);
+    const info = ATLAS.names[cid],
+      e = info ? sitePic(info.img) : null;
+    if (!e || !e.ok) return null;
+    const iw = e.img.naturalWidth,
+      ih = e.img.naturalHeight;
+    e.sprite = e.sprite || { src: e.img, w: iw, h: ih };
+    const ink = inkBox(e.sprite);
+    return { x: Math.round((64 - iw) / 2) + ink.x, y: 64 - ih + ink.y, w: ink.w, h: ink.h };
+  }
   // Ask for these characters' portraits now, so they are there when a Tama hatches or evolves into one.
   function preload(cids) {
     for (const cid of cids) {
@@ -5677,6 +5692,7 @@ const simArt = (() => {
     dyeSprite,
     character,
     drawChar,
+    charBox,
     draw,
     panel,
     text,

@@ -115,7 +115,10 @@ const account = (() => {
         s = meta.seen[k];
       if (!s && m === 'none') continue;
       if (!s || s.h !== m || stampAll !== undefined) {
-        meta.seen[k] = { h: m, t: stampAll !== undefined ? stampAll : now(), b: dirty.has(k) ? (s.b ?? s.t) : s ? s.t : null };
+        // A later change always gets a later time, even if the server's clock was read differently in between: the
+        // server tells this browser's changes apart by their times.
+        const t = stampAll !== undefined ? stampAll : Math.max(now(), s ? s.t + 1 : 0);
+        meta.seen[k] = { h: m, t, b: dirty.has(k) ? (s.b ?? s.t) : s ? s.t : null };
         dirty.add(k);
         changed = true;
       }
@@ -204,17 +207,22 @@ const account = (() => {
   }
 
   /* ---- syncing ---- */
+  const isChoice = (entry) => Boolean(entry) && Array.isArray(entry.versions) && entry.versions.length > 1;
   // Take in the server's map. Values newer than this device's wait in "pending". True when some are waiting.
   function receive(map) {
     const newer = {};
     for (const [k, e] of Object.entries(map)) {
       if (!keys().includes(k) || !e || typeof e.t !== 'number') continue;
-      if (Array.isArray(e.versions) && e.versions.length > 1) {
+      if (isChoice(e)) {
         newer[k] = e;
         continue;
       }
+      // No longer two versions: chosen on another device, or settled by the server. Nothing left to ask.
+      if (pending && isChoice(pending[k])) delete pending[k];
       const s = meta.seen[k];
-      if (s && mark(e.v) === s.h && mark(store.get(k)) === s.h) {
+      // The account holds exactly what this device last counted as its own (sent as the page was put aside, say).
+      // Nothing to load: what the page has written by itself since carries on from it.
+      if (s && mark(e.v) === s.h) {
         s.t = e.t;
         s.b = e.t;
         continue;
@@ -222,12 +230,25 @@ const account = (() => {
       if (s && e.t <= s.t) continue;
       newer[k] = e;
     }
+    if (pending && !Object.keys(pending).length) pending = null;
     if (!Object.keys(newer).length) return false;
     pending = Object.assign(pending || {}, newer);
     return true;
   }
-  const hasConflicts = (entries) =>
-    Object.values(entries || {}).some((entry) => Array.isArray(entry.versions) && entry.versions.length > 1);
+  const hasConflicts = (entries) => Object.values(entries || {}).some(isChoice);
+  // The choices waiting, as one line: which saved parts, and which versions of each. "Later" puts off exactly these.
+  const choiceMark = () =>
+    Object.entries(pending || {})
+      .filter(([, e]) => isChoice(e))
+      .map(([k, e]) => k + ':' + e.versions.map((version) => version.t).join(','))
+      .sort()
+      .join('|');
+  let later = '';
+  try {
+    later = sessionStorage.getItem('ta-account-later') || '';
+  } catch {
+    /* fine */
+  }
   // Send what changed and take in what is newer. One exchange at a time: a second call gets the one on its way.
   function sync() {
     if (!live()) return Promise.resolve();
@@ -244,11 +265,16 @@ const account = (() => {
       const sent = {};
       for (const k of dirty) sent[k] = { v: store.get(k), t: meta.seen[k].t, base: meta.seen[k].b ?? null };
       const res = await api('/sync', { rev: meta.rev, entries: sent });
-      for (const k of Object.keys(sent))
-        if (meta.seen[k] && meta.seen[k].t === sent[k].t) {
+      for (const k of Object.keys(sent)) {
+        const s = meta.seen[k],
+          back = res.entries && res.entries[k],
+          taken = !res.entries || Boolean(back && !isChoice(back) && back.v === sent[k].v && back.t === sent[k].t);
+        if (!s) continue;
+        if (s.t === sent[k].t) {
           dirty.delete(k);
-          if (!res.entries) meta.seen[k].b = sent[k].t;
-        }
+          if (!res.entries) s.b = sent[k].t;
+        } else if (taken) s.b = sent[k].t; // changed again on the way: that change carries on from the one just taken
+      }
       meta.offset = res.now - Date.now();
       meta.last = Date.now();
       // The server returns a complete map whenever this device is behind or a conflict is waiting.
@@ -257,6 +283,7 @@ const account = (() => {
       save();
       note = '';
       if (waiting) offer();
+      else if (!pending) hideBanner();
     } catch (err) {
       if (err.status === 401) lapsed();
       else if (navigator.onLine === false) note = 'Offline. Your progress is safe on this device and will be sent when you are back online.';
@@ -302,11 +329,18 @@ const account = (() => {
   // it, or it has been left alone for a minute), load it at once: an open simulator comes back by its address.
   // If somebody is in the middle of something, ask instead; every later exchange asks again, so it loads once
   // the page is left alone. A guard against starting again in a loop: after three in quick succession, ask too.
+  // Two different devices that both changed the same saved part, each without the other's change, are the one case
+  // that is asked about: the server keeps a device's own saves in line, however they cross on the way. A choice put
+  // off with Later is not asked about again until another version arrives; it stays under Account meanwhile.
   function offer() {
     const [count, last] = restarts();
-    const conflict = pending && Object.values(pending).some((entry) => Array.isArray(entry.versions) && entry.versions.length > 1),
+    const entries = Object.values(pending || {}),
+      conflict = entries.some(isChoice),
+      newer = entries.some((entry) => !isChoice(entry)),
       quiet = !using() && !(count >= 3 && Date.now() - last < 20000);
-    if (quiet && !conflict) return load();
+    if (quiet && newer) return load(); // a waiting choice stays waiting: load keeps it
+    const ask = conflict && choiceMark() !== later;
+    if (!ask && !newer) return hideBanner();
     let bar = document.getElementById('acct-banner');
     if (!bar) {
       bar = document.createElement('div');
@@ -315,10 +349,27 @@ const account = (() => {
       bar.setAttribute('role', 'status');
       document.body.appendChild(bar);
     }
-    bar.innerHTML = conflict
+    const html = ask
       ? '<span>Two devices changed the same saved progress. Choose which version to keep.</span>' + action('acct-conflict-review', 'Review choices', 'primary') + action('acct-later', 'Later', 'bookmark')
       : '<span>Newer progress from your account is ready.</span>' + action('acct-load', 'Load it', 'primary') + action('acct-later', 'Later', 'bookmark');
+    // Only when it changes: a tap on the bar first asks the account what is new (see wake), and buttons drawn afresh
+    // under the finger would lose the tap.
+    if (bar.dataset.kind !== (ask ? 'choice' : 'newer') || !bar.firstChild) bar.innerHTML = html;
+    bar.dataset.kind = ask ? 'choice' : 'newer';
     bar.hidden = false;
+  }
+  // Later: the bar goes. For a choice, the visitor is not asked again about these same versions.
+  function putOff(choice) {
+    const bar = document.getElementById('acct-banner');
+    if (choice || (bar && !bar.hidden && bar.dataset.kind === 'choice')) {
+      later = choiceMark();
+      try {
+        sessionStorage.setItem('ta-account-later', later);
+      } catch {
+        /* fine */
+      }
+    }
+    hideBanner();
   }
   function hideBanner() {
     const bar = document.getElementById('acct-banner');
@@ -539,7 +590,11 @@ const account = (() => {
         .map(([key, entry]) => {
           const current = store.get(key),
             versions = entry.versions,
-            selected = Math.max(0, versions.findIndex((version) => version.v === (Object.hasOwn(conflictChoices, key) ? conflictChoices[key] : current)));
+            // The server marks the version this browser saved. Without that mark (an older reply), the one that matches
+            // what is on this device stands for it.
+            marked = versions.some((version) => version.mine),
+            own = (version) => (marked ? version.mine : version.v === current),
+            selected = Math.max(0, Object.hasOwn(conflictChoices, key) ? versions.findIndex((version) => version.v === conflictChoices[key]) : versions.findIndex(own));
           conflictChoices[key] = versions[selected].v;
           conflictSnapshot[key] = JSON.stringify(versions);
           const label = key.replace(/^paradise-/, '').replace(/-v\d+$/, '').replace(/-/g, ' ');
@@ -555,7 +610,7 @@ const account = (() => {
             '">' +
             versions
               .map((version, index) => {
-                const source = version.v === current ? 'This device' : index === 0 ? 'Account copy' : 'Other saved version';
+                const source = own(version) ? 'This device' : marked ? 'Another device' : index === 0 ? 'Account copy' : 'Other saved version';
                 return '<option value="' + index + '"' + (index === selected ? ' selected' : '') + '>' + esc(source + ' · ' + new Date(version.t).toLocaleString()) + '</option>';
               })
               .join('') +
@@ -605,7 +660,7 @@ const account = (() => {
     if (view === 'privacy')
       return (
         '<p class="sheet-p">Tama Atlas works fully without an account. An account is only for keeping your progress on more than one device.</p>' +
-        '<h3 class="acct-h">If you create an account, the site keeps</h3><ul class="acct-list"><li>your email address, and whether and when you confirmed it;</li><li>a scrambled form of your password. Your password itself never leaves your device, and nobody, including the site, can read it back;</li><li>the date you ticked the age box;</li><li>a copy of your saved guide progress: your tracker and history, collection and favourites, travel and planet notes, game scores, redeemed codes, simulator saves and a few settings.</li></ul>' +
+        '<h3 class="acct-h">If you create an account, the site keeps</h3><ul class="acct-list"><li>your email address, and whether and when you confirmed it;</li><li>a scrambled form of your password. Your password itself never leaves your device, and nobody, including the site, can read it back;</li><li>the date you ticked the age box;</li><li>a copy of your saved guide progress: your tracker and history, collection and favourites, travel and planet notes, game scores, redeemed codes, simulator saves and a few settings. With each part it notes when it changed and a short code for the signed-in browser that saved it, made from the sign-in of that browser, so that the saves of one device are never mistaken for those of another.</li></ul>' +
         '<h3 class="acct-h">What it is used for</h3><p class="sheet-p">Signing you in and bringing your progress to your other devices. Nothing else. No advertising, no tracking, nothing sold or shared. The only emails sent are one to confirm your address (when you create the account or change its address, or ask for it again) and a password-reset email when you ask for one.</p>' +
         '<h3 class="acct-h">Stopping password guessing</h3><p class="sheet-p">Tries at signing in, creating an account or resetting a password are counted for up to an hour, together with the internet address (IP address) they came from and the email address that was tried. That stops anyone guessing a password by trying again and again. Counts that have run out are erased the next time someone signs in.</p>' +
         '<h3 class="acct-h">Where it is kept</h3><p class="sheet-p">In a database at Cloudflare, the company that hosts this site. A signed-in browser also keeps one cookie, used only to keep you signed in.</p>' +
@@ -718,6 +773,9 @@ const account = (() => {
             '<div class="tama-row">' + action('acct-confirm-send', 'Send it again', 'bookmark') + action('acct-view', 'Change email', 'bookmark', 'data-view="email"') + '</div></div>'
           : '') +
         '<p class="sheet-p" id="acct-ago">' + esc(ago()) + '</p>' +
+        (hasConflicts(pending)
+          ? '<div class="acct-confirm"><p class="sheet-p">Two of your devices each changed the same saved progress. Both versions are kept until you choose.</p><div class="tama-row">' + action('acct-conflict-review', 'Review choices', 'primary') + '</div></div>'
+          : '') +
         '<p class="sheet-p">Your tracker, collection, scores, simulator saves and settings are saved to your account as you go. Sign in on another device to find them there.</p>' +
         '<div class="tama-row">' + action('acct-sync', 'Save now', 'primary') + action('acct-out', 'Sign out', 'bookmark') + '</div>' +
         message() +
@@ -967,8 +1025,15 @@ const account = (() => {
       say('One moment…');
       settle(d.winner, choice.entries).then(() => open());
     } else if (d.action === 'acct-load') load();
-    else if (d.action === 'acct-later') hideBanner();
-    else if (d.action === 'acct-conflict-review') open('conflict');
+    else if (d.action === 'acct-later') {
+      // From the choice sheet: the choice is put off just as from the bar, and the sheet closes.
+      const fromSheet = view === 'conflict' && Boolean(a.closest && a.closest('[data-acct-root]'));
+      putOff(fromSheet);
+      if (fromSheet) {
+        view = 'home';
+        if (typeof closeSheet === 'function') closeSheet();
+      }
+    } else if (d.action === 'acct-conflict-review') open('conflict');
     else if (d.action === 'acct-conflict-resolve') resolveConflicts();
   }
 

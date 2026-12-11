@@ -1625,10 +1625,22 @@ const tamaSim = (() => {
   }
 
   /* ---------- Clean Tama ---------- */
-  // As Bandai's manual shows it (Clean Tama): "Clean by pushing a button or the dial!" A sponge works up foam over
-  // the Tama, the dust goes, and it ends in sparkles: "I'm all clean!" How many scrubs it takes is a stand-in.
-  // Where each scrub leaves its foam, over the Tama drawn at 32, 42: x, y and how big.
-  const FOAM = [[44, 62, 6], [80, 68, 6], [58, 86, 7], [86, 90, 5], [40, 80, 5], [70, 54, 6], [52, 70, 5], [76, 82, 6]];
+  // As Bandai's manual shows it (Clean Tama, p. 17), in three pictures on the Tama's own ground in Tama view, with no
+  // tub or bathroom: "I'm dirty..." (dust on the Tama), "Clean by pushing a button or the dial!" (a yellow sponge at
+  // its side, white foam on it, its eyes shut tight) and "I'm all clean!" (a happy face among yellow sparkles). So the
+  // Tama stays in front of its own view throughout, and nothing covers it but the dust, the foam, the sponge and the
+  // sparkles. How many scrubs it takes is a stand-in.
+  // Where each scrub leaves its foam: round the edge of the Tama, so that its face stays in sight, as across and down
+  // the picture of it (0 to 1), with how big. The first is at its upper right, where the manual's sponge works.
+  const FOAM = [[0.92, 0.18, 1], [0.04, 0.58, 1], [0.9, 0.86, 1], [0.14, 0.12, 0.85], [1, 0.52, 0.85], [0.12, 0.92, 0.85], [0.52, 0, 0.85], [0.5, 1, 1]];
+  // The i-th foam spot on the screen, for the Tama drawn at 32, 42 and painted in `box` of its cell (simArt.charBox).
+  function foamSpot(i, box) {
+    const b = box || { x: 14, y: 22, w: 36, h: 40 }, // its picture is still on its way: about a Kid's size
+      [u, v, k] = FOAM[i];
+    return [Math.round(32 + b.x + u * b.w), Math.round(42 + b.y + v * b.h), clamp(Math.round((Math.min(b.w, b.h) / 7) * k), 3, 7)];
+  }
+  // Where the sparkles twinkle once it is clean: spread over the whole screen, as in the manual's last picture.
+  const SHINE = [[24, 16], [40, 26], [14, 58], [30, 68], [64, 74], [92, 68], [106, 40], [60, 98], [26, 108]];
   // Dust on a Tama that has gone too long without a wash; `k` runs from 1 (all of it) down to 0.
   function drawDirt(c, x, y, k = 1) {
     if (k <= 0) return;
@@ -1662,25 +1674,22 @@ const tamaSim = (() => {
       pad: 'rub', // rub the screen from side to side: each side is a button, and every press is a scrub
       draw(c) {
         viewTama(c, { noPet: true });
-        const devTub = !spr('tub').lite;
+        const box = A.charBox(fw, S.tama.id);
         if (!shine) {
-          drawPet(c, 32, 42, { pose: { b: 17, e: -1, m: -1 }, noMark: true });
-          if (devTub) put(c, 'tub', 0, 0, 0);
+          // Waiting for the first scrub it looks as it does in Tama view; once the sponge is at work, its eyes are shut.
+          // (From December 10 a sprite pack's picture taken for a tub was laid over the Tama here; on December 11 the
+          // owner, with their own pack, saw only that. The manual shows no tub, so none is drawn.)
+          drawPet(c, 32, 42, { pose: scrubs ? { b: 17, e: -1, m: -1 } : pose(mood()), noMark: true });
           if (dirty) drawDirt(c, 32, 42, 1 - scrubs / NEED);
-          if (devTub && scrubs > 0 && !spr('bubbles').lite) {
-            c.save();
-            c.globalAlpha = Math.min(0.9, 0.25 + (scrubs / NEED) * 0.65);
-            put(c, 'bubbles', 0, 0, 0);
-            c.restore();
-          }
           for (let i = 0; i < scrubs; i++) {
-            const [x, y, r] = FOAM[i],
+            const [x, y, r] = foamSpot(i, box),
               grow = still ? 1 : Math.min(1, (time - (i === scrubs - 1 ? scrubAt : -9)) / 0.18);
             A.live.foam(c, x, y + (still ? 0 : Math.round(Math.sin(time * 2.4 + i) * 1)), Math.max(2, Math.round(r * grow)));
           }
-          // The brush (device pack) or sponge slides to wherever it scrubs next, and rocks while it waits.
-          const [tx, ty] = FOAM[scrubs % NEED],
-            [fx, fy] = FOAM[(scrubs + NEED - 1) % NEED],
+          // The sponge slides to wherever it scrubs next, and rocks while it waits. (A pack's brush stands in only if
+          // the pack has no sponge.) No words or bar on the screen, as on the device: the line under it says what to do.
+          const [tx, ty] = foamSpot(scrubs % NEED, box),
+            [fx, fy] = foamSpot((scrubs + NEED - 1) % NEED, box),
             k = scrubs && !still ? Math.min(1, (time - scrubAt) / 0.14) : 1,
             rock = still ? 0 : Math.round(Math.sin(time * 9) * (time - scrubAt < 0.4 ? 2 : 1)),
             sx = Math.round(fx + (tx - fx) * k) - 16 + rock,
@@ -1689,18 +1698,23 @@ const tamaSim = (() => {
           else put(c, 'sponge', 0, sx, sy);
           if (spr('sponge').lite && spr('brush').lite) A.live.foam(c, sx + 7, sy + 19, 4);
           glints(c, tx, ty - 8, time - scrubAt, '#bfeeff');
-          label(c, touchy ? 'Rub, or any button' : 'Any button or the dial', W / 2, 108, { align: 'center', color: GOLD });
-          bar(c, 24, 122, 80, 3, '#ffffff');
-          bar(c, 24, 122, Math.round((80 * scrubs) / NEED), 3, '#39c6c0');
         } else {
           const el = time - shine;
           drawPet(c, 32, 42, { pose: { b: !still && tick2() % 2 ? 3 : 10, e: 2, m: 1 }, noMark: true });
           // The foam lifts away, and the Tama shines.
           if (!still && el < 0.8)
-            FOAM.forEach(([x, y, r], i) => A.live.foam(c, x + Math.round(Math.sin(el * 6 + i) * 3), Math.round(y - el * (26 + i * 4)), Math.max(1, Math.round(r * (1 - el / 0.8)))));
+            FOAM.forEach((_, i) => {
+              const [x, y, r] = foamSpot(i, box);
+              A.live.foam(c, x + Math.round(Math.sin(el * 6 + i) * 3), Math.round(y - el * (26 + i * 4)), Math.max(1, Math.round(r * (1 - el / 0.8))));
+            });
           const k = still ? 1 : Math.floor(el * 7);
-          [[26, 44], [98, 50], [36, 96], [94, 94], [64, 34], [16, 70], [108, 72]].forEach(([x, y], i) => {
-            if (still ? i % 2 === 0 : el > 0.25 && (k + i * 2) % 7 < 4) put(c, 'e_sparkle', (k + i) % 4, x - 8, y - 8);
+          SHINE.forEach(([x, y], i) => {
+            if (!(still ? i % 2 === 0 : el > 0.25 && (k + i * 2) % 7 < 4)) return;
+            // Some twinkle faintly, as in the manual's picture.
+            c.save();
+            if (i % 3 === 2) c.globalAlpha = 0.55;
+            put(c, 'e_sparkle', (k + i) % 4, x - 8, y - 8);
+            c.restore();
           });
           if (el > (still ? 1.2 : 2.6)) {
             pop(scene);
