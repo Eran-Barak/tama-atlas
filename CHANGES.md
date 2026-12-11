@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Choose your model stays simple · December 11, 2026
+
+Nothing changes for visitors. The owner chose the simple **Choose your model** sheet, each shell’s photo, name and starting field on a plain card, over a look with each field’s landscape behind the shell, which they found cluttered, and asked that no AI agent bring that look back. The rule is now written in the handoff, in the Copilot, ChatGPT, Gemini and Cowork instructions and beside the sheet’s code, and the site check fails if field landscapes, background pictures, colours per shell or extra lines are added to the sheet. [The owner’s rule and the check](HANDOFF.md#choose-your-model-stays-simple-december-11)
+
 ## The My planets release is live (notes only) · December 11, 2026
 
 Nothing changes on the site. The handoff now says that [PR #77](https://github.com/Eran-Barak/tama-atlas/pull/77) is live: its merge commit under its new ID, the deployment and its 56 live checks, the site version `tama-atlas-d989143d110c`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)

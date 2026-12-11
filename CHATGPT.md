@@ -10,6 +10,8 @@ The owner reads on an iPhone. Use short, plain replies and report what a visitor
 
 Then follow the owner’s current request. The old introductory task shipped in [pull request 4](https://github.com/Eran-Barak/tama-atlas/pull/4). Neon’s Galaxy view, the phone gameplay pass and the illustrated routes also shipped. Their evidence and limitations are recorded in the handoff.
 
+Keep the **Choose your model** sheet as simple as it is: each shell’s photo, name and starting field on a plain card. The owner found the look with each field’s landscape behind the shell cluttered and asked that no agent bring it back ([why](HANDOFF.md#choose-your-model-stays-simple-december-11)).
+
 ## Getting a working copy
 
 This repository uses Git’s SHA-256 object format. In an existing checkout, confirm the remote and fetched main revision. Use these commands for a new checkout with a compatible Git.
