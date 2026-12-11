@@ -1,12 +1,5 @@
 # Changes to the original guide
 
-## Clean Tama shows the Tama, and one device never has to choose between its own saves · December 11, 2026
-
-The owner reported two things on December 11, with screenshots from their iPhone: in Clean Tama the Tama was hidden behind a blue box, and the “Two devices changed the same saved progress” bar came back after nearly every tap. [Details, sources and checks](HANDOFF.md#clean-tama-and-saves-that-cross-december-11)
-
-- **Clean Tama.** In every [shell simulator](https://tamaatlas.com/#fun/sim) the Tama now stays in front of its own Tama view, as [Bandai’s manual, p. 17](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=17) pictures it: dust on it, a yellow sponge at its side, white foam round its edge with its face in sight, then a happy Tama among sparkles. Since December 10 a sprite pack’s picture taken for a tub had been drawn over the Tama, along with a screen of bubbles; the manual shows neither, so neither is drawn. The words and bar laid over the screen are gone too: the line under the screen still says what to do.
-- **Saves that cross.** The account server now notes which signed-in browser saved each value, so a device carrying on from its own save, or sending again what it sent as the page was put aside, is never taken for a second device. Only two different devices that each changed the same saved part are asked to choose; a device’s newer save takes the place of its own version in that choice; **Later** puts the question away until another version arrives (it waits under Account meanwhile); and the choice names **This device** and **Another device**. Choices left from before this change keep their newest version, as the guide did before December 10. The privacy page says what the new note is. The live check after each release now has one device carry on from its own saves on tamaatlas.com, with no choice (55 checks, up from 49).
-
 ## Pull request and deployment retries, draft recovery and account saves · December 11, 2026
 
 Pull requests check a single verified commit across all five jobs. An old preview cannot replace a newer phone link. Cloudflare deploys and verifies the chosen release, and an older run can no longer interrupt a newer release or upload the wrong revision. The backup sweep now recovers missed intermediate versions from deleted and merged branches. Copilot uses the same browser test environment as PR checks, and the touch-cancel test waits for Chromium to deliver the event.
@@ -14,6 +7,17 @@ Pull requests check a single verified commit across all five jobs. An old previe
 Returning to a shell now shows a Tama Star rescue that happened while the simulator was closed or in the background. The notice survives a long absence and appears once.
 
 When a signed-in device exceeds the account's per-part save limit, the guide keeps the local change and explains how to download a backup. My Tama shows when changes are still waiting to sync. [Review and evidence](HANDOFF.md#december-11-review-of-pull-requests-and-release-retries)
+
+## The Clean Tama and saves release is live (notes only) · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #73](https://github.com/Eran-Barak/tama-atlas/pull/73) is live: its merge commit, the deployment and its 55 live checks, the site version `tama-atlas-af363da729c1`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#clean-tama-and-saves-that-cross-december-11)
+
+## Clean Tama shows the Tama, and one device never has to choose between its own saves · December 11, 2026
+
+The owner reported two things on December 11, with screenshots from their iPhone: in Clean Tama the Tama was hidden behind a blue box, and the “Two devices changed the same saved progress” bar came back after nearly every tap. [Details, sources and checks](HANDOFF.md#clean-tama-and-saves-that-cross-december-11)
+
+- **Clean Tama.** In every [shell simulator](https://tamaatlas.com/#fun/sim) the Tama now stays in front of its own Tama view, as [Bandai’s manual, p. 17](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=17) pictures it: dust on it, a yellow sponge at its side, white foam round its edge with its face in sight, then a happy Tama among sparkles. Since December 10 a sprite pack’s picture taken for a tub had been drawn over the Tama, along with a screen of bubbles; the manual shows neither, so neither is drawn. The words and bar laid over the screen are gone too: the line under the screen still says what to do.
+- **Saves that cross.** The account server now notes which signed-in browser saved each value, so a device carrying on from its own save, or sending again what it sent as the page was put aside, is never taken for a second device. Only two different devices that each changed the same saved part are asked to choose; a device’s newer save takes the place of its own version in that choice; **Later** puts the question away until another version arrives (it waits under Account meanwhile); and the choice names **This device** and **Another device**. Choices left from before this change keep their newest version, as the guide did before December 10. The privacy page says what the new note is. The live check after each release now has one device carry on from its own saves on tamaatlas.com, with no choice (55 checks, up from 49).
 
 ## Copilot’s versions are saved without the tap · December 11, 2026
 
