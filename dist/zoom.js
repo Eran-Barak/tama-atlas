@@ -400,18 +400,19 @@ const zoomArcade = (() => {
         '.krrrrrrrrk.',
         '..krrrkrrk..',
         '...kkk.kk...']),
+      // The guide's own Tama rides in the porthole.
       rocket: sprite([
-        '..kkk..............',
-        '.krrrkkkkkkkkkk....',
-        '..krrkwwwwwwwwrk...',
-        '...kkwwwwkkkwwrrk..',
-        '.kakwwwwkssskwrrrk.',
-        'kaakwwwwkswskwrrrrk',
-        '.kakwwwwkssskwrrrk.',
-        '...kkwwwwkkkwwrrk..',
-        '..krrkwwwwwwwwrk...',
-        '.krrrkkkkkkkkkk....',
-        '..kkk..............']),
+        '..kkk................',
+        '.krrrkkkkkkkkkkkk....',
+        '..krrkwwwwwwwwwwwrk..',
+        '...kkwwwwkkkkkwwwrrk.',
+        '.kakwwwwkccccckwrrrk.',
+        'kaakwwwwkckckckwrrrrk',
+        '.kakwwwwkpcccpkwrrrk.',
+        '...kkwwwwkkkkkwwwrrk.',
+        '..krrkwwwwwwwwwwwrk..',
+        '.krrrkkkkkkkkkkkk....',
+        '..kkk................']),
       drop: sprite([
         '....k....',
         '...klk...',
@@ -523,12 +524,13 @@ const zoomArcade = (() => {
         sprite(['.....ww', '...wwww', '..wwww.', '.wwwww.', '.wwww..', 'ww.w...', 'w......']),
         sprite(['..wwwww', '..w...w', '..w...w', '..w...w', '.ww..ww', 'www.www', '.w...w.'])
       ],
-      // bonus things: a golden poop and fuel drop, a magnet, a shield, a broom and a vitamin
+      // bonus things: a golden poop and fuel drop, a magnet, a shield, a water drop (the flush) and a vitamin
       poopGold: sprite(POOP, { n: '#ffd23f', e: '#d98a1c', w: '#fff6bf' }),
       dropGold: sprite(['...k...', '..kyk..', '..kyk..', '.kyyyk.', 'kyywyyk', 'kyyyyyk', 'kyyyyyk', '.kkkkk.']),
       magnet: sprite(['kkk.kkk', 'kwk.kwk', 'kwk.kwk', 'krk.krk', 'krk.krk', 'krrkrrk', '.krrrk.', '..kkk..']),
       shield: sprite(['.kkkkkkk.', 'kssssssbk', 'kswsssbbk', 'kssssbbbk', 'ksssbbbbk', '.kssbbbk.', '..ksbbk..', '...kbk...', '....k....']),
-      broom: sprite(['........kk', '.......knk', '......knk.', '.....knk..', '....knk...', '..kkkk....', '.kyyok....', 'kyyyok....', 'kyyok.....', '.kkk......']),
+      broom: sprite(['....kk....', '...kssk...', '..ksssk...', '..kswssk..', '.kswsssbk.', '.kssssbbk.', 'kssssbbbbk', 'ksssbbbbbk', '.ksbbbbbk.', '..kkkkkk..']),
+      gift: sprite(['.ky.yk.', 'kkkykkk', 'kppyppk', 'kyyyyyk', 'kppyppk', 'kppyppk', 'kkkkkkk']),
       vitamin: sprite(['..kkkkkk..', '.krrrwwwk.', 'krwrrwwwwk', 'krrrrwwwwk', 'krrrrwwwwk', '.krrrwwwk.', '..kkkkkk..'])
     });
   }
@@ -544,7 +546,7 @@ const zoomArcade = (() => {
       }
       return frame.cv;
     });
-    const nozzle = x - 9, eye = y - pose;
+    const nozzle = x - 10, eye = y - pose;
     if (thrust) {
       const pulse = reduced ? 0 : Math.sin(t * 23 + pose),
         flame = 8 + Math.round(pulse * 2);
@@ -767,6 +769,13 @@ const zoomArcade = (() => {
       if (mood === 'glad') {
         R(c, x - 2, y + 2, 5, 3, K);
         R(c, x - 1, y + 3, 3, 1, '#ffd1dc');
+      } else if (mood === 'ill') {
+        // Sick, as the device's cell shows it: a downturned mouth, a tear and three gloomy lines.
+        R(c, x - 1, y + 2, 3, 1, K);
+        R(c, x - 2, y + 3, 1, 1, K);
+        R(c, x + 2, y + 3, 1, 1, K);
+        R(c, x - 5, y + 1, 1, 2, '#5aa9e6');
+        for (let i = -1; i <= 1; i++) R(c, x + i * 3, y - 8, 1, 3, '#8a4fc0');
       } else {
         R(c, x - 2, y + 2, 1, 1, K);
         R(c, x + 2, y + 2, 1, 1, K);
@@ -1869,6 +1878,40 @@ const zoomArcade = (() => {
       dots(c, x, y, rr + 1, 'rgba(255,255,255,.5)', 48);
     }
   }
+  // The device's zoom gauge. After each zoom the device shows, for a moment, a white bar of four coloured parts along
+  // the bottom of its screen with a yellow pointer over the view reached: blue Space, green Field, orange Tama,
+  // purple Cell. Bar, colours and pointer are measured on Bandai's capture of the screen (tamagotchi-official.com,
+  // Paradise how-to page, img_care_01.gif), as the shell simulators draw it (drawGauge in sim.js); here it is the
+  // same bar, laid above the Play button. It fades in and out over about 1.7 seconds.
+  const GAUGE = { ink: '#000060', parts: ['#006ff7', '#4ffb50', '#f8ac00', '#d068f8'], tip: '#2004a4', show: 1.7 };
+  let gaugeT = 0;
+  function zoomGauge(c, lv, alpha) {
+    const x0 = 17,
+      y0 = 118,
+      cx = x0 + 3 + lv * 28 + 13;
+    c.globalAlpha = alpha;
+    R(c, x0 + 2, y0, 112, 1, GAUGE.ink);
+    R(c, x0 + 1, y0 + 1, 114, 1, GAUGE.ink);
+    R(c, x0, y0 + 2, 116, 8, GAUGE.ink);
+    R(c, x0 + 1, y0 + 10, 115, 1, GAUGE.ink);
+    R(c, x0 + 2, y0 + 11, 114, 1, GAUGE.ink);
+    R(c, x0 + 2, y0 + 1, 112, 1, '#ffffff');
+    R(c, x0 + 1, y0 + 2, 114, 7, '#ffffff');
+    R(c, x0 + 2, y0 + 9, 112, 1, '#ffffff');
+    GAUGE.parts.forEach((col, i) => R(c, x0 + 3 + i * 28, y0 + 3, 26, 5, col));
+    // The pointer narrows by a pixel on each side every second row, down to its tip inside the bar.
+    for (let row = 0; row < 13; row++) {
+      const k = Math.floor(row / 2),
+        x = cx - 7 + k,
+        w = 14 - 2 * k,
+        y = y0 - 7 + row;
+      R(c, x, y, w, 1, GAUGE.tip);
+      if (row === 0 || w <= 2) continue;
+      R(c, x + 1, y, w - 2, 1, row === 1 ? '#ffffff' : '#f7fb00');
+      if (row > 1 && w > 4) R(c, x + 1, y, 1, 1, '#ffffff');
+    }
+    c.globalAlpha = 1;
+  }
   function drawMenuUI(c, t, zz, G, st, best, teach) {
     const lv = Math.round(clamp(zz, 0, 3)),
       near = 1 - Math.min(1, Math.abs(zz - lv) * 3.2);
@@ -1880,7 +1923,7 @@ const zoomArcade = (() => {
         x0 = Math.round(75 - (25 + bw) / 2);
       for (let i = 0; i < 3; i++) spr(c, i < st ? S.star : S.starOff, x0 + 3.5 + i * 9, 42.5);
       if (best) text(c, best, x0 + 30, 39, '#ffffff', { outline: P.k });
-      if (lv === 0) {
+      if (lv === 0 && gaugeT <= 0) {
         // the rocket's tank: poop scooped at the Field level fills it
         spr(c, S.poop, 134, 108);
         tri(c, 130, 116, 138, 116, 134, 121, '#ffffff');
@@ -1888,6 +1931,7 @@ const zoomArcade = (() => {
       }
       c.globalAlpha = 1;
     }
+    if (gaugeT > 0 && near > 0.98) zoomGauge(c, lv, reduced ? 1 : Math.min(1, gaugeT * 5, (GAUGE.show - gaugeT) * 8));
     const beat = reduced ? 0 : Math.sin(t * 5) > 0.55 ? 1 : 0;
     button(c, 43, 136 - beat, 64, 17, 'PLAY', P.y, { icon: 'play' });
     for (let d = -67.5; d <= 67.5; d += 7.5) {
@@ -2003,6 +2047,7 @@ const zoomArcade = (() => {
         magnet: 0,
         shield: false,
         tours: 0,
+        card: null, // the postcard from the last planet visited
       });
       // A fuller tank from Poop Scoop means a longer first leg.
       this.fuel = clamp(55 + zs().fuel * 0.45, 55, 100);
@@ -2071,6 +2116,7 @@ const zoomArcade = (() => {
         this.note.t -= dt;
         if (this.note.t <= 0) this.note = null;
       }
+      if (this.card && (this.card.t -= dt) <= 0) this.card = null;
 
       if (alive) {
         this.rockT -= dt;
@@ -2101,10 +2147,12 @@ const zoomArcade = (() => {
         p.x -= dx * 0.75;
         if (alive && !p.got && dist(X, this.y, p.x, p.y) < 21) {
           p.got = true;
+          const visits = this.stamps.filter((k) => k === p.k).length;
           this.stamps.push(p.k);
           this.bonus += 50;
           this.fuel = Math.min(100, this.fuel + 20);
-          this.note = { str: TRIPS[p.k][0], t: 1.9 };
+          // The postcard lands on the half of the screen away from the rocket, to leave its path clear.
+          this.card = { k: p.k, gift: souvenir(p.k, visits), t: 2.4, low: this.y < 112 };
           beeps.win();
           buzz(25);
           burst(p.x, p.y, [P.y, '#ffffff', P.p], 20, 70, 0.7);
@@ -2114,6 +2162,7 @@ const zoomArcade = (() => {
             this.tours++;
             this.bonus += 150;
             this.note = { str: 'GRAND TOUR! +150', t: 2.8 };
+            if (this.card) this.card.t = Math.min(this.card.t, 1.2);
             fx.shake = 0.3;
             burst(X + 20, this.y, [P.y, P.p, P.s, P.l, '#ffffff'], 40, 110, 1, 40);
           }
@@ -2292,13 +2341,78 @@ const zoomArcade = (() => {
         blob(c, 17 + i * 8, 18, 2, 2, got ? TRIPS[i][3] : '#2b3270', got ? '#ffffff' : '#4a5296');
       }
       if (this.tours) text(c, 'X' + (this.tours + 1), 75, 15, P.y, { outline: P.k });
-      if (this.note) text(c, this.note.str, 75, 28, P.y, { align: 'center', outline: P.k });
+      if (this.card) postcard(c, this.card, t);
+      if (this.note) text(c, this.note.str, 75, this.card ? 64 : 28, P.y, { align: 'center', outline: P.k });
     },
   };
+  // A planet visited sends a postcard: its name and the souvenir that a trip there brings home. The souvenirs are the
+  // guide's travel list (TRAVEL_PAIRS in play-data.js, from Neo_Mametchi's travel chart). Each planet has two, and a
+  // second visit in a round brings the second, as repeat trips complete the pair on the device.
+  function souvenir(k, visits) {
+    const pair = typeof TRAVEL_PAIRS !== 'undefined' && typeof ORIGINAL_TRIPS !== 'undefined' && TRAVEL_PAIRS[ORIGINAL_TRIPS[k]];
+    return pair ? pair[1][visits % 2] : '';
+  }
+  function postcard(c, card, t) {
+    const [name, base] = TRIPS[card.k],
+      life = 2.4 - card.t,
+      k = reduced ? 1 : ease(clamp(Math.min(life / 0.25, card.t / 0.25), 0, 1)),
+      gift = card.gift ? card.gift.toUpperCase() : '',
+      w = Math.max(textW(name), textW(gift)) + 30,
+      x = Math.round(75 - w / 2) + 6,
+      y = card.low ? Math.round(H - 38 + (1 - k) * 46) : Math.round(25 - (1 - k) * 40);
+    R(c, x + 2, y + 2, w, 30, 'rgba(16,32,42,.45)');
+    R(c, x, y - 1, w, 32, P.k);
+    R(c, x - 1, y, w + 2, 30, P.k);
+    R(c, x, y, w, 30, P.c);
+    // an airmail edge in the planet's colour
+    for (let i = 0; i < w; i += 6) {
+      R(c, x + i, y, 3, 2, base);
+      R(c, x + i + 3, y, 3, 2, '#ffffff');
+      R(c, x + i, y + 28, 3, 2, '#ffffff');
+      R(c, x + i + 3, y + 28, 3, 2, base);
+    }
+    c.drawImage(DEST[card.k], x - 15, y - 2);
+    text(c, name, x + 20, y + 6, '#173f3d');
+    if (gift) {
+      spr(c, S.gift, x + 23, y + 20);
+      text(c, gift, x + 29, y + 17, '#a64412');
+    }
+    if (!reduced && Math.floor(t * 8) % 2) R(c, x + w - 4, y + 4, 1, 1, P.y);
+  }
 
   /* ---------- Field level: Poop Scoop ---------- */
   // Scoop poop before it goes dark. Fresh poop becomes biofuel for the rocket; dark poop does not count,
   // as in the guide's missions. Six dark poops at once ends the round: that number is this game's own rule.
+  // The flush: a sheet of water with a foaming front, moving left, and a helper Tama behind it pushing a tall wiper.
+  function flushWater(c, sx, t) {
+    const top = 62,
+      x = Math.round(sx);
+    for (let y = top; y < H; y += 2) {
+      const wob = reduced ? 0 : Math.round(Math.sin(t * 9 + y * 0.21) * 1.5),
+        fx0 = x + wob;
+      // The sheet thins out behind its front: the field drains as soon as the water has passed.
+      R(c, fx0, y, 18, 2, 'rgba(124,200,242,.42)');
+      R(c, fx0 + 18, y, 16, 2, 'rgba(124,200,242,.26)');
+      R(c, fx0 + 34, y, 16, 2, 'rgba(124,200,242,.12)');
+      R(c, fx0 + 2, y, 7, 2, 'rgba(61,125,216,.24)');
+      R(c, fx0 - 1, y, 3, 2, 'rgba(255,255,255,.85)');
+      if ((y >> 1) % 5 === 0) R(c, fx0 + 12 + ((y * 7) % 25), y, 5, 1, 'rgba(255,255,255,.55)');
+    }
+    // the helper and its wiper: a grey rubber blade as tall as the field, its handle held by a guide Tama
+    const bx = x + 7;
+    R(c, bx, top - 2, 3, H - top + 2, P.k);
+    R(c, bx + 1, top - 1, 1, H - top, '#c9d3d9');
+    const hy = 150,
+      hx = bx + 18;
+    line(c, bx + 2, hy - 18, hx - 4, hy - 9, P.k);
+    line(c, bx + 2, hy - 17, hx - 4, hy - 8, '#ffd23f');
+    drawTama(c, hx, hy, { r: 8, type: 'baby', t, step: true, look: -1, face: 'happy', ph: 1 });
+    if (!reduced && Math.floor(t * 6) % 2) {
+      R(c, bx - 3, top + 18, 1, 2, '#ffffff');
+      R(c, bx - 5, top + 70, 1, 2, '#ffffff');
+      R(c, bx - 2, top + 120, 1, 2, '#ffffff');
+    }
+  }
   // The little wind pump sits beyond the playable grass. Its vanes turn against the skyline.
   function windPump(c, x, y, t) {
     tri(c, x - 4, y, x + 4, y, x, y - 15, '#617d79');
@@ -2343,7 +2457,7 @@ const zoomArcade = (() => {
         py: 0,
         tankPulse: 0,
         cur: null,
-        broom: null, // a broom to tap: it sweeps the whole field
+        broom: null, // a water drop to tap: it flushes the whole field, as Clean Poop does on the device
         broomT: rnd(20, 28),
         sweep: null,
         quick: 0,
@@ -2396,7 +2510,7 @@ const zoomArcade = (() => {
       // One in a dozen is golden: worth more points and more biofuel.
       this.poops.push({ x, y, age: 0, gold: this.t > 6 && Math.random() < 0.085 });
     },
-    // One poop picked up, by the hand or by the broom.
+    // One poop picked up, by the hand or by the flush.
     collect(p) {
       p.gone = true;
       this.score += p.gold && !p.dark ? 3 : 1;
@@ -2465,7 +2579,7 @@ const zoomArcade = (() => {
         pop(k.x, k.y - 20, 'QUICK! +2', '#ffffff');
       }
       if (this.broom && dist(x, y, this.broom.x, this.broom.y - 5) < 13) {
-        this.sweep = { x: -14 };
+        this.sweep = { x: W + 14, t: 0 };
         this.broom = null;
         beeps.win();
         buzz(25);
@@ -2554,7 +2668,10 @@ const zoomArcade = (() => {
         this.egg.life -= dt;
         if (this.egg.life <= 0) this.egg = null;
       }
-      // A broom turns up when the field is getting busy. Tap it and it sweeps from one side to the other.
+      // A water drop turns up when the field is getting busy. Tap it and the field is flushed, as Clean Poop does on
+      // the device: a sheet of water crosses from the right, each poop goes as the water reaches it, and a helper follows
+      // with a tall wiper. Bandai's manual, p. 15: "Clean the poop by flushing it with water!", its picture with the
+      // wiper pushed in from the right. The water and the helper here are this site's own drawings.
       this.broomT -= dt;
       if (!this.broom && !this.sweep && this.broomT <= 0 && this.poops.length >= 5) {
         this.broom = { x: rnd(18, W - 18), y: rnd(86, H - 14), life: 4.5 };
@@ -2562,10 +2679,11 @@ const zoomArcade = (() => {
       }
       if (this.broom && (this.broom.life -= dt) <= 0) this.broom = null;
       if (this.sweep) {
-        this.sweep.x += 170 * dt;
+        this.sweep.x -= 170 * dt;
+        this.sweep.t += dt;
         let swept = 0;
         for (const p of this.poops)
-          if (!p.gone && p.x < this.sweep.x + 4) {
+          if (!p.gone && p.x > this.sweep.x - 4) {
             this.collect(p);
             swept++;
           }
@@ -2573,8 +2691,8 @@ const zoomArcade = (() => {
           beeps.pick(4);
           this.poops = this.poops.filter((p) => !p.gone);
         }
-        if (Math.random() < dt * 30) burst(this.sweep.x - 6, rnd(70, H - 6), ['#ffffff', '#d9f3c4'], 1, 18, 0.3);
-        if (this.sweep.x > W + 16) this.sweep = null;
+        if (Math.random() < dt * 34) burst(this.sweep.x - 2, rnd(70, H - 6), ['#ffffff', '#bfe6ff', '#7cc8f2'], 1, 22, 0.32);
+        if (this.sweep.x < -60) this.sweep = null;
       }
       this.comboT -= dt;
       // Keyboard play: the arrow keys steer a scooping hand.
@@ -2741,12 +2859,7 @@ const zoomArcade = (() => {
         }
         spr(c, f.gold ? S.poopGold : S.poop, x, y, { scale: k > 0.6 ? 0.5 : 1 });
       }
-      if (this.sweep) {
-        const sx = this.sweep.x;
-        R(c, sx - 3, 58, 2, H - 58, 'rgba(255,255,255,.35)');
-        R(c, sx - 8, 58, 1, H - 58, 'rgba(255,255,255,.18)');
-        for (let i = 0; i < 3; i++) spr(c, S.broom, sx + 2, 84 + i * 50 + Math.round(Math.sin(t * 14 + i) * 3), { scale: 2 });
-      }
+      if (this.sweep) flushWater(c, this.sweep.x, t);
       if (this.cur && !this.sick) drawHand(c, this.cur.x, this.cur.y);
       if (this.dark >= 4 && !this.sick) {
         const col = this.dark >= 5 ? '#ba3b4d' : '#b46b30';
@@ -3067,12 +3180,16 @@ const zoomArcade = (() => {
           R(c, it.x + 6, iy + 4, 1, 1, '#ffffff');
         }
       }
-      const hop = !reduced && this.party > 0 ? Math.abs(Math.sin(this.party * 9)) * 9 : 0;
+      // A full food cell is the moment a Kid becomes its Young. As on a Tamagotchi when it grows up, the screen flashes
+      // and the Tama blinks between a white outline and itself before the new form shows; then its name is announced.
+      const evo = this.party > 0 ? 1.5 - this.party : -1,
+        blinking = evo >= 0 && evo < 0.7 && !reduced;
+      const hop = !reduced && this.party > 0 && evo >= 0.7 ? Math.abs(Math.sin(this.party * 9)) * 9 : 0;
       if (this.reaction > 0) glow(c, this.x, PET_Y - r, r + 2, 'rgba(255,214,99,.2)');
       if (this.comboGlow > 0 && this.streak >= 2)
         glow(c, this.x, PET_Y - r, r + 6, this.fever > 0 ? 'rgba(255,214,99,.28)' : 'rgba(255,238,167,.18)');
       disc(c, this.x, PET_Y + 1, r + 2 - hop * 0.3, 2, 'rgba(27,42,51,.2)');
-      drawTama(c, this.x, PET_Y - hop, {
+      const pose = {
         r,
         type: L.type,
         grow: this.grow,
@@ -3081,7 +3198,22 @@ const zoomArcade = (() => {
         look: clamp((this.tx - this.x) / 12, -1, 1),
         face: this.end || this.oops > 0.35 ? 'sad' : this.party > 0 ? 'wow' : this.chomp > 0 ? 'eat' : 'happy',
         squash: reduced ? 0 : 0.14 * Math.sin(Math.PI * this.chomp / 0.26),
-      });
+      };
+      if (blinking) {
+        // White outline frames alternate with the Tama: first the Kid's round body, then the Young it is becoming.
+        const k = Math.floor(evo / 0.09) % 2;
+        evolveGlow(c, this.x, PET_Y - r, r, evo);
+        if (k) silhouette(c, this.x, PET_Y, { ...pose, grow: evo < 0.35 ? 0.15 : 1, face: 'happy' });
+        else drawTama(c, this.x, PET_Y, { ...pose, grow: evo < 0.35 ? 0.15 : 1 });
+      } else drawTama(c, this.x, PET_Y - hop, pose);
+      if (evo >= 0) {
+        if (!reduced && evo < 0.28) {
+          c.globalAlpha = 0.85 * (1 - evo / 0.28);
+          R(c, 0, 0, W, H, '#ffffff');
+          c.globalAlpha = 1;
+        }
+        if (evo >= 0.55 || reduced) youngBanner(c, L.young, reduced ? 1 : clamp((evo - 0.55) / 0.2, 0, 1), t);
+      }
       if (this.oops > 0) spr(c, S.swirl, this.x + r + 4, top - 2 - (1 - this.oops) * 8);
       // On-screen gauges: score, the food to catch and what it grows, hearts
       text(c, this.score, 4, 5, '#ffffff', { outline: P.k });
@@ -3111,6 +3243,54 @@ const zoomArcade = (() => {
       hearts(c, 107, 5, this.lives);
     },
   };
+
+  // A Tama drawn as one white shape, for the blink of growing up.
+  function silhouette(c, x, y, pose) {
+    const m = once('silhouette', () => mk(64, 64)),
+      b = m.c;
+    b.globalCompositeOperation = 'source-over';
+    b.clearRect(0, 0, 64, 64);
+    drawTama(b, 32, 52, pose);
+    b.globalCompositeOperation = 'source-in';
+    b.fillStyle = '#ffffff';
+    b.fillRect(0, 0, 64, 64);
+    b.globalCompositeOperation = 'source-over';
+    c.drawImage(m.cv, Math.round(x) - 32, Math.round(y) - 52);
+  }
+  // Rays and sparkles round a Tama that is growing up.
+  function evolveGlow(c, x, y, r, evo) {
+    glow(c, x, y, r + 1, 'rgba(255,246,191,.5)');
+    for (let i = 0; i < 12; i++) {
+      const a = i * TAU / 12 + evo * 2,
+        d0 = r + 4 + (i % 2) * 3,
+        d1 = d0 + 6 + Math.round(evo * 18);
+      line(c, x + Math.cos(a) * d0, y + Math.sin(a) * d0, x + Math.cos(a) * d1, y + Math.sin(a) * d1, i % 3 ? '#fff6bf' : '#ffffff');
+    }
+  }
+  // The name of the Young, on a ribbon across the sky.
+  function youngBanner(c, name, k, t) {
+    const str = name.toUpperCase() + '!',
+      tw = textW(str) + 16,
+      x = Math.round(75 - (tw * k) / 2),
+      y = 74,
+      w = Math.round(tw * k);
+    if (w < 4) return;
+    tri(c, x - 7, y + 1, x + 1, y + 1, x - 2, y + 7, '#c43a54');
+    tri(c, x - 7, y + 13, x + 1, y + 13, x - 2, y + 7, '#c43a54');
+    tri(c, x + w + 7, y + 1, x + w - 1, y + 1, x + w + 2, y + 7, '#c43a54');
+    tri(c, x + w + 7, y + 13, x + w - 1, y + 13, x + w + 2, y + 7, '#c43a54');
+    R(c, x - 1, y - 1, w + 2, 16, P.k);
+    R(c, x, y, w, 14, '#e5484d');
+    R(c, x, y, w, 2, '#f7838b');
+    R(c, x, y + 12, w, 2, '#b8323f');
+    if (k >= 1) {
+      text(c, str, 75, y + 4, '#ffffff', { align: 'center', outline: '#8f2333' });
+      const tw2 = Math.floor(t * 6) % 2;
+      spr(c, S.star, x - 13, y + 7 - tw2);
+      spr(c, S.star, x + w + 13, y + 7 - tw2);
+    }
+    text(c, 'GREW INTO', 75, y - 10, '#ffffff', { align: 'center', outline: P.k });
+  }
 
   /* ---------- Cell level: Germ Guard ---------- */
   // Sickness is treated inside the Tama, in Cell View. Swing the guard cell around to stop the germs,
@@ -3150,6 +3330,9 @@ const zoomArcade = (() => {
         trail: [],
         shocks: [],
         said: null,
+        ringT: 20, // seconds to the next illness: five germs at once
+        ringN: 0,
+        rings: {},
       });
       this.place();
     },
@@ -3222,6 +3405,23 @@ const zoomArcade = (() => {
         this.germs.push(m);
         this.spawnT = Math.max(0.24, 1.5 * Math.exp(-T / 55)) * rnd(0.75, 1.25);
       }
+      // Now and then the Tama falls ill. On the device an illness is five germs round the middle of the cell, and each
+      // press knocks one away until the cell sparkles (Bandai's capture, gif_care08.gif on the Paradise how-to page).
+      // Here the five arrive together in a ring; knock away all five before any reaches the middle to cure it.
+      this.ringT -= dt;
+      if (this.ringT <= 0) {
+        const id = ++this.ringN,
+          a0 = rnd(TAU);
+        for (let i = 0; i < 5; i++) {
+          const m = this.spawn('germ', 13),
+            a = a0 + (i * TAU) / 5;
+          Object.assign(m, { a, d: 82, x: CELL.x + Math.cos(a) * 82, y: CELL.y + Math.sin(a) * 82, ring: id });
+          this.germs.push(m);
+        }
+        this.rings[id] = { left: 5, failed: false };
+        this.said = { str: 'SICK! 5 GERMS', t: 1.8 };
+        this.ringT = rnd(26, 32);
+      }
       this.friendT -= dt;
       if (this.friendT <= 0) {
         // A vitamin stays in the cell until one incoming germ uses its protection.
@@ -3250,6 +3450,16 @@ const zoomArcade = (() => {
             continue;
           }
           m.gone = true;
+          const ring = m.ring && this.rings[m.ring];
+          if (ring && !ring.failed && --ring.left === 0) {
+            this.score += 10;
+            this.glad = 1.2;
+            this.said = { str: 'CURED! +10', t: 1.6 };
+            beeps.win();
+            buzz([15, 30, 15]);
+            for (let i = 0; i < 8; i++) this.shock(CELL.x + Math.cos(i * TAU / 8) * 20, CELL.y + Math.sin(i * TAU / 8) * 20, i % 2 ? P.y : '#ffffff');
+            burst(CELL.x, CELL.y, [P.y, '#ffffff', P.p, P.s], 24, 80, 0.8);
+          }
           const worth = m.kind === 'big' ? 3 : m.kind === 'fast' ? 2 : 1;
           this.score += worth;
           this.combo = this.comboT > 0 ? this.combo + 1 : 0;
@@ -3263,6 +3473,7 @@ const zoomArcade = (() => {
           }
         } else if (m.d < 15) {
           m.gone = true;
+          if (m.ring && this.rings[m.ring]) this.rings[m.ring].failed = true;
           if (this.vitamin) {
             this.vitamin = false;
             this.glad = 0.7;
@@ -3354,7 +3565,8 @@ const zoomArcade = (() => {
       cellMembrane(c, CELL.x, CELL.y, t, this.hurt, this.hurtAngle, this.glad);
       drawCellWall(c, CELL.x, CELL.y, t, this.hurt, this.hurtAngle);
       if (this.vitamin) dots(c, CELL.x, CELL.y, 16, P.y, 22, reduced ? 0 : -t * 1.3);
-      drawCore(c, CELL.x, CELL.y, 11, this.end ? 'sick' : this.hurt > 0 ? 'hurt' : this.glad > 0 ? 'glad' : 'calm', t);
+      const ill = this.germs.some((m) => m.ring);
+      drawCore(c, CELL.x, CELL.y, 11, this.end ? 'sick' : this.hurt > 0 ? 'hurt' : this.glad > 0 ? 'glad' : ill ? 'ill' : 'calm', t);
       if (this.vitamin) spr(c, S.vitamin, CELL.x + 11, CELL.y - 10);
       // A short notch marks where the next nearby germ approaches the guard's orbit.
       let closest = null, soonest = 0.85;
@@ -4138,6 +4350,11 @@ const zoomArcade = (() => {
     R(c, x, y - 1, w, h + 2, P.k);
     R(c, x - 1, y, w + 2, h, P.k);
     R(c, x, y, w, h, P.c);
+    // A Tama sits on the card and reacts, as the device's Tama does after a game: it cheers for a star or a new best.
+    const cheer = r.nb || r.stars > 0,
+      jump = cheer && !reduced && t > 0.75 ? Math.round(Math.abs(Math.sin(t * 7)) * 4) : 0;
+    drawTama(c, x + w - 14, y - jump, { r: 9, type: 'baby', t, face: cheer ? (jump > 2 ? 'wow' : 'happy') : 'sad', ph: 0.6 });
+    if (cheer && !reduced && Math.floor(t * 4) % 2) spr(c, S.star, x + w - 2, y - 15 - jump);
     R(c, x, y, w, 15, '#173f3d');
     text(c, G.name, 75, y + 4, P.y, { align: 'center' });
     text(c, reduced ? r.score : Math.round(r.score * ease(Math.min(1, t / 0.7))), 75, y + 22, P.k, { scale: 3, align: 'center' });
@@ -4184,8 +4401,13 @@ const zoomArcade = (() => {
       if (k >= 1) {
         z = zAnim.to;
         zAnim = null;
+        gaugeT = GAUGE.show;
         settled();
       }
+    }
+    if (gaugeT > 0) {
+      gaugeT -= dt;
+      if (mode !== 'menu' || zAnim) gaugeT = 0;
     }
     if (mode === 'intro' && bang) {
       bang += dt;
