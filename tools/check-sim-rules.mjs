@@ -208,13 +208,13 @@ for (const shell of ['pink', 'orange', 'neon']) {
 // Snacks: the device's prices (GMMan's item list) and the Paradise Complete Guide's Happy and effects.
 {
   const want = { s_donut: [200, 10], s_pudding: [200, 10], s_cake: [300, 10], j_vivid: [3000, 1], j_pastel: [3000, 1], s_love: [3000, 5], s_randomjelly: [3000, 5], s_popcorn: [3000, 5],
-    j_red: [5000, 1], j_blue: [5000, 1], j_green: [5000, 1], s_softserve: [3000, 5], s_tea: [3000, 20], j_pink: [5000, 1], j_sky: [5000, 1], j_purple: [5000, 1], s_cotton: [3000, 5], s_soda: [3000, 5] }; // prettier-ignore
+    j_red: [5000, 1], j_blue: [5000, 1], j_green: [5000, 1], s_softserve: [3000, 5], s_tea: [3000, 20], j_pink: [5000, 1], j_sky: [5000, 1], j_purple: [5000, 1], s_cotton: [3000, 5], s_soda: [3000, 5], s_pancake: [3000, 20] }; // prettier-ignore
   for (const [key, [price, happy]] of Object.entries(want)) {
     const row = T.SNACKS.find((r) => r[0] === key);
     if (!row || row[2] !== price || row[3] !== happy) fail('snacks: ' + key + ' should cost ' + price + ' and give ' + happy + ' Happy');
   }
   const fx = (key) => (T.SNACKS.find((r) => r[0] === key) || [])[5];
-  if (fx('s_softserve') !== 'poop' || fx('s_soda') !== 'sparkle' || fx('s_tea') !== 'nap' || !['j_pink', 'j_sky', 'j_purple'].every((k) => /:pastel$/.test(fx(k)))) fail('snacks: an effect differs from the guide');
+  if (fx('s_pancake') !== 'full' || fx('s_softserve') !== 'poop' || fx('s_soda') !== 'sparkle' || fx('s_tea') !== 'nap' || !['j_pink', 'j_sky', 'j_purple'].every((k) => /:pastel$/.test(fx(k)))) fail('snacks: an effect differs from the guide');
   const s = T.start('pink');
   s.clock = ten.getTime() + 2 * 3600000;
   const t = T.newEgg(s);
@@ -279,7 +279,24 @@ for (const shell of M.map((m) => m.id)) {
       if (!fed.ok || fed.row[1] !== name || shop.snack.s_randomjelly !== left) fail(shell + ': Random Boba feeding failed');
     }
   }
-  const laterStock = [['s_popcorn', late ? 4 : 7], ['j_green', late ? 5 : 8], ['s_cotton', late ? 6 : 9]];
+  const laterStock = [['s_popcorn', late ? 4 : 7], ['s_pancake', late ? 4 : 7], ['j_green', late ? 5 : 8], ['s_cotton', late ? 6 : 9]];
+  // Sunsun Orange and White Slushy: Orange Tropics and White Glacier only, from Level 5 (Paradise Tools), at GMMan's 3,000 G.
+  if (late) laterStock.push(['j_orange', 5], ['j_white', 5]);
+  else if (T.snacksFor(shop).some((r) => r[0] === 'j_orange' || r[0] === 'j_white')) fail(shell + ': Sunsun Orange or White Slushy on sale outside Orange Tropics and White Glacier');
+  if (late) {
+    const drinks = T.snacksFor(shop).filter((r) => r[0] === 'j_orange' || r[0] === 'j_white');
+    if (drinks.length !== 2 || drinks.some((r) => r[2] !== 3000 || r[3] !== 1)) fail(shell + ': Sunsun Orange and White Slushy should cost 3000 and give 1 Happy');
+    const levels = T.snacksFor(shop).map((r) => r[4]);
+    if (levels.some((lv, i) => i && lv < levels[i - 1])) fail(shell + ': the snack shop is out of level order');
+    const t = T.newEgg(shop);
+    t.stage = 'kid';
+    for (const [key, hue] of [['j_orange', 30], ['j_white', 360]]) {
+      shop.snack[key] = 1;
+      const fed = T.snack(shop, key);
+      if (!fed.ok || t.hue !== hue || t.pastel || !shop.sets.colors.includes('h' + hue)) fail(shell + ': ' + key + ' did not dye the Tama (hue ' + t.hue + ')');
+    }
+    Object.assign(t, { hue: 0, pastel: false });
+  }
   for (const [key, level] of laterStock) {
     shop.planet.level = level - 1;
     if (T.shopRows(shop, 'snack').some((r) => r.key === key)) fail(shell + ': early special snack ' + key);
