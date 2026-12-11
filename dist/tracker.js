@@ -26,22 +26,28 @@ function validRun(r) {
     Object.keys(COUNTERS).every((k) => Number.isInteger(r[k]) && r[k] >= 0)
   );
 }
+let lastRunSave = null;
+function readRun(raw) {
+  const stored = JSON.parse(raw || 'null');
+  if (!validRun(stored)) return null;
+  const branches = ATLAS.fields[stored.field].branches;
+  stored.branch = Object.keys(branches).includes(String(stored.branch)) ? Number(stored.branch) : null;
+  if (!Object.hasOwn(ATLAS.names, stored.result)) stored.result = '';
+  for (const [k, max] of Object.entries(COUNTER_MAX)) stored[k] = Math.min(stored[k], max);
+  return stored;
+}
 try {
-  const stored = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
-  if (validRun(stored)) {
-    run = stored;
-    const branches = ATLAS.fields[run.field].branches;
-    run.branch = Object.keys(branches).includes(String(run.branch)) ? Number(run.branch) : null;
-    if (!Object.hasOwn(ATLAS.names, run.result)) run.result = '';
-    for (const [k, max] of Object.entries(COUNTER_MAX)) run[k] = Math.min(run[k], max);
-  }
+  lastRunSave = localStorage.getItem(RUN_KEY);
+  run = readRun(lastRunSave);
   const list = JSON.parse(localStorage.getItem(RAISED_KEY) || '[]');
   if (Array.isArray(list)) raised = new Set(list.filter((id) => Object.hasOwn(ATLAS.names, id)));
 } catch {}
 function saveRun() {
   try {
-    if (run) localStorage.setItem(RUN_KEY, JSON.stringify(run));
+    const raw = run ? JSON.stringify(run) : null;
+    if (raw) localStorage.setItem(RUN_KEY, raw);
     else localStorage.removeItem(RUN_KEY);
+    lastRunSave = raw;
   } catch {}
 }
 function saveRaised() {
@@ -616,7 +622,7 @@ function myTamaPage() {
     '</h2>' +
     '<p class="muted">' +
     STAGE_NAMES[run.stage] +
-    (hasStageStart ? ' since ' + since(stageStart) : '') +
+    (hasStageStart ? ' since <span data-stage-age>' + since(stageStart) + '</span>' : '') +
     (STAGE_LENGTH[run.stage] ? ' · ' + STAGE_LENGTH[run.stage] : '') +
     '</p></div></div>' +
     (hasStageStart ? stageProgress() : '') +
@@ -656,8 +662,7 @@ function homeTamaCard() {
   const id = currentTamaId();
   const bits = id ? [nm(id), STAGE_NAMES[run.stage]] : ['Your ' + STAGE_NAMES[run.stage]];
   if (run.stage === 'kid' || run.stage === 'young') bits.push(run.mistakes + ' care mistake' + (run.mistakes === 1 ? '' : 's'));
-  if (run.callEnds && !run.callDone) bits.push('timer running');
-  if (run.callDone) bits.push('timer finished');
+
   return (
     '<div class="tama-home-wrap"><a class="tama-home" href="#tama"><span class="portrait" style="' + toneVars('tile', HABITATS[run.field].tone) + '">' +
     (id ? nimg(id) : ic('help')) +
@@ -665,6 +670,7 @@ function homeTamaCard() {
     esc(modelsById[run.model].name) +
     '</small><strong>' +
     esc(bits.join(' · ')) +
+    '<span data-home-timer>' + homeTimerText() + '</span>' +
     '</strong></span><b>Open</b></a>' +
     progress +
     todayRow() +
@@ -767,6 +773,7 @@ function trackGoal(id) {
 }
 function trackerClick(a) {
   const d = a.dataset;
+  if (d.action.startsWith('my-call-') && readSharedRun()) return;
   switch (d.action) {
     case 'my-start':
       startRun();
@@ -921,13 +928,11 @@ function trackerClick(a) {
         beep();
         if ('Notification' in window && Notification.permission === 'default') {
           try {
-            Promise.resolve(Notification.requestPermission())
-              .then(() => refreshTama('[data-action="my-alert"]'))
-              .catch(() => {});
+            Promise.resolve(Notification.requestPermission()).then(refreshTimerPanel).catch(() => {});
           } catch {}
         }
       }
-      refreshTama('[data-action="my-alert"]');
+      refreshTimerPanel();
       broadcast(alertOn ? 'Timer alerts on' : 'Timer alerts off');
       return;
     case 'my-sync-send':
@@ -940,7 +945,7 @@ function trackerClick(a) {
       applyRestore();
       return;
     case 'my-restore-no':
-      pendingRestore = null;
+      startBackupAction();
       backupMessage('');
       return;
     case 'my-answer':
@@ -967,27 +972,103 @@ document.addEventListener('change', (e) => {
   renderPage();
   guide.querySelector('[data-my-change="' + key + '"]')?.focus({ preventScroll: true });
 });
-setInterval(() => {
-  if (!run || !run.callEnds) return;
+// Another tab may have answered the call, advanced the stage, or started a different run.
+function readSharedRun() {
+  const previous = run;
+  try {
+    const raw = localStorage.getItem(RUN_KEY);
+    if (raw === lastRunSave) return false;
+    run = readRun(raw);
+    lastRunSave = raw;
+  } catch {
+    return false;
+  }
+  if (previous?.born !== run?.born || previous?.stage !== run?.stage || previous?.branch !== run?.branch) {
+    goalOffer = null;
+    if (sheet.open && sheet.querySelector('[data-action="my-result"], [data-action="my-goal"]')) closeSheet();
+  }
+  const onlyTimerChanged = previous && run && Object.keys({ ...previous, ...run }).every((key) =>
+    key === 'callEnds' || key === 'callDone' || previous[key] === run[key]);
+  if (onlyTimerChanged) refreshTimerPanel();
+  else if (state.view === 'tama' || state.view === 'growth') renderPage();
+  if (!run?.callEnds && !run?.callDone) restoreTitle();
+  return true;
+}
+function homeTimerText() {
+  if (run?.callDone) return ' · timer finished';
+  return run?.callEnds ? ' · timer running' : '';
+}
+function refreshTimerPanel() {
+  const home = guide.querySelector('[data-home-timer]');
+  if (home) home.textContent = homeTimerText();
+  const panel = guide.querySelector('.tama-timer');
+  if (!panel || !run) return;
+  const focus = panel.contains(document.activeElement) && document.activeElement.dataset.action;
+  panel.outerHTML = timerPanel();
+  if (focus) {
+    const next = guide.querySelector('.tama-timer [data-action="' + focus + '"]') || guide.querySelector('.tama-timer button');
+    next?.focus({ preventScroll: true });
+  }
+}
+function finishCall() {
+  readSharedRun();
+  if (!run?.callEnds || run.callDone || run.callEnds > Date.now()) return;
+  run.callDone = true;
+  saveRun();
+  refreshTimerPanel();
+  document.title = 'Time’s up · My Tama · Tama Atlas';
+  timerFinished();
+  broadcast(run.stage === 'baby' ? 'Cell timer finished' : 'Care-call timer finished');
+}
+function updateTrackerTime() {
+  if (!run) return;
+  const age = guide.querySelector('[data-stage-age]');
+  if (age) {
+    const label = since(run.stageStart);
+    if (age.textContent !== label) {
+      age.textContent = label;
+      const progress = guide.querySelector('.stage-time');
+      if (progress) progress.outerHTML = stageProgress();
+    }
+  }
   if (run.callDone) {
-    if (!document.title.startsWith('Time')) document.title = 'Time’s up · My Tama · Tama Atlas';
+    document.title = 'Time’s up · My Tama · Tama Atlas';
     return;
   }
+  if (!run.callEnds) return;
   const left = run.callEnds - Date.now();
   if (left > 0) {
     const el = document.getElementById('tama-clock');
     if (el) el.textContent = clock(left);
-    // The time left comes first: a browser tab shows only the start of a title.
     document.title = clock(left) + ' · My Tama timer · Tama Atlas';
     return;
   }
-  run.callDone = true;
-  saveRun();
-  timerFinished();
-  if (state.view === 'tama' || state.view === 'growth') renderPage();
-  document.title = 'Time’s up · My Tama · Tama Atlas';
-  broadcast(run.stage === 'baby' ? 'Cell timer finished' : 'Care-call timer finished');
-}, 1000);
+  // Only one tab should announce the completed call. Recheck the saved run after taking the lock.
+  if (navigator.locks) {
+    navigator.locks.request(RUN_KEY, { ifAvailable: true }, (lock) => {
+      if (lock) finishCall();
+    }).catch(finishCall);
+  } else finishCall();
+}
+window.addEventListener('storage', (event) => {
+  if (event.storageArea !== localStorage) return;
+  if (event.key === RUN_KEY || event.key === null) {
+    if (readSharedRun()) updateTrackerTime();
+  }
+  if (event.key === ALERT_KEY || event.key === null) {
+    alertOn = localStorage.getItem(ALERT_KEY) === '1';
+    refreshTimerPanel();
+  }
+});
+function resumeTrackerTime() {
+  readSharedRun();
+  updateTrackerTime();
+}
+window.addEventListener('pageshow', resumeTrackerTime);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) resumeTrackerTime();
+});
+setInterval(updateTrackerTime, 1000);
 
 /* ---------- Celebration ---------- */
 function celebrate() {
@@ -1427,10 +1508,10 @@ function beep() {
   } catch {}
 }
 function timerFinished() {
+  if (!alertOn) return;
   try {
     navigator.vibrate?.([180, 90, 180]);
   } catch {}
-  if (!alertOn) return;
   beep();
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const baby = run.stage === 'baby';
@@ -1450,12 +1531,13 @@ function timerFinished() {
   else direct();
 }
 function alertRow() {
-  const blocked = alertOn && 'Notification' in window && Notification.permission === 'denied';
-  const note = !alertOn
-    ? 'Sound and a notification when the timer ends.'
-    : blocked
-      ? 'Notifications are blocked in your browser settings, so you’ll get the sound only.'
-      : 'You’ll get a sound and a notification. Keep this page open in a tab.';
+  const permission = window.Notification?.permission;
+  let note = permission ? 'Sound and optional notifications when the timer ends.' : 'Play a sound when the timer ends.';
+  if (alertOn) {
+    if (permission === 'granted') note = 'Sound and notifications are on. Keep the guide open in a tab.';
+    else if (permission === 'denied') note = 'Sound is on. Notifications are blocked in your browser settings.';
+    else note = 'Sound is on. Keep the guide open in a tab.';
+  }
   return (
     '<div class="tama-alert">' +
     action('my-alert', alertOn ? 'Alerts on' : 'Alerts off', 'bookmark', selected(alertOn)) +
@@ -1484,7 +1566,15 @@ const BACKUP_KEYS = [
   'paradise-codes-v1',
   'paradise-sim-v1', // the shell simulators' saved games (sim-core.js)
 ];
-let pendingRestore = null;
+// File backups can contain every local simulator save. One-time codes use the smaller Worker limits.
+const BACKUP_FILE_BYTES = 64_000_000;
+const SYNC_SECTION_LIMIT = 100000, SYNC_BODY_LIMIT = 300000;
+let pendingRestore = null, backupAction = 0, backupFeedback = '', restoreCode = '';
+function startBackupAction() {
+  pendingRestore = null;
+  restoreCode = '';
+  return ++backupAction;
+}
 function dataPanel() {
   return (
     '<div class="acct-line"><p data-acct-line>' +
@@ -1501,24 +1591,24 @@ function dataPanel() {
     action('my-sync-send', 'Get a code', 'bookmark') +
     '</div><form class="tama-row sync-form" data-sync-form><label class="sr-only" for="sync-code">Code from your other device</label><input id="sync-code" class="sync-input" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Enter code"><button type="submit" class="bookmark">Receive</button></form>' +
     '<p class="note">A code stores a copy of the data above on the Tama Atlas server until it is used, or for 24 hours at most. Nothing else is collected.</p>' +
-    '<div id="backup-message" role="status"></div></details>'
+    '<div id="backup-message" role="status">' + backupFeedback + '</div></details>'
   );
 }
-function backupMessage(html) {
+function backupMessage(html, actionId = backupAction) {
+  if (actionId !== backupAction) return;
+  backupFeedback = html;
   const box = document.getElementById('backup-message');
   if (box) box.innerHTML = html;
 }
 function downloadBackup() {
-  const data = {};
-  try {
-    for (const key of BACKUP_KEYS) {
-      const value = localStorage.getItem(key);
-      if (value != null) data[key] = value;
-    }
-  } catch {}
-  const day = new Date().toISOString().slice(0, 10);
-  const file = JSON.stringify({ app: 'tama-atlas', version: 1, exported: new Date().toISOString(), data }, null, 1);
-  const url = URL.createObjectURL(new Blob([file], { type: 'application/json' }));
+  startBackupAction();
+  const backup = currentBackup();
+  if (!backup) return;
+  if (!Object.keys(backup.data).length) return backupMessage('<p class="note">There is no saved progress to back up yet.</p>');
+  const day = backup.exported.slice(0, 10);
+  const file = new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' });
+  if (file.size > BACKUP_FILE_BYTES) return backupMessage('<p class="note">This backup exceeds the 64 MB file limit.</p>');
+  const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
   link.download = 'tama-atlas-backup-' + day + '.json';
@@ -1530,27 +1620,28 @@ function downloadBackup() {
 }
 function readBackup(file) {
   if (!file) return;
-  if (file.size > 300000) {
-    backupMessage('<p class="note">That file is too large to be a Tama Atlas backup. Nothing was changed.</p>');
+  const actionId = startBackupAction();
+  if (file.size > BACKUP_FILE_BYTES) {
+    backupMessage('<p class="note">This file exceeds the 64 MB backup limit. Your saved data is unchanged.</p>');
     return;
   }
+  backupMessage('<p class="note">Reading your backup…</p>');
   file
     .text()
-    .then((text) => previewBackup(JSON.parse(text)))
+    .then((text) => {
+      if (actionId === backupAction) previewBackup(JSON.parse(text));
+    })
     .catch(() => {
-      pendingRestore = null;
-      backupMessage('<p class="note">That file is not a Tama Atlas backup. Nothing was changed.</p>');
+      backupMessage('<p class="note">This file could not be read as a Tama Atlas backup. Your saved data is unchanged.</p>', actionId);
     });
 }
 function previewBackup(parsed, source = 'Backup from ') {
-  if (!parsed || parsed.app !== 'tama-atlas' || !parsed.data || typeof parsed.data !== 'object') throw new Error('format');
-  const entries = Object.entries(parsed.data).filter(
-    ([key, value]) => BACKUP_KEYS.includes(key) && typeof value === 'string' && value.length < 100000,
-  );
-  if (!entries.length) throw new Error('empty');
-  let count = 0;
+  if (!parsed || parsed.app !== 'tama-atlas' || !parsed.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data)) throw new Error('format');
+  const entries = Object.entries(parsed.data).filter(([key]) => BACKUP_KEYS.includes(key));
+  if (!entries.length || entries.some(([, value]) => typeof value !== 'string')) throw new Error('format');
+  let count = null;
   try {
-    const list = JSON.parse(parsed.data[RAISED_KEY] || '[]');
+    const list = JSON.parse(parsed.data[RAISED_KEY]);
     if (Array.isArray(list)) count = list.length;
   } catch {}
   const when =
@@ -1558,19 +1649,14 @@ function previewBackup(parsed, source = 'Backup from ') {
       ? new Date(parsed.exported).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
       : 'an unknown date';
   pendingRestore = entries;
-  backupMessage(
-    '<div class="note">' +
-      esc(source) +
-      esc(when) +
-      ' with ' +
-      count +
-      ' raised adult' +
-      (count === 1 ? '' : 's') +
-      '. Restoring replaces the saved sections included in this backup.<div class="tama-row">' +
-      action('my-restore-yes', 'Restore now', 'primary') +
-      action('my-restore-no', 'Cancel', 'bookmark') +
-      '</div></div>',
-  );
+  const raised = count == null ? '' : ' with ' + count + ' raised adult' + (count === 1 ? '' : 's');
+  restorePrompt(source + when + raised + '. Restoring replaces the saved sections included in this backup.');
+}
+function restorePrompt(message, retry = false) {
+  backupMessage('<div class="note">' + esc(message) + '<div class="tama-row">' +
+    action('my-restore-yes', retry ? 'Try restore again' : 'Restore now', 'primary') +
+    action('my-restore-no', 'Cancel', 'bookmark') + '</div></div>');
+  if (retry) document.querySelector('[data-action="my-restore-yes"]')?.focus({ preventScroll: true });
 }
 function currentBackup() {
   const data = {};
@@ -1579,7 +1665,10 @@ function currentBackup() {
       const value = localStorage.getItem(key);
       if (value != null) data[key] = value;
     }
-  } catch {}
+  } catch {
+    backupMessage('<p class="note">This browser could not read all of your saved data. Try again.</p>');
+    return null;
+  }
   return { app: 'tama-atlas', version: 1, exported: new Date().toISOString(), data };
 }
 function syncRequest(path, body) {
@@ -1595,10 +1684,15 @@ function syncRequest(path, body) {
 }
 const SYNC_OFFLINE = 'You seem to be offline. Moving data with a code needs an internet connection.';
 function sendSync() {
+  const actionId = startBackupAction();
   const backup = currentBackup();
+  if (!backup) return;
   if (!Object.keys(backup.data).length) {
     backupMessage('<p class="note">There is nothing saved in this browser yet.</p>');
     return;
+  }
+  if (Object.values(backup.data).some((value) => value.length > SYNC_SECTION_LIMIT) || JSON.stringify(backup).length > SYNC_BODY_LIMIT) {
+    return backupMessage('<p class="note">Your saved progress exceeds the transfer code limit. Use Download backup to move the complete file.</p>');
   }
   if (!navigator.onLine) return backupMessage('<p class="note">' + SYNC_OFFLINE + '</p>');
   backupMessage('<p class="note">Making a code…</p>');
@@ -1614,28 +1708,37 @@ function sendSync() {
           esc(shown) +
           '</div>Enter it on the other device before ' +
           esc(until) +
-          '. It works once. Data saved here after this moment is not included.</div>',
+        '. It works once. Data saved here after this moment is not included.</div>', actionId,
       );
     })
-    .catch((err) => backupMessage('<p class="note">' + esc(navigator.onLine ? err.message : SYNC_OFFLINE) + ' Nothing was sent.</p>'));
+    .catch((err) => backupMessage('<p class="note">' + esc(navigator.onLine ? err.message : SYNC_OFFLINE) + '</p>', actionId));
 }
 function receiveSync(raw) {
   const code = String(raw || '').toUpperCase().replace(/[\s-]/g, '');
+  if (code && code === restoreCode) return;
+  const actionId = startBackupAction();
   if (code.length !== 8) {
     backupMessage('<p class="note">A code is 8 letters and numbers, like 4KQ7-M2XP.</p>');
     return;
   }
   if (!navigator.onLine) return backupMessage('<p class="note">' + SYNC_OFFLINE + '</p>');
+  restoreCode = code;
   backupMessage('<p class="note">Fetching your data…</p>');
   syncRequest('/api/sync/claim', { code })
     .then((parsed) => {
+      if (actionId !== backupAction) return;
       try {
         previewBackup(parsed, 'Data from your other device, sent ');
       } catch {
+        restoreCode = '';
         backupMessage('<p class="note">What came back was not a Tama Atlas backup. Nothing was changed.</p>');
       }
     })
-    .catch((err) => backupMessage('<p class="note">' + esc(navigator.onLine ? err.message : SYNC_OFFLINE) + '</p>'));
+    .catch((err) => {
+      if (actionId !== backupAction) return;
+      restoreCode = '';
+      backupMessage('<p class="note">' + esc(navigator.onLine ? err.message : SYNC_OFFLINE) + '</p>');
+    });
 }
 document.addEventListener('submit', (e) => {
   if (e.target.matches && e.target.matches('[data-sync-form]')) {
@@ -1645,10 +1748,30 @@ document.addEventListener('submit', (e) => {
 });
 function applyRestore() {
   if (!pendingRestore) return;
+  const written = [];
   try {
-    for (const [key, value] of pendingRestore) localStorage.setItem(key, value);
+    const changes = pendingRestore.map(([key, value]) => {
+      const previous = localStorage.getItem(key);
+      return { key, value, previous, growth: value.length - (previous?.length || 0) };
+    }).filter((entry) => entry.value !== entry.previous);
+    // Release space before growing other sections. Rollback frees that space in reverse order.
+    for (const entry of changes.sort((a, b) => a.growth - b.growth)) {
+      localStorage.setItem(entry.key, entry.value);
+      written.push(entry);
+    }
   } catch {
-    backupMessage('<p class="note">This browser would not save the backup. Nothing was changed.</p>');
+    let recovered = true;
+    for (const { key, previous, value } of written.reverse()) {
+      try {
+        // Preserve a newer edit from another tab if it arrived during the restore.
+        if (localStorage.getItem(key) !== value) recovered = false;
+        else if (previous == null) localStorage.removeItem(key);
+        else localStorage.setItem(key, previous);
+      } catch { recovered = false; }
+    }
+    restorePrompt(recovered
+      ? 'This browser could not save the backup. Your earlier data is unchanged. You can retry here.'
+      : 'This browser stopped during the restore and could not recover every earlier value. Some saved sections may have changed. You can retry here.', true);
     return;
   }
   location.reload();

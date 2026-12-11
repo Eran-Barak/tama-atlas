@@ -5,7 +5,7 @@
 
 const CODES_KEY = 'paradise-codes-v1';
 // tab: 'lab' or 'shop'. type: a key of CODE_FILTERS, used on the Shop tab. query: the search box.
-const codesState = { tab: 'lab', type: 'all', query: '', hideDone: false };
+const codesState = { tab: 'lab', type: 'all', query: '', model: '', hideDone: false };
 let codesDone = new Set();
 try {
   const stored = JSON.parse(localStorage.getItem(CODES_KEY) || '[]');
@@ -13,7 +13,9 @@ try {
 } catch {}
 
 /* ---------- Address: #codes/<lab or shop>/<filter>/<search words> ---------- */
-function setCodesRoute(tab, type, query) {
+function setCodesRoute(tab, type, query, params) {
+  codesState.model = Object.hasOwn(modelsById, params.get('shell')) ? params.get('shell') : state.model;
+  codesState.hideDone = params.get('hide') === 'done';
   codesState.tab = SHOP_CODES.length && tab !== 'lab' ? 'shop' : 'lab';
   codesState.type = codesState.tab === 'shop' && Object.hasOwn(CODE_FILTERS, type) ? type : 'all';
   try {
@@ -27,7 +29,10 @@ function codesPath() {
     parts = [codesState.tab];
   if (q || codesState.type !== 'all') parts.push(codesState.type);
   if (q) parts.push(encodeURIComponent(q));
-  return parts.join('/');
+  const params = new URLSearchParams();
+  if (codesState.tab === 'lab') params.set('shell', codesState.model);
+  if (codesState.hideDone) params.set('hide', 'done');
+  return parts.join('/') + (params.size ? '?' + params : '');
 }
 
 /* ---------- The two lists ---------- */
@@ -92,11 +97,18 @@ function codeHome(fid) {
     '</span>'
   );
 }
-// A Lab code: the character opens its raising route. Extra fields and planets follow a plus sign.
-function labCard(r) {
-  const home = r.homes[0],
-    route = groups.get(r.id).find((x) => x.field === home) || {},
-    others = r.homes.slice(1);
+// Prefer the selected shell’s starting habitat when a character has several raising routes.
+function labRoute(r) {
+  const routes = groups.get(r.id);
+  const model = modelsById[codesState.model];
+  return routes.find((route) => route.field === model.start && compatible(route, model.id))
+    || routes.find((route) => compatible(route, model.id))
+    || routes[0];
+}
+function labCard(r, route) {
+  const home = route.field;
+  const others = r.homes.filter((fid) => fid !== home);
+  const fallback = compatible(route, codesState.model) ? '' : 'Raise on ' + modelsById[routeModel(route, codesState.model)].name;
   return (
     '<div class="code-card' +
     (codesDone.has(r.code) ? ' done' : '') +
@@ -109,6 +121,7 @@ function labCard(r) {
     '</span><span class="code-text"><strong>' +
     softName(r.id) +
     '</strong>' +
+    (fallback ? '<small>' + esc(fallback) + '</small>' : '') +
     (others.length ? '<small><span class="sr-only">Also lives in </span>' + others.map(codeHome).join('') + '</small>' : '') +
     '</span></button>' +
     codeTick(r.code, r.name) +
@@ -161,12 +174,10 @@ function codeParts() {
     types = CODE_FILTERS[codesState.type][1];
   const fits = (r) => lab || types.includes(r.type) || types.includes(r.also);
   const inFilter = all.filter(fits);
-  const named = (r) => !q || matchRank(q, lab ? labCodeNames(r) : shopCodeNames(r)) < 3,
-    pick = () => inFilter.filter((r) => named(r) && !(codesState.hideDone && codesDone.has(r.code)));
-  // A name that finds nothing as typed is tried again with forgiving spelling (search.js), unless it does match
-  // a code that "Hide done" is hiding.
-  let shown = pick();
-  if (q && !inFilter.some(named)) shown = loosely(pick);
+  const matches = () => inFilter.filter((r) => !q || matchRank(q, lab ? labCodeNames(r) : shopCodeNames(r)) < 3);
+  let found = matches();
+  if (q && !found.length) found = loosely(matches);
+  const shown = codesState.hideDone ? found.filter((r) => !codesDone.has(r.code)) : found;
   const done = all.filter((r) => codesDone.has(r.code)).length;
   const progress =
     '<p>' +
@@ -186,16 +197,22 @@ function codeParts() {
   if (!shown.length)
     results =
       '<div class="finder-empty"><strong>' +
-      (q ? 'No code matches “' + esc(raw) + '”.' : 'Every code here is done.') +
+      (found.length ? (q ? 'Matching codes are marked done.' : 'Every code here is done.') : 'No code matches “' + esc(raw) + '”.') +
       '</strong><p>' +
-      (q ? 'Try a shorter name, or part of the code.' : 'Untick “Hide done” to see them again.') +
+      (found.length ? 'Completed codes are hidden.' : 'Try a shorter name, or part of the code.') +
       '</p>' +
-      action('code-clear', q ? 'Clear search' : 'Show all codes', 'text-link') +
+      (found.length ? action('code-hide', 'Show completed codes', 'text-link') : action('code-clear', 'Clear search', 'text-link')) +
       '</div>';
   else if (lab) {
+    const byField = new Map();
+    for (const r of shown) {
+      const route = labRoute(r);
+      if (!byField.has(route.field)) byField.set(route.field, []);
+      byField.get(route.field).push(labCard(r, route));
+    }
     results = habitatIds
       .map((fid) => {
-        const cards = shown.filter((r) => r.homes[0] === fid).map(labCard);
+        const cards = byField.get(fid) || [];
         return cards.length
           ? codeGroup(
               '<img src="art/field-cells/' + fid + '.png" alt="" width="26" height="26" loading="lazy" decoding="async">',
@@ -206,7 +223,7 @@ function codeParts() {
       })
       .join('');
     // A character that belongs to no single field (the baby, for one) would go last.
-    const anywhere = shown.filter((r) => !r.homes.length).map(labCard);
+    const anywhere = byField.get(null) || [];
     if (anywhere.length) results += codeGroup(ic('egg'), 'Every field', anywhere);
   } else
     results = Object.keys(CODE_TYPES)
@@ -261,7 +278,8 @@ function codesPage() {
   const lab = codesState.tab === 'lab',
     parts = codeParts();
   const filters = lab
-    ? ''
+    ? '<label class="control"><span>Shell for raising routes</span><select data-change="codeModel">' +
+      attrModelOptions(codesState.model) + '</select></label>'
     : '<div><strong>Show</strong><div class="finder-choices">' +
       Object.entries(CODE_FILTERS)
         .map(([id, [label]]) =>
@@ -275,7 +293,7 @@ function codesPage() {
         '<p>A Lab code comes on a <b>Tama Lab Sticker</b>. Bandai gives the stickers out with some devices at certain events and shops, while supplies last.</p>' +
           '<p>Typing one in shows more about that character’s Tama Cells, with hints for raising it. To see it again, open <b>Lab Log › Microscope › Collection</b>.</p>' +
           '<p>Bandai says a Lab code can be used more than once, and on more than one device. It also says characters added with Jade Forest cannot be scanned on Pink Land, Blue Water or Purple Sky.</p>' +
-          '<p>This is a community list. Tamagotchi Center collected the codes. This guide copied them on December 5, 2026 and has not tried them on a device. Where each character lives comes from the growth charts here.</p>',
+          '<p>This is a community list. Tamagotchi Center collected the codes. This guide copied them on December 5, 2026 and has not tried them on a device. The shell selector follows the raising routes in this guide’s growth charts. The list includes codes for every shell.</p>',
       ) + refs('labCodes', 'labSticker', 'faq')
     : more(
         'About shop codes',
@@ -360,6 +378,7 @@ function codesClick(a) {
     }
     case 'code-hide':
       codesState.hideDone = !codesState.hideDone;
+      rememberHash();
       paintCodes();
       (guide.querySelector('[data-action="code-hide"]') || guide.querySelector('[data-action="code-clear"]'))?.focus({
         preventScroll: true,
@@ -382,7 +401,7 @@ function codesClick(a) {
 
 /* ---------- On a character's own sheet ---------- */
 // Its Lab code on tiles, when the list has one, with a way to the full list.
-function labCodeNote(id) {
+function labCodeNote(id, model) {
   const row = LAB_CODES.find((r) => r[0] === id);
   if (!row) return '';
   return (
@@ -390,13 +409,13 @@ function labCodeNote(id) {
     ic('key') +
     ' Lab code</b>' +
     codeStrip(row[1], 'Lab code') +
-    '<a class="food-link" href="#codes/lab" data-dismiss-sheet>All Lab codes</a></div>'
+    '<a class="food-link" href="#codes/lab?shell=' + model + '" data-dismiss-sheet>All Lab codes</a></div>'
   );
 }
 
 /* ---------- Guide-wide search ---------- */
 // One code by its character, item or the code itself, and the page by its topic.
-function codeMatches(query) {
+function codeMatches(query, model) {
   const out = [],
     mark = (icon) => '<span class="answer-mark" aria-hidden="true">' + ic(icon) + '</span>';
   // A code only counts when four or more of its characters are typed, so short words do not match by accident.
@@ -412,7 +431,7 @@ function codeMatches(query) {
       title: 'Lab codes',
       detail: LAB_CODES.length + ' codes from Tama Lab Stickers',
       image: mark('scope'),
-      href: '#codes/lab',
+      href: '#codes/lab?shell=' + model,
     });
   for (const r of labCodes()) {
     rank = rankOf(characterSearchNames(r.id), r.code);
@@ -422,7 +441,7 @@ function codeMatches(query) {
         title: r.name + ' · Lab code',
         detail: codeSpaced(r.code) + (codeHint(r.code) ? ' · ' + codeHint(r.code) : ''),
         image: nimg(r.id),
-        href: '#codes/lab/all/' + encodeURIComponent(r.name),
+        href: '#codes/lab/all/' + encodeURIComponent(r.name) + '?shell=' + model,
       });
   }
   if (!SHOP_CODES.length) return out;

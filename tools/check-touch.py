@@ -68,6 +68,20 @@ def bad(*line):
     print("PROBLEM", *line)
 
 
+def check_coach_fit(page):
+    coach = page.locator('dialog[open] .ts-coach')
+    coach.wait_for()
+    page.evaluate("document.fonts.ready")
+    if not coach.evaluate("""el => {
+      const screen = el.getBoundingClientRect();
+      const list = el.querySelector('ul');
+      return list.scrollHeight <= list.clientHeight + 1 && [...el.querySelectorAll('li, button')].every(row => {
+        const r = row.getBoundingClientRect();
+        return r.left >= screen.left && r.top >= screen.top && r.right <= screen.right && r.bottom <= screen.bottom;
+      });
+    }"""): bad("first-run instructions or Got it button clipped at 320px", page.url)
+
+
 class Fingers:
     """Touches sent through the DevTools protocol, placed in a canvas's own pixels."""
 
@@ -149,11 +163,31 @@ def check_button_holds(page, fingers, debug):
     if held() != [True, False]: bad(debug, "lifting the finger also released the keyboard", held())
     page.keyboard.up("a")
     if held() != [False, False]: bad(debug, "button stuck after both sources lifted", held())
+    fingers.send("touchStart", {1: a})
+    fingers.send("touchCancel", {})
+    if held() != [False, False]: bad(debug, "cancelled fingertip left a cap held")
+
+    # A focused cap should work like the physical button, including in hold-based games.
+    clear = "__t.clear()" if debug == "tamaSim.debug" else "tamaLab.debug.clear()"
+    cap = page.locator('dialog[open] .ts-key[data-ts="A"]')
+    for key in ("Enter", "Space"):
+        page.evaluate(clear)
+        cap.focus()
+        page.keyboard.down(key)
+        first = page.evaluate("__t.said(" + debug + ")")
+        page.keyboard.down(key)  # hardware auto-repeat
+        if not first or held() != [True, False] or page.evaluate("__t.said(" + debug + ")") != first:
+            bad(debug, key, "did not hold the focused cap with a single press")
+        page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true}))")
+        page.keyboard.up(key)
+        if held() != [False, False] or page.evaluate("__t.said(" + debug + ")") != first:
+            bad(debug, key, "activated again or remained held after pagehide")
+    page.evaluate(clear)
 
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    ctx = browser.new_context(viewport={"width": 382, "height": 580}, is_mobile=True, has_touch=True)
+    ctx = browser.new_context(viewport={"width": 320, "height": 568}, is_mobile=True, has_touch=True)
     ctx.add_init_script("try{localStorage.setItem('paradise-theme','%s');localStorage.setItem('paradise-start-dismissed','1')}catch(e){}" % THEME)
     ctx.add_init_script(HELP)
     page = ctx.new_page()
@@ -164,18 +198,25 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append("script error " + str(e)[:200]))
     page.on("console", lambda m: errors.append("console " + m.text[:200]) if m.type == "error" else None)
 
+    # The wide Lab screen has less vertical room for the first-run touch card.
+    page.goto(URL + "#fun/sim-lab")
+    check_coach_fit(page)
+
     # ---------- A shell ----------
     page.goto(URL + "#growth")
     page.wait_for_timeout(300)
     page.goto(URL + "#fun/sim-pink")
     page.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open", timeout=15000)
     page.wait_for_timeout(300)
-    F.on("dialog[open] .ts-screen", 128, 128)
     if not ev("tamaSim.debug.touchy"): bad("the simulator did not see a touch screen")
     coach = "!!document.querySelector('dialog[open] .ts-coach:not([hidden])')"
     if not ev(coach): bad("the card about touch did not show the first time")
+    check_coach_fit(page)
     F.tap_page(*rect(page, "dialog[open] .ts-coach-ok")[:2])
     if ev(coach) or ev("TSIM.store.set.tip") is not False: bad("the card about touch did not go when tapped")
+    page.set_viewport_size({"width": 382, "height": 580})
+    page.wait_for_timeout(250)
+    F.on("dialog[open] .ts-screen", 128, 128)
 
     # First start by touch alone.
     shortcuts = page.locator("dialog[open] .ts-zoom button")
@@ -304,6 +345,22 @@ with sync_playwright() as p:
     page.locator("dialog[open] .ts-dial").focus()
     page.keyboard.press("Space")
     if ev("__t.kind()") != "panel": bad("Space on the dial did not act as B", ev("__t.kind()"))
+    ev("__t.clear()")
+    page.keyboard.down("Enter")
+    page.wait_for_timeout(680)
+    page.keyboard.up("Enter")
+    if ev("__t.kind()") != "lab": bad("holding the focused dial did not open Lab exactly once")
+    ev("__t.clear()")
+    page.keyboard.down("Space")
+    ev("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true}))")
+    page.wait_for_timeout(680)
+    page.keyboard.up("Space")
+    if ev("__t.kind()"): bad("a dial press survived pagehide", ev("__t.kind()"))
+    ev("(__t.clear(), tamaSim.debug.goZoom(2), __t.run(1))")
+    page.locator(".ts-dial").hover()
+    for delta, expected in ((-40, 1), (40, 2)):
+        page.mouse.wheel(delta, 0)
+        page.wait_for_function("lv => tamaSim.debug.zoom === lv", arg=expected, timeout=2500)
 
     # Clean Tama: rub the screen from side to side.
     ev("(__t.clear(), __t.noon(), tamaSim.debug.goZoom(2), __t.run(1))")

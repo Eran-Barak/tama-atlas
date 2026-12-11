@@ -227,10 +227,12 @@ ATLAS.genes.forEach((g) =>
 function compatible(r, mid) {
   return !mid || mid === 'all' || (r.lockedModel ? r.lockedModel === mid : !r.field || modelsById[mid].fields.includes(r.field));
 }
-function characterAddress(id, route, scope) {
+function routeModel(route, scope) {
   const preferred = Object.hasOwn(modelsById, scope) ? scope : state.model;
-  const model = route.lockedModel || (compatible(route, preferred) ? preferred : available(route.field)[0].id);
-  return '#characters/' + model + '/' + id + (route.field ? '/' + route.field : '');
+  return route.lockedModel || (compatible(route, preferred) ? preferred : available(route.field)[0].id);
+}
+function characterAddress(id, route, scope) {
+  return '#characters/' + routeModel(route, scope) + '/' + id + (route.field ? '/' + route.field : '');
 }
 function routeMatches(r, mid, fid, kind) {
   return compatible(r, mid) && (fid === 'all' || r.field === fid || !r.field) && (kind === 'all' || r.kind === kind);
@@ -240,6 +242,7 @@ function routeScope() {
   if (origin) return origin.modelScope;
   if (state.view === 'characters') return state.indexModel;
   if (state.view === 'search') return state.searchScope;
+  if (state.view === 'codes') return codesState.model;
   if (state.view === 'compare') return 'all';
   if (state.view === 'tama' && run) return run.model;
   return state.model;
@@ -1154,7 +1157,7 @@ function renderPage() {
 }
 function applyHash() {
   const fragment = location.hash.slice(1);
-  const queryStart = /^characters(?:\/|\?|$)/.test(fragment) ? fragment.indexOf('?') : -1;
+  const queryStart = /^(?:characters|play|codes)(?:\/|\?|$)/.test(fragment) ? fragment.indexOf('?') : -1;
   const path = queryStart < 0 ? fragment : fragment.slice(0, queryStart);
   const [view, model, field, branch, layout] = path.split('/');
   if (Object.hasOwn(slugView, view)) state.view = view;
@@ -1190,8 +1193,9 @@ function applyHash() {
   } else if (view === 'play') {
     if (Object.hasOwn(modelsById, model) && state.model !== model) selectModel(model);
     setPlayRoute(state.model, field, branch);
+    readPlayPattern(new URLSearchParams(queryStart < 0 ? '' : fragment.slice(queryStart + 1)));
   } else if (view === 'codes') {
-    setCodesRoute(model, field, branch);
+    setCodesRoute(model, field, branch, new URLSearchParams(queryStart < 0 ? '' : fragment.slice(queryStart + 1)));
   } else if (view === 'compare' && Object.hasOwn(modelsById, model) && Object.hasOwn(modelsById, field) && model !== field) {
     state.left = model;
     state.right = field;
@@ -1208,6 +1212,7 @@ function applyHash() {
       returnFocus = guide.querySelector('[data-input="query"]');
     }
   }
+  if (view === 'play') openPlayDestination(playSheetName());
   // #fun/<game> opens that game straight away.
   if (view === 'fun' && GAMES.some((g) => g[0] === model)) openGame(model);
 }
@@ -1478,7 +1483,7 @@ function routeDetail(id, routeIndex) {
     tail +=
       '<div class="note">On the original English screens the Flap and Chirp names are swapped. Follow the food cell and sprite shown here.</div>';
   if (NEEDS[id]) tail = needsNote(id) + tail;
-  tail += labSearchNote(id) + labCodeNote(id);
+  tail += labSearchNote(id) + labCodeNote(id, routeModel(r, scope));
   const actions =
     '<div class="route-actions">' +
     action('save', saved.has(id) ? '★ Saved character' : '☆ Save character', 'bookmark', selected(saved.has(id))) +
@@ -1769,7 +1774,7 @@ document.addEventListener('click', (e) => {
   if (!a) return;
   const d = a.dataset;
   if (d.action.startsWith('play-')) {
-    playClick(a);
+    playClick(a, e);
     return;
   }
   if (d.action.startsWith('my-')) {
@@ -2127,6 +2132,8 @@ document.addEventListener('change', (e) => {
       selectModel(state.searchScope);
       rememberModel(state.searchScope);
     }
+  } else if (k === 'codeModel' && Object.hasOwn(modelsById, e.target.value)) {
+    codesState.model = e.target.value;
   } else if (k === 'left' || k === 'right') {
     const other = k === 'left' ? 'right' : 'left',
       old = state[k];
@@ -2165,6 +2172,7 @@ sheet.addEventListener('click', (e) => {
 });
 sheet.addEventListener('close', () => {
   if (sheet.open) return;
+  if (closePlayDestination()) return;
   if (state.view === 'characters' && atCharacterSheet()) {
     if (history.state?.fromCharacterIndex || history.state?.fromDiary) {
       returnFocus = null;
@@ -2180,6 +2188,7 @@ window.addEventListener('hashchange', () => {
   const fromFeedingTab = document.activeElement?.closest('.guide-tabs');
   closeSheet();
   applyHash();
+  if (state.view === 'play' && focusPlayLaunch(history.state?.playLaunch)) return;
   if (state.view === 'tama' && Number.isInteger(history.state?.diaryRow) && restoreDiaryRow(history.state.diaryRow)) return;
   if (state.view === 'characters' && !sheet.open && history.state?.indexCard) {
     const card = guide.querySelector('.character-card[data-id="' + CSS.escape(history.state.indexCard) + '"]');

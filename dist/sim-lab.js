@@ -2052,7 +2052,7 @@ const tamaLab = (() => {
     let used = true;
     if (k === 'a' || k === 'b' || k === 'c') {
       if (!e.repeat) touch.keyboardDown(k.toUpperCase());
-    } else if (k === 'enter' && !e.target.closest('button, a')) press('B');
+    } else if (k === 'enter' && !e.target.closest('button, a')) { if (!e.repeat) press('B'); }
     else if (k === 'backspace') press('C');
     else if (k === 'arrowup' || k === 'arrowleft') turn(-1);
     else if (k === 'arrowdown' || k === 'arrowright') turn(1);
@@ -2093,10 +2093,10 @@ const tamaLab = (() => {
       '<div class="ts-device lit"><div class="ts-head"><span class="ts-name">My Lab</span></div>' +
       '<div class="ts-bezel"><canvas class="ts-screen" width="160" height="128" aria-hidden="true"></canvas>' +
       K.coachCard([
-        ['Tap', 'for the menu, then tap an item'],
-        ['Drag', 'up and down a list'],
+        ['Tap', 'to open menus or choose'],
+        ['Drag', 'to scroll a list'],
         ['Swipe right', 'to go back'],
-        ['In games', 'tap, hold or rub the screen'],
+        ['In games', 'tap, hold or rub'],
       ]) +
       '</div>' +
       '<div class="ts-keys">' + keyBtn('A', 'menu, or next') + keyBtn('B', 'choose') + keyBtn('C', 'back') + '</div></div>' +
