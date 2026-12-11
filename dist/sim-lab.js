@@ -302,6 +302,9 @@ const tamaLab = (() => {
         c.fillStyle = NAVY;
         c.fillRect(0, 0, W, 16);
         txt(c, o.title, 5, 0, WHITE);
+        const titleX = 7 + txtW(o.title);
+        if (o.headerCoin) A.draw(c, spr('gcoin'), 0, titleX, 0);
+        if (o.headerBadge) A.draw(c, spr(o.headerBadge), 0, titleX + (o.headerCoin ? 15 : 0), 0);
         if (o.right) txt(c, o.right(), W - 4, 0, GOLD, { align: 'right' });
         box(c, 2, 17, W - 4, SHOW * 16 + 6);
         if (!rows.length) txt(c, o.empty || 'Nothing here yet', W / 2, 50, '#6a6f9a', { align: 'center' });
@@ -1256,7 +1259,7 @@ const tamaLab = (() => {
         off: L.gp < price ? 'Not enough Gotchi Points. A part-time job pays well.' : '',
         icon: () => craftPicture(pack, id, 0),
       }));
-    list(rows, { title: kind === 'toy' ? 'Outside Toys' : 'Deco Items', right: () => L.gp + 'G', foot: () => 'B: choose a colour', onPick: (r) => sprayPick(r, kind, price) });
+    list(rows, { title: kind === 'toy' ? 'Outside Toys' : 'Deco Items', headerCoin: true, right: () => L.gp + 'G', foot: () => 'B: choose a colour', onPick: (r) => sprayPick(r, kind, price) });
   }
   function sprayPick(r, kind, price) {
     let pal = 1;
@@ -1719,6 +1722,7 @@ const tamaLab = (() => {
       }));
     list(rows(), {
       title: 'Room shop',
+      headerCoin: true,
       right: () => L.gp + 'G',
       foot: () => 'B: preview room',
       onPick(r, i, scene) {

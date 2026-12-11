@@ -2825,6 +2825,19 @@ const simArt = (() => {
     stampRows(c, ['..y..', '.yyy.', 'yYyYy', '.yyy.', '..y..'], cx - 2 * u, cy - 2 * u, u, { y: '#c98a3f', Y: '#fff2ae' });
   };
   GAME_ART.gbag = (c, w, h) => { stampRows(c, ['..kkkk..', '.kYYYYk.', 'kYkYYkYk', 'kYYYYYYk', '.kYYYYk.', '..kkkk..'], Math.floor((w - 8) / 2), Math.floor((h - 6) / 2), 1); };
+  GAME_ART.l_popper = (c, w, h, f) => {
+    const colors = ['#ffb1dc', '#9dd2ff', '#ffe07a', '#a9f0ea'];
+    c.fillStyle = '#1c2a4a';
+    c.fillRect(Math.floor(w * 0.38), Math.floor(h * 0.55), Math.ceil(w * 0.24), Math.ceil(h * 0.4));
+    c.fillStyle = colors[f % colors.length];
+    c.fillRect(Math.floor(w * 0.42), Math.floor(h * 0.6), Math.ceil(w * 0.16), Math.ceil(h * 0.25));
+    for (let i = 0; i < 5; i++) {
+      const x = Math.floor((i * 17 + f * 7) % Math.max(1, w)),
+        y = Math.floor((i * 13 + f * 3) % Math.max(1, h * 0.55));
+      c.fillStyle = colors[(i + f) % colors.length];
+      c.fillRect(x, y, 2, 2);
+    }
+  };
   const PIXEL_FONT = { A:['010','101','111','101','101'], E:['111','100','110','100','111'], L:['100','100','100','100','111'], N:['101','111','111','111','101'], S:['011','100','010','001','110'], W:['101','101','101','111','101'] };
   function pixelLabel(c, text, w, h) {
     const scale = Math.max(1, Math.floor(Math.min((w - 4) / (text.length * 4 - 1), (h - 2) / 5))),

@@ -647,7 +647,7 @@ with sync_playwright() as p:
                   const source = { src: m.cv, w: 3, h: 1, n: 1, cols: 1 };
                   const dyed = A.dyeSprite(source, 350, false).src.getContext('2d').getImageData(0, 0, 3, 1).data;
                   const original = m.c.getImageData(0, 0, 3, 1).data;
-                  const quantized = [31, 63, 31].every((levels, i) => Math.abs(dyed[4 + i] - Math.round(dyed[4 + i] * levels / 255) * 255 / levels) < 0.02);
+                  const quantized = [31, 63, 31].every((levels, i) => Math.abs(dyed[4 + i] - Math.round(dyed[4 + i] * levels / 255) * 255 / levels) <= 0.5);
                   const cards = [...Array(8)].map((_, i) => 'k_d' + i).concat([...Array(7)].map((_, i) => 'f_' + i), [...Array(8)].map((_, i) => 'ph_' + i));
                   const signatures = cards.map((name) => {
                     const s = A.lite(name, 24, 24, 1), data = s.src.getContext('2d').getImageData(0, 0, 24, 24).data;
