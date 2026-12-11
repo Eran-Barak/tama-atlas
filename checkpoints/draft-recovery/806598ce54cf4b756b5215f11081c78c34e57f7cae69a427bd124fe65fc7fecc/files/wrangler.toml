@@ -1,0 +1,38 @@
+# Cloudflare settings: serve the files in dist/ as a static site at tamaatlas.com.
+# The Worker that serves tamaatlas.com. The owner kept this one when tidying Cloudflare.
+name = "tama-atlas"
+compatibility_date = "2026-11-01"
+# A small script answers /api/* (device sync and accounts). Everything else is the static site in dist/.
+main = "worker/index.js"
+# Keep the free tama-atlas.<account>.workers.dev address working as a backup link.
+workers_dev = true
+
+# Attach the site to the domain. Cloudflare creates the DNS record and certificate.
+routes = [
+  { pattern = "tamaatlas.com", custom_domain = true },
+  { pattern = "www.tamaatlas.com", custom_domain = true }
+]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = ["/api/*"]
+
+# Short-lived storage for device-sync codes (each copy is deleted when claimed or after 24 hours).
+[[kv_namespaces]]
+binding = "SYNC"
+id = "8fb8ddc7d5114427989a2eafc275ad40"
+
+# Accounts (optional for visitors): sign-ins and each account's saved progress. Tables are in worker/schema.sql.
+[[d1_databases]]
+binding = "DB"
+database_name = "tama-atlas-accounts"
+database_id = "aad14a8e-04dc-4b7f-be08-87db8b1f95b7"
+
+# Password-reset emails use Cloudflare Email Service (the EMAIL binding below). Two things in the owner's Cloudflare
+# account decide whether a mail actually goes out: the Workers Paid plan, and tamaatlas.com onboarded under
+# Compute > Email Service > Email Sending. Until both are there the mail service refuses, and the account server
+# tells the visitor that reset by email is not switched on (worker/account.js). Nothing here needs changing then.
+[[send_email]]
+name = "EMAIL"
