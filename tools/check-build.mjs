@@ -22,6 +22,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { currentRelease, tokenState, waitForServiceWorker } from './deploy-checks.mjs';
 import { conflictLines, generatedCounts, isText, scriptFault, settleGenerated } from './build-guard.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -370,6 +371,27 @@ const unnoticedRules = Object.entries(loosened)
   .map(([name]) => name);
 check('each way of loosening the rule file is reported (' + Object.keys(loosened).length + ' tried)', !unnoticedRules.length, unnoticedRules.join('; '));
 check('a rule file that cannot be read is reported', gateFaults('{', { 'check.yml': madeUpWorkflow }).length === 1);
+
+// A late deployment may only publish the commit that still heads main. Unreadable refs
+// and temporary Cloudflare failures must cause a retry, never a successful credential skip.
+const release = 'a'.repeat(64), newer = 'b'.repeat(64);
+check('only the current release is eligible to publish', currentRelease(release, release + '\trefs/heads/main\n') && !currentRelease(release, newer + '\trefs/heads/main\n'));
+check('an absent or unexpected release ref fails the lookup', ['', release + '\trefs/heads/draft', 'malformed\trefs/heads/main'].every(ref => throws(() => currentRelease(release, ref))));
+const activeToken = '{"success":true,"result":{"status":"active"}}';
+const invalidToken = '{"success":false,"errors":[{"message":"Invalid API Token"}]}';
+check('Cloudflare verification distinguishes an active or rejected token from an inconclusive answer',
+  tokenState(200, activeToken) === 'active' && tokenState(400, invalidToken) === 'rejected' &&
+  tokenState(200, activeToken.replace('active', 'expired')) === 'rejected' &&
+  [0, 408, 429, 500, 503].every(status => tokenState(status, invalidToken) === 'unknown') &&
+  tokenState(401, 'temporarily unavailable') === 'unknown' && tokenState(200, '{}') === 'unknown');
+
+// A valid older service worker can have the same generated version as the new one.
+const expectedWorker = Buffer.from(worker), olderWorker = Buffer.from(worker + '// different handler\n');
+let reads = 0, delays = 0;
+const arrived = await waitForServiceWorker(expectedWorker, () => new Response(++reads === 1 ? olderWorker : expectedWorker), () => { delays++; });
+check('live verification waits for the full worker even when the older one has the same version', !arrived.problem && reads === 2 && delays === 1);
+const stale = await waitForServiceWorker(expectedWorker, () => new Response(olderWorker), () => {});
+check('a persistently different worker with the same version fails live verification', Boolean(stale.problem) && stale.bytes.equals(olderWorker));
 
 console.log('problems:', problems);
 process.exit(problems ? 1 : 0);

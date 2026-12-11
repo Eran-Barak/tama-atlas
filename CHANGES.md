@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Pull request and deployment retries, draft recovery and account saves · December 11, 2026
+
+Pull requests check a single verified commit across all five jobs. An old preview cannot replace a newer phone link. Cloudflare deploys and verifies the chosen release, and an older run can no longer interrupt a newer release or upload the wrong revision. The backup sweep now recovers missed intermediate versions from deleted and merged branches. Copilot uses the same browser test environment as PR checks, and the touch-cancel test waits for Chromium to deliver the event.
+
+Returning to a shell now shows a Tama Star rescue that happened while the simulator was closed or in the background. The notice survives a long absence and appears once.
+
+When a signed-in device exceeds the account's per-part save limit, the guide keeps the local change and explains how to download a backup. My Tama shows when changes are still waiting to sync. [Review and evidence](HANDOFF.md#december-11-review-of-pull-requests-and-release-retries)
+
 ## The Clean Tama and saves release is live (notes only) · December 11, 2026
 
 Nothing changes on the site. The handoff now says that [PR #73](https://github.com/Eran-Barak/tama-atlas/pull/73) is live: its merge commit, the deployment and its 55 live checks, the site version `tama-atlas-af363da729c1`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#clean-tama-and-saves-that-cross-december-11)

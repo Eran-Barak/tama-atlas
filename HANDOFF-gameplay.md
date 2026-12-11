@@ -2,6 +2,12 @@
 
 Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
 
+## Returning after a Tama Star rescue, December 11
+
+The shell simulator now tells a returning player when a star was spent while the shell was closed or the tab was in the background. The catch-up calculation keeps significant events as each minute elapses. Routine care events could previously push the rescue out of the twelve-entry queue, and the return screens independently filtered out any rescue that survived. The light simulator check exercises a three-day absence and a three-minute tab return, advances the notice and confirms the spent star stays spent after reopening.
+
+**About** explains that the simulator uses intended star eligibility at the exceptional ages listed in Bandai’s fault notice. The [US notice](https://tamagotchi-official.com/us/series/paradise/news/01_1496/) lists four affected shells. The [Japanese notice](https://tamagotchi-official.com/jp/news/01_1496/) includes Orange Tropics and White Glacier. Both identify the affected ranges as 256–285, 512–541 and 768–797. The existing estimates for which star helps and which gauges it restores remain labeled.
+
 ## Clean Tama as the manual shows it, December 11
 
 The owner’s screenshots of December 11 (Orange Tropics, their own sprite pack) showed Clean Tama as a blue box with the sponge, foam and dust, and no Tama. [Bandai’s manual, p. 17](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=17), read as pictures, has three screens, all on the Tama’s own Tama view: the Tama with three translucent dust puffs (“I’m dirty…”); the same Tama with its eyes shut, a yellow sponge with a ring at its upper right, a large foam puff on its left side and one under the sponge, one dust puff left (“Clean by pushing a button or the dial!”); and the Tama with a blushing, open-mouthed smile among yellow four-pointed sparkles of several sizes, some faint, over the whole screen (“I’m all clean!”). No tub, bathroom, bubbles, words or bar.

@@ -15,7 +15,8 @@ on:
 
 jobs:
   copilot-setup-steps:
-    runs-on: ubuntu-latest
+    # Match the PR browser jobs. The Chromium font dependencies are available on this image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
