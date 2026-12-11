@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Choose your model stays simple · December 11, 2026
+
+Nothing changes for visitors. The owner chose the simple **Choose your model** sheet, each shell’s photo, name and starting field on a plain card, over a look with each field’s landscape behind the shell, which they found cluttered, and asked that no AI agent bring that look back. The rule is now written in the handoff, in the Copilot, ChatGPT, Gemini and Cowork instructions and beside the sheet’s code, and the site check fails if field landscapes, background pictures, colours per shell or extra lines are added to the sheet. [The owner’s rule and the check](HANDOFF.md#choose-your-model-stays-simple-december-11)
+
 ## The My Tama card has its own page, and its numbers are on the home page · December 11, 2026
 
 The owner asked on December 11 for the card to leave the Fun zone’s games (it is neither the arcade nor the simulators), for every number on it to be easy to follow and raise before sharing, and for the games and steps that raise them to be reachable from the home page, so that new visitors work on those numbers early. [Details and checks](HANDOFF.md#the-my-tama-card-has-its-own-page-december-11)

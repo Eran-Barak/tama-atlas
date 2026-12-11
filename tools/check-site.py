@@ -414,6 +414,89 @@ def check_planets_per_shell(browser):
         context.close()
 
 
+# What the open Choose your model sheet must be, read from the page: a list of what is wrong, empty when all is well.
+MODEL_PICKER = r"""() => {
+  const out = [];
+  const sheet = document.querySelector('dialog[open]');
+  const grid = sheet && sheet.querySelector('.mode-grid');
+  if (!grid) return ['the sheet has no .mode-grid of shells'];
+  const want = MODELS.map((m) => ({ id: m.id, src: 'art/models/' + m.image + '.webp', text: m.name + ' Starts on ' + labelField(m.start) }));
+  const cards = [...grid.children];
+  if (cards.length !== want.length) out.push(cards.length + ' cards instead of one for each of the ' + want.length + ' shells');
+  cards.forEach((card, i) => {
+    const w = want[i] || {};
+    const name = card.dataset.id || card.tagName.toLowerCase();
+    if (card.tagName !== 'BUTTON' || card.dataset.id !== w.id) out.push('card ' + (i + 1) + ' is ' + name + ' instead of ' + w.id);
+    const pictures = [...card.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    if (pictures.length !== 1 || pictures[0] !== w.src) out.push(name + ' shows ' + (pictures.join(', ') || 'no picture') + ' instead of only ' + w.src);
+    const text = card.innerText.replace(/\s+/g, ' ').trim();
+    if (text !== w.text) out.push(name + ' reads "' + text + '" instead of only "' + w.text + '"');
+  });
+  const scenery = [...grid.querySelectorAll('.habitat-preview, [class^="hp-"], [class*=" hp-"], .sim-shot, canvas, video, iframe, object, embed, picture, svg image')];
+  if (scenery.length) out.push('scenery in the cards: ' + scenery.map((el) => el.tagName.toLowerCase() + '.' + [...el.classList].join('.')).join(', '));
+  for (const el of [grid, ...grid.querySelectorAll('*')]) {
+    for (const part of [null, '::before', '::after']) {
+      const picture = getComputedStyle(el, part).backgroundImage;
+      if (picture && picture !== 'none') out.push('a background picture on ' + (el.dataset.id || el.tagName.toLowerCase()) + (part || '') + ': ' + picture.slice(0, 90));
+    }
+  }
+  const lit = cards.filter((card) => card.getAttribute('aria-pressed') === 'true').map((card) => card.dataset.id);
+  if (lit.join() !== state.model) out.push('highlighted: ' + (lit.join(', ') || 'none') + ' instead of the current model, ' + state.model);
+  const looks = new Set(cards.filter((card) => card.getAttribute('aria-pressed') !== 'true' && card !== document.activeElement)
+    .map((card) => { const s = getComputedStyle(card); return s.backgroundColor + ' ' + s.borderTopColor; }));
+  if (looks.size > 1) out.push('the cards have colours of their own: ' + [...looks].join(' | '));
+  return out;
+}"""
+
+
+def check_model_picker_simple(browser):
+    """Choose your model stays simple, by the owner's decision of December 11, 2026 (HANDOFF.md, "Choose your model stays
+    simple"). Each of the seven shells is its product photo, its name and "Starts on ..." on a plain card, and the
+    current model is highlighted. The owner found the busier look, each shell with its field's landscape behind it as in the Shell
+    simulators' tiles, cluttered. This fails if scenery, background pictures, more pictures or more lines come back, or
+    if the cards take colours of their own. Ask the owner before changing how the sheet looks; do not loosen this check
+    to let such a change through."""
+    global problems
+    for theme in ("light", "dark"):
+        for width, height in ((382, 580), (669, 867), (951, 585)):
+            context = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce",
+                                          service_workers="block")
+            context.add_init_script("try{localStorage.setItem('paradise-theme','%s')}catch(e){}" % theme)
+            page = context.new_page()
+            change = page.locator('[data-action="models"]')
+
+            def inspect(label):
+                global problems
+                if change.is_visible():
+                    change.click()  # Phone screens: "Your model ... Change", as the visitor opens it.
+                else:
+                    page.evaluate("showModelPicker()")  # Wider screens show the row of models instead.
+                expect(page.locator("#sheet-title")).to_have_text("Choose your model")
+                page.mouse.move(1, 1)
+                found = page.evaluate(MODEL_PICKER)
+                if found:  # Look again once anything still opening has settled.
+                    page.wait_for_timeout(600)
+                    found = page.evaluate(MODEL_PICKER)
+                if found:
+                    problems += 1
+                    print(theme, "%dx%d" % (width, height), label,
+                          "Choose your model must stay simple (the owner's decision; HANDOFF.md, Choose your model "
+                          "stays simple):", found[:6])
+
+            try:
+                page.goto(URL)
+                change.wait_for(state="attached")
+                inspect("first visit")
+                if (theme, width) == ("light", 382):
+                    # Picking White Glacier closes the sheet and makes it the model, highlighted when the sheet reopens.
+                    page.locator('dialog .mode-grid [data-id="white"]').click()
+                    expect(page.locator("dialog[open]")).to_have_count(0)
+                    expect(change).to_have_attribute("aria-label", "Change model, currently White Glacier")
+                    inspect("after picking White Glacier")
+            finally:
+                context.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for theme in ("light", "dark"):
@@ -1128,6 +1211,7 @@ with sync_playwright() as p:
     check_lab_code_routes(browser)
     check_sticker_album(browser)
     check_planets_per_shell(browser)
+    check_model_picker_simple(browser)
     check_play_return(browser)
     check_tama_card(browser)
 

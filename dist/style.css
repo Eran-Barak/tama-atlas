@@ -1248,6 +1248,9 @@ body:has(dialog[open]) {
   color: #395744;
   background: #edf4e8;
 }
+/* Choose your model: plain matching cards, each with the shell's photo, its name and the field it starts on. The owner
+   chose this simple look on December 11, 2026: no field landscapes or background pictures here (HANDOFF.md, "Choose your
+   model stays simple"). */
 .mode-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
