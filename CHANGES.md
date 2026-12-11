@@ -8,6 +8,10 @@ The owner asked on December 11 for the card to leave the Fun zone’s games (it 
 - **On the home page.** Under the Fun zone and My Tama cards, a **My Tama card** band shows the six numbers. Each opens what raises it: the sticker book, its badges, My Tama, today’s Mystery Tama, Who’s that Tama? and the card’s planet level box. The numbers are fresh when a game or the sticker book closes.
 - **Also:** links from My Tama, the Fun zone and the footer; search finds the card under **Your progress**; a Quick answer explains the six numbers. Nothing new is stored: the numbers come from the saves the guide already keeps and syncs.
 
+## The My planets release is live (notes only) · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #77](https://github.com/Eran-Barak/tama-atlas/pull/77) is live: its merge commit under its new ID, the deployment and its 56 live checks, the site version `tama-atlas-d989143d110c`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)
+
 ## Zoom Arcade like the device’s own screens · December 11, 2026
 
 A review of every arcade screen against the captures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/) and the manual. Every drawing is still code in `dist/zoom.js`; no picture file was added. [Open the arcade](https://tamaatlas.com/#fun/zoom) · [Sources and checks](HANDOFF-gameplay.md#zoom-arcade-like-the-devices-own-screens-december-11)
