@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The handoff names the simulator rules release · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #62](https://github.com/Eran-Barak/tama-atlas/pull/62) is live: its merge commit, the deployment and its 49 live checks, the site version `tama-atlas-2fd745f523c7`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#simulators-closer-to-the-device-december-11)
+
 ## Zoom Arcade: colours of the toy · December 11, 2026
 
 A second pass over every arcade screen against the pictures on [Bandai's how-to page](https://tamagotchi-official.com/us/series/paradise/howto/), opened in a browser on December 11. Every drawing is still code in `dist/zoom.js`; no picture file was added. [Open the arcade](https://tamaatlas.com/#fun/zoom)
