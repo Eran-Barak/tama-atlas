@@ -1,5 +1,15 @@
 # Changes to the original guide
 
+## Zoom Arcade: colours of the toy · December 11, 2026
+
+A second pass over every arcade screen against the pictures on [Bandai's how-to page](https://tamagotchi-official.com/us/series/paradise/howto/), opened in a browser on December 11. Every drawing is still code in `dist/zoom.js`; no picture file was added. [Open the arcade](https://tamaatlas.com/#fun/zoom)
+
+- **Cell level and Germ Guard.** The inside of the Tama is soft blue, paler and lilac at the edges, with small dot clusters and streaks of colour, and the pink cell has a paler pink ring, as in the how-to page's Tama Cell pictures and its illness capture. It was dark teal. The cell wall, the guard and the empty sun and rice slots follow the blue.
+- **Poop.** Poop is golden-brown with two wavy stink lines, as in the page's pictures of cleaning poop and of the biofuel tank. It was dark brown. Old poop is olive; the bonus poop is a paler shining gold.
+- **Biofuel tank.** The tank in Poop Scoop and on the Space level is a glass tank with a face on its lid and a pink bar, filling with golden poop, as the page's recycling picture shows. It filled with green liquid.
+- **Tama Space.** Space is a deeper royal blue, big stars are yellow, and the New Tamagotchi Planet has a face that blinks, as in the page's Tama Space pictures. The face is the guide's own drawing.
+- **Feed and Grow.** The Tama eats on the grey-blue mat of the Tama view ([manual, p. 16](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=16)) instead of a picnic runner. The sky stays, so green food remains easy to see as it falls.
+
 ## Zoom Arcade closer to the toy · December 11, 2026
 
 The owner asked for Zoom Arcade's pictures to be improved and checked against the real Tamagotchi Paradise, with their Paradise Sprite Browser zip as the reference. The zip was not in the shared folder, Google Drive, Dropbox, OneDrive or the chats, so the device moments were checked against Bandai's own manual and how-to captures instead. No picture file was added and no firmware art is used: every drawing is code in `dist/zoom.js`. [Open the arcade](https://tamaatlas.com/#fun/zoom)
