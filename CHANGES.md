@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The handoff names the shell cases release · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #66](https://github.com/Eran-Barak/tama-atlas/pull/66) is live: its merge commit, the deployment and its 49 live checks, the site version `tama-atlas-43fdb697cda6`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. Copilot’s PR #50 was closed in its favour. [The release in the handoff](HANDOFF.md#shell-cases-the-dial-and-sprite-packs-december-11)
+
 ## Shell cases, the sprite-pack switch and Neon’s field expansion · December 11, 2026
 
 Copilot’s [PR #50](https://github.com/Eran-Barak/tama-atlas/pull/50), finished on a fresh branch from `main` with the fixes its review asked for. Every picture is code or CSS; no picture file was added. [Sources, estimates and how to recheck](HANDOFF-gameplay.md#shell-cases-the-dial-and-sprite-packs-december-11)
