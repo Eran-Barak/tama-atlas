@@ -120,7 +120,7 @@ function finderCard(fid, entry) {
       esc(how) +
       '</small><small>' +
       esc(familyTitle(family)) +
-      (item.otherPoints == null ? ' · +' + item.points + ' pts' : '') +
+      (item.otherPoints == null ? ' · +' + item.points + (item.points === 1 ? ' pt' : ' pts') : '') +
       '</small>' +
       pointComparison(item, family) +
       '</span>',

@@ -839,7 +839,8 @@ const TSIM = (() => {
     if (!s.fields.includes(fid) || fid === s.field) return false;
     const t = s.tama;
     if (s.shell === 'neon' && (!t || (t.stage !== 'baby' && t.stage !== 'kid'))) return false;
-    if (t && t.stage === 'young') return false; // a Young cannot change field (guide)
+    // Bandai's manual, p. 15: "Young and Adult Tamagotchi characters can't move." An egg, Baby or Kid can.
+    if (t && (t.stage === 'young' || t.stage === 'adult')) return false;
     s.field = fid;
     s.planet.switched = true;
     if (t && t.stage === 'kid') {

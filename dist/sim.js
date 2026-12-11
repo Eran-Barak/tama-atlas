@@ -1919,7 +1919,7 @@ const tamaSim = (() => {
         HABITATS[fid].short + (fid === S.field ? ' ●' : ''),
         () => {
           if (fid === S.field) return;
-          if (!T.switchField(S, fid)) return message(shell === 'neon' ? 'Switch planets during Baby or Kid.' : 'A Young cannot change field.');
+          if (!T.switchField(S, fid)) return message(shell === 'neon' ? 'Switch planets during Baby or Kid.' : 'Switch fields during Baby or Kid.');
           settleWanderers();
           pet.x = pet.tx = 256;
           cam.x = -1;
@@ -2797,7 +2797,7 @@ const tamaSim = (() => {
         } else if (phase === 1) {
           put(c, 'menubg2', 0, 0, 0);
           txt(c, 'NAME YOUR', W / 2, 3, WHITE, { align: 'center' });
-          txt(c, 'PLANET', W / 2, 17, WHITE, { align: 'center' });
+          txt(c, shell === 'neon' ? 'GALAXY' : 'PLANET', W / 2, 17, WHITE, { align: 'center' });
           box(c, 8, 44, 112, 24, 'box24');
           txt(c, name + (tick2() % 2 && name.length < 8 ? '_' : ''), W / 2, 48, NAVY, { align: 'center' });
           const n = LETTERS.length + 1;
@@ -2826,7 +2826,7 @@ const tamaSim = (() => {
           viewSpace(c);
           label(c, touchy ? 'Tap or B: take egg' : 'B: take egg', W / 2, 55, { align: 'center', color: GOLD });
           box(c, 1, 72, W - 2, 55, 'box48');
-          A.wrapText(fw, 'Planet ' + S.planet.name + ' is born! The Lab sent an egg.', W - 18).forEach((ln, i) => txt(c, ln, 9, 77 + i * 14));
+          A.wrapText(fw, (shell === 'neon' ? 'Galaxy ' : 'Planet ') + S.planet.name + ' is born! The Lab sent an egg.', W - 18).forEach((ln, i) => txt(c, ln, 9, 77 + i * 14));
         }
       },
       press(b) {
@@ -2861,7 +2861,7 @@ const tamaSim = (() => {
           phase = 3;
           t0 = time;
           snd.bang();
-          tell('Egg Bang! A planet is born.');
+          tell(shell === 'neon' ? 'Egg Bang! A galaxy is born.' : 'Egg Bang! A planet is born.');
         } else if (phase === 4) {
           T.newEgg(S);
           S.boot = 2;
@@ -2879,7 +2879,7 @@ const tamaSim = (() => {
         snd.key();
         tell(namingStatus());
       },
-      describe: () => ['Press B to begin.', 'Name your planet. ' + namingStatus(), 'Planet ' + S.planet.name + '. Push the zoom dial, or B, for the Egg Bang.', 'Egg Bang!', eggReady()][phase],
+      describe: () => ['Press B to begin.', (shell === 'neon' ? 'Name your galaxy. ' : 'Name your planet. ') + namingStatus(), (shell === 'neon' ? 'Galaxy ' : 'Planet ') + S.planet.name + '. Push the zoom dial, or B, for the Egg Bang.', 'Egg Bang!', eggReady()][phase],
     };
     push(scene);
     tell(phase === 2 ? scene.describe() : 'Tamagotchi Paradise simulator, ' + modelsById[shell].name + '. Press B to begin.');
