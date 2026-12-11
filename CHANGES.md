@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Copilot browser setup · December 11, 2026
+
+An unrelated Microsoft APT feed returned HTTP 403 and [stopped Copilot setup](https://github.com/Eran-Barak/tama-atlas/actions/runs/48886832726/job/150342745522) before Chromium downloaded. Setup now downloads Chromium without refreshing APT and checks that the browser starts. The site is unchanged.
+
 ## History rewritten to take out a personal address · December 11, 2026
 
 Nothing changes on the site. The owner’s personal email address was recorded on 34 commits from December 3 to 9. Every branch, tag and saved version was rewritten so that those commits carry the owner’s private GitHub address instead. Every commit got a new ID; files, messages, dates and names are the same. Each saved version keeps its recovery point under its new ID, restore accepts the earlier IDs too, and the backups never save an earlier ID again. Every agent needs a fresh copy. [What changed](HANDOFF.md#history-rewrite-december-11)

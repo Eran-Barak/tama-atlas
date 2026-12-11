@@ -8,6 +8,8 @@ Start here with [the owner’s standing instructions](AGENTS.md). Tama Atlas is 
 
 **GitHub Copilot on an iPhone.** Open [Copilot on GitHub](https://github.com/copilot) in Safari, select `Eran-Barak/tama-atlas` and start a cloud-agent task with the message below. The repository already includes [Copilot’s project instructions](.github/copilot-instructions.md) and [test environment setup](.github/workflows/copilot-setup-steps.yml). [Copilot quick start](COPILOT.md)
 
+The Copilot setup job uses the Ubuntu 24.04 runner’s system libraries and checks that Playwright can launch Chromium before the agent starts. It does not need to refresh APT.
+
 **Gemini on an iPhone.** Open [Antigravity](https://antigravity.google.com) in Safari, attach `Eran-Barak/tama-atlas` to a new project and choose Gemini 4 Carbon. Antigravity loads [the Gemini handoff](GEMINI.md) and AGENTS.md by itself, and [its setup file](.agents/environment.json) installs the test tools. The handoff explains how GitHub, Cloudflare and Claude are connected, the one step at a time Gemini may ask of the owner, and the analysis the owner asked for. [Gemini handoff](GEMINI.md)
 
 **Copy this message into any agent** and replace the last line with what you want done.
