@@ -22,6 +22,14 @@ In [My Lab](https://tamaatlas.com/#fun/sim-lab) Fieldwork’s list shows a pictu
 
 With a visitor’s own sprite pack, Tree Stump and Hot Spring show the device’s pictures, Space view has a far layer of stars, Clean Tama has the tub, brush and bubbles, and My Lab shows the pack’s materials, potions and field thumbnails. No picture file was added to the guide, and none of this was compared with a real pack. Signing in no longer refuses to try when a browser wrongly reports that it is offline. Gemini wrote the change as a patch; it was applied to the current guide, reviewed and tested before the pull request. [What changed, checks and what was left](HANDOFF-gameplay.md#simulator-pictures-and-be-juice-colours-december-10)
 
+## A lucky robot no longer turns a pull request red · December 10, 2026
+
+Nothing changes on the site. One part of the checks failed on [PR #55](https://github.com/Eran-Barak/tama-atlas/pull/55) for a reason that had nothing to do with its change: the Zoom Arcade test’s careful robot outlasted the test’s fifteen-minute limit at Feed and Grow, where hearts give lives back. The rule on `main` kept that pull request locked until the part was run again. [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
+
+- **The careful robot lets go after five minutes.** The round then ends the way doing nothing ends it. Of 40 careful Feed rounds measured before the change, one ran 1,036 seconds. Of 200 measured after it, the longest ran 322.
+- **One lucky idle round is allowed.** Food keeps landing on a Tama left standing: of 150 idle Feed rounds, one earned two stars, which the test counted as a fault. It now tries once more, as it already did for the careful robot, and reports two in a row. Doing nothing may also take up to five minutes to end a round, not two: the longest idle Feed round measured ran 79 seconds.
+- **Running a failed part again** works from an agent’s session: `gh api --method POST repos/Eran-Barak/tama-atlas/actions/runs/<run id>/rerun-failed-jobs`. Read the part’s note first.
+
 ## GitHub waits for Safe to merge? before a merge · December 10, 2026
 
 Nothing changes on the site. Since 10:16 PM Eastern on December 10, a pull request cannot be merged into `main` until **Safe to merge?** is green on its latest version. The owner switched the rule on in the repository’s Rulesets, with nobody allowed to skip it. Read back from GitHub, it is active on `main` and waits for **Safe to merge?** from GitHub Actions. [PR #55](https://github.com/Eran-Barak/tama-atlas/pull/55) was sent to merge while its checks were still running, and GitHub answered with HTTP 405, “Required status check "Safe to merge?" is expected.” [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
