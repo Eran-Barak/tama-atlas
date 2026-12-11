@@ -504,16 +504,17 @@ const zoomArcade = (() => {
           'kccccccck',
           '.kccccck.',
           '..kkkkk..']),
+        // the cell level: a pink cell on the soft blue of the device's cell view
         sprite([
-          '..ttttt..',
-          '.tssssst.',
-          'tssssssst',
-          'tssvvssst',
-          'tssvvssst',
-          'tssssssst',
-          'tsssssbst',
-          '.tssssst.',
-          '..ttttt..'], { s: '#c9f1ee' })
+          '..kkkkk..',
+          '.ksssssk.',
+          'ksspppsvk',
+          'kspppppsk',
+          'kspppppsk',
+          'kspppppsk',
+          'ksspppssk',
+          '.kvssssk.',
+          '..kkkkk..'], { s: '#8fd0ec', p: '#ff9fb5', v: '#6d76d4' })
       ],
       // travel-planet symbols: donut, hot spring, burger, paint, throwing star, leaf, music note
       glyph: [
