@@ -12,6 +12,13 @@
     empty = false; // storage is blocked: nothing could be put back anyway
   }
   window.taEmptyStart = empty;
+  // The guide's address is tamaatlas.com: www.tamaatlas.com sends visitors there (the owner's decision, December 11,
+  // 2026). Each address keeps its own saved data, so a browser with nothing of the guide saved at www goes straight
+  // over, and one with saved progress is first offered to bring it along (wwwMove in tracker.js).
+  if (empty && location.hostname === 'www.tamaatlas.com') {
+    location.replace('https://tamaatlas.com' + location.pathname + location.search + location.hash);
+    return;
+  }
   try {
     const raw = localStorage.getItem('paradise-account-incoming');
     if (!raw) return;
