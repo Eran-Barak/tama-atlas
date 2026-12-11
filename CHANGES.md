@@ -4,6 +4,17 @@
 
 Nothing changes on the site. The handoff now says that [PR #77](https://github.com/Eran-Barak/tama-atlas/pull/77) is live: its merge commit under its new ID, the deployment and its 56 live checks, the site version `tama-atlas-d989143d110c`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)
 
+## Zoom Arcade like the device’s own screens · December 11, 2026
+
+A review of every arcade screen against the captures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/) and the manual. Every drawing is still code in `dist/zoom.js`; no picture file was added. [Open the arcade](https://tamaatlas.com/#fun/zoom) · [Sources and checks](HANDOFF-gameplay.md#zoom-arcade-like-the-devices-own-screens-december-11)
+
+- **The zoom.** Turning the dial dives as the device does: the view swells into big pixels and washes out, then the next view rushes in behind white speed lines. From the field to a Tama it rings the Tama and cuts to it; into the body it goes through the Tama’s yawning mouth, washes pink and arrives in a crowd of cells. The zoom gauge rises from behind Play, and no longer covers the Tamas.
+- **Tama view.** The Tama eats a meal from each Land food line from a glass tray, in three bites with puffed cheeks, over brighter grass. It was a mat with three foods circling above.
+- **Feed and Grow.** A catch opens the Tama’s mouth wide, then it chews. Growing up is the device’s: a cheer, rainbow rings and white swirls while it turns into a white shape, then the Young among big yellow sparkles, with a tune.
+- **Germ Guard.** The big blue cell sits behind the game; knocked germs squint and tumble away; an illness shows three gloom bars; a cure makes the cell laugh among sparkles.
+- **Poop Scoop.** The flush shoves Tamas off the field, the tank’s stirrer turns, and a tap that finds nothing leaves a small ring.
+- **The rest.** Blast-off lifts off from the New Tamagotchi Planet; the Field level’s tyre swing hangs from a wooden frame; a first visit opens with the Egg Bang (an egg in the dark, cracks, light, a galaxy, the planet among the stars); the score card’s Tama cheers.
+
 ## Copilot browser setup · December 11, 2026
 
 An unrelated Microsoft APT feed returned HTTP 403 and [stopped Copilot setup](https://github.com/Eran-Barak/tama-atlas/actions/runs/48886832726/job/150342745522) before Chromium downloaded. Setup now downloads Chromium without refreshing APT and checks that the browser starts. The site is unchanged.
