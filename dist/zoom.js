@@ -339,8 +339,9 @@ const zoomArcade = (() => {
   function buildSprites() {
     // prettier-ignore
     Object.assign(S, {
-      poop: sprite(POOP),
-      poopDark: sprite(POOP, { n: '#5a3a28', e: '#35201a', w: '#86573a' }),
+      // Golden-brown, as the device's poop is in Bandai's pictures of cleaning and the biofuel tank.
+      poop: sprite(POOP, { n: '#e2a634', e: '#b0711a', w: '#ffe9a0' }),
+      poopDark: sprite(POOP, { n: '#7a6232', e: '#4d3c1c', w: '#9a8048' }),
       star: sprite(STAR),
       starOff: sprite(STAR, { y: '#566b78' }),
       heart: sprite(HEART),
@@ -525,7 +526,7 @@ const zoomArcade = (() => {
         sprite(['..wwwww', '..w...w', '..w...w', '..w...w', '.ww..ww', 'www.www', '.w...w.'])
       ],
       // bonus things: a golden poop and fuel drop, a magnet, a shield, a water drop (the flush) and a vitamin
-      poopGold: sprite(POOP, { n: '#ffd23f', e: '#d98a1c', w: '#fff6bf' }),
+      poopGold: sprite(POOP, { n: '#fff27a', e: '#f2b62e', w: '#ffffff' }),
       dropGold: sprite(['...k...', '..kyk..', '..kyk..', '.kyyyk.', 'kyywyyk', 'kyyyyyk', 'kyyyyyk', '.kkkkk.']),
       magnet: sprite(['kkk.kkk', 'kwk.kwk', 'kwk.kwk', 'krk.krk', 'krk.krk', 'krrkrrk', '.krrrk.', '..kkk..']),
       shield: sprite(['.kkkkkkk.', 'kssssssbk', 'kswsssbbk', 'kssssbbbk', 'ksssbbbbk', '.kssbbbk.', '..ksbbk..', '...kbk...', '....k....']),
@@ -758,6 +759,8 @@ const zoomArcade = (() => {
   function drawCore(c, x, y, r, mood, t) {
     const beat = Math.sin(t * 5) > 0.7 ? 1 : 0,
       rr = r + beat;
+    // The device's cell has a paler pink ring round it.
+    disc(c, x, y, rr + 3, rr + 3, mood === 'hurt' ? '#ffb3bf' : '#ffd0de');
     blob(c, x, y, rr, rr, mood === 'hurt' ? '#ff6f7d' : '#ff9fb5', '#a8385a');
     disc(c, x - rr * 0.3, y - rr * 0.35, rr * 0.35, rr * 0.25, mood === 'hurt' ? '#ff97a0' : '#ffc3d1');
     x = Math.round(x);
@@ -799,9 +802,9 @@ const zoomArcade = (() => {
         - 4 * (hurt / 0.6) * toward ** 6 + 2 * glad;
       const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
       if (i) {
-        const col = hurt && toward > 0.65 ? '#ef989d' : glad ? '#eac991' : '#65a8a8';
+        const col = hurt && toward > 0.65 ? '#ff7d94' : glad ? '#f2cf86' : '#3f8cc0';
         line(c, prevX, prevY, px, py, col);
-        if (i % 5 === 2) R(c, px, py, 2, 2, glad ? '#f6ddb1' : '#9ac2bc');
+        if (i % 5 === 2) R(c, px, py, 2, 2, glad ? '#f6ddb1' : '#d2ecf8');
       }
       prevX = px;
       prevY = py;
@@ -823,9 +826,9 @@ const zoomArcade = (() => {
         midY = y + outerY * 23,
         tipX = x + outerX * 25,
         tipY = y + outerY * 25,
-        face = hurt && toward > 0.65 ? '#ef989d' : '#58a7a5',
-        shade = hurt && toward > 0.65 ? '#c86b7a' : '#327e83',
-        shine = hurt && toward > 0.65 ? '#ffd0cc' : '#b4e3d8';
+        face = hurt && toward > 0.65 ? '#ff7d94' : '#4a95c6',
+        shade = hurt && toward > 0.65 ? '#c8546c' : '#2e6c9c',
+        shine = hurt && toward > 0.65 ? '#ffd0d8' : '#d6effa';
       tri(c, innerX, innerY, midX + sideX, midY + sideY, midX - sideX, midY - sideY, shade);
       tri(c, tipX, tipY, midX + sideX, midY + sideY, midX - sideX, midY - sideY, face);
       line(c, innerX, innerY, midX, midY, shine);
@@ -833,16 +836,16 @@ const zoomArcade = (() => {
   }
 
   function drawGuard(c, x, y, t, chomp, ang) {
-    blob(c, x, y, 6, 6, '#ffffff', '#1f7f88');
-    disc(c, x + 1, y + 3, 4, 2, '#d9f3f1');
+    blob(c, x, y, 6, 6, '#ffffff', '#2a6b9c');
+    disc(c, x + 1, y + 3, 4, 2, '#dcedf9');
     x = Math.round(x);
     y = Math.round(y);
     const lx = Math.round(Math.cos(ang) * 2),
       ly = Math.round(Math.sin(ang) * 2);
     R(c, x - 3 + lx, y - 2 + ly, 2, 2, P.k);
     R(c, x + 2 + lx, y - 2 + ly, 2, 2, P.k);
-    if (chomp > 0) R(c, x - 1 + lx, y + 1 + ly, 3, 3, '#1f7f88');
-    else R(c, x - 1 + lx, y + 2 + ly, 3, 1, '#1f7f88');
+    if (chomp > 0) R(c, x - 1 + lx, y + 1 + ly, 3, 3, '#2a6b9c');
+    else R(c, x - 1 + lx, y + 2 + ly, 3, 1, '#2a6b9c');
   }
   function tree(c, x, y) {
     R(c, x - 1, y - 9, 3, 9, '#8a5a3c');
@@ -860,20 +863,38 @@ const zoomArcade = (() => {
     }
   }
   function drawTank(c, x, y, frac, pulse) {
-    // biofuel tank, 12 wide and 15 tall from the cap down
+    // The biofuel tank, 12 wide and 16 tall. Bandai's how-to page pictures it as a glass tank with a face on
+    // its lid and a pink bar, filling with poop: here a lid with eyes, cheeks and a beak, and golden poop rising.
     const K = P.k,
-      lv = Math.round(clamp(frac, 0, 1) * 10);
-    R(c, x + 4, y - 1, 4, 1, K);
-    R(c, x + 3, y, 6, 2, K);
-    R(c, x + 1, y + 2, 10, 12, K);
-    R(c, x, y + 3, 12, 10, K);
-    R(c, x + 1, y + 3, 10, 10, '#e4f4e6');
-    if (lv > 0) R(c, x + 1, y + 13 - lv, 10, lv, pulse > 0 ? '#d5f58a' : '#7fd957');
-    if (lv > 2) R(c, x + 2, y + 14 - lv, 1, lv - 2, '#c6f29a');
-    R(c, x + 1, y + 3, 1, 1, K);
-    R(c, x + 10, y + 3, 1, 1, K);
-    R(c, x + 1, y + 12, 1, 1, K);
-    R(c, x + 10, y + 12, 1, 1, K);
+      lv = Math.round(clamp(frac, 0, 1) * 9);
+    R(c, x + 1, y - 1, 10, 1, K);
+    R(c, x, y, 12, 4, K);
+    R(c, x + 1, y, 10, 3, '#8fd0f0');
+    R(c, x + 3, y + 1, 1, 1, K);
+    R(c, x + 8, y + 1, 1, 1, K);
+    R(c, x + 5, y + 1, 2, 2, '#f5a02a');
+    R(c, x + 2, y + 2, 1, 1, '#ff9cc0');
+    R(c, x + 9, y + 2, 1, 1, '#ff9cc0');
+    R(c, x + 1, y + 3, 10, 1, '#e7577a');
+    R(c, x, y + 4, 12, 10, K);
+    R(c, x + 1, y + 14, 10, 1, K);
+    R(c, x + 1, y + 4, 10, 10, '#dff3fb');
+    for (let j = 0; j < lv; j++) {
+      const yy = y + 13 - j;
+      R(c, x + 1, yy, 10, 1, pulse > 0 ? '#ffe27a' : '#eab43a');
+      // little cones of poop: a darker ridge every few pixels, pale tips along the top row
+      for (let i = 0; i < 10; i++) {
+        if ((i + j * 2) % 4 === 0) R(c, x + 1 + i, yy, 1, 1, '#b9781a');
+        else if (j === lv - 1 && i % 3 === 1) R(c, x + 1 + i, yy, 1, 1, '#fff0a8');
+      }
+    }
+    R(c, x + 2, y + 5, 1, 5, 'rgba(255,255,255,.75)');
+  }
+  // Stink lines over fresh poop, two short wavy lines as the device draws them.
+  function stink(c, x, y, t) {
+    const ph = reduced ? 0 : Math.floor(t * 4);
+    for (const dx of [-3, 3])
+      for (let k = 0; k < 4; k++) R(c, x + dx + ((k + ph + (dx > 0 ? 1 : 0)) % 2), y - k, 1, 1, k === 3 ? 'rgba(176,122,58,.45)' : '#b07a3a');
   }
   function hearts(c, x, y, n, max = 3) {
     for (let i = 0; i < max; i++) spr(c, i < n ? S.heart : S.heartOff, x + i * 8 + 3.5, y + 3);
@@ -1418,7 +1439,8 @@ const zoomArcade = (() => {
     STARS.forEach((s, i) => {
       const w = Math.sin(t * s.sp + s.ph),
         x = (((s.x - ox * (s.big ? 0.5 : 0.25)) % W) + W) % W,
-        col = s.col === '#ffffff' ? STAR_TINT[i % STAR_TINT.length] : s.col;
+        // Big stars are yellow, as in Bandai's pictures of Tama Space.
+        col = s.big ? '#ffe066' : s.col === '#ffffff' ? STAR_TINT[i % STAR_TINT.length] : s.col;
       R(c, x, s.y, 1, 1, w > -0.4 ? col : '#5a649e');
       if (s.big && w > -0.4) {
         R(c, x - 1, s.y, 3, 1, col);
@@ -1439,9 +1461,10 @@ const zoomArcade = (() => {
   const SPACE_W = W * 2;
   // The colour of each pixel of space (x repeats every SPACE_W).
   function spaceField() {
-    const top = hex('#0c1030'),
-      mid = hex('#151a3e'),
-      low = hex('#1e1747'),
+    // Royal navy, nearer the deep blue of the device's Tama Space in Bandai's how-to pictures.
+    const top = hex('#0b0f50'),
+      mid = hex('#121864'),
+      low = hex('#1c1a6c'),
       PURPLE = ['#262a6e', '#3a2c80', '#5b3590', '#8a4f9e'].map(hex),
       TEAL = ['#1b3a6c', '#1d5480', '#257093', '#4a98a8'].map(hex),
       n1 = gridNoise(6, 10, 1),
@@ -1649,12 +1672,14 @@ const zoomArcade = (() => {
       }
     }
   }
-  // Inside a Tama: a lighter middle, neighbouring cells out of focus round the edges, fine fibres and specks.
+  // Inside a Tama, as the device's cell view shows it: soft blue, paler and lilac towards the edges,
+  // neighbouring cells out of focus, fine fibres, and small marks of colour (dot clusters and short streaks).
   function cellField() {
-    const deep = hex('#08464f'),
-      mid = hex('#0f7076'),
-      lite = hex('#1c9494'),
-      rim = hex('#3fb8ad');
+    const deep = hex('#90afdb'),
+      mid = hex('#5eb2d6'),
+      lite = hex('#93d3ec'),
+      core = hex('#4c9dca'),
+      rim = hex('#b9e3f3');
     const near = [
       [14, 34, 30],
       [142, 22, 22],
@@ -1669,21 +1694,32 @@ const zoomArcade = (() => {
       [150, 7, 0.045, 2.1],
       [196, 6, 0.06, 4],
     ].map(([y0, a, f, ph]) => Float32Array.from({ length: W }, (_, x) => y0 + a * Math.sin(x * f + ph) + 3 * Math.sin(x * f * 2.7 + ph * 2)));
+    // Marks of colour: [x, y, colour, pixels]. Dot clusters are 2x2 dots; streaks are short diagonals.
+    const marks = new Map();
+    const put = (x, y, col) => marks.set(x + ',' + y, hex(col));
+    const cluster = (x0, y0, col, pts) => pts.forEach(([dx, dy]) => { put(x0 + dx, y0 + dy, col); put(x0 + dx + 1, y0 + dy, col); put(x0 + dx, y0 + dy + 1, col); put(x0 + dx + 1, y0 + dy + 1, col); });
+    const streaks = (x0, y0, col) => { for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) put(x0 + i + k * 2, y0 + k * 3 - (i >> 1), col); };
+    cluster(118, 26, '#6d76d4', [[0, 0], [4, -2], [7, 2], [2, 4], [6, 6], [10, 5]]);
+    cluster(16, 92, '#6d76d4', [[0, 0], [3, 3], [-1, 5]]);
+    cluster(20, 160, '#47c99a', [[0, 0], [4, 4]]);
+    cluster(130, 140, '#47c99a', [[0, 0]]);
+    streaks(18, 44, '#e386c0');
+    streaks(116, 178, '#cbd67a');
     return (x, y) => {
-      let col = mixRGB(mid, deep, steps(Math.hypot((x - W / 2) * 1.15, y - H / 2) / 130, 5, x, y));
+      let col = mixRGB(mid, deep, steps(Math.hypot((x - W / 2) * 1.15, y - H / 2) / 120, 5, x, y));
       for (const [cx, cy, r] of near) {
         const dd = (x - cx) * (x - cx) + (y - cy) * (y - cy);
         if (dd >= r * r) continue;
         const e = Math.sqrt(dd) / r;
-        col = mixRGB(col, lite, e > 0.86 ? 0.55 : e > 0.8 ? 0.3 : 0.16);
+        col = mixRGB(col, lite, e > 0.86 ? 0.5 : e > 0.8 ? 0.28 : 0.12);
         const ne = Math.hypot(x - cx - r * 0.22, y - cy + r * 0.14) / (r * 0.32);
-        if (ne < 1) col = mixRGB(col, deep, ne > 0.72 ? 0.4 : 0.22);
+        if (ne < 1) col = mixRGB(col, core, ne > 0.72 ? 0.35 : 0.2);
         break;
       }
       const xi = clamp(x, 0, W - 1);
-      for (const f of fibres) if (Math.abs(y - f[xi]) < 0.55) col = mixRGB(col, rim, 0.26);
-      if (ihash(x + 31, y + 5) > 0.991) col = mixRGB(col, [190, 240, 232], 0.42);
-      return col;
+      for (const f of fibres) if (Math.abs(y - f[xi]) < 0.55) col = mixRGB(col, rim, 0.3);
+      if (ihash(x + 31, y + 5) > 0.991) col = mixRGB(col, [236, 248, 255], 0.5);
+      return marks.get(x + ',' + y) || col;
     };
   }
   const cellArt = () => paintPix(W, H, once('cellField', cellField));
@@ -1783,8 +1819,26 @@ const zoomArcade = (() => {
     dots(c, 75, 90, WORLD_R + 3, 'rgba(150,200,255,.22)', 150);
     dots(c, 75, 90, WORLD_R + 2, 'rgba(170,215,255,.45)', 140);
     c.drawImage(worldCv, 75 - WORLD_R - 1, 90 - WORLD_R - 1);
+    worldFace(c, 75, 90, t);
     if (front) moon(c, mx, my);
     orbitRocket(c, t, true);
+  }
+  // The New Tamagotchi Planet is alive: Bandai's pictures of Tama Space give it a face. The guide's own face:
+  // two eyes that blink now and then, pink cheeks and a small smile.
+  function worldFace(c, x, y, t) {
+    const blink = !reduced && t % 4.2 > 4.05;
+    for (const dx of [-10, 7]) {
+      if (blink) R(c, x + dx, y + 1, 4, 1, P.k);
+      else {
+        R(c, x + dx, y - 2, 4, 5, P.k);
+        R(c, x + dx + 1, y - 1, 2, 3, '#1f2a63');
+        R(c, x + dx + 2, y - 1, 1, 1, '#ffffff');
+      }
+      R(c, x + dx - 1, y + 5, 5, 2, 'rgba(255,140,180,.75)');
+    }
+    R(c, x - 3, y + 6, 1, 1, P.k);
+    R(c, x - 2, y + 7, 4, 1, P.k);
+    R(c, x + 2, y + 6, 1, 1, P.k);
   }
   function moon(c, x, y) {
     blob(c, x, y, 3, 3, '#e9e3c9');
@@ -1828,6 +1882,7 @@ const zoomArcade = (() => {
     outsideToys(c, t);
     drawTama(c, 40 + Math.sin(t * 0.5) * 12, 121, { r: 5, type: 'rabbit', t, step: true, ph: 1 });
     spr(c, S.poop, 99, 110);
+    stink(c, 99, 103, t);
     drawTama(c, 110 + Math.sin(t * 0.4 + 2) * 13, 127, { r: 5, type: 'lizard', t, step: true, ph: 2 });
     drawTama(c, 75, 118, { r: 7, t, squash: Math.sin(t * 4) * 0.04 });
   }
@@ -2885,12 +2940,14 @@ const zoomArcade = (() => {
             const wob = p.warn && !reduced ? Math.round(Math.sin(t * 24)) : 0,
               drop = Math.max(0, 1 - p.age / 0.14) * 4;
             spr(c, p.dark ? S.poopDark : p.gold ? S.poopGold : S.poop, p.x + wob, p.y - 5 - drop);
+            if (!p.dark && !p.warn && !p.gold) stink(c, p.x, p.y - 12 - drop, t + p.x * 0.37);
             if (p.warn) {
               // Two amber ticks remain readable when motion is reduced.
               R(c, p.x - 8, p.y - 7, 1, 3, '#a44c19');
               R(c, p.x + 7, p.y - 7, 1, 3, '#a44c19');
             }
             if (p.gold && !p.dark) {
+              dots(c, p.x, p.y - 5, 9 + (Math.floor(t * 6) % 2), 'rgba(255,255,255,.7)', 12, t * 2);
               const a = t * 5 + p.x;
               R(c, p.x + Math.cos(a) * 8, p.y - 6 + Math.sin(a) * 6, 1, 1, '#ffffff');
               R(c, p.x - Math.cos(a) * 8, p.y - 6 - Math.sin(a) * 6, 1, 1, '#fff6bf');
@@ -3256,11 +3313,12 @@ const zoomArcade = (() => {
         R(c, bx + 1, by - 1, open ? 2 : 1, 2, '#f58fb0');
         R(c, bx, by - 1, 1, 3, P.k);
       }
-      // Woven picnic runner across the landing strip
-      for (let rx = 20; rx < W - 20; rx += 6) {
-        R(c, rx, PET_Y + 9, 3, 2, night ? 'rgba(255,214,232,.28)' : 'rgba(255,255,255,.42)');
-        R(c, rx + 3, PET_Y + 9, 3, 2, night ? 'rgba(180,140,190,.24)' : 'rgba(245,143,176,.32)');
-      }
+      // The grey-blue mat the Tama sits on to eat, as in the device's Tama view (Bandai's manual, p. 16).
+      R(c, 13, PET_Y - 4, W - 26, 12, '#3f5a73');
+      R(c, 14, PET_Y - 5, W - 28, 12, night ? '#7f93ad' : '#a9c1d3');
+      R(c, 15, PET_Y - 4, W - 30, 10, night ? '#93a7c0' : '#c6d9e6');
+      for (let mx = 18; mx < W - 18; mx += 6) R(c, mx, PET_Y - 2, 3, 1, night ? '#aebfd4' : '#e4eef5');
+      R(c, 15, PET_Y + 4, W - 30, 2, night ? '#6d82a0' : '#93adc0');
       if (this.party > 0) {
         for (let i = 0; i < 10; i++) {
           const cx0 = 12 + ((i * 29 + (reduced ? 0 : Math.round(t * 22))) % (W - 24)),
@@ -3755,11 +3813,11 @@ const zoomArcade = (() => {
       for (let i = 0; i < 5; i++) {
         const on = i < this.suns,
           x = 8 + i * 9;
-        blob(c, x, H - 9, 2, 2, on ? '#ffd23f' : '#0b565c', on ? '#d98a1c' : '#2f8990');
+        blob(c, x, H - 9, 2, 2, on ? '#ffd23f' : '#3d82b3', on ? '#d98a1c' : '#2a6b9c');
         const on2 = i < this.rice,
           x2 = W - 8 - i * 9;
-        tri(c, x2 - 4, H - 6, x2 + 4, H - 6, x2, H - 14, on2 ? P.k : '#2f8990');
-        tri(c, x2 - 2, H - 7, x2 + 2, H - 7, x2, H - 11, on2 ? '#ffffff' : '#0b565c');
+        tri(c, x2 - 4, H - 6, x2 + 4, H - 6, x2, H - 14, on2 ? P.k : '#2a6b9c');
+        tri(c, x2 - 2, H - 7, x2 + 2, H - 7, x2, H - 11, on2 ? '#ffffff' : '#3d82b3');
       }
       if (this.perfect > 0) text(c, '5 SUNS + 5 RICE!', 75, 62, P.y, { align: 'center', outline: P.k });
       else if (this.said) text(c, this.said.str, 75, 62, Math.floor(t * 8) % 2 ? '#ffffff' : P.y, { align: 'center', outline: P.k });

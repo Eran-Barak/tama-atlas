@@ -59,6 +59,10 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4) completed the old “First task.” [PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) introduced the Arcade and simulator improvements, including Neon Galaxy. [PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) and [PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) fixed folding and replay. [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) added device controls, My Lab activities and phone layout improvements. Use the [gameplay handoff](HANDOFF-gameplay.md) for supporting sources and repeatable visitor journeys.
 
+### Zoom Arcade colours of the toy, December 11
+
+A second round coloured the [arcade](https://tamaatlas.com/#fun/zoom) like the pictures on [Bandai's how-to page](https://tamagotchi-official.com/us/series/paradise/howto/): the cell level and Germ Guard are soft blue with a pink-ringed cell, poop is golden with stink lines, the biofuel tank has a face and fills with poop, Tama Space is deeper blue with yellow stars and a planet with a face, and Feed and Grow's Tama eats on the Tama view's mat. [Details](HANDOFF-gameplay.md#zoom-arcade-colours-of-the-toy-december-11)
+
 ### Zoom Arcade closer to the toy, December 11
 
 The [arcade](https://tamaatlas.com/#fun/zoom) shows the device's zoom gauge and white flash after each turn of the dial, Poop Scoop's bonus flushes the field with water from the right as Clean Poop does, a full food cell in Feed and Grow flashes and names the Young, Blast-off's planets send postcards with souvenirs, Germ Guard has five-germ illnesses, the Tama level is the device's Tama view on grass instead of a pink room, and a Tama reacts on the score card. The owner's Paradise Sprite Browser zip was not found anywhere the session could look, so Bandai's manual and how-to captures were the reference; no sprite from it is on the site. Copilot's open PR #50 also draws a gauge in the arcade menu. [What changed, sources and checks](HANDOFF-gameplay.md#zoom-arcade-closer-to-the-toy-december-11)
