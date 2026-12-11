@@ -630,6 +630,31 @@ with sync_playwright() as p:
             dpage.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open", timeout=15000)
             dv = dpage.evaluate
             if not dv("simArt.has(TSIM.SHELLS['%s'].fw)" % shell): bad(label, "the stand-in pack was not used"); continue
+            pack_checks = dv("""(sh) => {
+              const fw = TSIM.SHELLS[sh].fw, out = [];
+              // Tree Stump and Hot Spring map to toy_tree and toy_bath in Paradise-Sprite-Browser.zip.
+              for (const k of ['toy_stump', 'toy_hotspring']) {
+                const ic = tamaToys.icon(fw, k);
+                if (!ic || ic.lite) out.push(k + ' fell back to guide art instead of pack sprite');
+              }
+              // RGB565 body-only Be Juice dye turns a green body red under Be Red Juice (350) while preserving dark outlines.
+              const m = simArt.mk(4, 1);
+              m.c.fillStyle = '#202840'; m.c.fillRect(0, 0, 1, 1);
+              m.c.fillStyle = '#48c858'; m.c.fillRect(1, 0, 1, 1);
+              m.c.fillStyle = '#fcfcfc'; m.c.fillRect(2, 0, 1, 1);
+              const dyed = simArt.dyeSprite({ src: m.cv, w: 4, h: 1, n: 1, cols: 1 }, 350, false);
+              const px = dyed.src.getContext('2d').getImageData(0, 0, 3, 1).data;
+              if (px[0] !== 0x20 || px[1] !== 0x28 || px[2] !== 0x40) out.push('dye altered dark outline');
+              if (!(px[4] > px[5] + 60) || (px[4] & 7) || (px[5] & 3) || (px[6] & 7)) out.push('Be Red Juice RGB565 dye failed: ' + [px[4], px[5], px[6]]);
+              if (px[8] < 248 || px[9] < 248 || px[10] < 248) out.push('dye altered white highlight');
+              // Distinct pair-game cards in Guide graphics: 8 dishes, 7 sea creatures, 8 studio photos.
+              for (const [pre, n, sz] of [['k_d', 8, 24], ['f_', 7, 24], ['ph_', 8, 32]]) {
+                const urls = new Set(Array.from({ length: n }, (_, i) => simArt.lite(pre + i, sz, sz, 1).src.toDataURL()));
+                if (urls.size !== n) out.push(pre + ' pair cards repeated (' + urls.size + ' of ' + n + ')');
+              }
+              return out;
+            }""", shell)
+            for err in pack_checks: bad(label, err)
             for sel in ["B", "B", "B", "B"]: dpage.locator('.ts-key[data-ts="%s"]' % sel).click()
             dv("tamaSim.debug.turn(-1)")
             dpage.locator('.ts-key[data-ts="B"]').click()
