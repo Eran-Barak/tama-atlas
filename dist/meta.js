@@ -282,7 +282,7 @@ const SOURCES = {
   ],
   neonmanual: [
     'Bandai · Neon Planets manual',
-    'Page 3 names the three planets Cosmic Planet, New Tamagotchi Planet and Tamagotchi Planet.',
+    'Page 3 names the three planets Cosmic Planet, New Tamagotchi Planet and Tamagotchi Planet. The device screens pictured on pages 25 and 27 show COSMIC★, NEW TAMA★ and TAMA★.',
     'https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_neonplanets_IS_EN.pdf#page=3',
   ],
   neonen: [
@@ -344,6 +344,21 @@ const SOURCES = {
     'Paradise Tools · Special Snacks',
     'Lists the Golden Peach as “+20 HAPPY · reduces the care-mistake count by one”: the same +20 reading.',
     'https://tools.bbamorachi.us/guide',
+  ],
+  peachNeon: [
+    'Paradise Complete Guide · Egg Hunt (Japanese)',
+    'Fan-reported: a great Egg Hunt success gives the peach on White Glacier, Orange Tropics and Neon Planets, about one time in ten, with the Tama being raised in the team and Happy full. Egg Hunts stop at 7 PM.',
+    'https://tamapara-wiki.com/エッグハント/',
+  ],
+  vaultNeonHunt: [
+    'TamaVault · Neon Egg Hunt, poop and travel',
+    'Fan-reported: a big Egg Hunt success on Neon can give the peach, and seven travel destinations open as the Galaxy Level rises.',
+    'https://tamavault.com/paradise/neon-planets/egg-hunt-poop-travel/',
+  ],
+  vaultMistakes: [
+    'TamaVault · Care mistakes',
+    'Fan-reported: an empty Hunger or Happy meter, or a sickness left untreated, each count once the call goes unanswered for 15 minutes.',
+    'https://tamavault.com/paradise/care-mistakes/',
   ],
   tamaStars: [
     'Bandai · Tama Star notice',

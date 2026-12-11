@@ -13,8 +13,9 @@ from urllib.parse import urlencode
 SHA = r"[0-9a-f]{64}"
 TAG = rf"(recovery|draft-recovery)/({SHA})"
 # On December 11, 2026 the history was rewritten to take a personal email address out of old commits. Every commit
-# got a new ID with exactly the same files. This list pairs each earlier ID with its new one. Every saved version
-# has a tag under its new ID; the store still holds some under their earlier IDs. Either ID restores the version.
+# got a new ID with exactly the same files. This list pairs each earlier ID with its new one. A saved version can have
+# its tag, or its store record, under either ID: the tags made before the rewrite still carry the earlier IDs.
+# Either ID restores the version.
 RENAMES = Path(__file__).with_name("rewritten-commits.txt")
 
 
@@ -81,8 +82,18 @@ def saved_version(key):
     if not match:
         raise ValueError("Choose a full recovery key or its 64-character published commit ID.")
     sha = match[2]
+    earlier = next((old for old, new in renames().items() if new == sha), None)
     ref = "refs/tags/" + key
     direct = remote(ref)
+    if not direct and earlier and remote(f"refs/tags/{match[1]}/{earlier}") == earlier:
+        # Tagged before the rewrite, under the earlier ID. Its files are the new commit's files.
+        git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", f"refs/tags/{match[1]}/{earlier}")
+        if value("rev-parse", "FETCH_HEAD") != earlier or value("cat-file", "-t", earlier) != "commit":
+            raise ValueError("The recovery tag changed or does not identify its named commit.")
+        tree = value("rev-parse", f"{earlier}^{{tree}}")
+        if check_original(sha, tree):
+            return sha, tree, f"Git tag under its earlier ID {earlier[:12]}, checked against the new commit"
+        return sha, tree, f"Git tag under its earlier ID {earlier[:12]}"
     if direct:
         if direct != sha:
             raise ValueError("The recovery tag points to a different object. Inspect it before restoring.")
@@ -96,7 +107,6 @@ def saved_version(key):
     if not remote(store_ref):
         raise ValueError("No saved version was found for that recovery key.")
     git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", store_ref)
-    earlier = next((old for old, new in renames().items() if new == sha), None)
     archived = sha
     if earlier and subprocess.run(["git", "cat-file", "-e", f"FETCH_HEAD:checkpoints/{key}"],
                                   stderr=subprocess.DEVNULL).returncode:
