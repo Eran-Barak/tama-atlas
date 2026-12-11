@@ -1,5 +1,24 @@
 # Changes to the original guide
 
+## The zoom dial’s word stays readable · December 11, 2026
+
+In every [shell simulator](https://tamaatlas.com/#fun/sim), the word in the middle of the zoom dial (Galaxy, Space, Field, Tama, Cell or Lab) has a soft halo in the dial’s own colour, so the two turning arrows no longer run through its letters. Seen on tamaatlas.com at 951 × 600 and 669 × 867 before the change.
+
+## Fan-only facts are marked where players read them · December 11, 2026
+
+The December 11 fact-check left eight points that only fan sources support. Bandai’s [Neon manual](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_neonplanets_IS_EN.pdf) (pages 1 to 3 and 9 to 29, read as pictures) and its [US](https://tamagotchi-official.com/us/series/paradise/faq/) and [Japanese](https://tamagotchi-official.com/jp/series/paradise/faq/) FAQs settle none of them, so each now says who reports it. [Sources and what each establishes](HANDOFF.md#fan-only-facts-marked-december-11)
+
+- **Golden Peach on Neon Planets.** Care thresholds, the care-mistake Quick answer, the Fun zone facts, the My Tama tip and Neon’s simulator About fold say that the Paradise Complete Guide, TamaVault and Yuu find it on Neon, and that Bandai’s research note came out before Neon. The simulators still give it on Orange Tropics and White Glacier only.
+- **Untreated sickness.** TamaVault counts it as a care mistake; Bandai’s manuals don’t say. Shown as fan-reported in Care thresholds and the Quick answer.
+- **Gene routes.** The Special Food steps no longer say “Galaxy Level 4”: Bandai says only that planets open as the Galaxy Level rises.
+- **Neon travel.** TamaVault’s seven destinations are listed as fan-reported; Bandai pictures only Sweet.
+- **Souvenirs.** Where the English device names a souvenir differently (GMMan’s item list), the travel card shows it under the chart’s name. Saved checklists keep working.
+- **Mini game payouts.** The reward table notes that the Paradise Complete Guide gives 150 G for two stars on Easy, against 100 here, and that Bandai’s manual pictures 250 G for three.
+- **Simulator rules.** The About fold says the once-a-day Egg Hunt and the Level 1 meal prices are practice rules, and gives the fan readings (each team once a day, none after 7 PM; shop-code meals at 180 to 900 G).
+- **Jade Forest selling.** The level list says its Level 6 is carried over from the first shells.
+- **Tamagotchi Planet tiers.** Yuu Channel corrected its page on December 10 and now agrees with the guide; only Gamerch differs.
+- **Neon’s planet names.** Model details adds that the device’s own menus, pictured in the manual on pages 25 and 27, read COSMIC★, NEW TAMA★ and TAMA★.
+
 ## Guide Search remembers the result you opened · December 11, 2026
 
 Opening a character from Guide Search gives the sheet its own shareable address. Switching routes updates that address, and reopening it from browser history preserves the search’s shell selection. Browser Back or closing the sheet returns to the selected result, including characters under **Show more**. Search keeps focus in the field or shell selector while the results update. A single status region reports exact matches, close matches, no matches and a cleared search.

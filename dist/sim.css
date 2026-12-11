@@ -337,6 +337,11 @@ dialog:has(.ts-wait) .sheet-top h2 {
   color: var(--ts-control-ink, #172c35);
   font: 800 calc(var(--dial) * 0.13 + 2.5px) / 1 var(--title);
   letter-spacing: 0.01em;
+  /* A halo in the dial's own colour keeps the word clear of the turning arrows under it. */
+  text-shadow:
+    0 0 2px var(--ts-dial),
+    0 0 3px var(--ts-dial),
+    0 0 5px var(--ts-dial);
   pointer-events: none;
 }
 .ts-dial:focus {

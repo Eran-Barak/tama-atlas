@@ -314,6 +314,7 @@ html[data-theme="dark"] .destination-bar > strong:not(.lit,.lit *){color:var(--a
 html[data-theme="dark"] .travel-card:not(.lit,.lit *){background:#0c0e06}
 html[data-theme="dark"] .deco-planet:not(.lit,.lit *){border:2px solid #191f12;background:#050505}
 html[data-theme="dark"] .souvenir:not(.lit,.lit *){border-bottom:1px solid #192117}
+html[data-theme="dark"] .souvenir .device-name:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .souvenir input:not(.lit,.lit *){accent-color:var(--accent)}
 html[data-theme="dark"] .collection-note:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .planet-card:not(.lit,.lit *){border:1px solid var(--line)}
@@ -830,7 +831,9 @@ html[data-theme="dark"] .ts-dial i:not(.lit,.lit *){border:2px solid #0505058c;b
 html[data-theme="dark"] .ts-dial i:not(.lit,.lit *)::before{background:var(--ts-arrow, var(--ts-control-ink, #b6c8d0))}
 html[data-theme="dark"] .ts-dial:not(.lit,.lit *)::after{background:radial-gradient(ellipse 58% 34% at 38% 22%, #0505056b, #05050500 72%)}
 html[data-theme="dark"] .ts-dial i:not(.lit,.lit *)::after{background:#050505;box-shadow:0 0 0 2px #e9e9e945}
-html[data-theme="dark"] .ts-where:not(.lit,.lit *){color:var(--ts-control-ink, #b6c8d0)}
+html[data-theme="dark"] .ts-where:not(.lit,.lit *){color:var(--ts-control-ink, #b6c8d0);text-shadow:0 0 2px var(--ts-dial),
+    0 0 3px var(--ts-dial),
+    0 0 5px var(--ts-dial)}
 html[data-theme="dark"] .ts-dial:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .ts-dial:focus-visible:not(.lit,.lit *){outline:3px solid #050505;outline-offset:5px}
 html[data-theme="dark"] .ts-bezel:not(.lit,.lit *){background:#c3d1da;box-shadow:0 0 0 6px #aec2ce,
