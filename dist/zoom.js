@@ -1930,7 +1930,7 @@ const zoomArcade = (() => {
     return m.cv;
   }
   // Outside Toys stand on the field, as on the device (Bandai's manual, p. 15: "You can arrange the things you get in
-  // the field!"): a parasol by the pond and a ball in the grass, drawn in this site's own style.
+  // the field!"): a parasol by the pond, a ball in the grass and a tyre swing, drawn in this site's own style.
   function outsideToys(c, t) {
     const px = 136,
       py = 118;
@@ -1941,6 +1941,16 @@ const zoomArcade = (() => {
     }
     for (let x = -12; x <= 12; x += 6) R(c, px + x - 1, py - 17, 3, 1, '#e5484d');
     disc(c, px, py + 1, 6, 1.5, 'rgba(27,42,51,.18)');
+    // A tyre swing on the tree, an installation like the one in Bandai's how-to picture of the Land field.
+    const sw = reduced ? 0 : Math.round(Math.sin(t * 1.6) * 1.5),
+      tx = 27 + sw,
+      ty = 104;
+    line(c, 26, 92, tx, ty - 4, '#6d4630');
+    disc(c, tx, ty + 6, 4, 1, 'rgba(27,42,51,.18)');
+    disc(c, tx, ty, 4, 4, P.k);
+    disc(c, tx, ty, 3, 3, '#3b4048');
+    disc(c, tx - 1, ty - 1, 2, 1.5, '#5d6470');
+    disc(c, tx, ty, 1.5, 1.5, P.k);
     const bx = 56 + Math.round(Math.sin(t * 0.8) * 3),
       by = 104;
     disc(c, bx, by + 3, 4, 1, 'rgba(27,42,51,.2)');
