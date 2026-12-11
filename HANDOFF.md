@@ -61,7 +61,7 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 ### Simulators closer to the device, December 11
 
-The owner asked on December 10 for four things in all seven shell simulators, and for the device’s mechanics to be reviewed and followed. This round builds as `tama-atlas-4ea3899694a5`. [Rules, sources, estimates and how to recheck](HANDOFF-gameplay.md#fields-food-cells-sleep-and-playdates-december-11) · [Release and verification](https://github.com/Eran-Barak/tama-atlas/pulls?q=is%3Apr+head%3Afable%2Fsim-device-rules)
+The owner asked on December 10 for four things in all seven shell simulators, and for the device’s mechanics to be reviewed and followed. This round builds as `tama-atlas-2fd745f523c7`. [Rules, sources, estimates and how to recheck](HANDOFF-gameplay.md#fields-food-cells-sleep-and-playdates-december-11) · [Release and verification](https://github.com/Eran-Barak/tama-atlas/pulls?q=is%3Apr+head%3Afable%2Fsim-device-rules)
 
 - **Food cells.** Any food of the shell’s fields counts for a Kid. Five points make a cell, a Tama carries four and the oldest gives way. The screen names the cell and counts the points.
 - **Asleep.** Food and Snack work on a sleeping Tama, by the owner’s instruction. Clean Poop already did.
@@ -69,6 +69,10 @@ The owner asked on December 10 for four things in all seven shell simulators, an
 - **Playdates.** Hearts, a fight, a meal, and two adults at four hearts starting a family, with an egg for both shells.
 
 Two points follow the published sources where the owner’s message read differently: a Kid does change after an hour in another field, and a Young cannot move either. Owners also report that the device lets you visit another field while a grown Tama waits at home; that visit is not simulated. All three are in the gameplay notes and in each simulator’s About fold, with what is an estimate.
+
+### Zoom Arcade closer to the toy, December 11
+
+The [arcade](https://tamaatlas.com/#fun/zoom) shows the device's zoom gauge and white flash after each turn of the dial, Poop Scoop's bonus flushes the field with water from the right as Clean Poop does, a full food cell in Feed and Grow flashes and names the Young, Blast-off's planets send postcards with souvenirs, Germ Guard has five-germ illnesses, the Tama level is the device's Tama view on grass instead of a pink room, and a Tama reacts on the score card. The owner's Paradise Sprite Browser zip was not found anywhere the session could look, so Bandai's manual and how-to captures were the reference; no sprite from it is on the site. Copilot's open PR #50 also draws a gauge in the arcade menu. [What changed, sources and checks](HANDOFF-gameplay.md#zoom-arcade-closer-to-the-toy-december-11)
 
 ### Health check, December 11
 
