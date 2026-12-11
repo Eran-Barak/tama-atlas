@@ -944,10 +944,10 @@ function trackerClick(a) {
     case 'my-restore-yes':
       applyRestore();
       return;
-    case 'www-move':
+    case 'my-www-move':
       wwwMove();
       return;
-    case 'www-go':
+    case 'my-www-go':
       location.replace(MAIN_SITE + location.pathname + location.hash);
       return;
     case 'my-restore-no':
@@ -1771,8 +1771,8 @@ function wwwOffer() {
     'Tama Atlas lives at tamaatlas.com',
     '<p class="sheet-p">This address is closing. Your tracker, collection and games are saved in this browser for www.tamaatlas.com, and tamaatlas.com cannot see them. Bring them with you in one tap.</p>' +
       '<div class="tama-row">' +
-      action('www-move', 'Move my progress', 'primary') +
-      action('www-go', 'Go without it', 'bookmark') +
+      action('my-www-move', 'Move my progress', 'primary') +
+      action('my-www-go', 'Go without it', 'bookmark') +
       '</div><div id="www-move-message" role="status"></div>' +
       '<p class="note">Moving stores a copy on the Tama Atlas server for a moment, as a code does, and deletes it when tamaatlas.com picks it up. If you use an account, sign in again on tamaatlas.com.</p>',
   );
@@ -1784,7 +1784,7 @@ function wwwMove() {
     return wwwMessage(
       '<p class="note">Your progress is too big to move this way. Download a backup here, then on tamaatlas.com open <b>My Tama › Back up or move my data › Restore from a file</b>.</p><div class="tama-row">' +
         action('my-backup', 'Download backup', 'primary') +
-        action('www-go', 'Go to tamaatlas.com', 'bookmark') +
+        action('my-www-go', 'Go to tamaatlas.com', 'bookmark') +
         '</div>',
     );
   wwwMessage('<p class="note">Moving your progress…</p>');
