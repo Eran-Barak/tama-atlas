@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The My planets release is live (notes only) · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #77](https://github.com/Eran-Barak/tama-atlas/pull/77) is live: its merge commit under its new ID, the deployment and its 56 live checks, the site version `tama-atlas-d989143d110c`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)
+
 ## History rewritten to take out a personal address · December 11, 2026
 
 Nothing changes on the site. The owner’s personal email address was recorded on 34 commits from December 3 to 9. Every branch, tag and saved version was rewritten so that those commits carry the owner’s private GitHub address instead. Every commit got a new ID; files, messages, dates and names are the same. Each saved version keeps its recovery point under its new ID, restore accepts the earlier IDs too, and the backups never save an earlier ID again. Every agent needs a fresh copy. [What changed](HANDOFF.md#history-rewrite-december-11)
