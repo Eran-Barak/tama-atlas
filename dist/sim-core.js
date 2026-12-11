@@ -279,6 +279,8 @@ const TSIM = (() => {
     // and one saved before playdates kept hearts gets the mark a playdate knows it by.
     if (s.tama && !Array.isArray(s.tama.icons)) s.tama.icons = iconsFromPoints(s.tama);
     if (s.tama && !s.tama.uid) s.tama.uid = newUid();
+    // Before December 11, 2026 an adult could walk into another field. It lives in the field it was raised in.
+    if (s.tama && STAYS.includes(s.tama.stage) && s.fields.includes(s.tama.field) && s.field !== s.tama.field) s.field = s.tama.field;
     return s;
   };
   function start(shell) {
@@ -365,13 +367,12 @@ const TSIM = (() => {
 
   /* ---------- Growth ---------- */
   const fieldData = (fid) => ATLAS.fields[fid];
-  // Where the Tama is. A Baby or a Kid goes wherever its owner goes. A Young or an adult cannot move (Bandai's manual,
-  // Fields: "Young and Adult Tamagotchi characters can't move"): it waits in its own field while its owner looks at
-  // another one (owners' reports: "When he is young or adult he will wait for you in his field",
-  // https://www.reddit.com/r/tamagotchi/comments/1m16t1f/moving_fields_paradise/).
+  // A Young, an adult and Bbmarutchi live in the field they were raised in and cannot move (Bandai's manual, Fields:
+  // "Young and Adult Tamagotchi characters can't move"). An egg, a Baby or a Kid goes where its owner goes.
+  // Owners report that the device still lets its owner visit another field while a grown Tama waits at home
+  // (https://www.reddit.com/r/tamagotchi/comments/1m16t1f/moving_fields_paradise/). That visit is not simulated:
+  // the owner asked that an adult cannot change field (December 10, 2026), so Fields refuses.
   const STAYS = ['young', 'adult', 'bb'];
-  const tamaField = (s) => (s.tama && STAYS.includes(s.tama.stage) ? s.tama.field : s.field);
-  const tamaHere = (s) => tamaField(s) === s.field;
 
   /* ---------- Food cells ---------- */
   // A Kid's food decides its Young. Each food adds points to a hidden counter for its kind, and five points add one
@@ -514,7 +515,7 @@ const TSIM = (() => {
   // field's Kid: its four field cells turn into that field's, and its food cells are cleared. Going to any other field
   // starts the hour again. The change is quiet: no animation, and the screen does not turn on. (Tamagotchi Wiki, Tama
   // Field, Influence on Growth, https://tamagotchi.fandom.com/wiki/Tama_Field, and the Paradise character list,
-  // Young Stage. Owners in the Reddit thread linked at tamaField report the same: after some time in a field a Kid
+  // Young Stage. Owners in the Reddit thread linked at STAYS report the same: after some time in a field a Kid
   // becomes that field's Kid.)
   // How the cells look on the way, and that going home ends the change at once, are this simulator's reading.
   function kidMove(s) {
@@ -693,11 +694,9 @@ const TSIM = (() => {
     }
     if (t.squat && s.clock - t.squat >= MIN) {
       t.squat = 0;
-      // It lands where the Tama is, which need not be the field on screen.
-      const at = tamaField(s),
-        here = s.poops.filter((p) => p.field === at).length;
+      const here = s.poops.filter((p) => p.field === s.field).length;
       for (let k = 0; k < (t.heap ? 3 : 1) && here + k < 9; k++)
-        s.poops.push({ field: at, x: 0.12 + Math.random() * 0.76, y: 0.2 + Math.random() * 0.6, at: s.clock, dark: false });
+        s.poops.push({ field: s.field, x: 0.12 + Math.random() * 0.76, y: 0.2 + Math.random() * 0.6, at: s.clock, dark: false });
       t.heap = false;
       t.poopAt = s.clock + (TUNE.poop[t.stage] || 180) * MIN * (0.75 + Math.random() * 0.5);
       note(s, 'poop');
@@ -929,7 +928,7 @@ const TSIM = (() => {
     const here = s.poops.filter((p) => p.field === s.field);
     const t = s.tama;
     let quick = false;
-    if (t && t.squat && tamaHere(s)) {
+    if (t && t.squat) {
       // Caught just before it poops: a Shirotama tidies up at once (mission 7).
       t.squat = 0;
       t.poopAt = s.clock + (TUNE.poop[t.stage] || 180) * MIN;
@@ -962,13 +961,14 @@ const TSIM = (() => {
     bump(s, 'wake');
     return true;
   }
-  // Fields. Bandai's manual (p. 15) lets the owner move from the current field to another and adds that Young and
-  // adult characters cannot move; Neon's manual says the same of its planets (p. 12). So the owner can always go and
-  // look at another field. An egg, a Baby or a Kid comes along. A Young, an adult or Bbmarutchi stays in the field
-  // it was raised in, and is there again when its owner comes back (see tamaField above).
+  // Fields, and Switch Planets on Neon. Bandai's manual (p. 15) lets the owner move from the current field to another
+  // and adds that Young and adult characters cannot move; Neon's manual says the same of its planets (p. 12). So an
+  // egg, a Baby or a Kid goes along, and with a Young, an adult or Bbmarutchi the switch is refused (STAYS above).
   function switchField(s, fid) {
     if (!s.fields.includes(fid) || fid === s.field) return false;
     const t = s.tama;
+    if (s.shell === 'neon' && (!t || (t.stage !== 'baby' && t.stage !== 'kid'))) return false;
+    if (t && STAYS.includes(t.stage)) return false;
     s.field = fid;
     s.planet.switched = true;
     if (t && (t.stage === 'egg' || t.stage === 'baby')) {
@@ -1264,7 +1264,7 @@ const TSIM = (() => {
     get store() { return store; },
     save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
     dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,
-    youngBranch, foodIcons, fieldCells, tamaField, tamaHere, adultFor, heading, hatchKid, levelUp, hunters, capacity, expandField, EXPANSION_PRICE, lateShell, cookingLevel, difficulty, playList,
+    youngBranch, foodIcons, fieldCells, adultFor, heading, hatchKid, levelUp, hunters, capacity, expandField, EXPANSION_PRICE, lateShell, cookingLevel, difficulty, playList,
     missionValue, checkMissions, bump, earn, addSet, note, logChar,
     awake, alive, foodInfo, fieldPellets, fill, feed, snack, bath, dirty, played, cure, cleanPoop, sleepNow, wakeNow, switchField,
     canHunt, huntPool, hunt, priceOf, shopRows, buy, recipes, cook, release, nextEgg, breed, playdate, hearts, met, speciesRank, firstHearts, breedTogether, PREDATORS, PREY, travel, tripList, sendGift, collectGifts, die, rescue, rates,

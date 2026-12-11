@@ -9,7 +9,7 @@
 //   - food cells: five points make one, four at most with the oldest replaced, any food of the shell counts, and an
 //     older save keeps its cells;
 //   - fields: a Kid keeps its character when it moves and becomes the new field's Kid after an hour there, while a
-//     Young or an adult stays in its own field;
+//     Young or an adult cannot move, and an older save's adult is back in its own field;
 //   - a sleeping Tama can be fed, and poop cleaned while it sleeps;
 //   - playdates: hearts, a fight, a meal, and two adults at four hearts starting a family on both shells;
 //   - a Young with no care mistakes and five full refills of each gauge becomes the family's best adult,
@@ -134,6 +134,16 @@ for (const shell of ['neon', 'pink']) {
     if (t.stage !== 'kid' || t.id !== offered || t.field !== earned || restored.field !== earned || t.cells[earned] !== 4 || t.cells[visited])
       fail(shell + ': ' + (auto ? 'automatic' : 'accepted') + ' Kid differed from the earned habitat after a switch');
     if (!T.switchField(restored, visited) || restored.field !== visited || t.id !== offered || t.field !== earned) fail(shell + ': the Kid did not keep its character on its own later move');
+  }
+}
+// Bandai's manual, p. 15: "Young and Adult Tamagotchi characters can't move." An egg, a Baby and a Kid can.
+for (const shell of ['pink', 'orange', 'neon']) {
+  const fields = M.find((m) => m.id === shell).fields;
+  for (const stage of ['young', 'adult']) {
+    const s = T.start(shell);
+    s.fields.push(fields[1]);
+    T.newEgg(s).stage = stage;
+    if (T.switchField(s, fields[1]) || s.field !== fields[0]) fail(shell + ': a ' + stage + ' changed field');
   }
 }
 // Follow the alternate evolution and measure each gauge while Bbmarutchi is awake.
@@ -296,7 +306,11 @@ for (const shell of M.map((m) => m.id)) {
   T.levelUp(s);
   T.nextEgg(s);
   if (s.planet.level !== 4) fail(shell + ': skipped the first field switch');
-  if (!T.switchField(s, MB[shell].fields[1]) || s.tama.field !== MB[shell].fields[1]) fail(shell + ': the egg did not come along to the second field');
+  T.switchField(s, MB[shell].fields[1]);
+  if (shell === 'neon') { // an egg cannot move between Neon's planets
+    s.tama.stage = 'baby';
+    T.switchField(s, MB[shell].fields[1]);
+  }
   if (s.planet.level !== 5) fail(shell + ': first field switch should earn level 5');
   for (let next = 6; next <= 10; next++) {
     s.planet.adults++;
@@ -418,9 +432,9 @@ for (const m of M) {
   if (s.tama.stage !== 'dead' || !s.stars.length) fail(m.id + ': a neglected Tama did not become a Tama Star (' + s.tama.stage + ')');
 }
 // ---------- Fields ----------
-// Bandai's manual lets the owner move to another field and says that Young and adult characters cannot. A Kid that
-// moves keeps its character, and becomes the new field's Kid after an hour there (Tamagotchi Wiki, Tama Field).
-// Sources are beside TSIM.switchField and kidMove in dist/sim-core.js.
+// Bandai's manual lets the owner move to another field and says that Young and adult characters cannot (checked
+// above). A Kid that moves keeps its character, and becomes the new field's Kid after an hour there (Tamagotchi Wiki,
+// Tama Field). Sources are beside TSIM.switchField and kidMove in dist/sim-core.js.
 const noonOf = () => {
   const d = new Date(ten);
   d.setHours(12, 0, 0, 0);
@@ -464,7 +478,7 @@ for (const shell of M.map((m) => m.id)) {
     feedCells(s, home, 0, 1);
     if (T.foodIcons(t).join() !== home + ':0') fail(tag + 'a Kid fed five points of one food did not get its food cell: ' + T.foodIcons(t));
     if (!T.switchField(s, away)) fail(tag + 'a Kid could not move');
-    if (t.id !== kid(home) || t.field !== home || s.field !== away || T.tamaField(s) !== away || !T.tamaHere(s)) fail(tag + 'a Kid changed character the moment it moved');
+    if (t.id !== kid(home) || t.field !== home || s.field !== away) fail(tag + 'a Kid changed character the moment it moved');
     if (!s.planet.switched) fail(tag + 'the first field switch was not recorded for the planet level');
     T.advance(s, 14, true);
     if (T.fieldCells(t).join() !== [home, home, home, home].join()) fail(tag + 'field cells changed before 15 minutes: ' + T.fieldCells(t));
@@ -531,23 +545,26 @@ for (const shell of M.map((m) => m.id)) {
     }
     if (t.stage !== 'bb' || t.id !== AT.bb || Object.keys(t.cells).length < 2 || t.field !== s.field) fail(tag + 'a Kid kept between fields did not become Bbmarutchi: ' + t.stage + ' ' + JSON.stringify(t.cells));
   }
-  // A Young, an adult and Bbmarutchi stay in their own field while their owner looks at another.
+  // A Young, an adult and Bbmarutchi cannot move: the switch is refused and nothing changes.
   for (const stage of ['young', 'adult', 'bb']) {
     const s = kidAt(shell, home),
       t = s.tama,
       id = stage === 'bb' ? AT.bb : stage === 'young' ? AT.fields[home].branches[0].id : AT.fields[home].branches[0].adults[1];
     Object.assign(t, { stage, id, branch: 0 });
-    if (!T.switchField(s, away) || s.field !== away) fail(tag + 'the owner could not look at another field with a ' + stage);
-    if (t.field !== home || t.id !== id || T.tamaField(s) !== home || T.tamaHere(s)) fail(tag + 'a ' + stage + ' moved to another field');
+    if (T.switchField(s, away) || s.field !== home || t.field !== home || t.id !== id || s.planet.switched) fail(tag + 'a ' + stage + ' changed field');
     t.poopAt = s.clock;
     T.advance(s, 3, false);
-    if (s.poops.length !== 1 || s.poops[0].field !== home) fail(tag + 'a ' + stage + "'s poop did not land in its own field");
-    if (T.cleanPoop(s).n !== 0 || s.poops.length !== 1) fail(tag + 'Clean Poop in one field cleaned another');
-    T.advance(s, 120, true);
-    if (t.field !== home || t.id !== id) fail(tag + 'a ' + stage + ' changed after two hours with its owner elsewhere');
-    if (!T.switchField(s, home) || !T.tamaHere(s) || T.cleanPoop(s).n !== 1) fail(tag + 'coming back to a ' + stage + ' failed');
+    if (s.poops.length !== 1 || s.poops[0].field !== home || T.cleanPoop(s).n !== 1) fail(tag + 'a ' + stage + "'s poop was not in its own field");
+    // A game saved while an adult stood in another field (it could walk there before December 11, 2026) opens with
+    // the adult, and its owner, back in the field it was raised in.
+    const old = JSON.parse(JSON.stringify(s));
+    old.field = away;
+    T.store.shells[shell] = old;
+    const loaded = T.game(shell);
+    if (loaded.field !== home || loaded.tama.field !== home || loaded.tama.id !== id) fail(tag + 'an older save left a ' + stage + ' outside its own field');
   }
-  // A Baby comes along, and the 15 minutes toward its next field cell start again. An egg comes along too.
+  // A Baby comes along, and the 15 minutes toward its next field cell start again. An egg comes along too, except
+  // between Neon's planets, where only a Baby or a Kid moves.
   {
     const s = kidAt(shell, home),
       t = s.tama;
@@ -556,7 +573,8 @@ for (const shell of M.map((m) => m.id)) {
     T.advance(s, T.TUNE.cell, true);
     if (t.cells[away] !== 1 || t.cells[home]) fail(tag + 'a Baby did not gather the cell of the field it moved to');
     t.stage = 'egg';
-    if (!T.switchField(s, third) || t.field !== third) fail(tag + 'an egg did not come along');
+    const went = T.switchField(s, third);
+    if (shell === 'neon' ? went || t.field !== away : !went || t.field !== third) fail(tag + 'an egg ' + (shell === 'neon' ? 'moved between planets' : 'did not come along'));
   }
 }
 

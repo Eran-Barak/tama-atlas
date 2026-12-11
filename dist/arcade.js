@@ -454,7 +454,12 @@ function funDaily(tag) {
     '</span><span class="fun-daily-text"><b>' +
     (done ? (st.won ? 'Solved in ' + st.guesses.length + ' of ' + PUZZLE_TRIES : 'Missed today') : 'Mystery Tama #' + puzzleNumber()) +
     '</b><small>' +
-    (done ? 'New puzzle tomorrow' : 'Today’s puzzle · ' + PUZZLE_TRIES + ' guesses') +
+    (done
+      ? 'New puzzle tomorrow'
+      : 'Today’s puzzle · ' +
+        (st && st.guesses.length
+          ? PUZZLE_TRIES - st.guesses.length + (PUZZLE_TRIES - st.guesses.length === 1 ? ' guess left' : ' guesses left')
+          : PUZZLE_TRIES + ' guesses')) +
     '</small></span>' +
     (streak > 1 ? '<span class="fun-streak" title="Puzzle streak">' + ic('flame') + streak + '<span class="sr-only"> day streak</span></span>' : '') +
     '<span class="fun-cta">' +

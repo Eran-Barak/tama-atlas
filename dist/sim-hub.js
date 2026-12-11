@@ -103,9 +103,7 @@ const simHub = (() => {
   }
   function tile(m, save) {
     const game = save?.shells?.[m.id];
-    // A Young or an adult lives in its own field, whichever field its owner was looking at last.
-    const home = ['young', 'adult', 'bb'].includes(game?.tama?.stage) ? game.tama.field : game?.field;
-    const field = m.fields?.includes(home) ? home : m.start;
+    const field = m.fields?.includes(game?.field) ? game.field : m.start;
     const caption = game?.boot >= 2 && field ? HABITATS[field].name : '';
     return packed(
       'sim-choose',

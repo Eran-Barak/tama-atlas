@@ -597,9 +597,7 @@ const tamaSim = (() => {
     }
     // On a toy the picture keeps the Tama's seat in sight: it follows a Ferris Wheel gondola round (Bandai's Sky
     // capture) and otherwise stays put.
-    // When this shell's Tama is in another field, the picture follows the first Tama that lives here instead.
-    const lead = T.tamaHere(S) ? pet : wanderers[0] || pet,
-      [px, py] = (toyCtl && lead.play && lead.play.on && toyCtl.where(lead)) || [lead.x, lead.y];
+    const [px, py] = (toyCtl && pet.play && pet.play.on && toyCtl.where(pet)) || [pet.x, pet.y];
     cam.x = clamp(Math.round(clamp(cam.x, px - 92, px - 36)), 0, 512 - 128);
     cam.y = clamp(Math.round(clamp(cam.y, py - 104, py - 60)), 0, 512 - 128);
     return { x: cam.x, y: cam.y };
@@ -709,8 +707,7 @@ const tamaSim = (() => {
       if (toys.busy(wd)) return;
       things.push({ y: wd.y, draw: () => drawTamaAt(c, wd, Math.round(wd.x - cam.x), Math.round(wd.y - cam.y), { pose: { b: wd.rest ? 0 : tick2() % 2, e: 0, m: 0 }, flip: wd.dir > 0, shadow: true }) });
     });
-    // A Young or an adult stays in its own field: seen from another field, it is not in the picture (T.tamaField).
-    if (S.tama && S.tama.stage !== 'dead' && T.tamaHere(S) && !toys.busy(pet)) things.push({ y: pet.y, draw: () => drawPet(c, pet.x - 16 - cam.x, pet.y - 30 - cam.y, { small: true, flip: pet.dir > 0 }) });
+    if (S.tama && S.tama.stage !== 'dead' && !toys.busy(pet)) things.push({ y: pet.y, draw: () => drawPet(c, pet.x - 16 - cam.x, pet.y - 30 - cam.y, { small: true, flip: pet.dir > 0 }) });
     things.sort((a, b) => a.y - b.y).forEach((t) => t.draw(c));
     if (map.lite) life(c, S.field, 'field', 'front');
   }
@@ -765,10 +762,9 @@ const tamaSim = (() => {
     // Outside toys: Tamas at a loose end walk over and play (sim-toys.js). The shell's own Tama only does so while it
     // needs nothing; it stops the moment it calls, falls ill, needs the toilet or goes to sleep.
     const toys = toyField(),
-      here = T.tamaHere(S),
-      free = moving && here && ['idle', 'joy', 'look', 'wave'].includes(mood());
+      free = moving && ['idle', 'joy', 'look', 'wave'].includes(mood());
     if (pet.play && !free) toys.stop(pet);
-    if (moving && here && !toys.busy(pet)) {
+    if (moving && !toys.busy(pet)) {
       const dx = pet.tx - pet.x,
         dy = pet.ty - pet.y,
         d = Math.hypot(dx, dy);
@@ -808,7 +804,7 @@ const tamaSim = (() => {
       }
     }
     tamaToys.fw = fw;
-    toys.update(dt, S.tama && S.tama.stage !== 'dead' && here ? [pet, ...wanderers] : wanderers);
+    toys.update(dt, S.tama && S.tama.stage !== 'dead' ? [pet, ...wanderers] : wanderers);
   }
   function settleWanderers() {
     if (toyCtl) toyCtl.clear();
@@ -820,7 +816,7 @@ const tamaSim = (() => {
     });
   }
   function viewTama(c, o = {}) {
-    const fid = T.tamaField(S),
+    const fid = S.field, // where the Tama is: a Kid that has just changed field is still its old field's Kid
       bg = A.field.bg(fw, fid, lightNow() * 2 + (o.wide ? 0 : 1), morningNow()),
       hz = Math.floor(128 * (o.wide ? 0.37 : 0.47)); // where the painted scene's horizon is (paintScene in sim-art.js)
     A.draw(c, bg, 0, 0, 0);
@@ -984,26 +980,16 @@ const tamaSim = (() => {
     zwant = to;
     paintDial(to);
   }
-  // Tama and Cell view show this shell's own Tama, so zooming in from a field it is not in goes back to its field.
-  function comeHome() {
-    if (!S || !S.tama || T.tamaHere(S)) return '';
-    const home = T.tamaField(S);
-    T.switchField(S, home);
-    cam.x = -1;
-    settleWanderers();
-    return 'Back in ' + HABITATS[home].name + ' with ' + charName(S.tama.id) + '. ';
-  }
   function goZoom(to) {
     to = clamp(to, minZoom(shell), maxZoom());
     if (to === zoom || zt || top()) return;
-    const back = to >= 2 ? comeHome() : '';
     zt = { from: zoom, to, t: 0 };
     snd.zoom(to > zoom);
     if (to === 1) ((cam.x = -1), settleWanderers());
     banner = null;
     zoomGauge = null;
     paintDial(to);
-    tell(back + levelName(to) + ' view. ' + levelHint(to));
+    tell(levelName(to) + ' view. ' + levelHint(to));
   }
   // The dial turned on while the dive had only just begun: the same dive carries on to the further view, as in
   // Bandai's capture, where one dive goes from Field straight into Cell. A turn the other way waits its turn.
@@ -1011,11 +997,10 @@ const tamaSim = (() => {
     if (!zt || zt.t > 0.3 || Math.sign(d) !== Math.sign(zt.to - zt.from)) return false;
     const to = clamp(zt.to + d, minZoom(shell), maxZoom());
     if (to === zt.to) return true;
-    const back = to >= 2 ? comeHome() : '';
     zt.to = to;
     if (to === 1) ((cam.x = -1), settleWanderers());
     paintDial(to);
-    tell(back + levelName(to) + ' view. ' + levelHint(to));
+    tell(levelName(to) + ' view. ' + levelHint(to));
     return true;
   }
   function levelHint(lv) {
@@ -1024,9 +1009,8 @@ const tamaSim = (() => {
     if (lv === -1) return HABITATS[S.field].name + ' · ' + S.fields.length + ' of 3 planets open.' + a + ' for Switch Planets and Galaxy Level.';
     if (lv === 0) return (shell === 'neon' ? HABITATS[S.field].name + ', Galaxy level ' : 'Your planet, level ') + S.planet.level + '.' + (T.starNightAt(S.clock) ? ' Shooting stars tonight.' : '') + a + ' for the menu.';
     if (lv === 1) {
-      const n = S.poops.filter((p) => p.field === S.field).length,
-        away = t && !T.tamaHere(S) ? ' ' + charName(t.id) + ' is at home in ' + HABITATS[T.tamaField(S)].name + '.' : '';
-      return HABITATS[S.field].name + (n ? '. ' + n + ' poop to clean.' : '.') + away + a + ' for the menu.';
+      const n = S.poops.filter((p) => p.field === S.field).length;
+      return HABITATS[S.field].name + (n ? '. ' + n + ' poop to clean.' : '.') + a + ' for the menu.';
     }
     if (lv === 2) return t ? status() + a + ' to feed, clean or play.' : 'No Tama here.';
     return t && t.ready
@@ -1252,7 +1236,7 @@ const tamaSim = (() => {
     const n = S.poops.filter((p) => p.field === S.field).length,
       t = S.tama;
     menu([
-      ['Clean Poop', startClean, n || (t && t.squat && T.tamaHere(S)) ? null : { off: 'There is no poop on the field.' }],
+      ['Clean Poop', startClean, n || (t && t.squat) ? null : { off: 'There is no poop on the field.' }],
       [
         'Egg Hunt',
         huntMenu,
@@ -1274,8 +1258,9 @@ const tamaSim = (() => {
     ]);
   }
   function galaxyMenu() {
+    const stage = S.tama && S.tama.stage;
     menu([
-      ['Switch Planets', fieldsMenu, S.fields.length < 2 ? { off: 'Another planet opens at a higher Galaxy Level.' } : null],
+      ['Switch Planets', fieldsMenu, stage === 'baby' || stage === 'kid' ? null : { off: 'Switch planets during Baby or Kid.' }],
       ['Galaxy Level', showLevel],
     ]);
   }
@@ -1959,8 +1944,8 @@ const tamaSim = (() => {
     push(scene);
     tell(scene.describe());
   }
-  // Fields, and Neon's Switch Planets. The owner can go to any open field at any stage. An egg, a Baby or a Kid comes
-  // along; a Young, an adult or Bbmarutchi stays where it was raised (T.switchField has the sources).
+  // Fields, and Neon's Switch Planets. An egg, a Baby or a Kid goes along. A Young, an adult or Bbmarutchi lives in
+  // the field it was raised in and cannot move (T.switchField has the sources).
   function fieldsMenu() {
     const order = modelsById[shell].fields,
       place = shell === 'neon' ? 'planet' : 'field';
@@ -1970,22 +1955,28 @@ const tamaSim = (() => {
         () => {
           if (fid === S.field) return;
           const t = S.tama,
-            kidHome = t && t.stage === 'kid' ? t.field : '';
-          if (!T.switchField(S, fid)) return message('That ' + place + ' is not open yet.');
+            kidHome = t && t.stage === 'kid' ? t.field : '',
+            name = t && !['egg', 'dead'].includes(t.stage) ? charName(t.id) : '';
+          if (!T.switchField(S, fid))
+            return message(
+              name && ['young', 'adult', 'bb'].includes(t.stage)
+                ? name + ' lives in ' + HABITATS[S.field].name + '. A Young or an adult cannot move to another ' + place + '.'
+                : shell === 'neon'
+                  ? 'Switch planets during Baby or Kid.'
+                  : 'Switch fields during Baby or Kid.',
+            );
           settleWanderers();
           pet.x = pet.tx = 256;
           cam.x = -1;
           banner = { text: HABITATS[fid].name, t: 2 };
           snd.zoom(true);
-          const name = t && !['egg', 'dead'].includes(t.stage) ? charName(t.id) : '',
-            here = HABITATS[fid].name;
-          if (name && !T.tamaHere(S))
-            return message(name + ' stays in ' + HABITATS[T.tamaField(S)].name + '. A Young or an adult cannot move to another ' + place + '. You are looking at ' + here + '.');
+          const here = HABITATS[fid].name;
+          // A Kid keeps its character for now (T.kidMove): say what an hour here will do.
           if (kidHome && fid !== kidHome)
             return message(name + ' came along. After one hour in ' + here + ' it becomes the Kid of this ' + place + ', and its food cells are cleared. Go back before then to keep them.');
           if (kidHome) return tell('Back in ' + here + '. ' + name + ' stays as it is, with its food cells.');
           if (t && t.stage === 'baby') return tell('Now in ' + here + '. The Baby gathers a ' + HABITATS[fid].short + ' cell every 15 minutes here; the count to its next cell starts again.');
-          tell((name ? 'Back in ' : 'Now in ') + here + (name ? ' with ' + name : '') + '.');
+          tell('Now in ' + here + '.');
         },
         S.fields.includes(fid) ? null : { off: (shell === 'neon' ? 'In this simulator, opens at Galaxy Level ' : 'Opens at planet level ') + (i === 1 ? 4 : 6) + '.' },
       ]),
@@ -2962,7 +2953,7 @@ const tamaSim = (() => {
         } else if (phase === 1) {
           put(c, 'menubg2', 0, 0, 0);
           txt(c, 'NAME YOUR', W / 2, 3, WHITE, { align: 'center' });
-          txt(c, 'PLANET', W / 2, 17, WHITE, { align: 'center' });
+          txt(c, shell === 'neon' ? 'GALAXY' : 'PLANET', W / 2, 17, WHITE, { align: 'center' });
           box(c, 8, 44, 112, 24, 'box24');
           txt(c, name + (tick2() % 2 && name.length < 8 ? '_' : ''), W / 2, 48, NAVY, { align: 'center' });
           const n = LETTERS.length + 1;
@@ -2991,7 +2982,7 @@ const tamaSim = (() => {
           viewSpace(c);
           label(c, touchy ? 'Tap or B: take egg' : 'B: take egg', W / 2, 55, { align: 'center', color: GOLD });
           box(c, 1, 72, W - 2, 55, 'box48');
-          A.wrapText(fw, 'Planet ' + S.planet.name + ' is born! The Lab sent an egg.', W - 18).forEach((ln, i) => txt(c, ln, 9, 77 + i * 14));
+          A.wrapText(fw, (shell === 'neon' ? 'Galaxy ' : 'Planet ') + S.planet.name + ' is born! The Lab sent an egg.', W - 18).forEach((ln, i) => txt(c, ln, 9, 77 + i * 14));
         }
       },
       press(b) {
@@ -3026,7 +3017,7 @@ const tamaSim = (() => {
           phase = 3;
           t0 = time;
           snd.bang();
-          tell('Egg Bang! A planet is born.');
+          tell(shell === 'neon' ? 'Egg Bang! A galaxy is born.' : 'Egg Bang! A planet is born.');
         } else if (phase === 4) {
           T.newEgg(S);
           S.boot = 2;
@@ -3044,7 +3035,7 @@ const tamaSim = (() => {
         snd.key();
         tell(namingStatus());
       },
-      describe: () => ['Press B to begin.', 'Name your planet. ' + namingStatus(), 'Planet ' + S.planet.name + '. Push the zoom dial, or B, for the Egg Bang.', 'Egg Bang!', eggReady()][phase],
+      describe: () => ['Press B to begin.', (shell === 'neon' ? 'Name your galaxy. ' : 'Name your planet. ') + namingStatus(), (shell === 'neon' ? 'Galaxy ' : 'Planet ') + S.planet.name + '. Push the zoom dial, or B, for the Egg Bang.', 'Egg Bang!', eggReady()][phase],
     };
     push(scene);
     tell(phase === 2 ? scene.describe() : 'Tamagotchi Paradise simulator, ' + modelsById[shell].name + '. Press B to begin.');
@@ -3573,11 +3564,11 @@ const tamaSim = (() => {
           ['clock', '<b>15 minutes</b> per Baby cell, about <b>26 hours</b> as a Kid and <b>24</b> as a Young, at real-time speed.'],
           ['moon', 'Sleeps at <b>10 PM</b>, wakes at <b>10 AM</b>. While this page is closed, a Tama Sitter looks after it (Lab › Settings).'],
           ['food', 'A sleeping Tama can still be <b>fed</b>, and poop can be <b>cleaned</b> while it sleeps. That is the owner’s instruction for these simulators; players’ reports do not settle whether the device feeds a sleeping Tama.'],
-          ['pin', 'Go to another <b>' + (id === 'neon' ? 'planet' : 'field') + '</b> at any stage. An egg, a Baby or a Kid comes along. A <b>Young or an adult stays</b> where it was raised, as Bandai’s manual says and owners report' + (id === 'neon' ? ' of the field shells (no Neon report was found)' : '') + '. A Kid keeps its character at first: after <b>one hour</b> there it becomes that ' + (id === 'neon' ? 'planet' : 'field') + '’s Kid and its food cells are cleared (Tamagotchi Wiki). How its cells look on the way, a Kid waiting to grow up until it has settled, and going back cancelling the change at once are estimates.'],
+          ['pin', 'A <b>Young or an adult lives in the ' + (id === 'neon' ? 'planet' : 'field') + ' it was raised in</b> and cannot move, as Bandai’s manual says. An egg, a Baby or a Kid goes along when you change ' + (id === 'neon' ? 'planet' : 'field') + '. A Kid keeps its character at first: after <b>one hour</b> there it becomes that ' + (id === 'neon' ? 'planet' : 'field') + '’s Kid and its food cells are cleared (Tamagotchi Wiki). How its cells look on the way, a Kid waiting to grow up until it has settled, and going back cancelling the change at once are estimates. Owners report that the device lets you visit another field while a grown Tama waits at home; that visit is not simulated.'],
           ['scope', 'Every <b>5 food points</b> of one kind make a food cell. A Tama carries <b>4 food cells</b> at most, and a fifth replaces the oldest (Tamagotchi Wiki, TamaVault); Paradise Tools reads it as 4 of each kind. The kind with the most cells chooses the Young. No cells, a tie, or a leading food from another ' + (id === 'neon' ? 'planet' : 'field') + ' gives the fourth Young; that last case is an estimate. The line under the screen counts the points, which the device keeps hidden.'],
           ['swap', 'A <b>playdate</b> (Space › Connection) follows GMMan’s notes from the firmware. Two Tamas have 1 to 4 hearts and gain one each time they play. Two adults who arrive at <b>4 hearts</b> can start a family, and each shell gets an egg with one parent’s eyes and one’s colour. A hungry predator eats its prey, and two hungry or unhappy Tamas fight: neither adds a heart. The Tamagotchi Wiki differs on three points: a fight when either one is low, a meal only when the predator’s Hunger is 0 to 2, and no family at a first meeting. The poses, the +50% biofuel after a meal, both shells getting an egg and Bbmarutchi’s rank are estimates. Injuries after a fight are not simulated.'],
           ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>swipe or pinch</b> it to zoom, <b>hold</b> it for Lab mode. In games, tap, hold or slide where you play.'],
-          ...(id === 'neon' ? [['planet', 'Zoom out past Space to <b>Tama Galaxy</b> for Switch Planets. Galaxy progression and travel unlock levels here are simulator estimates.']] : []),
+          ...(id === 'neon' ? [['planet', 'Zoom out past Space to <b>Tama Galaxy</b>. Switch planets during Baby or Kid. Galaxy progression and travel unlock levels here are simulator estimates.']] : []),
           ...(T.SHELLS[id].family === 'late' ? [['planet', 'From level 5, starting each new generation raises your level, following Paradise Tools. The Japanese Paradise Complete Guide instead counts adults. At level 10, expand a field in the Lab shop for 10,000 G.']] : []),
           ...(T.STAR_RESCUE.includes(id) ? [['star', 'As Bandai describes, a Tama that dies at <b>30 or older</b> leaves a shining star, and a later Tama near death is saved once. Which star helps, what it restores and one rescue per star are estimates.']] : []),
           ['food', 'Hunger is <b>six rice balls</b>, as on the device’s status screen. Milk, pellets and an ingredient fill one; a cooked meal fills all six. Shop meals filling three is an estimate.'],
@@ -3624,7 +3615,6 @@ const tamaSim = (() => {
     banner = null;
     zoomGauge = null;
     T.wakeUp(S);
-    if (S.tama && !T.tamaHere(S)) T.switchField(S, T.tamaField(S));
     S.notes = S.notes.filter((n) => n.kind === 'away' || n.kind === 'evolve' || n.kind === 'moved' || n.kind === 'death' || n.kind === 'level');
     zoom = 2;
     pet.x = pet.tx = 256;

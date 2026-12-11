@@ -12,7 +12,7 @@ Opens every simulator the way a visitor would, on a phone-sized screen, with gui
   - the care screens that follow the device work with the buttons and the dial: the zoom gauge, the two status
     pages, an illness of five germs, Clean Poop, Clean Tama and the Golden Peach among the snacks;
   - the device rules work through the menus: a Kid's food makes a named food cell, a sleeping Tama can be fed and
-    its field cleaned, a Kid keeps its character when it changes field while a grown Tama stays at home, and a
+    its field cleaned, a Kid keeps its character when it changes field while a grown Tama cannot move, and a
     playdate keeps hearts and ends in a family for both shells;
   - every Tama Play game and every Lab minigame on that shell's menus starts and always ends,
     with a simple robot pressing buttons;
@@ -335,7 +335,7 @@ window.__sim = {
   },
   // The device rules of December 10, 2026, driven through the menus with the buttons, as a visitor would: a Kid's
   // food makes a named food cell; a sleeping Tama can be fed and its field cleaned; a Kid keeps its character when
-  // it changes field, while a grown Tama stays at home; a playdate keeps hearts and ends in a family for both shells.
+  // it changes field, while a grown Tama cannot move; a playdate keeps hearts and ends in a family for both shells.
   // Returns what went wrong, one line each, and leaves this shell's game and the other shell's as they were.
   deviceRules() {
     const D = tamaSim.debug, S = D.S, T = TSIM, out = [], shell = S.shell, fields = modelsById[shell].fields, [home, away] = fields;
@@ -356,13 +356,6 @@ window.__sim = {
     const read = () => { let all = ''; for (let k = 0; k < 9 && D.top && D.top.kind === 'message'; k++) { all += ' ' + say().replace(/ Press B\.$/, ''); D.press('B'); } return all.trim(); };
     // A question: its words, then Yes.
     const yes = () => { const asked = read(); if (!D.top || D.top.kind !== 'menu' || !say().startsWith('Menu: Yes.')) return asked + ' (no Yes or No)'; D.press('B'); return asked; };
-    // How often one frame draws this shell's own Tama.
-    const petDrawn = () => {
-      const real = simArt.drawChar; let n = 0;
-      simArt.drawChar = function (c, fw, id) { if (id === S.tama.id) n++; return real.apply(this, arguments); };
-      try { D.step(1 / 30); } finally { simArt.drawChar = real; }
-      return n;
-    };
     // A fresh Tama of a given stage, raised in its first field, at noon, with nothing else going on.
     const tama = (stage) => {
       this.clear(); this.noon(); S.field = home; S.poops = []; S.released = {};
@@ -424,6 +417,13 @@ window.__sim = {
         D.press('A'); D.press('B');
         return true;
       };
+      // How often one frame draws this shell's own Tama.
+      const petDrawn = () => {
+        const real = simArt.drawChar; let n = 0;
+        simArt.drawChar = function (c, fw, id) { if (id === S.tama.id) n++; return real.apply(this, arguments); };
+        try { D.step(1 / 30); } finally { simArt.drawChar = real; }
+        return n;
+      };
       t = tama('kid'); t.pts = [5, 0, 0]; t.icons = [home + ':0'];
       if (second2()) {
         const told = read();
@@ -437,19 +437,23 @@ window.__sim = {
         const news = read();
         if (t.id !== ATLAS.fields[away].kid || t.field !== away || T.foodIcons(t).length || !/ and is now /.test(news) || !/food cells are cleared/.test(news)) out.push('fields: after an hour the Kid should be the new field\'s, with no food cells: ' + t.id + ', "' + news + '"');
       }
+      // A grown Tama cannot move. Fields says so and nothing changes. On Neon, Switch Planets is not offered.
       t = tama('adult');
-      if (second2()) {
-        const told = read();
-        if (S.field !== away || t.field !== home || T.tamaHere(S) || !/ stays in /.test(told) || !/cannot move to another /.test(told)) out.push('fields: an adult should stay at home: Tama in ' + t.field + ', looking at ' + S.field + ', "' + told + '"');
-        view(1);
-        if (petDrawn() !== 0) out.push('fields: an adult was drawn in a field it is not in');
-        D.press('C');
-        if (!/ is at home in /.test(line())) out.push('fields: Field view should say where the Tama is: "' + line() + '"');
-        D.goZoom(2); const back = line(); this.run(1.2); this.clear();
-        if (S.field !== home || !/^Back in /.test(back)) out.push('fields: zooming in to Tama view should go back to the Tama: ' + S.field + ', "' + back + '"');
-        view(1);
-        if (petDrawn() < 1) out.push('fields: back at home, the adult is not in the picture');
+      view(shell === 'neon' ? -1 : 1);
+      D.press('A');
+      if (shell === 'neon') {
+        D.press('B');
+        if (!/^Menu: Switch Planets\./.test(say()) || !/Switch planets during Baby or Kid/.test(line()) || S.field !== home) out.push('fields: Switch Planets should be closed to an adult: "' + line() + '"');
+      } else {
+        this.clear();
+        if (second2()) {
+          const told = read();
+          if (S.field !== home || t.field !== home || !/ lives in /.test(told) || !/cannot move to another field/.test(told)) out.push('fields: an adult should not change field: looking at ' + S.field + ', "' + told + '"');
+        }
       }
+      this.clear();
+      view(1);
+      if (petDrawn() < 1) out.push('fields: the adult is not in its own field');
       // 4. Playdates, with another shell's game. Two Young win a heart; two adults at four hearts start a family
       // when both say yes, and both shells then hold an egg.
       const o = T.start(partner), of = modelsById[partner].start;
