@@ -8,7 +8,8 @@
 //   2. Does the account server work from start to finish? One throwaway account is walked through it
 //      on two "devices": sign up, save, sign in elsewhere and find the save there, two devices saving
 //      at once, two devices changing the same thing from the same starting point (both versions are kept
-//      until one is chosen), change the password, change the address, sign out, delete.
+//      until one is chosen), one device carrying on from its own saves (never a choice), change the password,
+//      change the address, sign out, delete.
 // The throwaway account uses a made-up address at example.com (a domain kept for tests) and random
 // passwords. It is deleted again before the check ends, whatever happens on the way. No mail is sent: the server
 // never mails an example.com address (it would bounce), and the check makes sure of that too.
@@ -288,6 +289,26 @@ try {
   check('a device chooses one, and only that one stays', r.status === 200 && r.body.rev === 7 && r.body.entries?.[both]?.v === 'device B' && !versionsOf(r).length, show(r));
   r = await B('/sync', { rev: 6, entries: {} });
   check('the other device receives the chosen version', r.status === 200 && r.body.rev === 7 && r.body.entries?.[both]?.v === 'device B' && !versionsOf(r).length, show(r));
+
+  // One device is never asked to choose between its own saves. A page put aside sends what changed as it goes and
+  // never reads the answer; picked up again, it sends its next change with the starting time it had last seen, and
+  // may send the first one again. The server tells the devices apart by their sign-ins. (The owner's report of
+  // December 11: the choice came back after nearly every tap.)
+  const own = 'paradise-live-own',
+    t2 = Date.now() - 20000;
+  const ownVersions = (reply) => reply.body.entries?.[own]?.versions || [];
+  r = await A('/sync', { rev: 7, entries: { [own]: { v: 'phone 1', t: t2, base: null } } });
+  check('a device saves a value of its own', r.status === 200 && r.body.rev === 8 && r.body.entries === undefined, show(r));
+  r = await A('/sync', { rev: 8, entries: { [own]: { v: 'phone 2', t: t2 + 1000, base: t2 } } });
+  check('…changes it', r.status === 200 && r.body.rev === 9 && r.body.entries === undefined, show(r));
+  r = await A('/sync', { rev: 9, entries: { [own]: { v: 'phone 3', t: t2 + 2000, base: t2 } } });
+  check('…and changes it again from an older starting time: saved, with nothing to choose', r.status === 200 && r.body.rev === 10 && r.body.entries === undefined, show(r));
+  r = await B('/sync', { rev: 7, entries: {} });
+  check('the other device receives that last change alone', r.status === 200 && r.body.rev === 10 && r.body.entries?.[own]?.v === 'phone 3' && !ownVersions(r).length, show(r));
+  r = await B('/sync', { rev: 10, entries: { [own]: { v: 'tablet 4', t: t2 + 3000, base: t2 + 2000 } } });
+  check('the other device carries on from it', r.status === 200 && r.body.rev === 11 && r.body.entries === undefined, show(r));
+  r = await A('/sync', { rev: 10, entries: { [own]: { v: 'phone 3', t: t2 + 2000, base: t2 } } });
+  check('the first device sends its last change again: nothing to choose, and it receives the newer one', r.status === 200 && r.body.rev === 11 && r.body.entries?.[own]?.v === 'tablet 4' && !ownVersions(r).length, show(r));
 
   r = await A('/password', { key: key2, newKey: key2 });
   check('changing the password needs the current one', r.status === 401, show(r));

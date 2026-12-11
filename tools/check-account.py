@@ -311,6 +311,76 @@ with sync_playwright() as p:
     sync(A)
     check("…and from then on what the visitor does there is saved as before", held(B).get(SIM) == "A plays again")
 
+    # ---- one device is never asked to choose between its own saves (the owner's report of December 11, 2026: after
+    # nearly every tap). The phone is put aside with a change not sent yet, which goes as the page hides; the open
+    # simulator saves once more by itself; the phone is picked up again.
+    use(A)
+    put(A, SIM, "A plays, not sent yet")
+    ev(A, "account.debug.scan()")
+    hide(A)
+    A.wait_for_timeout(600)  # the change sent as the page was put aside arrives
+    put(A, SIM, "A plays, saved once more as it was put aside")
+    show(A)
+    settled(A)
+    A.wait_for_timeout(400)
+    bar_up = A.locator("#acct-banner:not([hidden])").count() > 0
+    check("a device picked up again is not asked about its own two saves", not bar_up and not ev(A, "Object.values(account.debug.pending || {}).some((e) => Array.isArray(e.versions))"),
+          A.locator("#acct-banner").inner_text() if bar_up else "")
+    check("…and the account holds what it sent as it was put aside", held(B).get(SIM) == "A plays, not sent yet", json.dumps(held(B).get(SIM)))
+    use(A)
+    put(A, SIM, "A plays on")
+    sync(A)
+    check("…and what it does next is saved as usual, with nothing to choose", held(B).get(SIM) == "A plays on" and not A.locator("#acct-banner:not([hidden])").count())
+    # The same, with the tablet taking the game up in between: the phone sends again what it sent as it was put aside
+    # (saved once more since), which the tablet's game already holds. Not news, and nothing to choose: the phone takes
+    # up the tablet's game.
+    use(A)
+    put(A, SIM, "A plays, put aside")
+    ev(A, "account.debug.scan()")
+    hide(A)
+    A.wait_for_timeout(600)
+    put(A, SIM, "A plays, put aside, saved once more")
+    arrive(B, SIM, "A plays, put aside")
+    use(B)
+    put(B, SIM, "B plays on from it")
+    sync(B)
+    show(A)
+    came = waits(A, "localStorage.getItem('%s') === 'B plays on from it'" % SIM + LIVE, 12000)
+    bar_up = A.locator("#acct-banner:not([hidden])").count() > 0 and "Two devices" in A.locator("#acct-banner").inner_text()
+    check("a phone picked up after the tablet played on takes the tablet's game, with nothing to choose", came and not bar_up and held(B).get(SIM) == "B plays on from it",
+          json.dumps([get(A, SIM), held(B).get(SIM), bar_up]))
+
+    # ---- a real choice, put off with Later, is not asked again until another version arrives
+    LATER = "paradise-planets-v2"
+    use(A); use(B)
+    put(A, LATER, "shared")
+    sync(A)
+    arrive(B, LATER, "shared")
+    use(A); use(B)
+    put(B, LATER, "tablet's")
+    sync(B)
+    put(A, LATER, "phone's")
+    sync(A)
+    check("two devices that each changed the same part are asked", A.locator("#acct-banner:not([hidden])").count() == 1 and "Two devices" in A.locator("#acct-banner").inner_text())
+    A.locator('#acct-banner [data-action="acct-later"]').click()
+    sync(A)
+    use(A)
+    sync(A)
+    check("Later: the same choice is not asked again on every save", not A.locator("#acct-banner:not([hidden])").count())
+    open_account(A)
+    check("…and waits under Account meanwhile", A.locator('[data-acct-root] [data-action="acct-conflict-review"]').count() == 1)
+    A.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    use(B)
+    put(B, LATER, "tablet's, newer")
+    sync(B)
+    sync(A)
+    check("…until another version arrives", A.locator("#acct-banner:not([hidden])").count() == 1 and "Two devices" in A.locator("#acct-banner").inner_text())
+    A.evaluate("document.querySelector('#acct-banner [data-action=acct-conflict-review]').click()")
+    options = A.locator("[data-conflict-key='%s'] option" % LATER).evaluate_all("(items) => items.map((item) => item.textContent)")
+    check("the choice names this device's version and the other device's", len(options) == 2 and any(o.startswith("This device") for o in options) and any(o.startswith("Another device") for o in options), json.dumps(options))
+    A.locator('[data-action="acct-conflict-resolve"]').click()
+    check("keeping this device's version settles it everywhere", waits(A, "!account.debug.pending" + LIVE, 12000) and held(B).get(LATER) == "phone's" and arrive(B, LATER, "phone's"))
+
     # ---- device C has progress of its own: it is asked which to keep
     C = device("C", clock=True)
     put(C, "paradise-arcade-v1", '{"best":{"blast":5}}')

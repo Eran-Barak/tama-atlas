@@ -10,7 +10,7 @@ import { localD1 } from './d1-local.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { default: worker } = await import(join(root, 'worker', 'index.js'));
-const { mergeEntries, cleanEntries, cleanEmail } = await import(join(root, 'worker', 'account.js'));
+const { mergeEntries, settleUnmarked, cleanEntries, cleanEmail } = await import(join(root, 'worker', 'account.js'));
 
 let problems = 0,
   checks = 0;
@@ -56,6 +56,17 @@ check('bad emails are refused', [null, '', 'a', 'a@b', 'a b@c.de', '@c.de', 'a@.
   const firstEdit = mergeEntries({ k: { v: 'base', t: 10 } }, { k: { v: 'device B', t: 20, base: 10 } }).out,
     conflict = mergeEntries(firstEdit, { k: { v: 'device A', t: 21, base: 10 } }).out.k;
   check('edits based on the same saved version preserve both choices', conflict.versions?.some((entry) => entry.v === 'device A') && conflict.versions?.some((entry) => entry.v === 'device B'));
+  // The same two edits from one browser: the later simply follows, whatever time it was based on.
+  const mine = mergeEntries(mergeEntries({ k: { v: 'base', t: 10 } }, { k: { v: 'first', t: 20, base: 10 } }, 'phone').out, { k: { v: 'second', t: 21, base: 10 } }, 'phone').out.k;
+  check('one browser carrying on from its own save is never a choice', mine.v === 'second' && !mine.versions, JSON.stringify(mine));
+  // Values saved before browsers were noted (December 11, 2026) give way to newer ones, as before December 10.
+  const unmarked = mergeEntries({ k: { v: 'old', t: 10 } }, { k: { v: 'new', t: 30, base: 5 } }, 'phone').out.k;
+  const older = mergeEntries({ k: { v: 'old', t: 10 } }, { k: { v: 'older', t: 8, base: 5 } }, 'phone').out.k;
+  check('a value from before browsers were noted gives way to a newer one, not to an older one', unmarked.v === 'new' && !unmarked.versions && older.v === 'old', JSON.stringify([unmarked, older]));
+  const leftover = { k: { v: 'a', t: 1, versions: [{ v: 'a', t: 1 }, { v: 'c', t: 3 }, { v: 'b', t: 2 }] }, j: { v: 'x', t: 1, versions: [{ v: 'x', t: 1, s: 'tab' }, { v: 'y', t: 2, s: 'pc' }] } };
+  check('a choice left from before browsers were noted settles on its newest version', settleUnmarked(leftover) && leftover.k.v === 'c' && !leftover.k.versions && leftover.j.versions.length === 2, JSON.stringify(leftover));
+  const sent = mergeEntries({ k: { v: 'a', t: 1, versions: [{ v: 'a', t: 1 }, { v: 'b', t: 2 }] } }, { k: { v: 'mine', t: 5, base: 1 } }, 'phone').out.k;
+  check('…and a newer save settles it as well', sent.v === 'mine' && !sent.versions, JSON.stringify(sent));
   const cleaned = cleanEntries({ 'paradise-ok': { v: 'x', t: 9e15 }, evil: { v: 'x', t: 1 }, 'paradise-bad': { v: 5, t: 1 }, 'paradise-none': { v: 'x' } }, 1000);
   check('only well-formed guide keys are kept, and a clock that runs ahead is pulled back', Object.keys(cleaned).join() === 'paradise-ok' && cleaned['paradise-ok'].t === 1000 + 300000);
   const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['paradise-k' + i, { v: 'x', t: 1 }]));
@@ -118,11 +129,57 @@ check('concurrent changes are returned with both saved versions', r.status === 2
 const conflictRev = r.body.rev;
 r = await A('/sync', { rev: conflictRev, entries: {}, resolve: { 'paradise-concurrent-v1': 'not-a-saved-version' } });
 check('an invalid conflict choice cannot discard either version', r.body.entries['paradise-concurrent-v1'].versions?.length === 2);
+check(
+  'each device is told which version is its own',
+  conflictEntry.versions?.find((entry) => entry.v === 'device A')?.mine === true && !conflictEntry.versions?.find((entry) => entry.v === 'device B')?.mine,
+  JSON.stringify(conflictEntry),
+);
+check('no reply shows which browser wrote what', !/"[sk]":/.test(JSON.stringify(r.body)), JSON.stringify(r.body));
+// The second device carries on while the choice waits: its newer save takes the place of its own version.
 r = await B('/sync', { rev: conflictRev, entries: { 'paradise-concurrent-v1': { v: 'device C', t: baseTime + 3, base: baseTime } } });
+check(
+  'a device carrying on during a choice replaces its own version, adding no third',
+  r.body.entries['paradise-concurrent-v1'].versions?.map((entry) => entry.v).sort().join() === 'device A,device C',
+  JSON.stringify(r.body.entries['paradise-concurrent-v1']),
+);
 r = await A('/sync', { rev: conflictRev, entries: {}, resolve: { 'paradise-concurrent-v1': 'device A' } });
-check('a choice made before a third version arrived cannot discard that version', r.body.entries['paradise-concurrent-v1'].versions?.length === 3);
+check(
+  'a choice made before a newer version arrived cannot discard that version',
+  r.body.entries['paradise-concurrent-v1'].versions?.some((entry) => entry.v === 'device C') && r.body.entries['paradise-concurrent-v1'].versions?.length === 2,
+);
 r = await A('/sync', { rev: r.body.rev, entries: {}, resolve: { 'paradise-concurrent-v1': 'device A' } });
 check('the visitor can choose one version and resolve the conflict', r.status === 200 && r.body.entries['paradise-concurrent-v1'].v === 'device A' && !r.body.entries['paradise-concurrent-v1'].versions);
+// A device sending again a version that was in the choice is not news: the choice holds it.
+r = await B('/sync', { rev: r.body.rev, entries: { 'paradise-concurrent-v1': { v: 'device C', t: baseTime + 3, base: baseTime } } });
+check('a version sent again after the choice does not reopen it', r.body.entries?.['paradise-concurrent-v1']?.v === 'device A' && !r.body.entries?.['paradise-concurrent-v1']?.versions, JSON.stringify(r.body));
+
+/* ---- one device never conflicts with itself ---- */
+// An open simulator saves every few seconds, and a page sends what it has as it is put aside, so a device's next save
+// can be based on a time older than its own last one (December 11, 2026: the owner was asked after nearly every tap).
+{
+  const own = 'paradise-own-v1',
+    t2 = Date.now() - 50000;
+  r = await A('/sync', { rev: 0, entries: { [own]: { v: 'start', t: t2, base: null } } });
+  r = await B('/sync', { rev: 0, entries: {} });
+  check('the tablet receives the start', r.body.entries?.[own]?.v === 'start');
+  // The phone is put aside: it sends its game, based on the start…
+  r = await A('/sync', { rev: 0, entries: { [own]: { v: 'phone 1', t: t2 + 1000, base: t2 } } });
+  // …and once back, sends a newer game still based on the start, not knowing the first one arrived.
+  r = await A('/sync', { rev: 0, entries: { [own]: { v: 'phone 2', t: t2 + 2000, base: t2 } } });
+  check('a device carrying on from its own save is not asked to choose', !r.body.entries?.[own]?.versions && JSON.parse(env.DB.raw.prepare('SELECT data FROM saves').get().data)[own].v === 'phone 2', JSON.stringify(r.body.entries?.[own]));
+  // The phone is put aside again with 'phone 3'; the tablet takes it up and plays on from it…
+  r = await A('/sync', { rev: 0, entries: { [own]: { v: 'phone 3', t: t2 + 3000, base: t2 + 2000 } } });
+  r = await B('/sync', { rev: 0, entries: {} });
+  check('the tablet receives what the phone sent as it was put aside', r.body.entries?.[own]?.v === 'phone 3');
+  r = await B('/sync', { rev: r.body.rev, entries: { [own]: { v: 'tablet plays on', t: t2 + 4000, base: t2 + 3000 } } });
+  // …and back on the phone, the page sends again what it had as it was put aside (saved once more by itself since),
+  // still based on the older time. The tablet's game has that in it already: not news, and no choice.
+  r = await A('/sync', { rev: 0, entries: { [own]: { v: 'phone 3, saved once more', t: t2 + 3000, base: t2 + 2000 } } });
+  check('a page picked up again sends nothing new over what another device built on', r.body.entries?.[own]?.v === 'tablet plays on' && !r.body.entries?.[own]?.versions, JSON.stringify(r.body.entries?.[own]));
+  // But a change the phone made after the one the tablet built on is news, and the tablet's is too: that is asked.
+  r = await A('/sync', { rev: 0, entries: { [own]: { v: 'phone plays on too', t: t2 + 5000, base: t2 + 3000 } } });
+  check('two devices that each played on from the same game are both kept', r.body.entries?.[own]?.versions?.map((entry) => entry.v).sort().join() === 'phone plays on too,tablet plays on', JSON.stringify(r.body.entries?.[own]));
+}
 r = await A('/sync', { rev: 3, entries: { 'paradise-run': { v: 'future', t: Date.now() + 9e9 } } });
 const saved = JSON.parse(env.DB.raw.prepare('SELECT data FROM saves').get().data);
 check('a time far in the future is pulled back to about now', saved['paradise-run'].v === 'future' && saved['paradise-run'].t < Date.now() + 6 * 60000);
