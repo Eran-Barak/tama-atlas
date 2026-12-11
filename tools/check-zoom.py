@@ -140,6 +140,38 @@ with sync_playwright() as p:
     expect(page.evaluate("FOOD_CELLS.land.slice(0, 3).map((c) => c.cell).join() === 'Meat,Carrot,Worm' && ATLAS.fields.land.branches.slice(0, 3).map((b) => ATLAS.names[b.id].name).join() === 'Roar Young,Toddle Young,Lick Young'"),
            "Tama Land's food lines changed; check Feed and Grow against them")
 
+    # --- Device moments in the games, as rules (nothing drawn) ---
+    # Clean Poop on the device flushes the field with water from the right (Bandai's manual, p. 15).
+    flush = page.evaluate("""(() => {
+      const F = zoomArcade.debug.PLAYS[1];
+      F.init();
+      F.poops = [{ x: 30, y: 120, age: 0 }, { x: 120, y: 120, age: 0 }];
+      F.broom = { x: 75, y: 150, life: 3 };
+      F.scoop(75, 145);
+      if (!F.sweep || F.sweep.x < 150) return 'no flush from the right';
+      for (let i = 0; i < 30; i++) F.update(1 / 60);
+      const xs = F.poops.map((q) => q.x);
+      return xs.includes(30) && !xs.includes(120) ? '' : 'poops left after half a second: ' + xs;
+    })()""")
+    expect(flush == "", "Poop Scoop: the water drop should flush the field from the right (" + flush + ")")
+    # An illness on the device is five germs round the cell (Bandai's capture gif_care08.gif); knocking all five cures it.
+    ill = page.evaluate("""(() => {
+      const G = zoomArcade.debug.PLAYS[3];
+      G.init();
+      G.ringT = 0.001;
+      G.spawnT = G.friendT = 99;
+      G.update(1 / 60);
+      const ring = G.germs.filter((m) => m.ring).length;
+      if (ring !== 5) return 'an illness brought ' + ring + ' germs';
+      for (let i = 0; i < 600 && G.germs.length; i++) {
+        const m = G.germs[0];
+        G.ta = G.a = Math.atan2(m.y - 118, m.x - 75);
+        G.update(1 / 60);
+      }
+      return G.score >= 15 && G.hp === 3 ? '' : 'after the illness: score ' + G.score + ', hearts ' + G.hp;
+    })()""")
+    expect(ill == "", "Germ Guard: five germs at once, and a cure for knocking all five (" + ill + ")")
+
     # --- The dial: first visit shows the egg, then the four levels ---
     page.tap(".zoom-card:not(.sim-card)")
     page.wait_for_timeout(500)
