@@ -239,6 +239,103 @@ def check_sticker_album(browser):
         page.close()
 
 
+def check_planets_per_shell(browser):
+    """My planets (journey.js): every shell keeps its own planet level and missions, and the shell being updated is the
+    one picked, not the shell of the Tama being tracked. The owner reported on December 11 that recording another
+    shell's upgrades seemed to unlock everything at once: the + button always changed the tracked Tama's shell."""
+    context = browser.new_context(viewport={"width": 382, "height": 580}, reduced_motion="reduce", service_workers="block")
+    page = context.new_page()
+    try:
+        page.goto(URL)
+        page.evaluate("""() => {
+          localStorage.setItem('paradise-my-tama-v1', JSON.stringify({ model: 'purple', field: 'sky', stage: 'young', mistakes: 1,
+            hunger: 2, happy: 2, branch: 0, target: '', result: '', born: 0, stageStart: 0 }));
+          localStorage.setItem('paradise-planets-v2', JSON.stringify({ purple: { level: 10, missions: { sleep: true } } }));
+        }""")
+        page.goto(URL + "?planets=1#tama")
+        page.reload()
+        planets = lambda: page.evaluate("JSON.parse(localStorage.getItem('paradise-planets-v2'))")
+        panel = page.locator(".planet-panel")
+        expect(panel.locator(".planet-shell")).to_contain_text("Purple Sky")
+        expect(panel.locator(".planet-tag")).to_have_text("Your Tama’s shell")
+        expect(panel.locator(".shell-chip")).to_have_count(7)
+        expect(panel.locator('.shell-chip[data-model="purple"]')).to_have_attribute("aria-pressed", "true")
+        # Picking Jade Forest moves the stepper to Jade Forest, and only Jade Forest changes.
+        panel.locator('.shell-chip[data-model="jade"]').click()
+        expect(panel.locator(".planet-shell")).to_contain_text("Jade Forest")
+        expect(panel.locator(".planet-tag")).to_have_count(0)
+        up = page.get_by_role("button", name="Jade Forest planet level up")
+        up.click()
+        up.click()
+        expect(up).to_be_focused()
+        if planets() != {"purple": {"level": 10, "missions": {"sleep": True}}, "jade": {"level": 2, "missions": {}}}:
+            raise AssertionError("raising Jade Forest changed another shell: " + json.dumps(planets()))
+        expect(panel.locator('.shell-chip[data-model="jade"] .shell-level')).to_have_text("2")
+        expect(panel.locator('.shell-chip[data-model="purple"] .shell-level')).to_have_text("10")
+        # A reload, as account sync makes when newer progress arrives, keeps the picked shell.
+        page.reload()
+        expect(page.locator(".planet-panel .planet-shell")).to_contain_text("Jade Forest")
+        # The levels sheet sets the level: the levels below the one tapped count as reached.
+        page.locator('.planet-panel [data-action="jr-levels"]').click()
+        sheet = page.locator("dialog .levels")
+        expect(sheet).to_have_attribute("data-model", "jade")
+        expect(sheet.locator('[data-jr-level-pick][value="2"]')).to_be_checked()
+        sheet.locator('.level-pick:has([value="4"])').click()
+        expect(page.locator("dialog .level-head")).to_contain_text("4 of 10")
+        expect(page.locator("dialog .level-ladder > li.done")).to_have_count(3)
+        expect(page.locator("dialog .level-ladder > li.current")).to_have_count(1)
+        expect(page.locator("dialog .level-ladder > li.next")).to_have_count(1)
+        expect(page.locator(".planet-panel output")).to_have_text("4")
+        page.locator('dialog [data-jr-level-pick][value="4"]').focus()
+        page.keyboard.press("ArrowDown")
+        expect(page.locator('dialog [data-jr-level-pick][value="5"]')).to_be_focused()
+        if planets()["jade"]["level"] != 5 or planets()["purple"]["level"] != 10:
+            raise AssertionError("the level sheet's keys changed the wrong shell: " + json.dumps(planets()))
+        # Another shell from inside the sheet: the sheet and My planets move together.
+        page.locator('dialog .shell-chip[data-model="purple"]').click()
+        expect(page.locator("dialog .levels")).to_have_attribute("data-model", "purple")
+        expect(page.locator("dialog .level-ladder > li.done")).to_have_count(9)
+        expect(page.locator(".planet-panel .planet-shell")).to_contain_text("Purple Sky")
+        page.locator("dialog .close").click()
+        expect(page.locator('.planet-panel [data-action="jr-levels"]')).to_be_focused()
+        # Missions: each shell's own checklist, from the same sheet.
+        page.locator('.planet-panel [data-action="jr-missions"]').click()
+        expect(page.locator("dialog .level-head")).to_contain_text("1 of 22 missions done")
+        page.locator('dialog .shell-chip[data-model="jade"]').click()
+        expect(page.locator("dialog .level-head")).to_contain_text("0 of 22 missions done")
+        expect(page.locator('dialog [data-jr-mission="sleep"]')).not_to_be_checked()
+        page.locator('dialog [data-jr-mission="breed"]').check()
+        page.locator("dialog .close").click()
+        expect(page.locator('.planet-panel [data-action="jr-missions"]')).to_contain_text("1 / 22")
+        missions = {k: v["missions"] for k, v in planets().items()}
+        if missions != {"purple": {"sleep": True}, "jade": {"breed": True}}:
+            raise AssertionError("missions crossed between shells: " + json.dumps(missions))
+        # Neon Planets' Galaxy Levels 4 to 9 share one row with a button for each.
+        page.locator('.planet-panel .shell-chip[data-model="neon"]').click()
+        page.locator('.planet-panel [data-action="jr-levels"]').click()
+        page.locator('dialog .level-mini:has([value="7"])').click()
+        expect(page.locator("dialog .level-span")).to_contain_text("Your level: 7")
+        page.locator('dialog .level-pick:has([value="0"])').click()
+        if planets()["neon"]["level"] != 0:
+            raise AssertionError("Level 0 did not reset Neon Planets: " + json.dumps(planets()))
+        page.locator("dialog .close").click()
+        # A second tab picks its own shell and sees what the first one saves.
+        other = context.new_page()
+        other.goto(URL + "#tama")
+        expect(other.locator(".planet-panel .planet-shell")).to_contain_text("Purple Sky")
+        other.locator('.planet-panel .shell-chip[data-model="jade"]').click()
+        other.get_by_role("button", name="Jade Forest planet level up").click()
+        expect(page.locator('.planet-panel .shell-chip[data-model="jade"] .shell-level')).to_have_text("6")
+        other.close()
+        # Without a Tama, the start form's shell does not move My planets.
+        page.locator('[data-action="my-reset"]').click()
+        shown = page.locator(".planet-panel .planet-shell").inner_text()
+        page.select_option('[data-my-change="model"]', "white")
+        expect(page.locator(".planet-panel .planet-shell")).to_have_text(shown)
+    finally:
+        context.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for theme in ("light", "dark"):
@@ -562,10 +659,10 @@ with sync_playwright() as p:
     if "Raise your second adult" in ladder or not page.locator('.levels a[href*="/neon-planets/galaxy-level/"]').count():
         problems += 1
         print("Neon level sheet has an original-shell goal or is missing its source")
-    page.select_option("[data-jr-level-model]", "orange")
+    page.click('dialog .shell-chip[data-model="orange"]')
     expect_text("Orange level sheet", page.inner_text(".levels"), "Start another new generation")
     expect(page.locator('.level-ladder > li.done')).to_have_count(0)
-    page.select_option("[data-jr-level-model]", "pink")
+    page.click('dialog .shell-chip[data-model="pink"]')
     expect_text("Pink level sheet", page.inner_text(".levels"), "Raise your second adult")
     page.click("dialog .close")
     # Shell records stay separate. A backup made before shell tracking asks where its progress belongs.
@@ -573,7 +670,7 @@ with sync_playwright() as p:
     pink, blue = worlds.new_page(), worlds.new_page()
     for tab, shell in [(pink, 'pink'), (blue, 'blue')]:
         tab.goto(URL + '#tama')
-        tab.select_option('[data-my-change="model"]', shell)
+        tab.click('.planet-panel .shell-chip[data-model="%s"]' % shell)
     up = blue.get_by_role('button', name="Planet level up")
     up.click()
     expect(up).to_be_focused()
@@ -596,7 +693,7 @@ with sync_playwright() as p:
     earlier_shell = blue.locator('[data-jr-assign-model]')
     expect(earlier_shell).to_have_value('')
     expect(blue.locator('[data-action="jr-assign"]')).to_be_disabled()
-    blue.select_option('[data-my-change="model"]', 'blue')
+    expect(blue.locator('.planet-panel .planet-shell')).to_contain_text('Blue Water')
     expect(blue.locator('.planet-panel output')).to_have_text('2')
     earlier_shell.select_option('blue')
     blue.click('[data-action="jr-assign"]')
@@ -624,22 +721,23 @@ with sync_playwright() as p:
     blue.reload()
     expect(blue.locator('.planet-panel .note')).to_contain_text('White Glacier')
     blue.get_by_role('button', name='Finish saving').click()
-    blue.select_option('[data-my-change="model"]', 'white')
+    # The shell that received the earlier progress is the one shown.
+    expect(blue.locator('.planet-panel .planet-shell')).to_contain_text('White Glacier')
     expect(blue.locator('.planet-panel output')).to_have_text('4')
     expect(blue.locator('[data-action="jr-missions"]')).to_contain_text('1 / 22')
     pink.reload()
-    pink.select_option('[data-my-change="model"]', 'pink')
+    expect(pink.locator('.planet-panel .planet-shell')).to_contain_text('Pink Land')
     expect(pink.locator('.planet-panel output')).to_have_text('1')
     expect(pink.locator('[data-action="jr-missions"]')).to_contain_text('0 / 22')
     # A modern backup replaces its whole shell map. Backup keys not present keep their previous values.
     restore_worlds(older)
     restore_worlds({'paradise-planets-v2': json.dumps({'neon': {'level': 3, 'missions': {}}})})
     expect(earlier_shell).to_have_value('')
-    blue.select_option('[data-my-change="model"]', 'blue')
+    blue.click('.planet-panel .shell-chip[data-model="blue"]')
     expect(blue.locator('.planet-panel output')).to_have_text('0')
-    blue.select_option('[data-my-change="model"]', 'neon')
+    blue.click('.planet-panel .shell-chip[data-model="neon"]')
     expect(blue.locator('.planet-panel output')).to_have_text('3')
-    expect(blue.locator('.planet-panel h3')).to_contain_text('Neon Planets')
+    expect(blue.locator('.planet-panel .planet-shell')).to_contain_text('Neon Planets')
     worlds.close()
     # A one-time claim can be retried locally after a storage failure. No section should be left half-restored.
     sender = browser.new_page(viewport={"width": 382, "height": 580}, service_workers="block")
@@ -853,6 +951,7 @@ with sync_playwright() as p:
     check_tracker_timing(browser)
     check_lab_code_routes(browser)
     check_sticker_album(browser)
+    check_planets_per_shell(browser)
     check_play_return(browser)
 
     # The illustrated picker uses the saved field for each shell. Just visiting a title screen doesn't start a save.
