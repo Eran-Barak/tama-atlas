@@ -2564,32 +2564,33 @@ const zoomArcade = (() => {
   // as in the guide's missions. Six dark poops at once ends the round: that number is this game's own rule.
   // The flush: a sheet of water with a foaming front, moving left, and a helper Tama behind it pushing a tall wiper.
   function flushWater(c, sx, t) {
+    // As Bandai's how-to picture of cleaning poop draws it: a narrow bright column of water, outlined dark,
+    // with white zigzag ripples running down it, pushed along by a helper Tama on a green pole.
     const top = 62,
-      x = Math.round(sx);
-    for (let y = top; y < H; y += 2) {
-      const wob = reduced ? 0 : Math.round(Math.sin(t * 9 + y * 0.21) * 1.5),
-        fx0 = x + wob;
-      // The sheet thins out behind its front: the field drains as soon as the water has passed.
-      R(c, fx0, y, 18, 2, 'rgba(124,200,242,.42)');
-      R(c, fx0 + 18, y, 16, 2, 'rgba(124,200,242,.26)');
-      R(c, fx0 + 34, y, 16, 2, 'rgba(124,200,242,.12)');
-      R(c, fx0 + 2, y, 7, 2, 'rgba(61,125,216,.24)');
-      R(c, fx0 - 1, y, 3, 2, 'rgba(255,255,255,.85)');
-      if ((y >> 1) % 5 === 0) R(c, fx0 + 12 + ((y * 7) % 25), y, 5, 1, 'rgba(255,255,255,.55)');
+      x = Math.round(sx),
+      ph = reduced ? 0 : Math.floor(t * 18);
+    // the wet grass just behind the front
+    R(c, x + 9, top, 10, H - top, 'rgba(124,200,242,.24)');
+    R(c, x + 19, top, 8, H - top, 'rgba(124,200,242,.1)');
+    R(c, x - 1, top - 2, 1, H - top + 2, '#1f3c6e');
+    R(c, x, top - 2, 8, H - top + 2, '#69c1f2');
+    R(c, x + 8, top - 2, 1, H - top + 2, '#1f3c6e');
+    R(c, x, top - 3, 8, 1, '#1f3c6e');
+    for (let y = top; y < H; y++) {
+      const k = (y - ph + 600) % 6,
+        off = k < 3 ? k : 6 - k;
+      R(c, x + off, y, 1, 1, '#ffffff');
+      R(c, x + 4 + off, y, 1, 1, '#d8f1ff');
     }
-    // the helper and its wiper: a grey rubber blade as tall as the field, its handle held by a guide Tama
-    const bx = x + 7;
-    R(c, bx, top - 2, 3, H - top + 2, P.k);
-    R(c, bx + 1, top - 1, 1, H - top, '#c9d3d9');
     const hy = 150,
-      hx = bx + 18;
-    line(c, bx + 2, hy - 18, hx - 4, hy - 9, P.k);
-    line(c, bx + 2, hy - 17, hx - 4, hy - 8, '#ffd23f');
+      hx = x + 26;
+    line(c, x + 9, hy - 17, hx - 5, hy - 8, P.k);
+    line(c, x + 9, hy - 16, hx - 5, hy - 7, '#5cc46a');
     drawTama(c, hx, hy, { r: 8, type: 'baby', t, step: true, look: -1, face: 'happy', ph: 1 });
     if (!reduced && Math.floor(t * 6) % 2) {
-      R(c, bx - 3, top + 18, 1, 2, '#ffffff');
-      R(c, bx - 5, top + 70, 1, 2, '#ffffff');
-      R(c, bx - 2, top + 120, 1, 2, '#ffffff');
+      R(c, x - 3, top + 18, 1, 2, '#ffffff');
+      R(c, x - 5, top + 70, 1, 2, '#ffffff');
+      R(c, x - 2, top + 120, 1, 2, '#ffffff');
     }
   }
   // The little wind pump sits beyond the playable grass. Its vanes turn against the skyline.
