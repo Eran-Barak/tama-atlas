@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Copilot browser setup · December 11, 2026
+
+An unrelated Microsoft APT feed returned HTTP 403 and [stopped Copilot setup](https://github.com/Eran-Barak/tama-atlas/actions/runs/48886832726/job/150342745522) before Chromium downloaded. Setup now downloads Chromium without refreshing APT and checks that the browser starts. The site is unchanged.
+
 ## The simulators sell Happy Pancakes, Sunsun Orange and White Slushy · December 11, 2026
 
 The [shell simulators](https://tamaatlas.com/#fun/sim)’ snack shop was missing three items the device sells.
