@@ -1153,6 +1153,12 @@ const ANSWERS = [
         ['languages', 'reset', 'english', 'japanese'],
       ],
       [
+        'planet-names',
+        'Are Cosmic Star and Cosmic Planet the same?',
+        'Yes. Bandai names the three Neon Planets planets two ways. Its manual and FAQ say Cosmic Planet, New Tamagotchi Planet and Tamagotchi Planet, as this guide does. Its English product page says Cosmic Star, New Tamagotchi Star and Tamagotchi Star. <a href="#growth/neon/cosmic/0/guided" data-dismiss-sheet>Open the Cosmic Planet chart</a>.',
+        ['cosmic star', 'new tamagotchi star', 'tamagotchi star', 'planet names', 'neon names'],
+      ],
+      [
         'deco',
         'Can I put Deco items on my Tama?',
         'No. Deco items decorate your planet, not the Tama you are raising.',
