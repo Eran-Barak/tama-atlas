@@ -715,20 +715,26 @@ const zoomArcade = (() => {
   }
 
   /* ---------- Small living things and props ---------- */
+  // A germ: a dark navy spiky ball with angry yellow eyes, coloured like the germs in Bandai's capture of an illness
+  // (gif_care08.gif, Paradise how-to page). The drawing is this site's own.
   function drawGerm(c, x, y, t, r = 4) {
-    const dark = '#3b2380';
+    const dark = '#121a3d',
+      body = '#2e4282';
     for (let i = 0; i < 8; i++) {
-      const a = t * 2.2 + (i * TAU) / 8;
-      R(c, x + Math.cos(a) * (r + 2.4) - 1, y + Math.sin(a) * (r + 2.4) - 1, 2, 2, dark);
+      const a = t * 2.2 + (i * TAU) / 8,
+        ca = Math.cos(a),
+        sa = Math.sin(a);
+      tri(c, x + ca * (r - 1) - sa * 2, y + sa * (r - 1) + ca * 2, x + ca * (r - 1) + sa * 2, y + sa * (r - 1) - ca * 2, x + ca * (r + 4.2), y + sa * (r + 4.2), dark);
     }
-    blob(c, x, y, r, r, '#9361e6', dark);
+    blob(c, x, y, r, r, body, dark);
+    disc(c, x - r * 0.3, y - r * 0.4, r * 0.35, r * 0.2, '#4a62a8');
     x = Math.round(x);
     y = Math.round(y);
     R(c, x - 3, y - 2, 2, 1, dark);
     R(c, x + 2, y - 2, 2, 1, dark); // angry brows
-    R(c, x - 2, y - 1, 1, 2, '#ffffff');
-    R(c, x + 2, y - 1, 1, 2, '#ffffff');
-    R(c, x - 1, y + 2, 3, 1, dark);
+    R(c, x - 2, y - 1, 1, 2, '#ffe34d');
+    R(c, x + 2, y - 1, 1, 2, '#ffe34d');
+    R(c, x - 1, y + 2, 3, 1, '#ffe34d');
   }
   function drawSun(c, x, y, t, sad) {
     const edge = '#d98a1c';
@@ -3520,7 +3526,7 @@ const zoomArcade = (() => {
           this.combo = this.comboT > 0 ? this.combo + 1 : 0;
           this.comboT = 1.2;
           beeps.pick(Math.min(this.combo, 9));
-          burst(m.x, m.y, ['#9361e6', '#c9a9ff', '#ffffff'], m.kind === 'big' ? 14 : 8, 46, 0.4);
+          burst(m.x, m.y, ['#2e4282', '#7f95d8', '#ffe34d', '#ffffff'], m.kind === 'big' ? 14 : 8, 46, 0.4);
           if (worth > 1) pop(m.x, m.y - 8, '+' + worth, '#c9a9ff');
           if (this.combo % 8 === 7) {
             this.score += 3;
