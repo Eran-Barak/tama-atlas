@@ -337,7 +337,7 @@ with sync_playwright() as p:
         expect_text("#" + route + " " + typed, page.inner_text("main"), want)
     # A mistyped or outdated address opens the home page rather than staying on "Opening your field guide…" (it did,
     # December 11, 2026), and the skip link's #content still leaves the page as it is.
-    for odd in ("#nonsense-route", "#growthh/pink", "#search/../x"):
+    for odd in ("#nonsense-route", "#growthh/pink", "#Fun"):
         page.goto(URL + odd)
         page.reload()
         page.wait_for_timeout(600)
