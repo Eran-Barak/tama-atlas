@@ -60,12 +60,12 @@ Right after GitHub creates a tag or moves the store branch, it can briefly repor
 
 ## Recovery IDs from before December 11
 
-On December 11, 2026 the repository’s history was rewritten to take a personal email address out of old commits, and every commit got a new ID ([what changed](HANDOFF.md#history-rewrite-december-11)). The files of every version stayed exactly the same. Every saved version now has its recovery tag under its new ID. [`tools/rewritten-commits.txt`](tools/rewritten-commits.txt) lists each earlier ID with its new one.
+On December 11, 2026 the repository’s history was rewritten to take a personal email address out of old commits, and every commit got a new ID ([what changed](HANDOFF.md#history-rewrite-december-11)). The files of every version stayed exactly the same. [`tools/rewritten-commits.txt`](tools/rewritten-commits.txt) lists each earlier ID with its new one.
 
-- **Restore with either ID.** Paste an earlier recovery ID from a run summary dated before December 11, or its new one. The run’s summary says when it read an earlier ID under its new one.
-- **The store.** `recovery-store` still holds 21 versions under their earlier IDs. They now also have tags under their new IDs, and restore finds them under either.
-- **Old run summaries.** Their **Browse** and **ZIP** links name the earlier commits, which GitHub keeps only through old pull requests. Use the new ID instead: open [Tags](https://github.com/Eran-Barak/tama-atlas/tags) and find the tag with the new ID.
-- **New backups** never save an earlier ID, even when a closed pull request still shows one as its head.
+- **Restore with either ID.** Paste an earlier recovery ID from a run summary dated before December 11, or its new one from these notes. The run’s summary says when it read one ID under the other.
+- **Where they are saved.** The tags made before the rewrite still carry their earlier IDs (Claude’s cloud sessions cannot push tags, so they were not moved), and `recovery-store` holds 21 versions under their earlier IDs. Restore finds a version under either ID.
+- **Old run summaries.** Their **Browse** and **ZIP** links still open the earlier commits through those tags. The same files are under the new commit in [`tools/rewritten-commits.txt`](tools/rewritten-commits.txt).
+- **New backups** get tags under new IDs and never save an earlier ID, even when a closed pull request still shows one as its head.
 
 ## Keep an independent copy
 
