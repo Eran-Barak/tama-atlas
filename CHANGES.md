@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Guide Search remembers the result you opened · December 11, 2026
+
+Opening a character from Guide Search gives the sheet its own shareable address. Switching routes updates that address, and reopening it from browser history preserves the search’s shell selection. Browser Back or closing the sheet returns to the selected result, including characters under **Show more**. Search keeps focus in the field or shell selector while the results update. A single status region reports exact matches, close matches, no matches and a cleared search.
+
 ## My planets: each shell keeps its own level · December 11, 2026
 
 The owner reported on December 11, with three iPhone screenshots, that recording planet upgrades while changing between shells was confusing, and that upgrades seemed to unlock all at once, as if one shell's record carried over to another. It did, in effect: the **+** and **−** on [My Tama](https://tamaatlas.com/#tama) always changed the shell of the Tama being tracked, while **All levels** let a visitor look at another shell's ladder without changing it, and missions could be ticked for the tracked shell only. [Details and checks](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)

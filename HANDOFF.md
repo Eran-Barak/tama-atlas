@@ -260,6 +260,12 @@ Other first attempts recovered on retry. Two runs reported a GitHub billing lock
 - **Back up drafts** follows the recorded base for merged PRs and checks a deleted branch for missing intermediate revisions even when its head is saved. It pages through all eligible PRs. The review identified missing draft recovery IDs for PRs #21, #33 and #34. Merging a repair to the sweep starts it immediately. Read its report or verify each tag or archived tree to establish what was recovered.
 - An oversized account save now receives HTTP 413 before anything is written. The browser keeps changes locally, reports that they still need syncing and points to the existing backup download. The production check exercises this with its temporary account and verifies the original save remains available on a second device.
 
+### Guide Search navigation and result announcements, December 11
+
+On [Guide Search](https://tamaatlas.com/#search/all/tchi), expand the extra character results and open one with Enter. The address identifies the character, shell and selected route, including after a route change. An all-model search keeps both Mametchi routes visible when reopened from browser history. Back restores the search, reopens the result's group and focuses the same link. Forward reopens the character. Reload there, then close the sheet to return to the result. Direct character links retain their normal close behavior. The browser history entry for a search stores its selected link locally.
+
+The visible search summary is also a persistent status region. Typing, clearing the box and changing its shell update the result summary in place. Browser tests check the status node, content and input focus, including exact, approximate and empty results. Assistive technology speech and physical iPhone gestures require a device for listening and touch verification. See the [release PR](https://github.com/Eran-Barak/tama-atlas/pulls?q=is%3Apr+head%3Aimprove%2Fguide-navigation) for hosted checks and production verification.
+
 ## Start a new session
 
 1. Start from the latest `main`. Use a different branch for the work. The repository uses SHA-256 Git objects. A public clone can be paired with an authenticated GitHub connection when the local Git client has read access only. [Access notes](CHATGPT.md)
