@@ -595,7 +595,7 @@ const tamaLab = (() => {
     }, () => 'Egg Hunt in ' + HABITATS[fid].name + ': ' + found.map((f) => f.name).join(', ') + '.');
   }
   function fluffyCatch(fid) {
-    const pic = fieldPic(fid), total = 7;
+    const total = 7;
     let y = 68, x = W + 12, target = 64, rounds = 0, got = 0, collected = false;
     trainingRound('Fluffy Catch', 'Hold A or the screen to rise. Release to fall and collect eggs.', 'A', {
       update(dt) {
@@ -605,7 +605,7 @@ const tamaLab = (() => {
         if (x < 12) { rounds++; collected = false; target = rnd(34, 91); x = W + 10; }
       },
       draw(c) {
-        A.draw(c, pic, 0, 0, -31);
+        A.draw(c, fieldPic(fid), 0, 0, -31);
         c.fillStyle = 'rgba(255,255,255,.45)';
         for (let i = 0; i < 3; i++) {
           const wx = ((W - Math.round((motion.matches ? 0 : time * 38) + i * 58)) % (W + 24) + W + 24) % (W + 24) - 12;
@@ -624,7 +624,7 @@ const tamaLab = (() => {
     }, (n) => huntResult(fid, n, total));
   }
   function eggTree(fid) {
-    const pic = fieldPic(fid), total = 7;
+    const total = 7;
     let x = W / 2, landing = W / 2, step = 0, round = 0, got = 0, start = W / 2, bounce = false;
     trainingRound('Egg Tree', 'Hold A or the left side to slide the pad left. Hold B or the right side to slide right. Catch each jumper.', 'lr', {
       update(dt) {
@@ -636,7 +636,7 @@ const tamaLab = (() => {
         start = landing; landing = rnd(22, W - 22); step = 0; round++;
       },
       draw(c) {
-        A.draw(c, pic, 0, 0, -42);
+        A.draw(c, fieldPic(fid), 0, 0, -42);
         for (let bx = 12; bx < W; bx += 26) {
           c.fillStyle = '#2d6e4e';
           c.fillRect(bx - 12, 22, 24, 7);
@@ -657,7 +657,7 @@ const tamaLab = (() => {
     }, (n) => huntResult(fid, n, total));
   }
   function bridge(fid) {
-    const pic = fieldPic(fid), links = 5, target = 70;
+    const links = 5, target = 70;
     let column = 0, at = 0, tries = 0, missed = 0;
     const bubbleY = () => target + Math.sin(at * 3.2 - 1.4) * 22;
     trainingRound('Build a Bridge', 'Wait until the moving bubble lines up with its neighbor. Press A, B or tap to stop it.', 'B', {
@@ -669,7 +669,7 @@ const tamaLab = (() => {
         at = 0; tries++;
       },
       draw(c) {
-        A.draw(c, pic, 0, 0, -34);
+        A.draw(c, fieldPic(fid), 0, 0, -34);
         c.fillStyle = 'rgba(58,150,210,.55)';
         c.fillRect(14, 92, 122, 14);
         c.fillStyle = 'rgba(255,255,255,.6)';
@@ -690,8 +690,7 @@ const tamaLab = (() => {
   }
   // Egg Hunt at the well: copy each call (A, B, or both together) to keep the Shirotamas dancing. Each good step is an egg.
   function eggHunt(fid) {
-    const N = 9,
-      pic = fieldPic(fid);
+    const N = 9;
     let i = 0,
       got = 0,
       need = pick(['A', 'B', 'AB']),
@@ -723,6 +722,7 @@ const tamaLab = (() => {
         if ((firstAt !== null && time - firstAt > 0.22) || time - t0 > limit) judge();
       },
       draw(c) {
+        const pic = fieldPic(fid);
         A.draw(c, pic, 0, 0, -40);
         if (pic.lite) A.live.ambient(c, fid, motion.matches ? 0 : time, { view: 'tama', layer: 'back', hz: 44, tod: 0, w: W });
         const beat = motion.matches ? 0 : Math.floor(time * 4),
@@ -791,7 +791,7 @@ const tamaLab = (() => {
     const title = running ? 'Jump rocks' : sky ? 'Catch donuts' : 'Dodge clouds';
     const controls = running ? 'Press A, B or tap to jump over the rocks.' :
       'A or the left side moves left. B or the right side moves right. ' + (sky ? 'Catch donuts to refill energy.' : 'Dodge the thunderclouds.');
-    const pic = fieldPic(fid), laneX = (n) => 30 + n * 50, total = 10;
+    const laneX = (n) => 30 + n * 50, total = 10;
     let lane = 1, target = irnd(3), pos = 0, jump = 0, rounds = 0, got = 0, energy = 1, resolved = false, feedback = '';
     trainingRound(title, controls, running ? 'B' : 'lr', {
       update(dt) {
@@ -814,7 +814,7 @@ const tamaLab = (() => {
         else { lane = clamp(lane + (b === 'A' ? -1 : 1), 0, 2); snd.step(lane); }
       },
       draw(c) {
-        A.draw(c, pic, 0, 0, -39);
+        A.draw(c, fieldPic(fid), 0, 0, -39);
         const px = running ? 39 : laneX(lane);
         const py = running ? 89 - 32 * Math.sin(Math.PI * jump / 0.83) : 92;
         const d = spr('l_dodo'), frame = motion.matches ? 0 : Math.floor(time * 5) % Math.min(d.n, 2);
@@ -1145,10 +1145,11 @@ const tamaLab = (() => {
   };
   const craftArt = new Map();
   function craftPicture(pack, id, pal) {
-    return A.byId(FW, id, 64, 64, 1, () => {
+    const catalog = SIM_DATA.fw.mylab.craft.find((item) => item[1] === pack && item[2] === id);
+    const [w, h] = catalog?.[4] || [64, 64];
+    return A.byId(FW, id, w, h, 1, () => {
       const key = pack + ':' + id + ':' + pal;
       if (craftArt.has(key)) return craftArt.get(key);
-      const catalog = SIM_DATA.fw.mylab.craft.find((item) => item[1] === pack && item[2] === id);
       // Outside Toys: the guide's finer pictures, also used in the Garden and on the shells (sim-toys.js).
       if (catalog && catalog[3] === 'toy' && tamaToys.CRAFT[catalog[0]]) return tamaToys.craftCard(catalog[0], pal);
       const rows = catalog && craftPatterns[catalog[0]];
@@ -1171,10 +1172,13 @@ const tamaLab = (() => {
     const [, pack, id, pal] = key.split(':');
     return craftPicture(pack, Number(id), Number(pal));
   }
-  const drawWear = (c, key, x, y) => {
-    const s = craftSprite(key);
-    if (s.src) c.drawImage(s.src, 0, 0, 64, 64, x, y, 32, 32);
-  };
+  // The shelf, recipe and card use different rectangles for the same single-frame item.
+  function fitItem(c, s, x, y, w, h) {
+    if (!s.src) return;
+    const scale = Math.min(w / s.w, h / s.h), dw = Math.round(s.w * scale), dh = Math.round(s.h * scale);
+    c.drawImage(s.src, 0, 0, s.w, s.h, x + Math.round((w - dw) / 2), y + Math.round((h - dh) / 2), dw, dh);
+  }
+  const drawWear = (c, key, x, y) => fitItem(c, craftSprite(key), x, y, 32, 32);
   // My Lab manual, pp. 9–10 and 18–19. The invited resident keeps their own treasures.
   const guest = () => L.garden.find((t) => t.visiting);
   function playWith(t) {
@@ -1278,8 +1282,8 @@ const tamaLab = (() => {
     panel(
       (c) => {
         put(c, 'l_craft', 0, 0, 0);
-        for (let i = 0; i < 5; i++) A.draw(c, A.lab.potion(i), 0, 8 + i * 16, 94);
-        for (let i = 0; i < 3; i++) A.draw(c, A.lab.mat(i), 0, 92 + i * 21, 90);
+        for (let i = 0; i < 5; i++) fitItem(c, A.lab.potion(i), 8 + i * 16, 91, 16, 32);
+        for (let i = 0; i < 3; i++) fitItem(c, A.lab.mat(i), 92 + i * 21, 99, 16, 16);
         box(c, 2, 2, W - 4, 20, 'box24');
         txt(c, 'Craft Room', W / 2, 4, NAVY, { align: 'center' });
       },
@@ -1349,8 +1353,8 @@ const tamaLab = (() => {
         c.fillRect(84, 70, 56, 4);
         c.fillStyle = color;
         c.fillRect(85, 72, 54, 2);
-        A.draw(c, A.lab.potion(pal % 5), 0, 50, 50);
-        A.draw(c, A.lab.mat((r.id || 0) % 30), 0, 44, 24);
+        fitItem(c, A.lab.potion(pal % 5), 50, 46, 16, 32);
+        fitItem(c, A.lab.mat((r.id || 0) % 30), 50, 28, 16, 16);
         const cans = SIM_DATA.fw.mylab.spray;
         A.draw(
           c,
@@ -1359,13 +1363,7 @@ const tamaLab = (() => {
           2,
           26 + (tick2() % 2),
         );
-        A.draw(
-          c,
-          craftPicture(r.pack, r.id, pal),
-          0,
-          80,
-          22,
-        );
+        fitItem(c, craftPicture(r.pack, r.id, pal), 80, 22, 64, 64);
         put(c, 'arrows', 2, 66, 50);
         put(c, 'arrows', 3, 144, 50);
         for (let i = 0; i < PAINT.length; i++) {

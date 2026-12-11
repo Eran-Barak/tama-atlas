@@ -12,7 +12,7 @@ const simArt = (() => {
   const DB_NAME = 'tama-atlas-sprites',
     STORE = 'png',
     FWS = ['water', 'jade', 'tropical', 'neon', 'mylab'];
-  let catalogCount = 0;
+  let catalogCount = 0, packWrite = Promise.resolve();
   const have = Object.fromEntries(FWS.map((fw) => [fw, new Set()]));
   const need = {};
   let db = null,
@@ -50,7 +50,7 @@ const simArt = (() => {
     for (const [role, id] of Object.entries(F.roles)) for (const pal of SIM_DATA.pals[role] || [0]) add(id, pal);
     for (const f of Object.values(F.fields || {})) {
       for (const k of ['bg', 'map', 'wide', 'hunt', 'fc', 'planet', 'walk']) (f[k] || []).forEach((id) => add(id));
-      for (const k of ['face', 'egg', 'cell', 'cellbig']) add(f[k]);
+      for (const k of ['face', 'egg', 'cell', 'hatch']) add(f[k]);
     }
     Object.values(F.foods || {}).forEach((id) => add(id));
     for (const k of ['spray', 'mats', 'potions', 'rooms']) (F[k] || []).forEach((id) => add(id));
@@ -89,7 +89,7 @@ const simArt = (() => {
           const keys = await wait(tx('readonly').getAllKeys());
           for (const k of keys) {
             const fw = String(k).split('|')[0];
-            if (have[fw]) have[fw].add(k);
+            if (FWS.includes(fw) && neededFiles(fw).has(k)) have[fw].add(k);
           }
         } catch {
           /* storage blocked: guide graphics only */
@@ -114,14 +114,24 @@ const simArt = (() => {
   const packReady = (fw) => !!(bundled && bundled[fw]) || have[fw].size >= neededFiles(fw).size * 0.9;
   // The visitor can keep a pack and still choose the guide graphics. The choice lives with the simulator settings in
   // paradise-sim-v1 (set.usePack), so it needs no storage key of its own; a missing value means device graphics.
+  // A direct Arcade visit loads only the art module. Read that save once, outside the drawing loop.
+  let storedPreference;
+  globalThis.addEventListener?.('storage', (event) => {
+    if (event.key !== 'paradise-sim-v1' && event.key !== null) return;
+    const previous = storedPreference;
+    storedPreference = undefined;
+    if (typeof TSIM === 'undefined' && previous !== undefined && previous !== usingPack()) tellAll();
+  });
   function usingPack() {
     if (typeof TSIM !== 'undefined') return TSIM.store.set.usePack !== false;
+    if (storedPreference !== undefined) return storedPreference;
     try {
       const raw = JSON.parse(localStorage.getItem('paradise-sim-v1') || 'null');
-      return !(raw && raw.set && raw.set.usePack === false);
+      storedPreference = !(raw && raw.set && raw.set.usePack === false);
     } catch {
-      return true;
+      storedPreference = true;
     }
+    return storedPreference;
   }
   const has = (fw) => usingPack() && packReady(fw);
   const packCount = () => FWS.filter(packReady).length;
@@ -145,6 +155,7 @@ const simArt = (() => {
   // Switching keeps the pack and the sprites already read, so turning device graphics back on is immediate.
   function setUsePack(on) {
     on = !!on;
+    storedPreference = on;
     if (typeof TSIM !== 'undefined') {
       TSIM.store.set.usePack = on;
       TSIM.save();
@@ -224,17 +235,40 @@ const simArt = (() => {
     }
     throw new Error('This zip uses a compression this browser cannot open.');
   }
+  // Opening a second picker (or removing the pack) must finish after the previous local write.
+  function queuePackWrite(fn) {
+    const next = packWrite.then(fn);
+    packWrite = next.catch(() => {});
+    return next;
+  }
+  function commitPngs(write) {
+    return new Promise((resolve, reject) => {
+      const store = tx('readwrite'), transaction = store.transaction;
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(transaction.error || new Error('The sprite pack could not be saved on this device.'));
+      try {
+        write(store);
+      } catch (err) {
+        transaction.abort();
+        reject(err);
+      }
+    });
+  }
   // Copy the sprites the simulators use out of the visitor's zip into this browser. Nothing leaves the device.
-  async function importZip(file, onProgress = () => {}) {
+  function importZip(file, onProgress = () => {}) {
+    return queuePackWrite(() => readPack(file, onProgress));
+  }
+  async function readPack(file, onProgress) {
     await init();
     if (!db) throw new Error('This browser is blocking storage, so a sprite pack cannot be kept. Private windows often do this.');
     const index = await zipIndex(file);
+    let records = 0;
     if (index.has('catalog.js')) {
       try {
         const raw = new TextDecoder().decode(await zipRead(file, index.get('catalog.js'))),
           j0 = raw.indexOf('{'),
           j1 = raw.lastIndexOf('}');
-        if (j0 >= 0 && j1 > j0) catalogCount = (JSON.parse(raw.slice(j0, j1 + 1)).records || []).length || 0;
+        if (j0 >= 0 && j1 > j0) records = (JSON.parse(raw.slice(j0, j1 + 1)).records || []).length || 0;
       } catch {
         /* catalog.js is optional metadata in Paradise-Sprite-Browser.zip */
       }
@@ -242,15 +276,9 @@ const simArt = (() => {
     const jobs = [];
     for (const fw of FWS) for (const [key, path] of neededFiles(fw)) if (index.has(path)) jobs.push([fw, key, index.get(path)]);
     if (!jobs.length) throw new Error('No Paradise sprites were found in that zip. It should contain an "extracted" folder.');
-    let done = 0,
-      batch = [];
-    const flush = async () => {
-      if (!batch.length) return;
-      const store = tx('readwrite');
-      const last = batch.map(([key, data]) => store.put(data, key)).pop();
-      await wait(last);
-      batch = [];
-    };
+    // Keep only the matched PNGs until the zip is decoded. One transaction preserves the previous
+    // pack if a later sprite is unreadable or this device runs out of storage during the write.
+    const pngs = [];
     // The sprites sit in runs inside the zip. Reading a run in one go (up to 4 MB, skipping small gaps) takes a few
     // hundred reads where one read per sprite would take several thousand; phones read a large file slowly per call.
     jobs.sort((a, b) => a[2].lho - b[2].lho);
@@ -263,7 +291,7 @@ const simArt = (() => {
       const buf = await file.slice(start, Math.min(file.size, end)).arrayBuffer(),
         v = new DataView(buf);
       for (; i < j; i++) {
-        const [fw, key, e] = jobs[i],
+        const [, , e] = jobs[i],
           at = e.lho - start;
         let data = null;
         if (at + 30 <= buf.byteLength && u32(v, at) === 0x04034b50) {
@@ -275,13 +303,19 @@ const simArt = (() => {
             else if (e.method !== 0) throw new Error('This zip uses a compression this browser cannot open.');
           }
         }
-        batch.push([key, data || (await zipRead(file, e))]); // an entry that did not fit the run is read by itself
-        have[fw].add(key);
-        if (batch.length >= 120) await flush();
-        if (++done % 40 === 0) onProgress(done, jobs.length);
+        if (!data) data = await zipRead(file, e); // a local header that did not fit the run
+        const png = new DataView(data);
+        if (png.byteLength < 24 || png.getUint32(0) !== 0x89504e47 || png.getUint32(4) !== 0x0d0a1a0a || png.getUint32(12) !== 0x49484452)
+          throw new Error('A sprite in this zip is not a readable PNG. Your previously saved graphics are still available.');
+        // Keep the existing ArrayBuffer format. Writing thousands of individual Blob handles in a
+        // single WebKit transaction exceeds its backing-file limit on the full five-collection zip.
+        pngs.push(data);
+        if (pngs.length % 40 === 0 && pngs.length < jobs.length) onProgress(pngs.length, jobs.length);
       }
     }
-    await flush();
+    await commitPngs((store) => jobs.forEach(([, key], i) => store.put(pngs[i], key)));
+    for (const [fw, key] of jobs) have[fw].add(key);
+    catalogCount = records;
     onProgress(jobs.length, jobs.length);
     try {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
@@ -291,11 +325,14 @@ const simArt = (() => {
     changed();
     return { files: jobs.length, packs: FWS.filter(packReady) };
   }
-  async function clearPacks() {
-    await init();
-    if (db) await wait(tx('readwrite').clear());
-    FWS.forEach((fw) => have[fw].clear());
-    changed();
+  function clearPacks() {
+    return queuePackWrite(async () => {
+      await init();
+      if (db) await commitPngs((store) => store.clear());
+      FWS.forEach((fw) => have[fw].clear());
+      catalogCount = 0;
+      changed();
+    });
   }
 
   /* ---------- Loading one sprite sheet ---------- */
@@ -5185,10 +5222,12 @@ const simArt = (() => {
     // (eight Tamas) uses the pack's wide picture where the collection has one.
     map: (fw, fid, variant, morning = false, expanded = false) => {
       const f = fieldOf(fw, fid);
-      return byId(fw, (expanded && (f.wide || [])[variant]) || (f.map || [])[variant], 512, 512, 1, () => liteScene(fid, 'map', morning && (variant === 0 || variant === 2) ? 7 : variant, 512, 512));
+      const regular = () => byId(fw, f.map?.[variant], 512, 512, 1, () => liteScene(fid, 'map', morning && (variant === 0 || variant === 2) ? 7 : variant, 512, 512));
+      return expanded && f.wide ? byId(fw, f.wide[variant], 512, 256, 1, regular) : regular();
     },
     hunt: (fw, fid, i) => byId(fw, (fieldOf(fw, fid).hunt || [])[i], 128, 128, 1, () => liteScene(fid, 'far', 0, 128, 128)),
     egg: (fw, fid) => byId(fw, fieldOf(fw, fid).egg, 32, 32, 2, () => eggArt(fid)),
+    hatch: (fw, fid) => byId(fw, fieldOf(fw, fid).hatch, 64, 64, 3, () => null),
     cell: (fw, fid) =>
       byId(fw, fieldOf(fw, fid).cell, 16, 16, 2, () =>
         liteIcon(fieldMarks[fid] || 'dot', 16, 16, 2, {
@@ -5240,8 +5279,8 @@ const simArt = (() => {
   }
   const LAB_THUMBS = ['land', 'water', 'sky', 'forest', 'tropical', 'ice', 'cosmic', 'newtama', 'tama'];
   const lab = {
-    mat: (i = 0) => byId('mylab', (SIM_DATA.fw.mylab.mats || [])[i % 30], 32, 32, 1, () => lite('lab_mat', 32, 32, 6, i % 6)),
-    potion: (i = 0) => byId('mylab', (SIM_DATA.fw.mylab.potions || [])[i % 5], 24, 24, 1, () => lite('lab_potion', 24, 24, 5, i % 5)),
+    mat: (i = 0) => byId('mylab', (SIM_DATA.fw.mylab.mats || [])[i % 30], 16, 16, 1, () => lite('lab_mat', 32, 32, 6, i % 6)),
+    potion: (i = 0) => byId('mylab', (SIM_DATA.fw.mylab.potions || [])[i % 5], 32, 64, 1, () => lite('lab_potion', 24, 24, 5, i % 5)),
     thumb: () => role('mylab', 'l_fthumb'),
     thumbFrame: (fid) => Math.max(0, LAB_THUMBS.indexOf(fid)),
   };
@@ -5332,7 +5371,7 @@ const simArt = (() => {
   // The device keeps a character as three layers (body, eyes, mouth), each large (Tama view) and small
   // (Field view). sim-data.js holds where the face sits on every body frame.
   const shiftAt = (str, f) => (str[f * 2] === '.' ? null : [str.charCodeAt(f * 2) - 105, str.charCodeAt(f * 2 + 1) - 105]);
-  function character(fw, cid) {
+  function character(fw, cid, smallView) {
     const entry = SIM_DATA.fw[fw].chars[cid];
     if (!entry || !has(fw)) return null;
     const [g0, ri] = entry,
@@ -5343,10 +5382,12 @@ const simArt = (() => {
       if (!e.ok && !e.miss) waiting = true;
       return e.ok ? e.spr || (e.spr = { src: e.img, w, h, n, cols: Math.max(1, Math.round(e.img.naturalWidth / w)) }) : null;
     };
-    const big = [part(0, 64, 64, 20), part(1, 64, 32, 20), part(2, 64, 32, 18)],
-      small = [part(3, 32, 32, 24), part(4, 32, 16, 14), part(5, 32, 16, 14)];
+    // Each zoom has its own three sheets. A delayed close-up should not hide a ready field portrait.
+    const big = smallView === true ? null : [part(0, 64, 64, 20), part(1, 64, 32, 20), r[2] !== null ? part(2, 64, 32, 18) : null],
+      small = smallView === false ? null : [part(3, 32, 32, 24), part(4, 32, 16, 14), r[7] !== null ? part(5, 32, 16, 14) : null];
     if (waiting) return PENDING;
-    if (!big[0] || !small[0]) return null;
+    if ((big && (!big[0] || !big[1] || (r[2] !== null && !big[2]))) ||
+        (small && (!small[0] || !small[1] || (r[7] !== null && !small[2])))) return null;
     return { big, small, rig: r };
   }
   // Start reading the sprites a screen needs first (menus, lettering, the field and the Tama) so they are ready when
@@ -5366,8 +5407,7 @@ const simArt = (() => {
   function drawChar(c, fw, cid, pose, x, y, o = {}) {
     const small = !!o.small,
       size = small ? 32 : 64;
-    const ch = character(fw, cid);
-    if (ch === PENDING) return;
+    const ch = character(fw, cid, small);
     c.save();
     if (o.flip) {
       c.translate(x + size, y);
@@ -5376,7 +5416,7 @@ const simArt = (() => {
       y = 0;
     }
     if (o.alpha !== undefined) c.globalAlpha = o.alpha;
-    if (ch) {
+    if (ch && ch !== PENDING) {
       const [body, eyes, mouth] = small ? ch.small : ch.big,
         r = ch.rig;
       let b = pose.b;
@@ -5386,7 +5426,7 @@ const simArt = (() => {
       draw(c, o.hue || o.pastel ? dyeSprite(body, o.hue, o.pastel) : body, b, x, y);
       const sh = shiftAt(small ? r[9] : r[4], b);
       if (sh) {
-        let donor = o.eyesFrom && o.eyesFrom !== cid ? character(fw, o.eyesFrom) : null;
+        let donor = o.eyesFrom && o.eyesFrom !== cid ? character(fw, o.eyesFrom, small) : null;
         if (donor === PENDING) donor = null;
         const eo = small ? [r[5], r[6]] : [r[0], r[1]],
           mo = small ? [r[7], r[8]] : [r[2], r[3]];

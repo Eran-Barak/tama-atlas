@@ -832,9 +832,20 @@ for (const shell of M.map((m) => m.id)) {
 // sprites in that firmware's collection of a sprite pack, so device graphics never fall back to a guide picture
 // for one of them (tools/sim-data/README.md). The Forest field's Roar Young, Panbootchi and Rushraditchi went
 // missing on Orange Tropics, White Glacier and My Lab until December 8, 2026.
+// Named against GMMan's item pictures and the sprite browser's main sheets in each collection.
+const snackPictures = {
+  water: [1100, 1102, 1104, 1093], jade: [1296, 1298, 1332, 1331],
+  tropical: [1761, 1763, 1797, 1796], neon: [2126, 2128, 2130, 2119],
+};
 const raisable = (fields, adultsOnly) =>
   fields.flatMap((fid) => [...(adultsOnly ? [] : [AT.fields[fid].kid]), ...AT.fields[fid].branches.flatMap((b) => [...(adultsOnly ? [] : [b.id]), ...b.adults])]);
 for (const [shell, info] of Object.entries(T.SHELLS)) {
+  const { fields, roles } = SD.fw[info.fw];
+  const pictures = ['s_love', 's_softserve', 's_randomjelly', 'j_green'].map((key) => roles[key]);
+  if (pictures.some((id, i) => id !== snackPictures[info.fw][i])) fail(shell + ': incorrect pack snack picture ' + pictures);
+  for (const fid of MB[shell].fields) {
+    if (!Number.isInteger(fields[fid]?.hatch) || fields[fid].hatch === fields[fid].egg) fail(shell + ': missing hatching sheet for ' + fid);
+  }
   const missing = raisable(MB[shell].fields, false).filter((id) => !SD.fw[info.fw].chars[id]);
   if (missing.length) fail(shell + ': no sprites in the ' + info.fw + ' collection for ' + [...new Set(missing)].join(', '));
 }
