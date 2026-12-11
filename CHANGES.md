@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Copilot’s versions are saved without the tap · December 11, 2026
+
+Nothing changes on the site. GitHub holds every run that Copilot’s pushes start until the owner taps **Approve and run workflows**, and closing Copilot’s [PR #70](https://github.com/Eran-Barak/tama-atlas/pull/70) turned three such **Back up versions** runs red without saving its commits. **Back up versions** now leaves `copilot/` branches alone, and the new **Back up drafts** saves them from `main` every hour, or at once from the Actions tab: each version on a working branch, or on a pull request changed in the last 14 days, that has no recovery point yet. It reads commits and creates tags only. Backups also try a failed GitHub read three more times before turning red. [What happened and what still waits for the tap](HANDOFF.md#copilots-versions-december-11) · [What is saved](RECOVERY.md#what-is-saved)
+
 ## www.tamaatlas.com moves visitors to tamaatlas.com · December 11, 2026
 
 On the owner’s yes, `www.tamaatlas.com` now sends visitors to `tamaatlas.com`. A browser with nothing saved at www goes straight to the same page there. One with saved progress gets a sheet offering **Move my progress**, which carries the tracker, collection, games and settings over with a one-time code and opens My Tama on `tamaatlas.com` ready to restore them, or **Go without it**. Nothing changed in Cloudflare or DNS. [Details](HANDOFF.md#www-moves-to-tamaatlascom-december-11)

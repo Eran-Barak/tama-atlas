@@ -135,6 +135,105 @@ export async function planBackup(api, eventName, event, workflowSha) {
   return { prefix, points, notes, errors };
 }
 
+// Copilot's cloud agent pushes to copilot/ branches, and GitHub holds every workflow run such a push starts
+// until the owner taps "Approve and run workflows". A run still waiting when its pull request closes ends as a
+// red "Failure" with no jobs and saves nothing (PR #70, December 11, 2026). So Back up versions leaves copilot/
+// branches alone, and Back up drafts runs this sweep from main every hour instead. It reads every working
+// branch, and the heads of pull requests updated in the last two weeks (their commits stay readable after a
+// branch is deleted), and plans a draft-recovery point for every version on a branch's own line since it left
+// main, and for the main version it started from. Versions already saved under either prefix are left out.
+// It reads commits and creates tags only: no branch code runs.
+export const sweepDays = 14;
+const plain = name => String(name).replace(/[^\w./#-]/g, '?');
+
+async function listPages(api, path) {
+  const rows = [];
+  for (let page = 1; ; page++) {
+    const batch = await api('GET', path + (path.includes('?') ? '&' : '?') + 'per_page=100&page=' + page);
+    if (!Array.isArray(batch)) throw new Error('Unexpected list from ' + path);
+    rows.push(...batch);
+    if (batch.length < 100) return rows;
+  }
+}
+
+// IDs a tag or the recovery-store archive already holds. Restore accepts either prefix.
+async function savedIds(api) {
+  const saved = new Set();
+  for (const scope of ['recovery', 'draft-recovery']) {
+    const prefix = 'refs/tags/' + scope + '/';
+    for (const row of (await missingAsNull(api, 'git/matching-refs/tags/' + scope)) || []) {
+      const id = row.ref?.startsWith(prefix) ? row.ref.slice(prefix.length) : '';
+      if (shaPattern.test(id) && row.object?.type === 'commit' && row.object.sha === id) saved.add(id);
+    }
+  }
+  const store = await missingAsNull(api, storeRef);
+  if (store) {
+    const head = commitId(store, 'recovery-store');
+    for (const scope of ['recovery', 'draft-recovery']) {
+      const entries = await missingAsNull(api, 'contents/checkpoints/' + scope + '?ref=' + head);
+      for (const entry of Array.isArray(entries) ? entries : []) {
+        if (entry.type === 'dir' && shaPattern.test(entry.name)) saved.add(entry.name);
+      }
+    }
+  }
+  return saved;
+}
+
+export async function planSweep(api, now = Date.now()) {
+  const points = new Map();
+  const notes = [];
+  const errors = [];
+  const add = (id, label) => {
+    const sha = fullSha(id);
+    if (!points.has(sha)) points.set(sha, label);
+  };
+  const main = commitId(await api('GET', 'git/ref/heads/main'), 'main');
+  const heads = new Map();
+  for (const branch of await listPages(api, 'branches')) {
+    if (branch.name === 'main' || branch.name === 'recovery-store') continue;
+    const sha = fullSha(branch.commit?.sha);
+    if (!heads.has(sha)) heads.set(sha, { name: branch.name, branch: true });
+  }
+  const since = now - sweepDays * 24 * 3600 * 1000;
+  for (const pr of await api('GET', 'pulls?state=all&sort=updated&direction=desc&per_page=100')) {
+    if (!(Date.parse(pr.updated_at) >= since)) break;
+    // A fork's pull request is not this repository's work, and its branch is not ours to keep.
+    if (!pr.head?.repo?.id || pr.head.repo.id !== pr.base?.repo?.id) continue;
+    const sha = fullSha(pr.head.sha);
+    if (!heads.has(sha)) heads.set(sha, { name: '#' + pr.number, branch: false });
+  }
+  const saved = await savedIds(api);
+  // A branch is compared again on every sweep, so a version that failed to save is tried again. The saved
+  // head of a pull request whose branch is gone cannot move any more and is not looked at twice.
+  for (const [head, { name, branch }] of heads) {
+    if (!branch && saved.has(head)) continue;
+    const where = ' (' + plain(name) + ')';
+    let range;
+    try {
+      range = await firstParentRange(api, main, head);
+    } catch (err) {
+      // A head with no history in common with main still keeps its own. Anything else is tried again in full
+      // by the next sweep.
+      if (![404, 409, 422].includes(err.status)) {
+        errors.push(plain(name) + ': ' + err.message);
+        continue;
+      }
+      if (!saved.has(head)) {
+        notes.push('Full ancestry was unavailable for a branch. Its latest version is saved with its Git history.');
+        add(head, 'Proposed version' + where);
+      }
+      continue;
+    }
+    if (!range.edits.length) continue; // already part of main, which keeps its own recovery points
+    if (range.base && range.base !== head) add(range.base, 'Working branch base' + where);
+    for (const sha of range.edits) add(sha, (sha === head ? 'Proposed version' : 'Intermediate working version') + where);
+  }
+  for (const sha of [...points.keys()]) if (saved.has(sha)) points.delete(sha);
+  const looked = heads.size === 1 ? '1 working branch or pull request' : heads.size + ' working branches and pull requests';
+  return { prefix: 'draft-recovery', points, notes, errors, intro: 'Checked ' + looked + '.',
+    nothing: 'Every version on them already has a recovery point. Nothing new was saved.' };
+}
+
 // Older commits can contain different workflow files. Archive their exact source tree as
 // ordinary data under checkpoints/ on a separate branch. Its active workflow files never change.
 const storeRef = 'git/ref/heads/recovery-store';
@@ -314,8 +413,15 @@ export async function saveTag(api, prefix, sha, archive) {
 // Leave an auditable result for every requested checkpoint, even if an unrelated tag already conflicts.
 export async function savePlan(api, plan, origin, archive) {
   if (plan.skipped) return { summary: '## Recovery points\n\n' + plan.skipped + '\n', failed: [] };
-  const rows = ['## Recovery points', '', '| Version | Browse | Copy |', '| --- | --- | --- |'];
+  const rows = ['## Recovery points', ''];
+  if (plan.intro) rows.push(plan.intro, '');
   const failed = [...(plan.errors || [])];
+  if (!plan.points.size) {
+    rows.push(plan.nothing || 'Nothing new was saved.');
+    for (const note of new Set(plan.notes)) rows.push('', note);
+    return { summary: rows.join('\n') + '\n', failed };
+  }
+  rows.push('| Version | Browse | Copy |', '| --- | --- | --- |');
   const verified = [];
   for (const [sha, label] of plan.points) {
     const tag = plan.prefix + '/' + sha;
@@ -336,21 +442,48 @@ export async function savePlan(api, plan, origin, archive) {
   return { summary: rows.join('\n'), failed };
 }
 
+// A read that meets a dropped connection, a time-out or a GitHub server error is tried again, so a passing
+// hiccup does not turn the hourly sweep red in the owner's inbox. Writes are never repeated here: saveTag and
+// the store read back what actually happened.
+export const retry = { waits: [2000, 5000, 10000] };
+export function githubApi(root, token, fetchImpl = fetch) {
+  return async (method, path, body) => {
+    for (let attempt = 0; ; attempt++) {
+      const again = method === 'GET' && attempt < retry.waits.length;
+      let response;
+      try {
+        response = await fetchImpl(root + path, {
+          method, redirect: 'error', signal: AbortSignal.timeout(30000),
+          headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch (err) {
+        if (!again) throw err;
+        await pause(retry.waits[attempt]);
+        continue;
+      }
+      if (response.ok) return response.json();
+      if (again && (response.status >= 500 || response.status === 429)) {
+        await pause(retry.waits[attempt]);
+        continue;
+      }
+      throw Object.assign(new Error(method + ' ' + path + ' returned HTTP ' + response.status), { status: response.status });
+    }
+  };
+}
+
 async function run() {
   const repo = process.env.GITHUB_REPOSITORY;
-  const root = process.env.GITHUB_API_URL + '/repos/' + repo + '/';
-  const api = async (method, path, body) => {
-    const response = await fetch(root + path, {
-      method, redirect: 'error', signal: AbortSignal.timeout(30000),
-      headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + process.env.GH_TOKEN,
-        'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!response.ok) throw Object.assign(new Error(method + ' ' + path + ' returned HTTP ' + response.status), { status: response.status });
-    return response.json();
-  };
-  const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
-  const plan = await planBackup(api, process.env.GITHUB_EVENT_NAME, event, process.env.GITHUB_SHA);
+  const api = githubApi(process.env.GITHUB_API_URL + '/repos/' + repo + '/', process.env.GH_TOKEN);
+  let plan;
+  if (process.argv[2] === 'sweep') {
+    if (repo !== 'Eran-Barak/tama-atlas') return;
+    plan = await planSweep(api);
+  } else {
+    const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
+    plan = await planBackup(api, process.env.GITHUB_EVENT_NAME, event, process.env.GITHUB_SHA);
+  }
   if (!plan) return;
   const origin = process.env.GITHUB_SERVER_URL + '/' + repo;
   const result = await savePlan(api, plan, origin, archiveStore(api));
