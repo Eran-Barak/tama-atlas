@@ -10,6 +10,10 @@ In [My Lab](https://tamaatlas.com/#fun/sim-lab) Fieldwork’s list shows a pictu
 
 With a visitor’s own sprite pack, Tree Stump and Hot Spring show the device’s pictures, Space view has a far layer of stars, Clean Tama has the tub, brush and bubbles, and My Lab shows the pack’s materials, potions and field thumbnails. No picture file was added to the guide, and none of this was compared with a real pack. Signing in no longer refuses to try when a browser wrongly reports that it is offline. Gemini wrote the change as a patch; it was applied to the current guide, reviewed and tested before the pull request. [What changed, checks and what was left](HANDOFF-gameplay.md#simulator-pictures-and-be-juice-colours-december-10)
 
+## GitHub waits for Safe to merge? before a merge · December 10, 2026
+
+Nothing changes on the site. Since 10:16 PM Eastern on December 10, a pull request cannot be merged into `main` until **Safe to merge?** is green on its latest version. The owner switched the rule on in the repository’s Rulesets, with nobody allowed to skip it. Read back from GitHub, it is active on `main` and waits for **Safe to merge?** from GitHub Actions. [PR #55](https://github.com/Eran-Barak/tama-atlas/pull/55) was sent to merge while its checks were still running, and GitHub answered with HTTP 405, “Required status check "Safe to merge?" is expected.” [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
+
 ## A guard for Safe to merge?, and the rule for main kept as a file · December 10, 2026
 
 Nothing changes on the site. The owner has said yes to a GitHub rule on `main` that refuses a merge until **Safe to merge?** is green. It is not on yet: an agent cannot switch it on, so the owner imports the rule under Settings, Rules, Rulesets. [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
