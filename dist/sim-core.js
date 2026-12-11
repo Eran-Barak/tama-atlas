@@ -81,6 +81,8 @@ const TSIM = (() => {
     ['s_love', 'Love-Love Ice Cream', 3000, 5, 6, 'love'],
     ['s_randomjelly', 'Random Jelly', 3000, 5, 6, 'random'],
     ['s_popcorn', 'Cheerful Popcorn', 3000, 5, 7, 'vitamin'],
+    // Happy Pancakes: +20 Happy (the Complete Guide's ハッピー状態, "a Happy state"), from Level 7 (Paradise Tools).
+    ['s_pancake', 'Happy Pancakes', 3000, 20, 7, 'full'],
     ['j_red', 'Be Red Juice', 5000, 1, 8, 'hue:350'],
     ['j_blue', 'Be Blue Juice', 5000, 1, 8, 'hue:220'],
     ['j_green', 'Be Green Juice', 5000, 1, 8, 'hue:120'],
@@ -97,7 +99,16 @@ const TSIM = (() => {
   const laterNames = { s_randomjelly: 'Random Boba', j_green: 'Be Dark Green Juice' };
   const jadeSnacks = SNACKS.map(([key, name, ...rest]) => [key, laterNames[key] || name, ...rest]);
   const lateSnackLevels = { 6: 3, 7: 4, 8: 5, 9: 6 };
-  const lateSnacks = jadeSnacks.map(([key, name, price, happy, level, ...effect]) => [key, name, price, happy, lateSnackLevels[level] ?? level, ...effect]);
+  // Orange Tropics and White Glacier add two colour drinks at Level 5 (Paradise Tools; the Complete Guide's わくせいレベル5):
+  // Sunsun Orange turns the Tama orange and White Slushy turns it white. Prices are GMMan's. Hue 360 is the white dye.
+  const lateOnlySnacks = [
+    ['j_orange', 'Sunsun Orange', 3000, 1, 5, 'hue:30'],
+    ['j_white', 'White Slushy', 3000, 1, 5, 'hue:360'],
+  ];
+  const lateSnacks = jadeSnacks
+    .map(([key, name, price, happy, level, ...effect]) => [key, name, price, happy, lateSnackLevels[level] ?? level, ...effect])
+    .concat(lateOnlySnacks)
+    .sort((a, b) => a[4] - b[4]); // a stable sort: each level's snacks stay in the shop's order
   const lateShell = (s) => SHELLS[s.shell].family === 'late';
   const snacksFor = (s) => lateShell(s) ? lateSnacks : s.shell === 'jade' ? jadeSnacks : SNACKS;
   const cookingLevel = (s) => lateShell(s) ? 3 : 5;
