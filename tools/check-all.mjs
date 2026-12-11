@@ -32,6 +32,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const CHECKS = [
   ['files', 'quick', 'node', 'check-build.mjs'],
   ['codes', 'quick', 'node', 'check-codes.mjs'],
+  ['pr-revisions', 'quick', 'python', 'check-pr-revisions.py'],
   ['version-backups', 'quick', 'node', 'check-version-backups.mjs'],
   ['guide-restore', 'quick', 'python', 'check-guide-restore.py'],
   ['sim-rules', 'quick', 'node', 'check-sim-rules.mjs'],

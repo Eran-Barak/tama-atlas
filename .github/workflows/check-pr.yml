@@ -16,7 +16,8 @@ on:
     branches: [main]
 
 concurrency:
-  group: check-pr-${{ github.event.pull_request.number }}
+  # A manual retry of an old run must not cancel a newer pull request check.
+  group: check-pr-${{ github.event.pull_request.number }}-${{ github.run_attempt > 1 && github.run_id || 'latest' }}
   cancel-in-progress: true
 
 permissions:
@@ -25,10 +26,12 @@ permissions:
 
 env:
   PR: ${{ github.event.pull_request.number }}
+  PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
   PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
   checks:
+    needs: touches
     name: Checks (${{ matrix.part }})
     # The Chromium dependency installer requires font packages absent on the Ubuntu 26.04 runner.
     runs-on: ubuntu-24.04
@@ -52,52 +55,36 @@ jobs:
       # so keep the clock they were written against.
       TZ: America/New_York
     steps:
-      - name: Get the code as it would be after merging
+      - name: Get the verified revision
+        id: checkout
         env:
           GH_TOKEN: ${{ github.token }}
+          TEST_SHA: ${{ needs.touches.outputs.test_sha }}
+          LANDED_SHA: ${{ needs.touches.outputs.landed_sha }}
+          TEST_BASE: ${{ needs.touches.outputs.test_base }}
+          TEST_TREE: ${{ needs.touches.outputs.test_tree }}
         run: |
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
-          # refs/pull/N/merge is main with this pull request merged in. GitHub keeps it only while the pull request
-          # is open and fits main, and works it out again in the background after main or the branch moves.
-          tries=0
-          until git fetch --depth 2 origin "refs/pull/$PR/merge"; do
-            pr_info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
-              --jq '[.state, .merged, (.mergeable | tostring), .head.sha, (.merge_commit_sha // "")] | @tsv') || {
-                echo "::error title=Cannot load pull request result::GitHub no longer provides the merge ref and its pull request details could not be read."
-                exit 1
-              }
-            IFS=$'\t' read -r state merged mergeable current_head merge_sha <<< "$pr_info"
-            if [ "$merged" = true ]; then
-              # GitHub removes that ref as soon as a pull request is merged, even if a queued job
-              # has not started yet. In that case, test the actual merge commit, but only for the
-              # exact head that triggered this run.
-              if [ "$current_head" != "$PR_HEAD_SHA" ] || [ -z "$merge_sha" ]; then
-                echo "::error title=Cannot safely load pull request result::GitHub no longer provides the merge ref, and there is no recorded merge commit for the exact pull request head that triggered this run."
-                exit 1
-              fi
-              if ! git fetch --depth 2 origin "$merge_sha" || [ "$(git rev-parse FETCH_HEAD)" != "$merge_sha" ]; then
-                echo "::error title=Cannot load merged pull request::The recorded merge commit could not be fetched and verified."
-                exit 1
-              fi
-              break
-            fi
-            if [ "$state" = closed ]; then
-              echo "::error title=Pull request #$PR is closed::It was closed without merging, so GitHub keeps no version of it merged with main and there is nothing to check. Running this again fails the same way. Reopen the pull request to have it checked."
+          # A server may advertise the object only through the pull ref. Either fetch must give the same commit.
+          if { git fetch --depth 2 origin "$TEST_SHA" || git fetch --depth 2 origin "refs/pull/$PR/merge"; } &&
+             [ "$(git rev-parse FETCH_HEAD)" = "$TEST_SHA" ]; then
+            git checkout --quiet --detach "$TEST_SHA"
+            if [ "$LANDED_SHA" = "$TEST_SHA" ]; then echo "landed_sha=$TEST_SHA" >> "$GITHUB_OUTPUT"; fi
+          else
+            # Retrying only a failed matrix job reuses the successful resolver's outputs. GitHub may have
+            # discarded its synthetic merge in the meantime. The recorded merge must represent the same inputs.
+            pr_info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.merged, .head.sha, (.merge_commit_sha // "")] | @tsv')
+            IFS=$'\t' read -r merged head merge_sha <<< "$pr_info"
+            if [ "$merged" != true ] || [ "$head" != "$PR_HEAD_SHA" ] || [ -z "$merge_sha" ] ||
+               ! git fetch --depth 2 origin "$merge_sha" || [ "$(git rev-parse FETCH_HEAD)" != "$merge_sha" ] ||
+               [ "$(git rev-parse FETCH_HEAD^1)" != "$TEST_BASE" ] || [ "$(git rev-parse 'FETCH_HEAD^{tree}')" != "$TEST_TREE" ]; then
+              echo "::error title=Cannot recover the tested revision::GitHub has no recorded merge with the original pull request head, base and files."
               exit 1
             fi
-            if [ "$mergeable" = false ]; then
-              echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files. Ask the assistant that made it to update its branch from main."
-              exit 1
-            fi
-            # GitHub has not finished working out the merge yet (reading the pull request above asks it to).
-            tries=$((tries + 1))
-            if [ "$tries" -ge 6 ]; then
-              echo "::error title=No merged version yet::After a minute GitHub had still not prepared this pull request merged with main. Run this check again."
-              exit 1
-            fi
-            sleep 10
-          done
-          git checkout --quiet FETCH_HEAD
+            git checkout --quiet --detach "$merge_sha"
+            echo "landed_sha=$merge_sha" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Recovered the tested revision::The recorded merge has the same base and files that the other jobs tested."
+          fi
           git log -1 --format='%H %s'
 
       - name: Node 22
@@ -114,6 +101,7 @@ jobs:
         if: matrix.run == 'quick accounts games' && startsWith(github.head_ref, 'restore-guide/')
         env:
           HEAD_BRANCH: ${{ github.head_ref }}
+          VERIFIED_LANDED_SHA: ${{ steps.checkout.outputs.landed_sha }}
         run: python3 tools/restore-guide.py verify "$HEAD_BRANCH"
 
       # A restored main-branch guide is held to the checks main ran when it was saved: today's checks expect
@@ -138,13 +126,69 @@ jobs:
     name: What this change touches
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      test_sha: ${{ steps.source.outputs.test_sha }}
+      landed_sha: ${{ steps.source.outputs.landed_sha }}
+      test_base: ${{ steps.source.outputs.test_base }}
+      test_tree: ${{ steps.source.outputs.test_tree }}
     steps:
-      - name: Note what needs a second look
+      - name: Resolve the revision for this run
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
-          git fetch --depth 2 origin "refs/pull/$PR/merge" || exit 0
-          git checkout --quiet FETCH_HEAD
-          # The merge's first parent is main, so this is exactly what the pull request changes.
+          for attempt in 1 2 3 4 5 6; do
+            # A retry keeps its original GITHUB_SHA even after another push moves refs/pull/N/merge.
+            if git fetch --depth 2 origin "$GITHUB_SHA" || git fetch --depth 2 origin "refs/pull/$PR/merge"; then
+              if [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ] &&
+                 [ "$(git rev-parse FETCH_HEAD^1)" = "$PR_BASE_SHA" ] &&
+                 [ "$(git rev-parse FETCH_HEAD^2)" = "$PR_HEAD_SHA" ]; then
+                break
+              fi
+            fi
+            pr_info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+              --jq '[.state, .merged, (.mergeable | tostring), .base.sha, .head.sha, (.merge_commit_sha // "")] | @tsv')
+            IFS=$'\t' read -r state merged mergeable base head merge_sha <<< "$pr_info"
+            if [ "$merged" = true ]; then
+              # GitHub may drop the synthetic commit once merged. Its recorded merge (including a squash)
+              # belongs to this run only if the final pull request head is the one that triggered the run.
+              if [ "$head" != "$PR_HEAD_SHA" ] || [ -z "$merge_sha" ] ||
+                 ! git fetch --depth 2 origin "$merge_sha" || [ "$(git rev-parse FETCH_HEAD)" != "$merge_sha" ]; then
+                echo "::error title=Cannot load merged pull request::No verified merge commit for this run's pull request head."
+                exit 1
+              fi
+              echo "landed_sha=$merge_sha" >> "$GITHUB_OUTPUT"
+              break
+            fi
+            if [ "$state" = closed ]; then
+              echo "::error title=Pull request #$PR is closed::It was closed without merging. Reopen it to have it checked."
+              exit 1
+            fi
+            if [ "$head" != "$PR_HEAD_SHA" ] || [ "$base" != "$PR_BASE_SHA" ]; then
+              echo "::error title=This revision was superseded::The original merge is unavailable. Use the check for the updated pull request."
+              exit 1
+            fi
+            if [ "$mergeable" = false ]; then
+              echo "::error title=Cannot be merged as it is::Update the branch from main to resolve its conflicts."
+              exit 1
+            fi
+            if [ "$attempt" = 6 ]; then
+              echo "::error title=No merged version yet::GitHub has not supplied this run's merge commit. Run this check again."
+              exit 1
+            fi
+            sleep 10
+          done
+          git checkout --quiet --detach FETCH_HEAD
+          {
+            echo "test_sha=$(git rev-parse HEAD)"
+            echo "test_base=$(git rev-parse HEAD^1)"
+            echo "test_tree=$(git rev-parse 'HEAD^{tree}')"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Note what needs a second look
+        run: |
+          # The checked commit's first parent is the main revision used for this comparison.
           files=$(git diff --name-only HEAD^1 HEAD)
           printf '%s\n' "$files"
           settings=$(printf '%s\n' "$files" | grep -E '^(wrangler\.toml|worker/schema\.sql)$' | tr '\n' ' ' || true)

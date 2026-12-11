@@ -588,7 +588,7 @@ function myTamaPage() {
     esc(run ? run.model : state.model) +
     '">My collection</a></div>';
   if (!run)
-    return '<div class="tama-page">' + head + startForm() + '<p class="tama-privacy">' + (typeof account !== 'undefined' && account.signedIn() ? 'Saved on this device and in your account.' : 'Saved on this device only.') + '</p>' + foot + '</div>';
+    return '<div class="tama-page">' + head + startForm() + '<p class="tama-privacy">' + (typeof account !== 'undefined' ? account.storageLine() : 'Saved on this device only.') + '</p>' + foot + '</div>';
   const m = modelsById[run.model],
     fid = run.field,
     id = currentTamaId(),
