@@ -483,6 +483,8 @@ const simArt = (() => {
       '...kCCwCCCk...', '...kCCCCCCk...', '....kkkkkk....', '......kk......', '....kkkkkk....'],
     sn_random: ['....kkkkkk....', '..kkppppppkk..', '.kppPPPPPPppk.', '.kpPPwwwwPPpk.', 'kpPPwPPPPwPPpk', 'kpPPPPPPwwPPpk', 'kpPPPPPwwPPPpk', 'kpPPPPPwPPPPpk',
       'kpPPPPPPPPPPpk', 'kpPPPPPwPPPPpk', '.kppPPPPPPppk.', '..kkkkkkkkkk..'],
+    sn_pancake: ['......kkk.....', '.....kYwYk....', '...kkkYYYkkk..', '..knnnnnnnnk..', '.kOnnOOOOnnOk.', '.kOOnOOOOOnOk.', '.kNNNNNNNNNNk.', '.kOOOOOOOOOOk.',
+      '.kNNNNNNNNNNk.', '.kOOOOOOOOOOk.', '.kNNNNNNNNNNk.', 'kWWWWWWWWWWWWk', '.kkkkkkkkkkkk.'],
     sn_juice: ['....kkkkkk....', '....kwwwwk....', '.....kCCk.....', '....kCCCCk....', '...kCCCCCCk...', '...kCwCCCCk...', '...kCwCCCCk...', '...kCCCCCCk...',
       '...kWWWWWWk...', '...kWWWWWWk...', '...kCCCCCCk...', '...kCCCCCCk...', '....kkkkkk....'],
     sn_jelly: ['......kkk.....', '.....kcCck....', '....kcCCck....', '....kcCwck....', '....kcCCck....', '....kcCCck....', '....kcCCck....', '....kcCCck....',
@@ -3300,7 +3302,7 @@ const simArt = (() => {
   };
   // The snacks are eaten in three bites; a drink keeps its cup.
   const SNACK_ICON = { peach: 'sn_peach', jelly: 'sn_jelly', s_donut: 'sn_donut', s_pudding: 'sn_pudding', s_cake: 'sn_cake', s_softserve: 'sn_softserve', s_love: 'sn_love',
-    s_popcorn: 'sn_popcorn', s_tea: 'sn_tea', s_cotton: 'sn_cotton', s_soda: 'sn_soda', s_randomjelly: 'sn_random',
+    s_popcorn: 'sn_popcorn', s_pancake: 'sn_pancake', s_tea: 'sn_tea', s_cotton: 'sn_cotton', s_soda: 'sn_soda', s_randomjelly: 'sn_random',
     f_sandwich: 'sn_sandwich', f_ramen: 'sn_ramen', f_spaghetti: 'sn_spaghetti', f_curry: 'sn_curry', f_sushi: 'sn_sushi', f_burger: 'sn_burger' }; // prettier-ignore
   for (const [role, name] of Object.entries(SNACK_ICON))
     GAME_ART[role] = (c, w, h, f) => {
@@ -4130,7 +4132,7 @@ const simArt = (() => {
     if (/^c_bg/.test(role)) return paintScene(c, w, h, ['land', 'tropical', 'sky', 'ice', 'sky'][Number(role[4])], 0, 'far');
     if (/^j_/.test(role))
       return mid('sn_juice', {
-        C: { red: '#f0564a', blue: '#3a6fe0', green: '#3dbe5b', pink: '#ffb1dc', sky: '#a9e4ff', purple: '#c8a9ff', vivid: '#f2b632', pastel: '#f4f4ff' }[role.slice(2)],
+        C: { red: '#f0564a', blue: '#3a6fe0', green: '#3dbe5b', pink: '#ffb1dc', sky: '#a9e4ff', purple: '#c8a9ff', vivid: '#f2b632', pastel: '#f4f4ff', orange: '#ff9a3c', white: '#eef7ff' }[role.slice(2)],
       });
     if (/^s_/.test(role)) return mid(/tea|soda/.test(role) ? 'cup' : /cake|pudding|donut/.test(role) ? 'cake' : 'cone');
     if (toyPictures[role]) return paintToy(c, role, w, h);
@@ -5289,7 +5291,8 @@ const simArt = (() => {
   // Quantizes recolored body pixels to 16-bit RGB565 (as in tools/sim-data/chars2.py q565), keeping dark outlines
   // and white catchlights crisp while leaving character eyes and mouth sheets untouched.
   const dyedWeak = new WeakMap();
-  const NAMED_DYES = { 350: 350, 220: 218, 120: 125, 320: 332, 195: 196, 270: 272 };
+  const NAMED_DYES = { 350: 350, 220: 218, 120: 125, 320: 332, 195: 196, 270: 272, 30: 28 };
+  const WHITE_DYE = 360; // White Slushy: the body turns white, with its shading kept as pale grey
   const clamp01 = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
   function dyeSource(src, hue = 0, pastel = false) {
     if (!src || (!hue && !pastel)) return src;
@@ -5335,7 +5338,10 @@ const simArt = (() => {
         hh = (hh * 60 + 360) % 360;
       }
       let lit = lit0;
-      if (target !== undefined) {
+      if (hue === WHITE_DYE) {
+        sat = clamp01(sat * 0.12, 0, 0.08);
+        lit = clamp01(lit + (0.95 - lit) * 0.64, 0.5, 0.97);
+      } else if (target !== undefined) {
         hh = sat < 0.14 ? target : (target + clamp01((((hh - baseHue + 540) % 360) - 180) * 0.35, -28, 28) + 360) % 360;
         sat = pastel ? clamp01(Math.max(sat * 0.62, 0.42), 0.32, 0.62) : clamp01(Math.max(sat * 0.95, 0.62), 0.45, 0.9);
       } else if (hue) {

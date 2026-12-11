@@ -4,6 +4,15 @@
 
 Nothing changes on the site. The handoff now says that [PR #77](https://github.com/Eran-Barak/tama-atlas/pull/77) is live: its merge commit under its new ID, the deployment and its 56 live checks, the site version `tama-atlas-d989143d110c`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)
 
+## The simulators sell Happy Pancakes, Sunsun Orange and White Slushy · December 11, 2026
+
+The [shell simulators](https://tamaatlas.com/#fun/sim)’ snack shop was missing three items the device sells.
+
+- **Happy Pancakes** on every shell: 3,000 G, fills Happy (+20), from level 7, or level 4 on Orange Tropics and White Glacier. It has its own pancake picture. The About fold says Paradise Tools also reports a slower Happy drop for a while, which the simulator leaves out because no source gives how long.
+- **Sunsun Orange** and **White Slushy** on Orange Tropics and White Glacier: 3,000 G, +1 Happy, from level 5. They turn the Tama orange or white, and each new colour counts toward the colours mission.
+
+Sources, read December 11: the device’s prices in [GMMan’s item list](https://github.com/GMMan/tama-paradise-items-list) (Happy Pancakes, Sunsun Orange and White Slushy at 3,000); levels and effects in [Paradise Tools’ Special Snacks and Planet Level Unlocks](https://tools.bbamorachi.us/guide) (Happy Pancakes at Lv. 7 on the first shells and Jade, Lv. 4 on Tropics and Glacier, “+20 HAPPY · Slows happiness loss temporarily”; Sunsun Orange and White Slushy “Tropics & Glacier · Lab Shop Lv.5”, “+1 HAPPY · changes body color to orange / white”); and the Japanese [Paradise Complete Guide’s snack list](https://tamapara-wiki.com/おやつリスト/) (updated November 26: ごきげんパンケーキ 3000, ごきげんup 20, ハッピー状態になる; サンサンオレンジ and ホワイトフローズン 3000, 1, ショップ（わくせいレベル5）, on Orange Tropics and White Glacier, and on Neon Planets too). Neon’s simulator keeps its current shop, whose snack ladder is still unconfirmed.
+
 ## The zoom dial’s word stays readable · December 11, 2026
 
 In every [shell simulator](https://tamaatlas.com/#fun/sim), the word in the middle of the zoom dial (Galaxy, Space, Field, Tama, Cell or Lab) has a soft halo in the dial’s own colour, so the two turning arrows no longer run through its letters. Seen on tamaatlas.com at 951 × 600 and 669 × 867 before the change.
@@ -22,6 +31,10 @@ The December 11 fact-check left eight points that only fan sources support. Band
 - **Jade Forest selling.** The level list says its Level 6 is carried over from the first shells.
 - **Tamagotchi Planet tiers.** Yuu Channel corrected its page on December 10 and now agrees with the guide; only Gamerch differs.
 - **Neon’s planet names.** Model details adds that the device’s own menus, pictured in the manual on pages 25 and 27, read COSMIC★, NEW TAMA★ and TAMA★.
+
+## Guide Search remembers the result you opened · December 11, 2026
+
+Opening a character from Guide Search gives the sheet its own shareable address. Switching routes updates that address, and reopening it from browser history preserves the search’s shell selection. Browser Back or closing the sheet returns to the selected result, including characters under **Show more**. Search keeps focus in the field or shell selector while the results update. A single status region reports exact matches, close matches, no matches and a cleared search.
 
 ## History rewritten to take out a personal address · December 11, 2026
 

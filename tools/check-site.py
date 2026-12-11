@@ -407,6 +407,35 @@ with sync_playwright() as p:
                     check(opener)
             context.close()
 
+    # Keep one live summary in place while typing and switching shells. Results must stay
+    # outside it so assistive technology announces the count rather than reading every card.
+    with browser.new_context(viewport={"width": 390, "height": 844}) as context:
+        page = context.new_page()
+        page.goto(URL + "#search/all")
+        query = page.locator('[data-input="guide-query"]')
+        scope = page.locator('[data-change="searchScope"]')
+        summary = page.locator('#lookup-results [role="status"]')
+        summary.wait_for()
+        original = summary.element_handle()
+        for value, expected in (("mametchi", "match"), ("kuchipachi", "close match"),
+                                ("xyzzy", "No matches on all models"), ("", "Browse all models")):
+            query.fill(value)
+            if (expected not in summary.inner_text()
+                    or not original.evaluate("(node) => node.isConnected")
+                    or not query.evaluate("(node) => document.activeElement === node")
+                    or summary.locator("a, button, .lookup-grid").count()):
+                problems += 1
+                print("Search status or keyboard focus failed for", repr(value))
+        query.fill("xyzzy")
+        scope.focus()
+        scope.select_option("blue")
+        if (summary.inner_text() != "No matches on Blue Water"
+                or not original.evaluate("(node) => node.isConnected")
+                or not scope.evaluate("(node) => document.activeElement === node")
+                or not page.url.endswith("#search/blue/xyzzy")):
+            problems += 1
+            print("Switching shells lost the live search status, focus or query")
+
     # Search that forgives spelling (search.js): a typo, a sound-alike spelling or a question still finds the right
     # name, in the guide's search, the Characters, Codes and Find food boxes, and Mystery Tama's suggestions.
     # Nonsense still finds nothing.
@@ -510,6 +539,63 @@ with sync_playwright() as p:
             problems += 1
             print("Neon's Model details should name", repr(want))
     page.keyboard.press("Escape")
+    # Results below "Show more" must be reachable again after a character visit.
+    page.goto(URL + "#search/all/tchi")
+    character_group = page.locator('.lookup-group').filter(has=page.locator('h2', has_text='Characters'))
+    more = character_group.locator('details')
+    more.locator('summary').click()
+    linked_result = more.locator('a.lookup-result').first
+    destination = linked_result.get_attribute('href')
+    linked_result.press('Enter')
+    expect(page).to_have_url(URL + destination)
+    page.go_back()
+    expect(linked_result).to_be_focused()
+    expect(linked_result).to_be_in_viewport()
+    page.go_forward()
+    page.locator('dialog[open]').wait_for()
+    page.reload()
+    page.get_by_role('button', name='Close dialog').click()
+    expect(linked_result).to_be_focused()
+    expect(page).to_have_url(URL + "#search/all/tchi")
+
+    # An all-model search keeps both of Mametchi's routes available on return visits.
+    page.goto(URL + "#growth/pink/land/0/guided")
+    page.goto(URL + "#search/all/mametchi")
+    mametchi = page.locator('#lookup-results a[data-id="mametchi"]')
+    mametchi.click()
+    expect(page).to_have_url(URL + "#characters/pink/mametchi/land")
+    dialog = page.locator('dialog[open]')
+    land_route = dialog.get_by_role('button', name='Land field', exact=True)
+    neon_route = dialog.get_by_role('button', name='Tamagotchi Planet · Neon Planets', exact=True)
+    neon_path = '#characters/neon/mametchi/tama'
+    neon_route.press('Enter')
+    expect(neon_route).to_be_focused()
+    expect(page).to_have_url(URL + neon_path)
+    page.go_back()
+    expect(mametchi).to_be_focused()
+    page.go_forward()
+    for reload_first in (False, True):
+        if reload_first:
+            page.reload()
+        expect(land_route).to_be_visible()
+        expect(neon_route).to_have_attribute('aria-pressed', 'true')
+        expect(dialog.locator('[data-action="copy-route"]')).to_have_attribute('data-path', neon_path)
+    dialog.get_by_role('button', name='Open growth chart').click()
+    expect(page).to_have_url(URL + '#growth/neon/tama/3/guided')
+    page.go_back()
+    expect(page).to_have_url(URL + '#search/all/mametchi')
+    expect(mametchi).to_be_focused()
+
+    # A refresh keeps a compatible shell chosen before the all-model search.
+    page.goto(URL + "#growth/blue/land/0/guided")
+    page.goto(URL + "#search/all/mametchi")
+    mametchi.click()
+    page.reload()
+    blue_path = '#characters/blue/mametchi/land'
+    expect(dialog.locator('[data-action="copy-route"]')).to_have_attribute('data-path', blue_path)
+    dialog.get_by_role('button', name='Open growth chart').click()
+    expect(page).to_have_url(re.compile(r'#growth/blue/land/'))
+
     # A chart alias opens different routes on different shells. A copied character link must keep the habitat.
     page.goto(URL + "#search/neon/Violetchi")
     result = page.locator('.lookup-result[data-id="furawatchi"]')
