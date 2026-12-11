@@ -1,0 +1,184 @@
+/* Accounts: the sheet, the line in My Tama, and the bar that offers newer progress. */
+.acct-form {
+  display: grid;
+  gap: 12px;
+}
+.acct-field {
+  display: grid;
+  gap: 4px;
+  font-weight: 650;
+}
+.acct-field input {
+  font: inherit;
+  font-weight: 500;
+  padding: 11px 12px;
+  border: 1px solid var(--line, #cdd9d6);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #17322e);
+  width: 100%;
+  min-width: 0;
+}
+.acct-pass {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.acct-show {
+  padding: 11px 14px;
+  min-width: 4.4em;
+}
+.acct-field input[aria-invalid='true'] {
+  border-color: #b3261e;
+}
+/* The line under the second password box: whether the two match. */
+.acct-hint {
+  margin: -6px 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.acct-hint:empty {
+  display: none;
+}
+.acct-hint.bad {
+  color: #b3261e;
+}
+.acct-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  line-height: 1.35;
+}
+.acct-check input {
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: #2f8f76;
+}
+.acct-msg:empty {
+  display: none;
+}
+.acct-msg .note {
+  margin: 0;
+}
+.acct-small {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.acct-who {
+  margin: 0 0 4px;
+  font-size: 1.08rem;
+  overflow-wrap: anywhere;
+}
+/* Signed in: the address is confirmed, or a gentle nudge to confirm it. */
+.acct-ok {
+  margin-left: 6px;
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: #21705d;
+  white-space: nowrap;
+}
+.acct-confirm {
+  margin: 10px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid #e3c886;
+  border-radius: 14px;
+  background: #fff8e8;
+}
+.acct-confirm .sheet-p {
+  margin-top: 0;
+}
+.acct-more {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #cdd9d6);
+}
+.acct-h {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+}
+.acct-list {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+}
+.acct-choice {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.choice-card {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 14px 16px;
+  border: 1px solid var(--line, #cdd9d6);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink, #17322e);
+  font: inherit;
+  cursor: pointer;
+}
+.choice-card span {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .choice-card:hover {
+    border-color: var(--ink, #17322e);
+  }
+}
+.primary.acct-danger {
+  background: #b3261e;
+  border-color: #b3261e;
+  color: #fff;
+}
+.acct-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #cdd9d6);
+  border-radius: 14px;
+  background: #fff;
+}
+.acct-line p {
+  margin: 0;
+  flex: 1 1 14em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.acct-banner {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  width: min(560px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border: 1px solid var(--line, #cdd9d6);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink, #17322e);
+  box-shadow: 0 10px 30px rgba(20, 40, 36, 0.22);
+}
+.acct-banner[hidden] {
+  display: none;
+}
+.acct-banner .primary,
+.acct-banner .bookmark {
+  padding: 9px 14px;
+  font-size: 0.95rem;
+}
