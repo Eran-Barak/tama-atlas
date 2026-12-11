@@ -118,12 +118,15 @@
         put(c, 'resultbg0', 0, 0, 0);
         const stars = spr('rank');
         A.draw(c, stars, shown, 32, 8);
+        A.draw(c, spr(shown % 2 ? 'g_face1' : 'g_face0'), 0, 8, 34);
+        A.draw(c, spr('star3'), Math.max(0, shown - 1) % 3, 21 + shown * 19, 13);
         if (stars.lite && shown) K.glints(c, 44 + (shown - 1) * 20, 16, el - shown * 0.45);
         if (shown > rung) ((rung = shown), snd.step(shown * 3));
         if (rank === 3 && el > 1.6) put(c, 'cheerstars', 0, 0, 30 + (tick2() % 2));
         else if (rank > 0) K.drawPet(c, 48, 42, { small: true, pose: K.pose('joy'), noShadow: true });
         box(c, 6, 82, W - 12, 42, 'box48');
         txt(c, score + ' ' + unit, W / 2, 85, NAVY, { align: 'center' });
+        A.draw(c, spr('gcoin'), 0, W - 28, 99);
         txt(c, '+' + pay + ' G', W / 2, 100, PINK, { align: 'center' });
         if (!SCORE_GAMES[id]) label(c, 'Practice rank', W / 2, 66, { align: 'center' });
       },
@@ -981,6 +984,7 @@
           f = 2;
         }
         A.draw(c, role('v_hero'), f, hx - 32, hy - 52);
+        if (!space) A.draw(c, spr('v_chute'), Math.floor(now() * 5) % 3, hx - 13, hy - 43);
         put(c, 'v_bar', 0, 2, 0);
         put(c, 'v_mark', 0, 2, 116 - Math.round((row / ROWS) * 112));
         hearts(c, lives, 3, W - 47, 2);
@@ -1257,6 +1261,10 @@
           });
         for (const f of freed) A.draw(c, cat, anim(cat, 6), f.x - 12, f.y - 12);
         put(c, 'd_vac', 0, Math.round(vx) - 16, H - 10);
+        A.draw(c, spr('d_shiro'), anim(spr('d_shiro'), 3), Math.round(vx) - 9, H - 35);
+        c.fillStyle = '#47536f';
+        c.fillRect(Math.round(vx) - 2, H - 15, 2, 7);
+        c.fillRect(Math.round(vx) - 12, H - 9, 12, 2);
         scoreBox(c, g.score, W - 34);
         const left = clamp(1 - el / LIMIT, 0, 1);
         bar(c, 4, H - 6, 40, 4, 'rgba(255,255,255,.85)');
@@ -1418,6 +1426,8 @@
           off = K.reducedMotion ? 0 : Math.floor(el * 22) % 512;
         A.draw(c, bg, 0, 0, 0);
         A.draw(c, bg, 1, 0, 0);
+        A.draw(c, spr('cl_pile'), 0, 4, 90);
+        A.draw(c, spr('cl_goal'), 0, W - 23, 91);
         // The near mountains are four pictures side by side, drifting past.
         for (let i = 0; i < 4; i++) {
           let x = off + i * 128;
@@ -1509,6 +1519,7 @@
       },
       draw(c) {
         put(c, 'cu_bg', 0, 0, 0);
+        A.draw(c, spr('cu_goal'), 0, 45, 2);
         for (const b of blocks) if (b.on) put(c, 'cu_ice', 0, b.x, b.y);
         for (const p of sparks) put(c, 'cu_spark', 0, p.x - 16, p.y);
         for (const r of reds) put(c, 'cu_red', 0, r.x - 12, r.y - 12);
@@ -1628,6 +1639,7 @@
       },
       draw(c) {
         put(c, 'do_bg', 0, 0, 0);
+        A.draw(c, spr('do_chef'), Math.floor(now() * 3) % 2, 104, 24);
         const donut = spr('do_donut');
         rack.forEach((cell, i) => A.draw(c, donut, cell.f, CX(i % 5) - 3, -2 + Math.floor(i / 5) * 24));
         put(c, 'do_kuchi', 0, CX(kuchi.at % 5) + 12, 16 + Math.floor(kuchi.at / 5) * 24 + (Math.floor(now() * 8) % 2));
@@ -1691,6 +1703,7 @@
       },
       draw(c) {
         put(c, 'co_bg', 0, 0, 0);
+        A.draw(c, spr('co_crowd'), Math.floor(now() * 7) % 6, 0, 24);
         for (let i = 0; i < 3; i++) {
           A.draw(c, spr('co_beam', 2 - i), 0, LX[i] - 16, 0);
           A.draw(c, spr('co_spot', 2 - i), 0, LX[i] - 16, 98);

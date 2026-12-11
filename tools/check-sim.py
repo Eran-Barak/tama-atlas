@@ -630,6 +630,41 @@ with sync_playwright() as p:
             dpage.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open", timeout=15000)
             dv = dpage.evaluate
             if not dv("simArt.has(TSIM.SHELLS['%s'].fw)" % shell): bad(label, "the stand-in pack was not used"); continue
+            if shell == "white":
+                visuals = dv("""() => {
+                  const A = simArt, requested = [], has = A.has, role = A.role;
+                  A.has = () => true;
+                  A.role = (fw, name) => (requested.push(name), { src: {}, w: 16, h: 16, n: 1, cols: 1 });
+                  let stump, bath;
+                  try {
+                    stump = tamaToys.packSprite('water', 'toy_stump');
+                    bath = tamaToys.packSprite('water', 'toy_hotspring');
+                  } finally { A.has = has; A.role = role; }
+                  const m = A.mk(3, 1);
+                  m.c.fillStyle = '#1c2a4a'; m.c.fillRect(0, 0, 1, 1);
+                  m.c.fillStyle = '#38c650'; m.c.fillRect(1, 0, 1, 1);
+                  m.c.fillStyle = '#ffffff'; m.c.fillRect(2, 0, 1, 1);
+                  const source = { src: m.cv, w: 3, h: 1, n: 1, cols: 1 };
+                  const dyed = A.dyeSprite(source, 350, false).src.getContext('2d').getImageData(0, 0, 3, 1).data;
+                  const original = m.c.getImageData(0, 0, 3, 1).data;
+                  const quantized = [31, 63, 31].every((levels, i) => Math.abs(dyed[4 + i] - Math.round(dyed[4 + i] * levels / 255) * 255 / levels) < 0.02);
+                  const cards = [...Array(8)].map((_, i) => 'k_d' + i).concat([...Array(7)].map((_, i) => 'f_' + i), [...Array(8)].map((_, i) => 'ph_' + i));
+                  const signatures = cards.map((name) => {
+                    const s = A.lite(name, 24, 24, 1), data = s.src.getContext('2d').getImageData(0, 0, 24, 24).data;
+                    return Array.from(data).join(',');
+                  });
+                  return {
+                    aliases: stump && bath && requested.join(',') === 'toy_tree,toy_bath',
+                    dyed: Array.from(dyed.slice(4, 8)).join(',') !== Array.from(original.slice(4, 8)).join(',')
+                      && Array.from(dyed.slice(0, 4)).join(',') === Array.from(original.slice(0, 4)).join(',')
+                      && Array.from(dyed.slice(8, 12)).join(',') === Array.from(original.slice(8, 12)).join(',')
+                      && quantized,
+                    pairCards: new Set(signatures).size,
+                  };
+                }""")
+                if not visuals["aliases"]: bad(label, "Outside Toys pack aliases did not request toy_tree and toy_bath")
+                if not visuals["dyed"]: bad(label, "Red Be Juice did not preserve the outline/highlight and RGB565 quantization")
+                if visuals["pairCards"] != 23: bad(label, "pair-game cards are not unique:", visuals["pairCards"])
             for sel in ["B", "B", "B", "B"]: dpage.locator('.ts-key[data-ts="%s"]' % sel).click()
             dv("tamaSim.debug.turn(-1)")
             dpage.locator('.ts-key[data-ts="B"]').click()
