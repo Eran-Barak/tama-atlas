@@ -33,7 +33,7 @@ Open <http://localhost:8766>. The local server uses temporary test data and capt
 
 ## Publishing
 
-GitHub tests pull requests against `main` and posts a private preview link from Vercel to try on a phone. After **Safe to merge?** is green, merging triggers **Deploy to Cloudflare**. Check the merge commit’s `deploy` and `live-check` jobs, the version served by tamaatlas.com and the changed visitor path. Documentation-only commits also trigger the workflow and keep the existing website version. [Pull request checks](.github/workflows/check-pr.yml) · [Deployment workflow](.github/workflows/deploy.yml)
+GitHub tests pull requests against `main` and posts a private preview link from Vercel to try on a phone. GitHub refuses a merge into `main` until **Safe to merge?** is green. Merging triggers **Deploy to Cloudflare**. Check the merge commit’s `deploy` and `live-check` jobs, the version served by tamaatlas.com and the changed visitor path. Documentation-only commits also trigger the workflow and keep the existing website version. [Pull request checks](.github/workflows/check-pr.yml) · [Deployment workflow](.github/workflows/deploy.yml)
 
 ## Credits
 
