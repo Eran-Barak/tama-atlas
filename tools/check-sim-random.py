@@ -42,7 +42,7 @@ window.__rnd = {
     if (stage === 'ready') return;
     TSIM.hatchKid(S);
     if (stage === 'kid') return;
-    if (branch < 3) t.pts[branch] = 10;
+    if (branch < 3) { t.pts[branch] = 10; t.icons = [t.field + ':' + branch, t.field + ':' + branch]; }
     t.since = S.clock - TSIM.TUNE.kid * 60000; TSIM.advance(S, 1, true);
     if (stage === 'young') return;
     t.mistakes = [0, 1, 3, 6][tier]; t.fullH = t.fullP = tier ? 0 : 6;

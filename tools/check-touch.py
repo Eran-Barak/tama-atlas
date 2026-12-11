@@ -459,13 +459,27 @@ with sync_playwright() as p:
     F.tap(35, 35)       # Galaxy menu
     F.tap(106, 99)      # Switch Planets
     F.tap(107, 100)     # New Tamagotchi, the second planet
-    if ev("tamaSim.debug.S.field") != "newtama" or ev("tamaSim.debug.S.tama.id") != ev("ATLAS.fields.newtama.kid"): bad("Neon: touch switch did not change the Kid's planet")
-    if ev("tamaSim.debug.S.tama.pts") != [0, 0, 0]: bad("Neon: old Kid food cells survived the switch")
+    # The Kid comes along as it is, and the screen says what an hour there will do (Tamagotchi Wiki, Tama Field).
+    told = ev("tamaSim.debug.top && tamaSim.debug.top.describe && tamaSim.debug.top.describe()") or ""
+    if ev("tamaSim.debug.S.field") != "newtama" or ev("tamaSim.debug.S.tama.id") != ev("ATLAS.fields.cosmic.kid") or ev("tamaSim.debug.S.tama.field") != "cosmic":
+        bad("Neon: touch switch should take the Kid along without changing it")
+    if "came along" not in told: bad("Neon: the move was not explained", told)
+    if ev("tamaSim.debug.S.tama.pts") != [2, 0, 0]: bad("Neon: the Kid's food points changed the moment it moved")
+    ev("__t.clear()")
     if ev("TSIM.switchField(tamaSim.debug.S, 'tama')"): bad("Neon: moved to a locked planet")
-    for stage in ("young", "adult", "bb", "dead", "egg"):
-        if ev("stage => { tamaSim.debug.S.tama.stage = stage; return TSIM.switchField(tamaSim.debug.S, 'cosmic'); }", stage):
-            bad("Neon: prohibited stage switched planets", stage)
-    if not ev("(() => { tamaSim.debug.S.tama.stage = 'baby'; return TSIM.switchField(tamaSim.debug.S, 'cosmic'); })()"): bad("Neon: Baby could not switch to an unlocked planet")
+    ev("(__t.noon(), TSIM.advance(tamaSim.debug.S, 61, true))")
+    if ev("tamaSim.debug.S.tama.id") != ev("ATLAS.fields.newtama.kid") or ev("tamaSim.debug.S.tama.field") != "newtama": bad("Neon: an hour on the new planet did not change the Kid")
+    if ev("tamaSim.debug.S.tama.pts") != [0, 0, 0] or ev("TSIM.foodIcons(tamaSim.debug.S.tama).length"): bad("Neon: old Kid food cells survived the change")
+    ev("__t.clear()")
+    # A Young, an adult and Bbmarutchi stay on their own planet while their owner looks at another (Neon manual,
+    # p. 12: "Young and Adult Tamas cannot move to a different planet"). A Baby and an egg come along.
+    for stage in ("young", "adult", "bb"):
+        went = ev("stage => { const S = tamaSim.debug.S; S.tama.stage = stage; return [TSIM.switchField(S, 'cosmic'), S.field, S.tama.field, TSIM.tamaHere(S), TSIM.switchField(S, 'newtama'), TSIM.tamaHere(S)]; }", stage)
+        if went != [True, "cosmic", "newtama", False, True, True]: bad("Neon: a grown Tama should stay on its planet while its owner looks at another", stage, went)
+    for stage in ("baby", "egg"):
+        went = ev("stage => { const S = tamaSim.debug.S; S.tama.stage = stage; return [TSIM.switchField(S, 'cosmic'), S.tama.field, TSIM.switchField(S, 'newtama'), S.tama.field]; }", stage)
+        if went != [True, "cosmic", True, "newtama"]: bad("Neon: a Baby or an egg should come along to another planet", stage, went)
+    ev("(tamaSim.debug.S.tama.stage = 'kid', __t.clear())")
     F.pinch(64, 64, 40, 62)
     ev("__t.run(1)")
     if ev("tamaSim.debug.zoom") != 0: bad("Neon: pinching inward from Galaxy did not reach Space")
