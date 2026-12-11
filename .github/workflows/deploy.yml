@@ -9,7 +9,7 @@
 #               site IS published but something on it does not work: read the job's annotation.
 #
 # This repository uses Git's SHA-256 format. Older checkout actions and Cloudflare's own
-# Git builds cannot fetch it, so the code is fetched here with a plain "git clone".
+# Git builds cannot fetch it, so both jobs fetch the event commit with Git directly.
 name: Deploy to Cloudflare
 
 on:
@@ -19,38 +19,52 @@ on:
 
 concurrency:
   group: deploy
-  cancel-in-progress: true
+  # Let active verification finish and keep a later retry from evicting a pending release.
+  queue: max
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_ACCOUNT_ID: 6bff2ec6837a9e951def86df4290a862
     outputs:
       published: ${{ steps.wrangler.outputs.published }}
     steps:
-      - name: Get the code
-        run: |
-          git --version
-          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+      - name: Get the release commit
+        run: &checkout_release |
+          git init --quiet --object-format=sha256
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          git fetch --no-tags --depth 1 origin "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git log -1 --format='%H %s'
 
+      - name: Check that this is still the release to publish
+        id: release
+        run: |
+          current=$(node tools/deploy-checks.mjs current)
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+
       - name: Refresh the generated files
+        if: steps.release.outputs.current == 'true'
         run: |
           # dark.css and sw.js are built from the other files in dist/. Rebuilding them here
           # means the published site is right even if someone forgot to run the tool.
           node tools/build-offline.mjs
 
       - name: Check the Cloudflare settings (no upload)
+        if: steps.release.outputs.current == 'true'
         run: |
           node --version
           npx --yes wrangler@4 deploy --dry-run
 
       - name: Check for the Cloudflare token
         id: token
+        if: steps.release.outputs.current == 'true'
         env:
           NAMED_RIGHT: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           NAMED_CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -93,28 +107,29 @@ jobs:
           if [ -z "$token" ]; then token=$(printf '%s' "$RAW_TOKEN" | tr -d ' \t\r\n"'"'"''); fi
           echo "::add-mask::$token"
 
-          # Describe the value without revealing it.
-          raw_len=$(printf '%s' "$RAW_TOKEN" | wc -c)
-          clean_len=$(printf '%s' "$token" | wc -c)
-          piece_lengths=$(printf '%s\n' "$pieces" | awk '{printf "%s%d", (NR>1?", ":""), length($0)}')
-          has_account_id=no
-          printf '%s\n' "$pieces" | grep -qxF "$CLOUDFLARE_ACCOUNT_ID" && has_account_id=yes
-          prefix=$(printf '%s' "$token" | grep -oE '^cf[a-z]{2}_' || true)
-          echo "::notice title=Token shape::saved length $raw_len, piece lengths: $piece_lengths, account ID among them: $has_account_id, using a piece of length $clean_len, prefix ${prefix:-none}"
-
-          check() { curl -sS -m 20 -H "Authorization: Bearer $token" "$1" | jq -c '{success, status: .result.status, errors: [.errors[]? | {code, message}]}' 2>/dev/null || echo "no readable answer"; }
-          echo "::notice title=Token check as a user token::$(check https://api.cloudflare.com/client/v4/user/tokens/verify)"
-          echo "::notice title=Token check as an account token::$(check "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")"
-
-          # A saved value that Cloudflare does not accept is treated like a missing token:
-          # skip the deploy with a warning, so pushes do not fail until a real token is saved.
-          ok_user=$(curl -sS -m 20 -H "Authorization: Bearer $token" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r '.success' 2>/dev/null)
-          ok_account=$(curl -sS -m 20 -H "Authorization: Bearer $token" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" | jq -r '.success' 2>/dev/null)
-          if [ "$ok_user" != "true" ] && [ "$ok_account" != "true" ]; then
-            echo "::warning title=Deploy skipped::Cloudflare does not accept the saved token, so nothing was published. Save a valid token as CLOUDFLARE_API_TOKEN to turn on automatic publishing."
+          # A timeout, rate limit or unavailable endpoint is inconclusive. Only two explicit
+          # rejections identify an invalid saved credential. Curl retries transient failures.
+          token_state() {
+            local http
+            http=$(curl -sS --max-time 20 --retry 2 --retry-max-time 45 \
+              -H "Authorization: Bearer $token" -o "$2" -w '%{http_code}' "$1") || { echo unknown; return; }
+            node tools/deploy-checks.mjs token-state "$http" "$2"
+          }
+          user_state=$(token_state https://api.cloudflare.com/client/v4/user/tokens/verify "$RUNNER_TEMP/user-token.json")
+          account_state=$(token_state "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" "$RUNNER_TEMP/account-token.json")
+          echo "::notice title=Token check::User token: $user_state. Account token: $account_state."
+          if [[ "$user_state" == rejected && "$account_state" == rejected ]]; then
+            echo "::warning title=Deploy skipped::Cloudflare rejected the saved token. Nothing was published."
             exit 0
           fi
+          if [[ "$user_state" != active && "$account_state" != active ]]; then
+            echo "::error title=Cannot verify Cloudflare token::A token verification endpoint was unavailable or inconclusive. Nothing was published. Retry this run."
+            exit 1
+          fi
 
+          # Main can advance while Wrangler and the token are being checked.
+          current=$(node tools/deploy-checks.mjs current) || exit 1
+          if [[ "$current" != true ]]; then exit 0; fi
           export CLOUDFLARE_API_TOKEN="$token"
           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
           status=${PIPESTATUS[0]}
@@ -131,10 +146,8 @@ jobs:
     if: needs.deploy.outputs.published == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Get the code
-        run: |
-          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-          git log -1 --format='%H %s'
+      - name: Get the release commit
+        run: *checkout_release
 
       - name: Refresh the generated files
         run: |
@@ -143,6 +156,8 @@ jobs:
 
       - name: Check the live site
         run: |
+          # Retrying just this job checks the original upload. A newer main could still be
+          # waiting to publish or its upload could have failed, so always check the site.
           # Is tamaatlas.com serving this commit, and does the account server work from sign-up to deletion?
           # The check makes one throwaway account (a made-up address at example.com) and deletes it again.
           node --version

@@ -187,11 +187,17 @@ assert.ok(partial.summary.includes('`recovery/' + sha(12) + '`'));
 assert.ok(!partial.summary.includes('`recovery/' + sha(9) + '`'));
 
 // The hourly sweep (Back up drafts) saves what Copilot's held push runs never could (PR #70, December 11).
-const sweepGraph = new Map([...graph, [sha(29), commit(29, 9)], [sha(30), commit(30, 29)]]);
+const sweepGraph = new Map([...graph, [sha(29), commit(29, 9)], [sha(30), commit(30, 29)],
+  [sha(39), commit(39, 9)], [sha(40), commit(40, 39)], [sha(41), commit(41, 7)], [sha(42), commit(42, 41, 8)],
+  [sha(9), commit(9, 8, 42)]]);
 const sweepCompare = new Map([
   [sha(9) + '...' + sha(12), { status: 'diverged', rows: [10, 11, 12] }],
   [sha(9) + '...' + sha(1), { status: 'behind', rows: [] }],
   [sha(9) + '...' + sha(30), { status: 'ahead', rows: [29, 30] }],
+  [sha(9) + '...' + sha(40), { status: 'ahead', rows: [39, 40] }],
+  // The branch started at 7, changed at 41, then merged main's 8 into its head 42. Main 9 contains that head.
+  [sha(9) + '...' + sha(42), { status: 'behind', rows: [] }],
+  [sha(8) + '...' + sha(42), { status: 'ahead', rows: [41, 42] }],
 ]);
 const sweepNow = Date.parse('2026-12-11T15:30:00Z');
 const daysAgo = days => new Date(sweepNow - days * 24 * 3600 * 1000).toISOString();
@@ -212,15 +218,20 @@ const sweepApi = async (method, path) => {
   if (path === 'git/ref/heads/main') return { ref: 'refs/heads/main', object: { type: 'commit', sha: sha(9) } };
   if (path === 'branches?per_page=100&page=1') return pageOne;
   if (path === 'branches?per_page=100&page=2') return [{ name: 'feature/last', commit: { sha: sha(1) } }];
-  if (path === 'pulls?state=all&sort=updated&direction=desc&per_page=100') {
+  if (path === 'pulls?state=all&sort=updated&direction=desc&per_page=100&page=1') {
+    return Array.from({ length: 100 }, (_, i) => pull(1000 + i, 12, daysAgo(0)));
+  }
+  if (path === 'pulls?state=all&sort=updated&direction=desc&per_page=100&page=2') {
     return [pull(31, 30, daysAgo(1)), pull(32, 40, daysAgo(2)), pull(33, 80, daysAgo(3), { id: 321 }),
-      pull(34, 90, daysAgo(sweepDays + 1)), pull(35, 95, daysAgo(1))];
+      { ...pull(34, 42, daysAgo(4)), merged_at: daysAgo(4), base: { repo: ours, ref: 'main', sha: sha(8) } },
+      ...Array.from({ length: 96 }, (_, i) => pull(2000 + i, 90, daysAgo(sweepDays + 1)))];
   }
   if (path === 'git/matching-refs/tags/recovery') {
     return [{ ref: 'refs/tags/recovery/' + sha(9), object: { type: 'commit', sha: sha(9) } }];
   }
   if (path === 'git/matching-refs/tags/draft-recovery') {
     return [{ ref: 'refs/tags/draft-recovery/' + sha(10), object: { type: 'commit', sha: sha(10) } },
+      { ref: 'refs/tags/draft-recovery/' + sha(42), object: { type: 'commit', sha: sha(42) } },
       // A tag whose name and target disagree does not count as saving either commit.
       { ref: 'refs/tags/draft-recovery/' + sha(29), object: { type: 'commit', sha: sha(28) } }];
   }
@@ -241,15 +252,21 @@ assert.deepEqual([...swept.points], [
   [sha(50), 'Proposed version (copilot/odd?name?x)'],
   [sha(29), 'Intermediate working version (#31)'],
   [sha(30), 'Proposed version (#31)'],
+  [sha(39), 'Intermediate working version (#32)'],
+  [sha(7), 'Working branch base (#34)'],
+  [sha(41), 'Intermediate working version (#34)'],
 ], 'saved versions, a side branch merged in, and main itself are left out; a branch name cannot add markup');
-assert.equal(swept.intro, 'Checked 6 working branches and pull requests.');
+assert.equal(swept.intro, 'Checked 7 working branches and pull requests.');
 assert.deepEqual(swept.errors, ['copilot/flaky: Bad gateway'], 'a server error is reported, and that branch waits for the next sweep');
 assert.equal(swept.notes.length, 1);
-for (const absent of [sha(40), sha(80), sha(90), sha(95), sha(70)]) {
+for (const absent of [sha(80), sha(90), sha(70)]) {
   assert.ok(!sweepCalls.some(path => path.startsWith('compare/') && path.includes(absent)), 'not compared: ' + absent.slice(-2));
 }
 assert.equal(sweepCalls.filter(path => path.startsWith('compare/' + sha(9) + '...' + sha(1))).length, 1, 'one look per head');
 assert.equal(sweepCalls.filter(path => path.startsWith('branches?')).length, 2, 'every page of branches is read');
+assert.equal(sweepCalls.filter(path => path.startsWith('pulls?')).length, 2, 'recent PRs on page two are included, and paging stops at the cutoff');
+assert.ok(!swept.points.has(sha(40)) && swept.points.has(sha(39)),
+  'the archived head of a deleted branch does not hide an unsaved intermediate commit');
 const quiet = await planSweep(async (method, path) => {
   if (path === 'branches?per_page=100&page=1') return [{ name: 'main', commit: { sha: sha(9) } }, { name: 'feature/old', commit: { sha: sha(1) } }];
   if (path.startsWith('pulls?')) return [];
@@ -263,6 +280,7 @@ assert.match(quietSummary.summary, /Checked 1 working branch or pull request\.\n
 assert.ok(!quietSummary.summary.includes('| Version |'));
 const failedSweep = await savePlan(() => assert.fail('nothing to write'), { ...quiet, errors: ['copilot/flaky: Bad gateway'] }, 'https://example.com');
 assert.deepEqual(failedSweep.failed, ['copilot/flaky: Bad gateway'], 'a sweep that could not look at a branch does not pass');
+assert.doesNotMatch(failedSweep.summary, /Every version on them already has a recovery point/);
 const sweptSummary = await savePlan(async () => ref(), { prefix: 'recovery', points: new Map([[sha(12), 'Proposed version (copilot/visuals)']]),
   notes: [], errors: [], intro: 'Checked 1 working branch or pull request.' }, 'https://example.com');
 assert.match(sweptSummary.summary, /^## Recovery points\n\nChecked 1 working branch or pull request\.\n\n\| Version \| Browse \| Copy \|/);
