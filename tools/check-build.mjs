@@ -13,7 +13,9 @@
 //      sheet from opening on December 10, 2026), or a source with no title, note or https link;
 //   6. a settings file that is not valid JSON;
 //   7. the build's own guard (tools/build-guard.mjs), tried on made-up files, including the collision in sw.js
-//      that was published on December 10, 2026.
+//      that was published on December 10, 2026;
+//   8. the rule on the main branch (.github/main-branch-rule.json) and the job whose answer it waits for,
+//      "Safe to merge?": renamed, skippable, or passing while a check failed, it would lock nothing.
 // Ends with "problems: 0" when all is well.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -194,7 +196,7 @@ if (sources) {
 }
 
 /* ---- 6. settings files ---- */
-const jsonFiles = ['dist/manifest.webmanifest', 'dist/art/sim/index.json', 'vercel.json', '.agents/environment.json'].filter((path) => existsSync(join(root, path)));
+const jsonFiles = ['dist/manifest.webmanifest', 'dist/art/sim/index.json', 'vercel.json', '.agents/environment.json', '.github/main-branch-rule.json'].filter((path) => existsSync(join(root, path)));
 const invalid = jsonFiles.filter((path) => {
   try {
     JSON.parse(read(path));
@@ -248,6 +250,126 @@ const inCode = worker.replace("self.addEventListener('install',()=>{});", "<<<<<
 check('a collision in the service worker’s own code is refused, not guessed at', /outside its generated lines/.test(throws(() => settleGenerated(inCode))));
 check('a collision with no end is refused', /no end/.test(throws(() => settleGenerated(worker + '<<<<<<< HEAD\nconst ART=["art/b.png"];\n'))));
 check('a script with a syntax error is named with its line', /line 2/.test(scriptFault('const a = 1;\nconst b = ;\n', 'x.js')), scriptFault('const a = 1;\nconst b = ;\n', 'x.js'));
+
+/* ---- 8. the rule on main, and the job whose answer it waits for ---- */
+// The owner's rule for main makes GitHub wait for one check before anything is merged. The rule is kept in
+// .github/main-branch-rule.json, in the form GitHub imports as a ruleset; HANDOFF.md, "The rule on main", says
+// whether it is switched on. It is only as good as that job's answer, and GitHub counts a job that was skipped
+// as passed, required or not (https://docs.github.com/en/pull-requests/reference/status-checks). So the job has
+// to keep its name, answer for every pull request into main, run whatever happened before it, and fail unless
+// the checks succeeded.
+const unquote = (value) => value.replace(/^(['"])(.*)\1$/, '$2');
+// The workflows are plain YAML with two-space steps, which is all this reads: each job and its own settings.
+const jobsOf = (text) => {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => /^jobs:\s*$/.test(line));
+  const jobs = [];
+  for (let i = start + 1; start >= 0 && i < lines.length; i++) {
+    if (/^[^\s#]/.test(lines[i])) break;
+    const id = /^  ([A-Za-z_][\w-]*):\s*(#.*)?$/.exec(lines[i]);
+    if (id) jobs.push({ id: id[1], lines: [] });
+    else if (jobs.length) jobs[jobs.length - 1].lines.push(lines[i]);
+  }
+  return jobs.map(({ id, lines: own }) => {
+    const at = (key) => own.findIndex((line) => line.startsWith('    ' + key + ':'));
+    const value = (key) => (at(key) < 0 ? null : own[at(key)].slice(own[at(key)].indexOf(':') + 1).replace(/\s+#.*$/, '').trim());
+    let needs = [];
+    if (value('needs')) needs = unquote(value('needs')).replace(/^\[|\]$/g, '').split(',').map((name) => unquote(name.trim())).filter(Boolean);
+    else if (value('needs') === '') for (let i = at('needs') + 1; i < own.length && /^      - /.test(own[i]); i++) needs.push(unquote(own[i].slice(8).trim()));
+    return { id, name: value('name') ? unquote(value('name')) : id, needs, when: value('if'), text: own.join('\n') };
+  });
+};
+// The settings under "pull_request:", or null when the workflow does not run for pull requests.
+const pullRequestFilter = (text) => {
+  const lines = text.split('\n');
+  const on = lines.findIndex((line) => /^on:/.test(line));
+  if (on < 0) return null;
+  if (/^on:\s*(pull_request|\[[^\]]*\bpull_request\b[^\]]*\])\s*$/.test(lines[on])) return [];
+  for (let i = on + 1; i < lines.length && !/^[^\s#]/.test(lines[i]); i++) {
+    if (!/^  pull_request:\s*$/.test(lines[i])) continue;
+    const filter = [];
+    for (let j = i + 1; j < lines.length && /^(\s{4,}\S|\s*$)/.test(lines[j]); j++) filter.push(lines[j]);
+    return filter;
+  }
+  return null;
+};
+const gateFaults = (ruleText, workflows) => {
+  let rule;
+  try {
+    rule = JSON.parse(ruleText);
+  } catch {
+    return ['the rule file is not valid JSON'];
+  }
+  const faults = [];
+  const { include = [], exclude = [] } = rule.conditions?.ref_name || {};
+  if (rule.target !== 'branch' || !(include.includes('refs/heads/main') || include.includes('~DEFAULT_BRANCH')) || exclude.length) faults.push('the rule is not for the main branch');
+  if (rule.enforcement !== 'active') faults.push('the rule is not switched on (enforcement: ' + rule.enforcement + ')');
+  if (!Array.isArray(rule.bypass_actors) || rule.bypass_actors.length) faults.push('the rule lets someone merge without waiting');
+  const required = (rule.rules || []).filter((entry) => entry.type === 'required_status_checks').flatMap((entry) => entry.parameters?.required_status_checks || []);
+  if (required.length !== 1) return [...faults, 'the rule should wait for exactly one check, and names ' + required.length];
+  const context = required[0].context;
+  if (required[0].integration_id !== 15368) faults.push('the rule should take the answer from GitHub Actions only (integration_id 15368)');
+  const named = Object.entries(workflows).flatMap(([file, text]) => jobsOf(text).filter((job) => job.name === context).map((job) => [file, job]));
+  if (!named.length) return [...faults, 'no job is named "' + context + '", the check the rule waits for, so no pull request could be merged'];
+  if (named.length > 1) return [...faults, 'more than one job is named "' + context + '" (' + named.map(([file, job]) => file + ': ' + job.id).join(', ') + '), and the rule cannot tell them apart'];
+  const [file, gate] = named[0];
+  const filter = pullRequestFilter(workflows[file]);
+  if (!filter) faults.push(file + ' does not run for pull requests');
+  else if (filter.some((line) => /^\s*(paths|paths-ignore|branches-ignore):/.test(line)) || (filter.some((line) => /^\s*branches:/.test(line)) && !/\bmain\b/.test(filter.join('\n')))) {
+    faults.push(file + ' would leave some pull requests into main without an answer, and those could never be merged');
+  }
+  if (!/^(\$\{\{\s*)?always\(\)(\s*\}\})?$/.test(gate.when || '')) faults.push('"' + context + '" must run whatever happened before it (if: always()), because GitHub counts a skipped job as passed');
+  if (!gate.needs.length) faults.push('"' + context + '" waits for no other job');
+  if (gate.needs.some((id) => !gate.text.includes('needs.' + id + '.result')) || !/\bexit 1\b/.test(gate.text)) faults.push('"' + context + '" must fail unless ' + (gate.needs.join(', ') || 'the checks') + ' succeeded');
+  if (/^\s*continue-on-error:\s*true\b/m.test(workflows[file])) faults.push(file + ' lets a failed step or job count as passed (continue-on-error)');
+  return faults;
+};
+const rulePath = '.github/main-branch-rule.json';
+const workflows = Object.fromEntries(
+  readdirSync(join(root, '.github/workflows'))
+    .filter((name) => /\.ya?ml$/.test(name))
+    .sort()
+    .map((name) => [name, read('.github/workflows/' + name)]),
+);
+const gate = existsSync(join(root, rulePath)) ? gateFaults(read(rulePath), workflows) : [rulePath + ' is missing'];
+check('the rule on main waits for a job that answers every pull request and fails when a check fails (' + Object.keys(workflows).length + ' workflows read)', !gate.length, gate.join('; '));
+// The same questions on a made-up rule and workflow, each weakened in one way.
+const madeUpRule = { target: 'branch', enforcement: 'active', conditions: { ref_name: { include: ['refs/heads/main'], exclude: [] } }, rules: [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'Ready?', integration_id: 15368 }], strict_required_status_checks_policy: false } }], bypass_actors: [] };
+const madeUpWorkflow = ['name: Check', 'on:', '  pull_request:', '    branches: [main]', 'jobs:', '  checks:', '    runs-on: ubuntu-latest', '    steps:', '      - run: node check.mjs', '  result:', '    name: Ready?', '    needs: checks', '    if: always()', '    runs-on: ubuntu-latest', '    steps:', '      - run: |', '          if [ "${{ needs.checks.result }}" != "success" ]; then exit 1; fi', ''].join('\n');
+const gateOf = (workflow, change = () => {}, more = {}) => {
+  const rule = structuredClone(madeUpRule);
+  change(rule);
+  return gateFaults(JSON.stringify(rule), { 'check.yml': workflow, ...more });
+};
+check('a made-up rule and workflow that fit together pass', !gateOf(madeUpWorkflow).length, gateOf(madeUpWorkflow).join('; '));
+const weakened = {
+  'the job renamed': madeUpWorkflow.replace('name: Ready?', 'name: All good?'),
+  'the job skipped after a failure': madeUpWorkflow.replace('    if: always()\n', ''),
+  'the job run only when the checks passed': madeUpWorkflow.replace('if: always()', 'if: success()'),
+  'the job waiting for nothing': madeUpWorkflow.replace('    needs: checks\n', ''),
+  'the job never failing': madeUpWorkflow.replace('exit 1', 'echo failed'),
+  'only some pull requests checked': madeUpWorkflow.replace('    branches: [main]', "    branches: [main]\n    paths: ['dist/**']"),
+  'pull requests into main not checked': madeUpWorkflow.replace('branches: [main]', 'branches: [next]'),
+  'a failed check counted as passed': madeUpWorkflow.replace('      - run: node check.mjs', '      - run: node check.mjs\n        continue-on-error: true'),
+};
+const unnoticed = Object.entries(weakened)
+  .filter(([, text]) => text === madeUpWorkflow || !gateOf(text).length)
+  .map(([name]) => name);
+check('each way of weakening that job is reported (' + Object.keys(weakened).length + ' tried)', !unnoticed.length, unnoticed.join('; '));
+check('a second job with the same name is reported', gateOf(madeUpWorkflow, undefined, { 'other.yml': madeUpWorkflow }).some((fault) => fault.includes('more than one job')));
+const loosened = {
+  'switched off': (rule) => (rule.enforcement = 'disabled'),
+  'someone allowed to skip it': (rule) => rule.bypass_actors.push({ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }),
+  'aimed at another branch': (rule) => (rule.conditions.ref_name.include = ['refs/heads/next']),
+  'main left out': (rule) => (rule.conditions.ref_name.exclude = ['refs/heads/main']),
+  'waiting for no check': (rule) => (rule.rules = []),
+  'answered by any app': (rule) => delete rule.rules[0].parameters.required_status_checks[0].integration_id,
+};
+const unnoticedRules = Object.entries(loosened)
+  .filter(([, change]) => !gateOf(madeUpWorkflow, change).length)
+  .map(([name]) => name);
+check('each way of loosening the rule file is reported (' + Object.keys(loosened).length + ' tried)', !unnoticedRules.length, unnoticedRules.join('; '));
+check('a rule file that cannot be read is reported', gateFaults('{', { 'check.yml': madeUpWorkflow }).length === 1);
 
 console.log('problems:', problems);
 process.exit(problems ? 1 : 0);
