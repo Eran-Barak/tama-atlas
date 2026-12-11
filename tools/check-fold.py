@@ -26,8 +26,9 @@ computer, where nothing should have changed. dist/fold.css holds the layouts thi
   - the homepage's two cards, Fun zone and My Tama, are a pair of equal height: side by side on the open inner
     screen, a row to swipe on a narrow phone (the next card showing at the right edge, two dots under the row),
     stacked on a computer; the page is never wider than the screen; the Fun zone's games are in the first view
-    of both folding screens, also on a day when the My Tama card's lines are long; and the New here? card under
-    them is one line that opens and closes, stays as it was left, and can be put away for good.
+    of both folding screens, also on a day when the My Tama card's lines are long; the My Tama card's six
+    numbers follow them, each a fingertip target; and the New here? card under them is one line that opens and
+    closes, stays as it was left, and can be put away for good.
 
     python3 tools/check-fold.py light 8766 --home   looks at the homepage's cards only (a few seconds).
 
@@ -66,7 +67,7 @@ SIZES = {
 FULL = ("outer screen, upright", "outer screen, sideways", "inner screen, open", "inner screen, upright", "two windows side by side")
 
 ROUTES = ["", "foods", "find-food", "play", "play/pink/timing", "play/pink/travel", "play/pink/games/flags", "play/neon",
-          "tama", "compare", "characters", "codes", "codes/lab/all/mame", "search", "search/all/mametchi", "fun"]
+          "tama", "compare", "characters", "codes", "codes/lab/all/mame", "search", "search/all/mametchi", "fun", "card", "card/level"]
 SHEETS = ["showStickers('all')", "openDetail({id:'mametchi'})", "showAnswers()", "showTamaSearch('land')",
           "showSheet('Levels', levelsBody('pink'))", "showSheet('Missions', missionsBody('pink'))", "openGame('sim')",
           "account.open('home')", "account.open('signup')", "account.open('login')", "account.open('forgot')", "account.open('privacy')"]
@@ -81,7 +82,6 @@ GAMES = {
     "openGame('egg')": ("Mystery egg", ".egg-stage", [".egg-button"]),
     "openGame('you')": ("Which Tama are you?", ".you-question", [".you-option"]),
     "openGame('you');youPick('ice');youPick('2');youPick('3')": ("Which Tama are you? (result)", ".quiz-stage", []),
-    "openGame('mycard')": ("My Tama card", ".card-preview", []),
     "openGame('zoom')": ("Zoom Arcade", ".za-stage", []),
     "openGame('blast')": ("Biofuel Blast-off", ".za-stage", []),
     "openGame('sim-pink')": ("Pink Land simulator", ".ts-bezel", [".ts-key", ".ts-dial", "[data-ts-step]", "[data-ts-level]", ".ts-say"]),
@@ -144,6 +144,8 @@ HOME = r"""() => {
     swipe: row.scrollWidth - row.clientWidth,
     dots: !dots || getComputedStyle(dots).display === 'none' ? null : [...dots.children].map((d) => d.classList.contains('on')),
     games: box(row.querySelector('.fun-minis')), gameCount: row.querySelectorAll('.fun-mini').length,
+    strip: document.querySelector('.card-strip') && { ...box(document.querySelector('.card-strip')),
+      tiles: [...document.querySelectorAll('.card-strip .card-stat')].map(box) },
     start: start && { open: start.open, ...box(start), head: box(start.querySelector('summary')),
       label: [...start.querySelectorAll('.start-toggle span')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.textContent).join('|'),
       steps: [...start.querySelectorAll('.steps li')].filter((li) => li.checkVisibility()).length } };
@@ -201,6 +203,18 @@ with sync_playwright() as p:
             bad(label, "the New here? card should start " + ("open" if roomy else "as one line"), start)
         if start["t"] < max(fun["b"], tama["b"]) - 1 or start["l"] < 0 or start["r"] > at["vw"] + 1: bad(label, "the New here? card belongs under the two cards, inside the screen", start)
         if not roomy and start["head"]["h"] < 43.9: bad(label, "the New here? title line should be fingertip-sized", start["head"]["h"])
+        # The My Tama card's six numbers: under the two cards, above New here?, inside the screen, each a fingertip target,
+        # in two columns on a narrow phone, three on the inner screen (like the card) and one row on a computer.
+        strip = at["strip"]
+        if not strip or len(strip["tiles"]) != 6:
+            bad(label, "the My Tama card's six numbers should follow the two cards", strip)
+        else:
+            columns = len({round(t["l"]) for t in strip["tiles"]})
+            want = 6 if shape == "stack" else 3 if width >= 560 else 2
+            if strip["t"] < max(fun["b"], tama["b"]) - 1 or strip["b"] > start["t"] + 1: bad(label, "the card's numbers belong between the two cards and New here?", strip)
+            if strip["l"] < 0 or strip["r"] > at["vw"] + 1: bad(label, "the card's numbers are wider than the screen", strip)
+            if columns != want: bad(label, "the card's numbers should be in %d columns, are in" % want, columns)
+            if min(t["h"] for t in strip["tiles"]) < 43.9: bad(label, "each of the card's numbers should be fingertip-sized", [round(t["h"]) for t in strip["tiles"]])
         page.locator(".start-card > summary").click()
         page.wait_for_timeout(250)
         now = page.evaluate(HOME)["start"]
@@ -316,9 +330,9 @@ with sync_playwright() as p:
                     if at["pic"]["r"] > mid + 1: bad(name, title, "the picture crosses the middle of the screen", round(at["pic"]["r"]), ">", mid)
                     if at["pic"]["t"] < -1 or at["pic"]["b"] > at["vh"] + 1: bad(name, title, "the picture is cut off", round(at["pic"]["t"]), round(at["pic"]["b"]))
                     if at["restLeft"] is not None and at["restLeft"] < mid - 1: bad(name, title, "something besides the picture is on the left page", round(at["restLeft"]))
-                    # A question, a board of cards and the card picture take the height they need; the UFO scene keeps its shape.
+                    # A question and a board of cards take the height they need; the UFO scene keeps its shape.
                     # (as does My Lab's screen, which is wider than it is tall).
-                    least = 0 if pic in (".you-question", ".trivia-q", ".mgrid", ".card-preview") else 0.44 if pic == ".ufo-sky" or "Lab" in title else 0.55
+                    least = 0 if pic in (".you-question", ".trivia-q", ".mgrid") else 0.44 if pic == ".ufo-sky" or "Lab" in title else 0.55
                     if at["pic"]["h"] < least * at["vh"]: bad(name, title, "the picture does not use the page's height", round(at["pic"]["h"]))
                 if at["hidden"]: bad(name, title, "controls out of view", at["hidden"])
             else:
