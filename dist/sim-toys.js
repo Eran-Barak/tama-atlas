@@ -1670,13 +1670,15 @@ const tamaToys = (() => {
   }
 
   /* ---------- The device's own toy pictures, from a visitor's sprite pack ---------- */
-  // Only the toys the sprite builder has named (dist/sim-data.js). They have one frame each.
-  // Two shop keys use shorter names in SIM_DATA (Tree Stump -> toy_tree, Hot Spring -> toy_bath).
-  const PACK_ROLE = { toy_stump: 'toy_tree', toy_hotspring: 'toy_bath' };
+  // The shop shows the complete device toy. These toys also use the pack's picture in the field;
+  // the other field drawings animate moving parts and seats that carry a Tama.
+  const fieldPackToys = new Set([
+    'toy_ball', 'toy_horse', 'toy_balloon', 'toy_parasol', 'toy_bear', 'toy_piano',
+    'toy_stump', 'toy_hotspring', 'toy_ring', 'toy_tramp', 'toy_pool', 'toy_house',
+  ]);
   const packSprite = (fw, key) => {
-    const role = PACK_ROLE[key] || key;
-    if (!fw || !A.has(fw) || !SIM_DATA.fw[fw] || SIM_DATA.fw[fw].roles[role] === undefined) return null;
-    const s = A.role(fw, role);
+    if (!fw || !A.has(fw) || SIM_DATA.fw[fw]?.roles[key] === undefined) return null;
+    const s = A.role(fw, key);
     return s && s.src && !s.lite ? s : s && s.pending ? s : null;
   };
 
@@ -2473,7 +2475,7 @@ const tamaToys = (() => {
       [ax, ay] = anchorOf(a),
       key = it.key,
       p0 = painter(c);
-    const pack = packSprite(drawToy.fw, key) || labPack(key);
+    const pack = fieldPackToys.has(key) ? packSprite(drawToy.fw, key) : labPack(key);
     const k = Math.floor((it.t || 0) * 2);
     const riders = [];
     (it.looks || []).forEach((look, seat) => {

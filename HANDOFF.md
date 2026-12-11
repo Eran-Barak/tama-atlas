@@ -59,6 +59,10 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4) completed the old “First task.” [PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) introduced the Arcade and simulator improvements, including Neon Galaxy. [PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) and [PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) fixed folding and replay. [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) added device controls, My Lab activities and phone layout improvements. Use the [gameplay handoff](HANDOFF-gameplay.md) for supporting sources and repeatable visitor journeys.
 
+### Sprite Browser v2 archive review, December 11
+
+The owner’s archive was available for this round. All 10,108 catalog records and 13,323 palette sheets were checked. The review covers field-specific egg hatching, character layers, toy identification, My Lab craft sizing and four Zoom Arcade games. Character sheets also give the close-up and field sprite IDs for use with the offline browser. The [gameplay notes](HANDOFF-gameplay.md#sprite-browser-v2-archive-review-december-11) identify the archive revision, collection counts, verified examples and how to repeat the checks with a private pack.
+
 ### Zoom Arcade colours of the toy, December 11
 
 A second round coloured the [arcade](https://tamaatlas.com/#fun/zoom) like the pictures on [Bandai's how-to page](https://tamagotchi-official.com/us/series/paradise/howto/): the cell level and Germ Guard are soft blue with a pink-ringed cell, poop is golden with stink lines, the biofuel tank has a face and fills with poop, Tama Space is deeper blue with yellow stars and a planet with a face, the Field level has a tyre swing, and Feed and Grow's Tama eats on the Tama view's mat. [Details](HANDOFF-gameplay.md#zoom-arcade-colours-of-the-toy-december-11)

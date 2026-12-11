@@ -19,6 +19,7 @@ robot play each of the four games to the end. It checks that:
 Ends with "problems: 0" when all is well. Takes about a minute.
 Needs Python Playwright with Chromium.
 """
+import os
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -109,6 +110,65 @@ def expect(ok, label):
         print("PROBLEM:", label)
 
 
+# On a fresh Arcade URL, check which decoded images are actually drawn by each game.
+# The fixture stores generated blocks. An optional owner-supplied ZIP exercises the same path.
+def check_pack(browser):
+    ctx = browser.new_context(viewport={"width": 382, "height": 580}, has_touch=True, service_workers="block")
+    pg = ctx.new_page()
+    pg.goto(URL + "#fun")
+    if os.environ.get("PARADISE_SPRITE_ZIP"):
+        pg.evaluate("openGame('sim')")
+        pg.locator(".ts-file-input").set_input_files(os.environ["PARADISE_SPRITE_ZIP"])
+        pg.wait_for_function("typeof simArt !== 'undefined' && simArt.has('water')", timeout=120000)
+    else:
+        pg.evaluate("""async () => {
+          await simHub.loadArt();
+          const tile = document.createElement('canvas');
+          tile.width = 96; tile.height = 80;
+          tile.getContext('2d').fillRect(0, 0, 96, 80);
+          const bytes = await (await new Promise(ok => tile.toBlob(ok))).arrayBuffer();
+          await new Promise((ok, fail) => {
+            const req = indexedDB.open('tama-atlas-sprites');
+            req.onerror = fail;
+            req.onsuccess = () => {
+              const db = req.result, tx = db.transaction('png', 'readwrite');
+              for (const key of simArt.neededFiles('water').keys()) tx.objectStore('png').put(bytes, key);
+              tx.oncomplete = () => { db.close(); ok(); };
+              tx.onerror = fail;
+            };
+          });
+        }""")
+    pg.goto(URL + "?arcade-pack-check#fun/scoop")
+    pg.wait_for_function("typeof simArt !== 'undefined' && simArt.has('water')")
+    expect(pg.evaluate("typeof tamaSim === 'undefined'"), "the arcade loaded shell gameplay for a sprite pack")
+    # Capture drawImage only on the isolated test canvas. Gameplay and site drawing keep their normal entry points.
+    pg.wait_for_function("""() => {
+      const [blast, scoop, feed, guard] = zoomArcade.debug.PLAYS;
+      const cv = document.createElement('canvas'); cv.width = 150; cv.height = 220;
+      const c = cv.getContext('2d'), drawn = new Set(), draw = c.drawImage.bind(c);
+      c.drawImage = (img, ...args) => { drawn.add(img); draw(img, ...args); };
+      const role = (name, pal = 0) => simArt.role('water', name, pal);
+      const saw = sprite => !!sprite.src && !sprite.lite && drawn.has(sprite.src);
+      blast.init();
+      for (let k = 0; k < ORIGINAL_TRIPS.length; k++) {
+        blast.card = { k, gift: TRAVEL_PAIRS[ORIGINAL_TRIPS[k]][1][0], t: 1, low: false };
+        blast.draw(c);
+      }
+      if (!ORIGINAL_TRIPS.every((_, k) => saw(role('t' + k)))) return false;
+      scoop.init(); scoop.poops[1].dark = true; scoop.draw(c);
+      if (![0, 1].every(pal => saw(role('poop', pal)))) return false;
+      feed.init();
+      const lines = zoomArcade.debug.LINES;
+      lines.forEach((_, i) => { feed.line = i; feed.draw(c); });
+      if (!lines.every(line => line.ingredients.every(it => saw(simArt.food('water', it.id))))) return false;
+      guard.init();
+      guard.friends = ['vit', 'sun', 'rice'].map(kind => ({kind, x: 50, y: 80, ph: 0, out: 0}));
+      guard.draw(c);
+      return ['vitamin', 'ic_sun', 'ic_rice'].every(name => saw(role(name)));
+    }""", timeout=20000)
+    ctx.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
@@ -171,6 +231,33 @@ with sync_playwright() as p:
       return G.score >= 15 && G.hp === 3 ? '' : 'after the illness: score ' + G.score + ', hearts ' + G.hp;
     })()""")
     expect(ill == "", "Germ Guard: five germs at once, and a cure for knocking all five (" + ill + ")")
+
+    # When two objects arrive together, the field, evolution and game-over pictures must match the outcome.
+    overlaps = page.evaluate("""() => {
+      const [, scoop, feed, guard] = zoomArcade.debug.PLAYS;
+      scoop.init();
+      scoop.poops = [25, 36, 47, 58, 69, 140].map(x => ({ x, y: 100, age: 6 }));
+      scoop.sweep = { x: 144, t: 0 };
+      scoop.update(1 / 60);
+
+      feed.init();
+      feed.grow = 0.8; feed.lives = 1; feed.spawnT = 10;
+      const foods = zoomArcade.debug.LINES.map(line => line.food);
+      const item = food => ({food, portion: 0, x: feed.x, y: 187, v: 0, ph: 0});
+      feed.items = [item(foods[feed.line]), item(foods[(feed.line + 1) % 3])];
+      feed.update(1 / 60);
+
+      guard.init();
+      guard.hp = 1; guard.rice = 5; guard.suns = 4;
+      guard.germs = [{...guard.spawn('germ', 12), a: 0, d: 14}];
+      guard.friends = [{...guard.spawn('sun', 12), a: 0, d: 14}];
+      guard.update(1 / 60);
+      return [!scoop.sick && scoop.dark === 5, !feed.end && feed.party > 0 && feed.lives === 1,
+              !!guard.end && guard.hp === 0 && guard.score === 0];
+    }""")
+    for passed, label in zip(overlaps, ["a flush removed the sixth decayed poop", "a full cell started evolution",
+                                        "a lethal germ reached the cell before a sun"]):
+        expect(passed, "incorrect outcome when " + label)
 
     # --- The dial: first visit shows the egg, then the four levels ---
     page.tap(".zoom-card:not(.sim-card)")
@@ -355,6 +442,9 @@ with sync_playwright() as p:
     }""")
     expect(reduced["requested"] and reduced["puffs"] == 0, "reduced motion should keep rocket exhaust static")
     reduced_page.close()
+
+    if THEME == "light":
+        check_pack(browser)
 
     for e in errors:
         expect(False, e)

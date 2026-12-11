@@ -8,8 +8,7 @@ const simHub = (() => {
   const LAB = { id: 'lab', name: 'My Lab', image: 'my-lab-tamagotchi' };
   const shells = () => [...MODELS, LAB];
   const shellOf = (id) => shells().find((m) => 'sim-' + m.id === id);
-  let loading = null;
-  let loadedFiles = 0;
+  const scripts = new Map();
 
   // Rows for the Fun zone's list of games, so search and links such as #fun/sim-pink work.
   GAMES.push(['sim', 'Shell simulators', 'Raise a Tama on a simulated shell, with the dial and three buttons.', ['simulator', 'virtual pet', 'device', 'raise', 'shell']]);
@@ -21,34 +20,32 @@ const simHub = (() => {
       ['simulator', 'shell', m.name.toLowerCase()],
     ]);
 
-  function load() {
-    if (!loading)
-      loading = FILES.slice(loadedFiles).reduce(
-        (chain, file) =>
-          chain.then(
-            () =>
-              new Promise((resolve, reject) => {
-                const s = document.createElement('script');
-                s.src = file;
-                s.onload = () => {
-                  loadedFiles++;
-                  resolve();
-                };
-                s.onerror = () => {
-                  s.remove();
-                  reject(new Error(file));
-                };
-                document.head.appendChild(s);
-              }),
-          ),
-        Promise.resolve(),
-      )
-        .then(() => simArt.init())
-        .catch((e) => {
-          loading = null;
-          throw e;
-        });
-    return loading;
+  function loadScript(file) {
+    if (!scripts.has(file)) {
+      scripts.set(file, new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = file;
+        script.onload = resolve;
+        script.onerror = () => {
+          scripts.delete(file);
+          script.remove();
+          reject(new Error(file));
+        };
+        document.head.appendChild(script);
+      }));
+    }
+    return scripts.get(file);
+  }
+  // Zoom Arcade can use a visitor's stored graphics without loading the simulator game code.
+  const loadData = () => loadScript(FILES[0]);
+  async function loadArt() {
+    await loadData();
+    await loadScript(FILES[1]);
+    await simArt.init();
+  }
+  async function load() {
+    await loadArt();
+    for (const file of FILES.slice(2)) await loadScript(file);
   }
 
   /* ---------- What each saved shell is up to, read straight from storage ---------- */
@@ -157,9 +154,13 @@ const simHub = (() => {
     if (typeof simArt === 'undefined') return 'Guide graphics';
     // A pack loaded before the simulators learned to use more of the zip is topped up by loading the zip again.
     const stale = (f) => simArt.has(f) && simArt.missing(f) > 0;
-    if (fw) return simArt.has(fw) ? 'Device graphics' + (stale(fw) ? ' · load the zip again for new parts' : '') : 'Guide graphics';
+    if (fw) {
+      if (simArt.has(fw)) return 'Device graphics' + (stale(fw) ? ' · load the zip again for new parts' : '');
+      return simArt.missing(fw) < simArt.neededFiles(fw).size ? 'Guide graphics · incomplete collection' : 'Guide graphics';
+    }
     const n = simArt.packCount();
-    return n ? 'Device graphics · ' + n + ' of 5 sets' + (simArt.FWS.some(stale) ? ' · load the zip again for new parts' : '') : 'Guide graphics';
+    if (!n) return simArt.stored ? 'Guide graphics · incomplete collection' : 'Guide graphics';
+    return 'Device graphics · ' + n + ' of 5 sets' + (simArt.FWS.some(stale) ? ' · load the zip again for new parts' : '');
   }
   function packPanel(fw = '') {
     return (
@@ -175,16 +176,18 @@ const simHub = (() => {
       '</b></span></summary><div class="more-body">' +
       facts([
         ['image', 'Have the <b>Paradise Sprite Browser</b> zip? Load it to play with the device’s own graphics.'],
+        ...(!fw || fw === 'water' ? [['play', 'Pink Land, Blue Water and Purple Sky share one collection. Zoom Arcade also uses its pictures for food, care and travel.']] : []),
         ['check', 'It is read on this device and <b>never uploaded</b>.'],
       ]) +
       '<div class="ts-pack-row"><label class="primary ts-file">Load sprite pack<input type="file" accept=".zip,application/zip,application/x-zip-compressed" class="ts-file-input" aria-label="Load a sprite pack zip from this device"></label>' +
-      action('sim-pack-clear', 'Remove pack', 'text-link') +
+      action('sim-pack-clear', 'Remove pack', 'text-link', typeof simArt !== 'undefined' && simArt.stored ? '' : 'hidden') +
       '</div><p class="ts-pack-note" role="status"></p></div></details>'
     );
   }
   function paintPacks() {
     document.querySelectorAll('.ts-pack').forEach((el) => {
       el.querySelector('.ts-pack-state').textContent = packState(el.dataset.fw);
+      el.querySelector('[data-action="sim-pack-clear"]').hidden = !simArt.stored;
     });
   }
   const packNote = (text) => {
@@ -203,7 +206,10 @@ const simHub = (() => {
         ),
       )
       .then((res) => {
-        packNote('Done: ' + res.files.toLocaleString() + ' sprites loaded for ' + res.packs.length + ' of 5 sets. They stay on this device.');
+        const ready = shells().filter((m) => res.packs.includes(m.id === 'lab' ? 'mylab' : TSIM.SHELLS[m.id].fw));
+        const devices = ready.length === shells().length ? 'all seven shells and My Lab' : ready.map((m) => m.name).join(', ');
+        const status = devices ? 'Device graphics are ready for ' + devices + '.' : 'Load the complete Paradise Sprite Browser zip to use device graphics.';
+        packNote(res.files.toLocaleString() + (res.files === 1 ? ' sprite saved' : ' sprites saved') + ' on this device. ' + status);
         paintPacks();
       })
       .catch((err) => packNote(err && err.message ? err.message : 'That file could not be read.'))
@@ -226,7 +232,7 @@ const simHub = (() => {
           packNote('Sprite pack removed. The simulators are back to guide graphics.');
           paintPacks();
         })
-        .catch(() => packNote('Nothing to remove.'));
+        .catch(() => packNote('The saved graphics could not be removed. Try again.'));
   }
 
   /* ---------- Opening ---------- */
@@ -270,5 +276,5 @@ const simHub = (() => {
     return [root.clientWidth - 44, limit - (parseFloat(look.getPropertyValue('--ts-reserve')) || reserve)];
   }
 
-  return { open, stat, art, card, adults, packPanel, paintPacks, click, load, shells, room };
+  return { open, stat, art, card, adults, packPanel, paintPacks, click, load, loadData, loadArt, shells, room };
 })();

@@ -793,7 +793,7 @@ with sync_playwright() as p:
         dpage = dev.new_page()
         derrors = []
         dpage.on("pageerror", lambda e: derrors.append("script error " + str(e)[:200]))
-        for shell in ("white", "jade", "neon"):
+        for shell in ("pink", "white", "jade", "neon"):
             label = shell + " with a sprite pack"
             dpage.goto(URL + "#growth")
             dpage.wait_for_timeout(200)
@@ -803,7 +803,7 @@ with sync_playwright() as p:
             if not dv("simArt.has(TSIM.SHELLS['%s'].fw)" % shell): bad(label, "the stand-in pack was not used"); continue
             pack_checks = dv("""(sh) => {
               const fw = TSIM.SHELLS[sh].fw, out = [];
-              // Tree Stump and Hot Spring map to toy_tree and toy_bath in Paradise-Sprite-Browser.zip.
+              // These two shop toys use the field pictures mapped for the visitor's collection.
               for (const k of ['toy_stump', 'toy_hotspring']) {
                 const ic = tamaToys.icon(fw, k);
                 if (!ic || ic.lite) out.push(k + ' fell back to guide art instead of pack sprite');
@@ -832,7 +832,19 @@ with sync_playwright() as p:
             dpage.locator('.ts-key[data-ts="B"]').click()
             dv("__sim.run(4)")
             dpage.locator('.ts-key[data-ts="B"]').click()
-            dv("(__sim.noon(), TSIM.advance(tamaSim.debug.S, 3, false), __sim.run(5), __sim.clear())")
+            dpage.wait_for_function("() => { const S = tamaSim.debug.S; return !!simArt.field.hatch(TSIM.SHELLS[S.shell].fw, S.field)?.src; }")
+            hatch_frames = dv("""() => {
+              const S = tamaSim.debug.S, hatch = simArt.field.hatch(TSIM.SHELLS[S.shell].fw, S.field);
+              const draw = simArt.draw, frames = new Set();
+              simArt.draw = function (c, s, frame, ...args) {
+                if (s === hatch) frames.add(frame);
+                return draw(c, s, frame, ...args);
+              };
+              try { __sim.noon(); TSIM.advance(S, 3, false); __sim.run(5); }
+              finally { simArt.draw = draw; __sim.clear(); }
+              return [...frames];
+            }""")
+            if hatch_frames != [0, 1, 2]: bad(label, "wrong opening egg frames:", hatch_frames)
             if dv("tamaSim.debug.S.tama.stage") != "baby": bad(label, "egg did not hatch"); continue
             menu = dv("(tamaSim.debug.S.food = { f_sandwich: 2 }, __sim.babyMenu())")
             if menu != ["milk"]: bad(label, "a Baby's Food menu should hold milk alone:", menu)
@@ -879,6 +891,53 @@ with sync_playwright() as p:
             if derrors: bad(label, derrors[:4]); derrors.clear()
             dpage.keyboard.press("Escape")
             print(label, "ok")
+        # A slow personal pack can finish loading a field after the visitor has already started a round.
+        dpage.goto(URL + "#fun/sim-lab")
+        dpage.wait_for_function("typeof tamaLab !== 'undefined' && tamaLab.debug.open")
+        lab_pack = dpage.evaluate("""async () => {
+          const A = simArt, D = tamaLab.debug, fields = SIM_DATA.fw.mylab.labfields, errors = [];
+          D.clear();
+          for (const [i, fid] of ['land', 'water', 'forest', 'cosmic', 'ice'].entries()) {
+            if (i === 4) D.flight(fid, []);
+            else { D.huntPicker(fid); D.turn(i); D.press('B'); }
+            const scene = D.top, picture = () => A.byId('mylab', fields[fid], 160, 192, 1, () => null);
+            for (let k = 0; k < 100 && !picture()?.src; k++) await new Promise(resolve => setTimeout(resolve, 20));
+            const ready = picture(), draw = A.draw;
+            let painted = false;
+            A.draw = function (c, s, ...args) {
+              if (s?.src && s === ready) painted = true;
+              return draw(c, s, ...args);
+            };
+            try { scene.draw(A.mk(160, 128).c); } finally { A.draw = draw; D.clear(); }
+            if (!painted) errors.push(fid + ' field stayed blank after the sheet arrived');
+          }
+          const doll = SIM_DATA.fw.mylab.craft.find(r => r[0] === 'Astronaut doll');
+          for (const [get, w, h] of [[() => A.lab.mat(0), 16, 16], [() => A.lab.potion(0), 32, 64],
+              [() => tamaLab.craftSprite('lab:' + doll[1] + ':' + doll[2] + ':2:Pink Astronaut doll:t'), 32, 64]]) {
+            for (let k = 0; k < 100 && !get().src; k++) await new Promise(resolve => setTimeout(resolve, 20));
+            const s = get();
+            if (!s.src || s.lite || s.w !== w || s.h !== h) errors.push('My Lab expected a whole ' + w + ' x ' + h + ' sprite');
+          }
+          return errors;
+        }""")
+        for problem in lab_pack + derrors: bad("My Lab with a sprite pack", problem)
+        # A missing field-view eye sheet must leave the close-up intact and the field-view face visible.
+        cid, eye = dpage.evaluate("""() => {
+          const F = SIM_DATA.fw.mylab;
+          const id = Object.keys(LAB_SEARCH_INDEX).find(k => F.chars[k] && ATLAS.names[k]);
+          return [id, F.chars[id][0] + 4];
+        }""")
+        dpage.route("**/art/sim/mylab/main/sprite_%04d_p000.png" % eye, lambda route: route.abort())
+        dpage.evaluate("""id => { simArt.preload([id]); simArt.character('mylab', id, true); }""", cid)
+        dpage.wait_for_function("""id => simArt.hasPortrait(id) && simArt.character('mylab', id, false)?.big?.[0]?.src""", arg=cid)
+        face_fallback = dpage.evaluate("""id => {
+          const c = simArt.mk(64, 64).c, sources = [];
+          const draw = c.drawImage.bind(c);
+          c.drawImage = (src, ...args) => { sources.push(src.src || ''); draw(src, ...args); };
+          simArt.drawChar(c, 'mylab', id, { b: 0, e: 0, m: 0 }, 0, 0, { small: true });
+          return sources.some(src => src.endsWith(ATLAS.names[id].img));
+        }""", cid)
+        if not face_fallback: bad("My Lab with a sprite pack", "missing field eyes left a partial character")
         dev.close()
 
     # My Lab.

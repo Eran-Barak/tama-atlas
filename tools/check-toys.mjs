@@ -20,7 +20,7 @@ src += ';const modelsById=Object.fromEntries(MODELS.map(m=>[m.id,m]));';
 src += read('app.js').match(/function predictedTier[\s\S]*?\n}/)[0] + ';';
 src += read('journey.js').match(/const MISSIONS = \[[\s\S]*?\n\];/)[0] + ';' + read('journey.js').match(/const PLANET_STEPS = \[[\s\S]*?\n\];/)[0];
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-src += ';' + read('sim-core.js') + ';globalThis.T=TSIM;';
+src += ';' + read('sim-core.js') + ';globalThis.T=TSIM;globalThis.pack=SIM_DATA;';
 (0, eval)(src);
 
 let problems = 0;
@@ -49,6 +49,14 @@ for (const shell of Object.keys(T.SHELLS)) {
     list = T.toysFor(s),
     [count, large] = FAMILY[shell] || [];
   if (list.length !== count || list.filter((r) => r[3] === 2).length !== large) bad(shell, 'toy list:', list.length, 'toys,', list.filter((r) => r[3] === 2).length, 'large; expected', count, large);
+  const fw = T.SHELLS[shell].fw, roles = pack.fw[fw].roles;
+  for (const key of [...list.map((r) => r[0]), 'toy_piano']) {
+    if (!Number.isInteger(roles[key])) bad(shell, 'missing pack picture for', key);
+  }
+  const corrected = { water: [747, 773, 751, 765], jade: [904, 930, 908, 922],
+    tropical: [1215, 1241, 1219, 1233], neon: [1427, 1453, 1431, 1445] };
+  const actual = ['toy_pool', 'toy_stump', 'toy_hotspring', 'toy_ring'].map((key) => roles[key]);
+  if (!same(actual, corrected[fw])) bad(shell, 'wrong pack pictures for Pool, Tree Stump, Hot Spring or Swim Ring', actual);
   const three = list.filter((r) => r[6] === 3).map((r) => r[0]).join(' ');
   if (three !== LEVEL3[T.SHELLS[shell].family]) bad(shell, 'Level 3 toys:', three);
   if (list.some((r) => r[0] === 'toy_piano')) bad(shell, 'the old Toy Piano is kept for saves only, not sold');

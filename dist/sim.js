@@ -2153,10 +2153,24 @@ const tamaSim = (() => {
         const el = time - t0;
         viewTama(c, { noPet: true });
         if (el < 1.6) {
-          const s = A.field.egg(fw, S.field);
-          const frame = motionPreference.matches ? 0 : Math.floor(el * 8) % Math.min(2, s.n);
-          const rock = motionPreference.matches ? 0 : Math.round(Math.sin(el * 12) * (el < 0.8 ? 1 : 3));
-          if (s.src) c.drawImage(s.src, frame * s.w, 0, s.w, s.h, 32 + rock, 42, 64, 64);
+          const hatch = A.field.hatch(fw, S.field),
+            frame = motionPreference.matches ? 0 : Math.min(2, Math.floor(el / 0.55));
+          if (hatch && hatch.src) {
+            // The pack has a separate sheet for this field: the egg, the crack, then the scattered shell.
+            A.draw(c, hatch, frame, 32, 42);
+          } else {
+            // Split the field's existing egg along a stepped crack. This works with the guide's drawing
+            // and older personal packs that contain only the standing egg.
+            const egg = A.field.egg(fw, S.field);
+            if (egg.src) {
+              const gap = [0, 1, 7][frame];
+              for (let x = 0; x < 32; x += 2) {
+                const seam = 16 + [0, -1, 0, 1][(x / 2) % 4];
+                c.drawImage(egg.src, x, 0, 2, seam, 32 + x * 2 - gap, 42 - gap, 4, seam * 2);
+                c.drawImage(egg.src, x, seam, 2, 32 - seam, 32 + x * 2 + gap, 42 + seam * 2 + gap, 4, (32 - seam) * 2);
+              }
+            }
+          }
         } else {
           const flash = spr('flash'),
             calm = motionPreference.matches;
