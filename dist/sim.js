@@ -609,7 +609,7 @@ const tamaSim = (() => {
   // The ground of a field as drawn now: traced on a device picture, or the band of the guide's own painting.
   const grounds = {};
   function ground(fid = S.field) {
-    const device = !!GROUND[fid] && !A.field.map(fw, fid, 0).lite,
+    const device = !!GROUND[fid] && !A.field.map(fw, fid, 0, false, T.capacity(S, fid) === 8).lite,
       slots = T.capacity(S, fid),
       key = fw + ':' + fid + ':' + device + ':' + slots;
     if (grounds[key]) return grounds[key];
@@ -684,7 +684,7 @@ const tamaSim = (() => {
     A.live.ambient(c, fid, time, { view, layer, hz, tod: lightNow(), gloom: gloomy() });
   }
   function viewField(c, zoomOut = 0) {
-    const map = A.field.map(fw, S.field, fieldMapVariant(), morningNow()),
+    const map = A.field.map(fw, S.field, fieldMapVariant(), morningNow(), T.capacity(S, S.field) === 8),
       cam = camera();
     if (!map.src) return; // the field picture is still arriving
     if (zoomOut) c.drawImage(map.src, 0, 0, 512, 512, 0, 0, 128, 128);
@@ -1160,7 +1160,7 @@ const tamaSim = (() => {
       // What lies round the arriving view while it is still small. A field is a piece of a wider picture, so the rest
       // of that picture shows. Seen from further out a cell is one of many: the device shows a whole tissue of them
       // before it settles on one. Anything else trails its own edges outwards, like the blur of speed.
-      const map = inner === 1 ? A.field.map(fw, S.field, fieldMapVariant(), morningNow()) : null;
+      const map = inner === 1 ? A.field.map(fw, S.field, fieldMapVariant(), morningNow(), T.capacity(S, S.field) === 8) : null;
       if (map && map.src) {
         const cm = camera();
         c.drawImage(map.src, cm.x - x / si, cm.y - y / si, W / si, H / si, 0, 0, W, H);
@@ -2594,7 +2594,7 @@ const tamaSim = (() => {
         ['Snacks' + (sale === 'food' ? ' -50%' : ''), () => shopList('snack', 'Snacks')],
         ['Toys' + (sale === 'toys' ? ' -50%' : ''), () => shopList('toys', 'Toys'), lv < 2 ? { off: 'Outside toys open at planet level 2.' } : null],
         ['Cooking', cookList, lv < T.cookingLevel(S) ? { off: 'Chef Shirotama cooks from planet level ' + T.cookingLevel(S) + '.' } : null],
-        ...(T.lateShell(S) && lv >= 10 ? [['Expansion', expansionList]] : []),
+        ...(T.canExpand(S) && lv >= 10 ? [['Expansion', expansionList]] : []),
       ],
       { keep: true },
     );
@@ -3113,7 +3113,7 @@ const tamaSim = (() => {
             message('Planet level ' + n.level + '! ' + (news[n.level] || (next ? 'Next: ' + next.req + '.' : '')));
           } else {
             const unlocks = (PLANET_STEPS[n.level] || [null, []])[1];
-            message((shell === 'neon' ? 'Simulated Galaxy level ' : 'Planet level ') + n.level + '!' + (shell !== 'neon' && unlocks.length ? ' New: ' + unlocks.join('. ') + '.' : ''));
+            message((shell === 'neon' ? 'Simulated Galaxy level ' : 'Planet level ') + n.level + '!' + (shell === 'neon' && n.level === 10 ? ' Field expansions are in the Lab shop.' : shell !== 'neon' && unlocks.length ? ' New: ' + unlocks.join('. ') + '.' : ''));
           }
         });
       else if (n.kind === 'mission')
@@ -3500,12 +3500,17 @@ const tamaSim = (() => {
     '<div class="ts-coach" hidden><div class="ts-coach-card"><b>Touch controls</b><ul>' +
     rows.map(([k, v]) => '<li><b>' + k + '</b> ' + v + '</li>').join('') +
     '</ul><button type="button" class="ts-coach-ok">Got it</button></div></div>';
-  function body(id) {
+  // Special editions share their shell's save and rules and differ only in the case: TAKEPARA & SHINAKO is a Purple Sky
+  // in a sparkling limited-edition shell (Bandai Toys item 01_5996: "The activities are the same as in Purple Sky").
+  const EDITIONS = { shinako: { shell: 'purple', name: 'TAKEPARA\u00A0& SHINAKO' } };
+  function body(id, edition = '') {
     const m = modelsById[id],
-      look = LOOKS[id];
+      look = LOOKS[id],
+      ed = EDITIONS[edition];
     return (
       '<div class="arc ts" data-game="sim-' +
       id +
+      (ed ? '" data-edition="' + edition : '') +
       '" style="--ts-a:' +
       look[0] +
       ';--ts-b:' +
@@ -3524,7 +3529,7 @@ const tamaSim = (() => {
       '<div class="ts-device lit">' +
       '<div class="ts-head"><span class="ts-name"><span class="ts-field-mark" aria-hidden="true">' +
       esc(HABITATS[m.start].symbol) + '\uFE0E</span>' +
-      esc(m.name) +
+      esc(ed ? ed.name : m.name) +
       '</span>' +
       '<div class="ts-wheel">' +
       '<button type="button" class="ts-step" data-ts-step="-1" aria-label="Dial back: zoom out, or up a list"><span aria-hidden="true">−</span></button>' +
@@ -3703,7 +3708,9 @@ const tamaSim = (() => {
       sizeWatch = new ResizeObserver(fit);
       sizeWatch.observe(sheetBody.querySelector('.sheet-top'));
     }
-    offs.push(A.onChange(() => tell(A.has(fw) ? 'Device graphics loaded.' : 'Guide graphics.')));
+    const warm = () => A.warm(fw, S.field, S.tama && S.tama.id);
+    offs.push(A.onChange(() => (warm(), tell(A.has(fw) ? 'Device graphics loaded.' : 'Guide graphics.'))));
+    warm();
     fit();
     paintDial(2);
     if (S.boot < 2) boot();
@@ -3743,9 +3750,10 @@ const tamaSim = (() => {
     clearScenes();
     if (typeof refreshFunTiles === 'function') refreshFunTiles();
   }
-  function open(id) {
+  function open(id, edition = '') {
     if (!T.SHELLS[id]) return;
-    showSheet(modelsById[id].name + ' simulator', body(id));
+    if (!EDITIONS[edition] || EDITIONS[edition].shell !== id) edition = '';
+    showSheet((edition ? EDITIONS[edition].name : modelsById[id].name) + ' simulator', body(id, edition));
     mount(sheetBody.querySelector('.ts'), id);
   }
   document.getElementById('sheet').addEventListener('close', () => {

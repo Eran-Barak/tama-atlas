@@ -46,8 +46,12 @@ dialog:has(.ts-wait) .sheet-top h2 {
   position: relative;
   padding: 5px 16px 14px;
   border-radius: 36px 36px 46px 46px;
-  /* A moulded rim and a soft band of reflected light. Only the later glitter cases add flecks. */
+  /* A moulded rim and a soft band of reflected light. Only the later glitter cases add flecks. The top of the case
+     catches a little more light down to a cracked-egg edge, like the shell's zigzag top cover (Paradise manual,
+     p. 7); the guide's own drawing, in CSS. */
   background:
+    linear-gradient(180deg, var(--ts-crown, #ffffff33), var(--ts-crown-low, #ffffff17)) 0 0 / 100% 15px no-repeat,
+    conic-gradient(from -45deg at 50% 100%, var(--ts-crown-low, #ffffff17) 90deg, #0000 0) 0 15px / 18px 9px repeat-x,
     radial-gradient(ellipse 60% 34% at 24% 10%, #ffffff47, #ffffff00 70%),
     var(--ts-finish, linear-gradient(115deg, transparent 26%, #ffffff24 39%, transparent 55%)),
     linear-gradient(165deg, var(--ts-a), var(--ts-b));
@@ -63,6 +67,36 @@ dialog:has(.ts-wait) .sheet-top h2 {
 .ts:is([data-game='sim-orange'], [data-game='sim-white'], [data-game='sim-neon']) .ts-device {
   --ts-finish: radial-gradient(ellipse 1px 1.6px at 7px 5px, #ffffffab 65%, transparent) 0 0 / 19px 23px,
     radial-gradient(ellipse 1.8px 1px at 4px 8px, #e1dfff9e 62%, transparent) 0 0 / 29px 17px;
+}
+/* TAKEPARA & SHINAKO: Purple Sky in a sparkling limited-edition case (Bandai Toys item 01_5996). The product photos
+   show a see-through lavender body full of glitter with hot-pink top, dial and buttons. A guide drawing in CSS: soft
+   lavender and pink with white, pink and a few aqua flecks and twinkles. */
+.ts[data-edition="shinako"] .ts-device {
+  --ts-a: #eadbffeb;
+  --ts-b: #c3a2efeb;
+  --ts-key: #ff6fb7;
+  --ts-dial: #ff86c2;
+  --ts-ink: #4a2a6e;
+  --ts-control-ink: #4a1a3c;
+  --ts-arrow: #6a1d55;
+  --ts-crown: #ff9fd0a6;
+  --ts-crown-low: #ff9fd061;
+  --ts-finish:
+    radial-gradient(ellipse 0.7px 3.4px at 13px 11px, #ffffffe6 55%, transparent) 0 0 / 47px 41px,
+    radial-gradient(ellipse 3.4px 0.7px at 13px 11px, #ffffffe6 55%, transparent) 0 0 / 47px 41px,
+    radial-gradient(circle 1.3px at 6px 5px, #ffffffd9 60%, transparent) 0 0 / 17px 23px,
+    radial-gradient(circle 1.1px at 11px 17px, #ff7ec4cc 60%, transparent) 0 0 / 23px 29px,
+    radial-gradient(circle 1px at 3px 19px, #7fe8f0c2 60%, transparent) 0 0 / 41px 37px;
+  box-shadow:
+    inset 0 3px 0 #ffffffa6,
+    inset 0 0 22px #ffffff8c,
+    inset 0 -7px 0 #6b3d9a1f,
+    0 3px 0 #00000024,
+    0 14px 26px -14px #4a2a6e73;
+}
+.ts[data-edition="shinako"] .ts-name {
+  font-size: 0.8rem;
+  line-height: 1.05;
 }
 /* My Lab's guide-drawn kiosk has its own aqua enamel finish, separate from the handheld shells. */
 .ts[data-game="sim-lab"] .ts-device {
@@ -199,8 +233,10 @@ dialog:has(.ts-wait) .sheet-top h2 {
   width: var(--dial);
   height: var(--dial);
   border-radius: 50%;
+  /* A ridged ring round a clear acrylic window, as on the device's Zoom Dial (Paradise manual, p. 7). */
   background:
     radial-gradient(circle at 35% 24%, #ffffff57, #ffffff00 41%),
+    radial-gradient(closest-side, #ffffff2e 0 74%, #ffffffb8 77%, #00000033 79.5%, transparent 81%),
     radial-gradient(closest-side, var(--ts-dial) 80%, transparent 83%),
     repeating-conic-gradient(#15253c38 0 4deg, transparent 5deg 12deg),
     var(--ts-dial);
@@ -238,14 +274,40 @@ dialog:has(.ts-wait) .sheet-top h2 {
   background: conic-gradient(from -92.5deg, #00000059 0 5deg, #0000 0 45deg, #00000059 0 50deg,
     #0000 0 90deg, #00000059 0 95deg, #0000 0 135deg, #00000059 0 140deg, #0000 0 180deg, #00000059 0 185deg, #0000 0);
 }
-/* The grip, which turns, and its pointer, which stands on the marks. */
+/* The grip, which turns, and its pointer, which stands on the marks. Under the clear window two curved arrows point
+   opposite ways, one for each way to turn, like the turn arrows in Bandai's How to Play picture. They turn with it. */
 .ts-dial i {
   position: absolute;
   inset: calc(var(--dial) * 0.16);
-  border: 2px dashed #00000033;
+  border: 2px solid #ffffff8c;
   border-radius: 50%;
+  background: radial-gradient(closest-side, #ffffff14 62%, #ffffff3d);
+  box-shadow:
+    inset 0 0 0 1px #0000001a,
+    0 1px 0 #00000024;
   transform: rotate(calc(var(--turn) + var(--spin)));
   transition: transform 0.25s;
+  pointer-events: none;
+}
+.ts-dial i::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  background: var(--ts-arrow, var(--ts-control-ink, #172c35));
+  opacity: 0.62;
+  -webkit-mask: var(--ts-arrows) center / 100% 100% no-repeat;
+  mask: var(--ts-arrows) center / 100% 100% no-repeat;
+}
+.ts-dial {
+  --ts-arrows: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg id='a'%3E%3Cpath d='M17.8 29.9A38 38 0 0 1 75.4 21.8' fill='none' stroke='%23000' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M80.8 15.8L84.3 29.8L70.1 27.7Z'/%3E%3C/g%3E%3Cg transform='translate(0 100) scale(1 -1)'%3E%3Cpath d='M17.8 29.9A38 38 0 0 1 75.4 21.8' fill='none' stroke='%23000' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M80.8 15.8L84.3 29.8L70.1 27.7Z'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* The window's glare stays put while the grip turns under it. */
+.ts-dial::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--dial) * 0.16);
+  border-radius: 50%;
+  background: radial-gradient(ellipse 58% 34% at 38% 22%, #ffffff6b, #ffffff00 72%);
   pointer-events: none;
 }
 .ts-dial i::after {
@@ -523,6 +585,66 @@ dialog:has(.ts-wait) .sheet-top h2 {
 .ts-file:focus-within {
   outline: 3px solid #256dad;
   outline-offset: 3px;
+}
+/* Which of the zip's five collections this browser holds. */
+.ts-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ts-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.ts-pill span[aria-hidden] {
+  font-size: 0.85em;
+}
+.ts-pill.is-ready {
+  border-color: #3d8a5f;
+  background: #e3f5ea;
+  color: #1f5a3a;
+}
+.ts-pill.is-part {
+  border-color: #c69a3a;
+  background: #fdf3dc;
+  color: #6b4b0c;
+}
+.ts-pack-use[hidden],
+.ts-pack-progress[hidden] {
+  display: none;
+}
+/* The copy from the zip, as a bar. */
+.ts-pack-progress {
+  height: 10px;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+}
+.ts-pack-progress span {
+  display: block;
+  width: var(--pct, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5cb6ff, #6ee068 40%, #ffa347 70%, #c57cff);
+  transition: width 0.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-pack-progress span {
+    transition: none;
+  }
 }
 .ts-pack-note {
   min-height: 1.4em;
