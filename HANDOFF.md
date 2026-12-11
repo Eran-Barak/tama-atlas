@@ -115,7 +115,8 @@ The owner said yes on December 11 to sending `www.tamaatlas.com` visitors to `ta
 - **Nothing saved at www.** `account-boot.js`, the first script, sends the browser straight to the same page on `tamaatlas.com` (`location.replace`).
 - **Progress saved at www.** A sheet, **Tama Atlas lives at tamaatlas.com**, offers **Move my progress** or **Go without it** (`wwwOffer` in `tracker.js`). Moving sends the backup keys as a one-time code through `/api/sync`, as **Get a code** does, and opens `tamaatlas.com/?move=<code>#tama`. There My Tama’s data panel opens with “Your progress from www.tamaatlas.com, sent …” and asks before restoring (`receiveMove`). Progress over the code limits gets **Download backup** and the steps to restore the file on `tamaatlas.com`. Going without it leaves the www copy as it was, and the sheet comes back on the next visit.
 - **Not carried:** an account sign-in (the visitor signs in again; account progress is on the server), and a sprite pack imported at www (it stays in that address’s browser storage and has to be imported again).
-- `check-site.py` makes a code on the test server, opens `?move=<code>#tama`, restores it and opens the www sheet by hand. The test server is not www, so the redirect itself was tried on the public site after release.
+- The first release ([PR #69](https://github.com/Eran-Barak/tama-atlas/pull/69)) showed the sheet on www, but its two buttons did nothing: `app.js` passes only `my-` actions to the tracker. They are `my-www-move` and `my-www-go` since the follow-up.
+- `check-site.py` makes a code on the test server, opens `?move=<code>#tama`, restores it, opens the www sheet by hand and presses **Move my progress**, stopping the trip to the public site and reading its address. The test server is not www, so the redirect itself was tried on the public site after release.
 
 ### Health check, December 11
 

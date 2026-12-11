@@ -11,6 +11,7 @@ Ends with "problems: 0" when all is well. Takes about eight minutes.
 Needs Python Playwright with Chromium.
 """
 import json
+import re
 import sys
 from playwright.sync_api import expect, sync_playwright
 
@@ -364,12 +365,26 @@ with sync_playwright() as p:
             print("moving from www: the restore did not save what www sent")
     page.evaluate("localStorage.removeItem('paradise-start-dismissed')")
     # The offer www shows has its two choices. The test copy is not www, so it is opened by hand and closed unused.
+    # Its Move button sends this browser's progress and opens tamaatlas.com/?move=<code>. The trip to the public site is
+    # stopped here and only its address is read. (On December 11 the buttons first went live doing nothing: no check
+    # had pressed them.)
+    gone = []
+    page.route("https://tamaatlas.com/**", lambda route: (gone.append(route.request.url), route.abort()))
+    page.evaluate("localStorage.setItem('paradise-start-dismissed', '1')")
     page.evaluate("wwwOffer()")
     page.wait_for_timeout(200)
-    if page.locator('dialog[open] [data-action="www-move"]').count() != 1 or page.locator('dialog[open] [data-action="www-go"]').count() != 1:
+    if page.locator('dialog[open] [data-action="my-www-go"]').count() != 1:
         problems += 1
-        print("moving from www: the offer lacks its two choices")
-    page.keyboard.press("Escape")
+        print("moving from www: the offer lacks Go without it")
+    page.click('dialog[open] [data-action="my-www-move"]')
+    page.wait_for_timeout(1500)
+    # A request carries no #fragment, so #tama is not part of what is read here.
+    if not gone or not re.fullmatch(r"https://tamaatlas\.com/\?move=[2-9A-Z]{8}", gone[0]):
+        problems += 1
+        print("moving from www: Move my progress did not open tamaatlas.com with a code", gone[:1])
+    page.unroute("https://tamaatlas.com/**")
+    page.goto(URL + "#characters")
+    page.evaluate("localStorage.removeItem('paradise-start-dismissed')")
     page.goto(URL + "#characters")
     page.wait_for_timeout(300)
     page.evaluate("location.hash = 'content'")
