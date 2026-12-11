@@ -1830,21 +1830,63 @@ const zoomArcade = (() => {
     drawTama(c, 110 + Math.sin(t * 0.4 + 2) * 13, 127, { r: 5, type: 'lizard', t, step: true, ph: 2 });
     drawTama(c, 75, 118, { r: 7, t, squash: Math.sin(t * 4) * 0.04 });
   }
-  function sceneTama(c, t) {
-    room(c, t);
-    // a round rug
-    disc(c, 75, 130, 34, 5, '#c9668f');
-    disc(c, 75, 130, 32, 4, '#f08fb8');
-    disc(c, 75, 130, 26, 3, '#ffc4d8');
-    for (let i = 0; i < 24; i++) {
-      const a = (i * TAU) / 24;
-      R(c, 75 + Math.cos(a) * 29, 130 + Math.sin(a) * 3.6, 1, 1, '#ffffff');
+  // Tama view, as the device draws it: the Tama up close on the grass of its field, on a little mat when it eats.
+  // Bandai's manual (p. 16, FEED) shows a Tama large on green grass with pale dots and flowers, sitting on a grey-blue
+  // mat with its meal. The grass, flowers and mat here are this site's own drawings. (This level used to be a pink room.)
+  function tamaViewArt() {
+    const m = mk(W, H),
+      c = m.c,
+      A = hex('#8ed46c'),
+      B = hex('#5fb24a');
+    c.drawImage(
+      paintPix(W, H, (x, y) => {
+        const col = mixRGB(A, B, steps(y / (H - 1), 5, x, y));
+        return ihash(x + 5, y + 17) > 0.975 ? mixRGB(col, [214, 246, 178], 0.6) : col;
+      }),
+      0,
+      0,
+    );
+    // blades of grass, larger toward the bottom as the view comes closer
+    for (let i = 0; i < 70; i++) {
+      const x = Math.floor(ihash(i, 3) * W),
+        y = 14 + Math.floor(ihash(i, 9) * (H - 18)),
+        h = 1 + Math.round((y / H) * 3);
+      R(c, x, y - h, 1, h, '#3f8f3a');
+      R(c, x + 1, y - h + 1, 1, h - 1, '#4c9f42');
+      R(c, x - 1, y - 1, 1, 1, '#b4e690');
     }
+    // flowers scattered over the grass
+    const flower = (x, y, petal, mid = '#ffd23f') => {
+      R(c, x - 1, y, 3, 1, petal);
+      R(c, x, y - 1, 1, 3, petal);
+      R(c, x, y, 1, 1, mid);
+    };
+    [[14, 38, '#ffffff'], [128, 30, '#f7a8c4'], [32, 92, '#f7a8c4'], [136, 78, '#ffffff'], [10, 150, '#ffffff'], [140, 160, '#f7a8c4'], [118, 112, '#fff1a8', '#e58a3a'], [24, 190, '#f7a8c4'], [130, 204, '#ffffff']].forEach(
+      ([x, y, p, mid]) => flower(x, y, p, mid),
+    );
+    // the mat the Tama sits on
+    R(c, 37, 118, 76, 22, '#3f5a73');
+    R(c, 38, 117, 74, 22, '#a9c1d3');
+    R(c, 39, 118, 72, 20, '#c6d9e6');
+    for (let x = 42; x < 109; x += 6) R(c, x, 120, 3, 1, '#e4eef5');
+    R(c, 39, 136, 72, 2, '#93adc0');
+    return m.cv;
+  }
+  function sceneTama(c, t) {
+    c.drawImage(once('tamaview', tamaViewArt), 0, 0);
+    // a butterfly passing over the grass
+    const bx = 22 + ((t * 9) % 120),
+      by = 58 + Math.round(Math.sin(t * 2.3) * 6),
+      open = Math.floor(t * 8) % 2;
+    R(c, bx - (open ? 2 : 1), by - 1, open ? 2 : 1, 2, '#f58fb0');
+    R(c, bx + 1, by - 1, open ? 2 : 1, 2, '#f58fb0');
+    R(c, bx, by - 1, 1, 3, P.k);
     const foods = [S.meat, S.carrot, S.bug];
     for (let i = 0; i < 3; i++) {
       const a = t * 0.9 + (i * TAU) / 3;
       spr(c, foods[i], 75 + Math.cos(a) * 46, 64 + Math.sin(a) * 7);
     }
+    disc(c, 75, 129, 30, 4, 'rgba(27,42,51,.18)');
     drawTama(c, 75, 127, { r: 26, t, squash: Math.sin(t * 3.2) * 0.03, face: t % 4 > 3.3 ? 'eat' : 'happy', look: Math.sin(t * 0.7) });
   }
   function sceneCell(c, t) {
@@ -3743,7 +3785,7 @@ const zoomArcade = (() => {
         dy = Math.min(12, cy - 7);
       tileArt(c, 'spaceField', spaceField, 30, 70, 0, 0, cx, cy);
       tileSky(c, cx, 0, w - cx, cy, '#9fd8fb', '#e2f6ff');
-      tileSky(c, 0, cy, cx, h - cy, '#ffe8ef', '#ffd3e0');
+      tileSky(c, 0, cy, cx, h - cy, '#a6df82', '#6fbf55');
       tileArt(c, 'cellField', cellField, 70, 90, cx, cy, w - cx, h - cy);
       for (const [px, py] of [
         [0.12, 0.18],
