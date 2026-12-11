@@ -405,6 +405,17 @@ const tamaSim = (() => {
     newtama: { area: [152, 238, 230, 228, 296, 232, 312, 250, 312, 288, 296, 312, 270, 334, 240, 350, 160, 356, 110, 350, 60, 344, 22, 340, 22, 306, 70, 302, 140, 298, 150, 262] },
     tama: { area: [80, 212, 190, 206, 196, 222, 300, 222, 312, 200, 400, 196, 436, 212, 440, 240, 420, 268, 400, 282, 300, 286, 298, 330, 296, 388, 200, 388, 196, 330, 194, 286, 96, 282, 78, 256], not: [[226, 332, 282, 398]] },
   };
+  // The expanded pack maps are separate 512 × 256 landscapes. Keep feet on the clearings,
+  // floes or banks visible in their seven lighting variants. Toy positions are simulator estimates.
+  // prettier-ignore
+  const WIDE_GROUND = {
+    forest: { area: [110, 118, 152, 105, 205, 112, 255, 111, 281, 103, 333, 108, 362, 119, 380, 137, 407, 150, 396, 167, 369, 188, 322, 203, 249, 213, 193, 220, 143, 209, 110, 190, 119, 169, 121, 144] },
+    tropical: { area: [120, 144, 153, 124, 197, 119, 253, 120, 307, 117, 357, 119, 396, 127, 418, 143, 441, 151, 418, 164, 370, 177, 303, 185, 239, 188, 175, 193, 132, 190, 118, 173] },
+    ice: { area: [121, 132, 135, 123, 165, 122, 189, 123, 230, 121, 258, 127, 263, 143, 239, 149, 211, 155, 173, 151, 124, 150], islands: [[321, 145, 339, 134, 394, 131, 429, 133, 446, 140, 436, 152, 402, 155, 372, 154, 349, 157], [76, 194, 94, 184, 126, 176, 158, 176, 185, 180, 207, 188, 197, 201, 171, 202, 143, 208, 99, 207], [264, 200, 290, 189, 315, 183, 344, 176, 365, 179, 391, 188, 419, 198, 412, 211, 385, 215, 355, 225, 318, 225, 281, 219]], toys: [[156, 137], [224, 138], [349, 144], [405, 143], [113, 191], [163, 191], [303, 201], [371, 201]] },
+    cosmic: { area: [96, 110, 124, 96, 167, 92, 223, 89, 281, 89, 340, 90, 405, 98, 399, 124, 412, 145, 427, 166, 415, 191, 386, 208, 326, 217, 266, 221, 205, 221, 143, 209, 120, 186, 106, 167, 83, 158, 83, 128] },
+    newtama: { area: [58, 93, 80, 83, 141, 86, 170, 93, 184, 110, 189, 123, 171, 133, 140, 138, 103, 139, 64, 139, 49, 125, 48, 107], islands: [[69, 186, 87, 175, 115, 170, 161, 169, 192, 175, 202, 188, 188, 201, 154, 207, 110, 206, 78, 201], [311, 112, 327, 99, 358, 94, 397, 96, 422, 97, 437, 105, 453, 116, 475, 124, 478, 148, 479, 171, 466, 170, 451, 154, 425, 147, 382, 139, 341, 132, 320, 127]], toys: [[85, 119], [150, 115], [102, 186], [158, 186], [338, 111], [373, 121], [408, 117], [445, 129]] },
+    tama: { area: [103, 125, 161, 120, 236, 120, 250, 127, 269, 126, 270, 119, 378, 120, 413, 120, 444, 125, 438, 149, 428, 166, 425, 185, 378, 204, 335, 211, 272, 211, 195, 210, 140, 211, 99, 201, 79, 185, 90, 165, 87, 143] },
+  };
   function mood() {
     const t = S.tama;
     if (!t) return 'none';
@@ -586,20 +597,21 @@ const tamaSim = (() => {
   // While a toy's spot is being chosen the picture slides to that spot instead (camFocus: a point on the field).
   let camFocus = null;
   function camera() {
+    const maxY = ground().height - H;
     if (cam.x < 0) ((cam.x = pet.x - 64), (cam.y = pet.y - 84));
     if (camFocus) {
       const tx = clamp(camFocus[0] - 64, 0, 512 - 128),
-        ty = clamp(camFocus[1] - 84, 0, 512 - 128),
+        ty = clamp(camFocus[1] - 84, 0, maxY),
         k = motionPreference.matches ? 1 : 0.3;
       cam.x = Math.round(cam.x + (tx - cam.x) * k);
-      cam.y = Math.round(cam.y + (ty - cam.y) * k);
+      cam.y = clamp(Math.round(cam.y + (ty - cam.y) * k), 0, maxY);
       return { x: cam.x, y: cam.y };
     }
     // On a toy the picture keeps the Tama's seat in sight: it follows a Ferris Wheel gondola round (Bandai's Sky
     // capture) and otherwise stays put.
     const [px, py] = (toyCtl && pet.play && pet.play.on && toyCtl.where(pet)) || [pet.x, pet.y];
     cam.x = clamp(Math.round(clamp(cam.x, px - 92, px - 36)), 0, 512 - 128);
-    cam.y = clamp(Math.round(clamp(cam.y, py - 104, py - 60)), 0, 512 - 128);
+    cam.y = clamp(Math.round(clamp(cam.y, py - 104, py - 60)), 0, maxY);
     return { x: cam.x, y: cam.y };
   }
   // Toy spots on the guide's painting, left to right: pairs 0-1 and 2-3 can each hold one large toy. An expanded field
@@ -608,25 +620,29 @@ const tamaSim = (() => {
   const EXTRA_TOY_SPOTS = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [Math.round(WALK.x0 + ((WALK.x1 - WALK.x0) * (k + 0.5)) / 8), k % 2 ? 302 : 264]);
   // The ground of a field as drawn now: traced on a device picture, or the band of the guide's own painting.
   const grounds = {};
+  function fieldMap(fid = S.field) {
+    return A.field.map(fw, fid, fieldMapVariant(), morningNow(), T.capacity(S, fid) === 8);
+  }
   function ground(fid = S.field) {
-    const device = !!GROUND[fid] && !A.field.map(fw, fid, 0, false, T.capacity(S, fid) === 8).lite,
+    const map = fieldMap(fid), device = !!GROUND[fid] && !map.lite,
       slots = T.capacity(S, fid),
-      key = fw + ':' + fid + ':' + device + ':' + slots;
+      key = fw + ':' + fid + ':' + device + ':' + slots + ':' + map.h;
     if (grounds[key]) return grounds[key];
-    const g = device ? GROUND[fid] : { area: [WALK.x0, WALK.y0, WALK.x1, WALK.y0, WALK.x1, WALK.y1, WALK.x0, WALK.y1] },
-      xs = g.area.filter((_, i) => i % 2 === 0),
-      ys = g.area.filter((_, i) => i % 2 === 1),
-      inside = (x, y) => {
+    const g = device ? (map.h === 256 ? WIDE_GROUND[fid] : GROUND[fid]) : { area: [WALK.x0, WALK.y0, WALK.x1, WALK.y0, WALK.x1, WALK.y1, WALK.x0, WALK.y1] },
+      areas = [g.area, ...(g.islands || [])], points = areas.flat(),
+      xs = points.filter((_, i) => i % 2 === 0), ys = points.filter((_, i) => i % 2 === 1),
+      inArea = (area, x, y) => {
         let hit = false;
-        for (let i = 0, j = xs.length - 1; i < xs.length; j = i++)
-          if (ys[i] > y !== ys[j] > y && x < ((xs[j] - xs[i]) * (y - ys[i])) / (ys[j] - ys[i]) + xs[i]) hit = !hit;
-        return hit && !(g.not || []).some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+        for (let i = 0, j = area.length - 2; i < area.length; j = i, i += 2)
+          if ((area[i + 1] > y) !== (area[j + 1] > y) && x < ((area[j] - area[i]) * (y - area[i + 1])) / (area[j + 1] - area[i + 1]) + area[i]) hit = !hit;
+        return hit;
       },
+      inside = (x, y) => areas.some((area) => inArea(area, x, y)) && !(g.not || []).some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1),
       // A Tama's feet need a little room on every side.
       on = (x, y) => inside(x, y) && inside(x - 6, y) && inside(x + 6, y) && inside(x, y - 3) && inside(x, y + 3),
       spots = [],
       placed = new Map();
-    for (let y = 4; y < 512; y += 8) for (let x = 4; x < 512; x += 8) if (on(x, y)) spots.push([x, y]);
+    for (let y = 4; y < map.h; y += 8) for (let x = 4; x < map.w; x += 8) if (on(x, y)) spots.push([x, y]);
     if (!spots.length) spots.push([256, 290]);
     const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) },
       near = (x, y) => (on(x, y) ? [x, y] : spots.reduce((b, s) => (Math.hypot(s[0] - x, s[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? s : b))),
@@ -643,8 +659,8 @@ const tamaSim = (() => {
         return placed.get(k);
       };
     // Toy locations are estimates: spread evenly across the ground, back and front in turn.
-    let toys = slots === 8 ? EXTRA_TOY_SPOTS : TOY_SPOTS;
-    if (device) {
+    let toys = g.toys || (slots === 8 ? EXTRA_TOY_SPOTS : TOY_SPOTS);
+    if (device && !g.toys) {
       const room = spots.filter(([x, y]) => on(x - 20, y + 8) && on(x, y + 8) && on(x + 20, y + 8)),
         pool = room.length >= 4 ? room : spots,
         midY = pool.map((s) => s[1]).sort((a, b) => a - b)[pool.length >> 1],
@@ -656,7 +672,7 @@ const tamaSim = (() => {
         return pool.reduce((b, s) => (Math.hypot(s[0] - tx, s[1] - ty) < Math.hypot(b[0] - tx, b[1] - ty) ? s : b));
       });
     }
-    return (grounds[key] = { device, inside, on, near, line, at, toys });
+    return (grounds[key] = { device, height: map.h, inside, on, near, line, at, toys });
   }
   // Somewhere new on the ground, within reach of a straight walk.
   function stroll(g, x, y, reach) {
@@ -684,10 +700,13 @@ const tamaSim = (() => {
     A.live.ambient(c, fid, time, { view, layer, hz, tod: lightNow(), gloom: gloomy() });
   }
   function viewField(c, zoomOut = 0) {
-    const map = A.field.map(fw, S.field, fieldMapVariant(), morningNow(), T.capacity(S, S.field) === 8),
+    const map = fieldMap(),
       cam = camera();
     if (!map.src) return; // the field picture is still arriving
-    if (zoomOut) c.drawImage(map.src, 0, 0, 512, 512, 0, 0, 128, 128);
+    if (zoomOut) {
+      const h = W * map.h / map.w;
+      c.drawImage(map.src, 0, 0, map.w, map.h, 0, (H - h) / 2, W, h);
+    }
     else c.drawImage(map.src, cam.x, cam.y, 128, 128, 0, 0, 128, 128);
     if (zoomOut) return;
     if (map.lite) life(c, S.field, 'field', 'back');
@@ -1160,7 +1179,7 @@ const tamaSim = (() => {
       // What lies round the arriving view while it is still small. A field is a piece of a wider picture, so the rest
       // of that picture shows. Seen from further out a cell is one of many: the device shows a whole tissue of them
       // before it settles on one. Anything else trails its own edges outwards, like the blur of speed.
-      const map = inner === 1 ? A.field.map(fw, S.field, fieldMapVariant(), morningNow(), T.capacity(S, S.field) === 8) : null;
+      const map = inner === 1 ? fieldMap() : null;
       if (map && map.src) {
         const cm = camera();
         c.drawImage(map.src, cm.x - x / si, cm.y - y / si, W / si, H / si, 0, 0, W, H);
@@ -2153,10 +2172,24 @@ const tamaSim = (() => {
         const el = time - t0;
         viewTama(c, { noPet: true });
         if (el < 1.6) {
-          const s = A.field.egg(fw, S.field);
-          const frame = motionPreference.matches ? 0 : Math.floor(el * 8) % Math.min(2, s.n);
-          const rock = motionPreference.matches ? 0 : Math.round(Math.sin(el * 12) * (el < 0.8 ? 1 : 3));
-          if (s.src) c.drawImage(s.src, frame * s.w, 0, s.w, s.h, 32 + rock, 42, 64, 64);
+          const hatch = A.field.hatch(fw, S.field),
+            frame = motionPreference.matches ? 0 : Math.min(2, Math.floor(el / 0.55));
+          if (hatch && hatch.src) {
+            // The pack has a separate sheet for this field: the egg, the crack, then the scattered shell.
+            A.draw(c, hatch, frame, 32, 42);
+          } else {
+            // Split the field's existing egg along a stepped crack. This works with the guide's drawing
+            // and older personal packs that contain only the standing egg.
+            const egg = A.field.egg(fw, S.field);
+            if (egg.src) {
+              const gap = [0, 1, 7][frame];
+              for (let x = 0; x < 32; x += 2) {
+                const seam = 16 + [0, -1, 0, 1][(x / 2) % 4];
+                c.drawImage(egg.src, x, 0, 2, seam, 32 + x * 2 - gap, 42 - gap, 4, seam * 2);
+                c.drawImage(egg.src, x, seam, 2, 32 - seam, 32 + x * 2 + gap, 42 + seam * 2 + gap, 4, (32 - seam) * 2);
+              }
+            }
+          }
         } else {
           const flash = spr('flash'),
             calm = motionPreference.matches;

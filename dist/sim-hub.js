@@ -8,8 +8,7 @@ const simHub = (() => {
   const LAB = { id: 'lab', name: 'My Lab', image: 'my-lab-tamagotchi' };
   const shells = () => [...MODELS, LAB];
   const shellOf = (id) => shells().find((m) => 'sim-' + m.id === id);
-  let loading = null;
-  let loadedFiles = 0;
+  const scripts = new Map();
 
   // Rows for the Fun zone's list of games, so search and links such as #fun/sim-pink work.
   GAMES.push(['sim', 'Shell simulators', 'Raise a Tama on a simulated shell, with the dial and three buttons.', ['simulator', 'virtual pet', 'device', 'raise', 'shell']]);
@@ -21,34 +20,32 @@ const simHub = (() => {
       ['simulator', 'shell', m.name.toLowerCase()],
     ]);
 
-  function load() {
-    if (!loading)
-      loading = FILES.slice(loadedFiles).reduce(
-        (chain, file) =>
-          chain.then(
-            () =>
-              new Promise((resolve, reject) => {
-                const s = document.createElement('script');
-                s.src = file;
-                s.onload = () => {
-                  loadedFiles++;
-                  resolve();
-                };
-                s.onerror = () => {
-                  s.remove();
-                  reject(new Error(file));
-                };
-                document.head.appendChild(s);
-              }),
-          ),
-        Promise.resolve(),
-      )
-        .then(() => simArt.init())
-        .catch((e) => {
-          loading = null;
-          throw e;
-        });
-    return loading;
+  function loadScript(file) {
+    if (!scripts.has(file)) {
+      scripts.set(file, new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = file;
+        script.onload = resolve;
+        script.onerror = () => {
+          scripts.delete(file);
+          script.remove();
+          reject(new Error(file));
+        };
+        document.head.appendChild(script);
+      }));
+    }
+    return scripts.get(file);
+  }
+  // Zoom Arcade can use a visitor's stored graphics without loading the simulator game code.
+  const loadData = () => loadScript(FILES[0]);
+  async function loadArt() {
+    await loadData();
+    await loadScript(FILES[1]);
+    await simArt.init();
+  }
+  async function load() {
+    await loadArt();
+    for (const file of FILES.slice(2)) await loadScript(file);
   }
 
   /* ---------- What each saved shell is up to, read straight from storage ---------- */
@@ -157,14 +154,15 @@ const simHub = (() => {
     if (typeof simArt === 'undefined') return 'Guide graphics';
     // A pack loaded before the simulators learned to use more of the zip is topped up by loading the zip again.
     const stale = (f) => simArt.packReady(f) && simArt.missing(f) > 0;
-    const kept = !simArt.usingPack() && (simArt.storedCount() > 0 || simArt.packCount() > 0);
+    const kept = !simArt.usingPack() && packKept();
     if (fw) {
-      if (!simArt.packReady(fw)) return 'Guide graphics';
+      if (!simArt.packReady(fw)) return simArt.storedCount(fw) ? 'Guide graphics · incomplete collection' : 'Guide graphics';
       return kept ? 'Guide graphics · pack kept' : 'Device graphics' + (stale(fw) ? ' · load the zip again for new parts' : '');
     }
     const n = simArt.packCount();
+    if (!n) return simArt.storedCount() ? 'Guide graphics · incomplete collection' : 'Guide graphics';
     if (kept) return 'Guide graphics · pack kept';
-    return n ? 'Device graphics · ' + n + ' of 5 sets' + (simArt.FWS.some(stale) ? ' · load the zip again for new parts' : '') : 'Guide graphics';
+    return 'Device graphics · ' + n + ' of 5 sets' + (simArt.FWS.some(stale) ? ' · load the zip again for new parts' : '');
   }
   // The five collections in the zip, by the shells that use them.
   const PACK_SETS = [
@@ -202,6 +200,7 @@ const simHub = (() => {
       '</b></span></summary><div class="more-body">' +
       facts([
         ['image', 'Have the <b>Paradise Sprite Browser</b> zip? Load it to play with the device’s own graphics.'],
+        ...(!fw || fw === 'water' ? [['play', 'Pink Land, Blue Water and Purple Sky share one collection. Zoom Arcade also uses its pictures for food, care and travel.']] : []),
         ['check', 'It is read on this device and <b>never uploaded</b>.'],
       ]) +
       '<ul class="ts-pills" aria-label="Collections in this browser">' +
@@ -209,7 +208,7 @@ const simHub = (() => {
       '</ul>' +
       '<div class="ts-pack-row"><label class="primary ts-file">Load sprite pack<input type="file" accept=".zip,application/zip,application/x-zip-compressed" class="ts-file-input" aria-label="Load a sprite pack zip from this device"></label>' +
       action('sim-pack-use', packKept() ? switchLabel() : 'Switch to Guide graphics', 'soft-button ts-pack-use', packKept() ? '' : ' hidden') +
-      action('sim-pack-clear', 'Remove pack', 'text-link') +
+      action('sim-pack-clear', 'Remove pack', 'text-link', typeof simArt !== 'undefined' && simArt.storedCount() ? '' : 'hidden') +
       '</div><div class="ts-pack-progress" role="progressbar" aria-label="Copying sprites" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span></span></div>' +
       '<p class="ts-pack-note" role="status"></p></div></details>'
     );
@@ -218,6 +217,7 @@ const simHub = (() => {
     const kept = packKept();
     document.querySelectorAll('.ts-pack').forEach((el) => {
       el.querySelector('.ts-pack-state').textContent = packState(el.dataset.fw);
+      el.querySelector('[data-action="sim-pack-clear"]').hidden = !simArt.storedCount();
       const pills = el.querySelector('.ts-pills');
       if (pills) pills.innerHTML = packPills();
       const use = el.querySelector('.ts-pack-use');
@@ -257,7 +257,10 @@ const simHub = (() => {
       .then((res) => {
         // A freshly loaded pack is shown at once, even if the guide graphics were chosen before.
         if (!simArt.usingPack()) simArt.setUsePack(true);
-        packNote('Done: ' + res.files.toLocaleString() + ' sprites loaded for ' + res.packs.length + ' of 5 sets. They stay on this device.');
+        const ready = shells().filter((m) => res.packs.includes(m.id === 'lab' ? 'mylab' : TSIM.SHELLS[m.id].fw));
+        const devices = ready.length === shells().length ? 'all seven shells and My Lab' : ready.map((m) => m.name).join(', ');
+        const status = devices ? 'Device graphics are ready for ' + devices + '.' : 'Load the complete Paradise Sprite Browser zip to use device graphics.';
+        packNote(res.files.toLocaleString() + (res.files === 1 ? ' sprite saved' : ' sprites saved') + ' on this device. ' + status);
         paintPacks();
       })
       .catch((err) => packNote(err && err.message ? err.message : 'That file could not be read.'))
@@ -291,7 +294,7 @@ const simHub = (() => {
           packNote('Sprite pack removed. The simulators are back to guide graphics.');
           paintPacks();
         })
-        .catch(() => packNote('Nothing to remove.'));
+        .catch(() => packNote('The saved graphics could not be removed. Try again.'));
   }
 
   /* ---------- Opening ---------- */
@@ -336,5 +339,5 @@ const simHub = (() => {
     return [root.clientWidth - 44, limit - (parseFloat(look.getPropertyValue('--ts-reserve')) || reserve)];
   }
 
-  return { open, stat, art, card, adults, packPanel, paintPacks, click, load, shells, room };
+  return { open, stat, art, card, adults, packPanel, paintPacks, click, load, loadData, loadArt, shells, room };
 })();
