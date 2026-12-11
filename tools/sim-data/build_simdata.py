@@ -54,17 +54,31 @@ ROLES_W = dict(
     c_bg0=1402, c_bg1=1403, c_bg2=1404, c_bg3=1405, c_bg4=1406, c_poo=1409, c_planet=1410, c_bits=1411,
     d_shiro=1413, d_bg=1416, d_cat=1417, d_vac=1418, d_dust=1419,
     milk=1035, jelly=1090, j_red=1091, j_blue=1092, j_green=1093, j_pink=1094, j_sky=1095, j_purple=1096, j_vivid=1097, j_pastel=1098,
-    s_love=1099, s_popcorn=1101, s_tea=1103, s_randomjelly=1104, s_cotton=1105, s_soda=1106, s_softserve=1117, s_donut=1119, s_cake=1120, s_pudding=1125,
+    s_love=1100, s_popcorn=1101, s_tea=1103, s_randomjelly=1104, s_cotton=1105, s_soda=1106, s_softserve=1102, s_donut=1119, s_cake=1120, s_pudding=1125,
     f_sandwich=1074, f_ramen=1081, f_spaghetti=1076, f_curry=1084, f_sushi=1078, f_burger=1079,
-    toy_ball=761, toy_horse=760, toy_balloon=763, toy_parasol=764, toy_bear=776, toy_piano=784, toy_tree=786, toy_bath=787, toy_ring=757, toy_tramp=744, toy_pool=746, toy_house=748,
+    # Outside Toy pictures matched by first-frame pixels to the named GMMan item list:
+    # https://github.com/GMMan/tama-paradise-items-list/blob/main/index.md
+    toy_junglegym=737, toy_ferris=738, toy_carousel=739, toy_tramp=744, toy_pool=747,
+    toy_house=748, toy_sandbox=749, toy_hotspring=751, toy_mat=752, toy_ballpit=753,
+    toy_bigcushion=754, toy_boxing=755, toy_drum=756, toy_wheel=757, toy_hurdle=758,
+    toy_punchbag=759, toy_horse=760, toy_ball=761, toy_pot=762, toy_balloon=763,
+    toy_parasol=764, toy_ring=765, toy_cushion=766, toy_strawhouse=767, toy_aquarium=768,
+    toy_blanket=769, toy_tire=770, toy_hammock=771, toy_cattoy=772, toy_stump=773,
+    toy_punchmachine=774, toy_mirror=775, toy_bear=776, toy_flowerpot=777, toy_cones=778,
+    toy_piano=784,
 )
 PALS = dict(poop=[0, 1], g_flag=[0, 1], g_frame=[0, 1], m_baby=[0, 1, 2, 3, 4, 5], gheart=[0, 1], co_beam=[0, 1, 2], co_spot=[0, 1, 2], co_note=[0, 1, 2], ca_mark=[0, 1])
 # roles that only exist from Jade Forest on (ids in the Jade collection)
-ROLES_J = dict(g_table=1684, g_cards=1685, g_frame=1686, coin=1655, ridecloud=1650, cl_bg=1648, cl_monk=1649, cl_kite=1656, cl_goal=1651, cl_pile=1653, th_cloud=1578)
+ROLES_J = dict(g_table=1684, g_cards=1685, g_frame=1686, coin=1655, ridecloud=1650, cl_bg=1648, cl_monk=1649, cl_kite=1656, cl_goal=1651, cl_pile=1653, th_cloud=1578,
+               toy_bridge=955, toy_steamer=956, toy_lotus=957, toy_gong=958, toy_ramen=959)
 # from Orange Tropics / White Glacier on (ids in that collection)
 ROLES_T = dict(peach=1798, th_fish=2083, th_fruit=2084, th_curling=2085, f_bg=2165, f_shell=2166, f_0=2167, f_1=2168, f_2=2169, f_3=2170, f_4=2171, f_5=2172, f_6=2173, f_open=2174,
                f_diver=2175, g_hand=2176, fr_bg=2183, fr_bg1=2184, fr_shiro=2188, fr_fruit=2191, cu_goal=2193, cu_bg=2195, cu_red=2196, cu_yel=2197, cu_ice=2198, cu_spark=2200,
-               s_shiro=2234, ca_ball=2241, ca_mark=2242, ca_gauge=2243)
+               s_shiro=2234, ca_ball=2241, ca_mark=2242, ca_gauge=2243,
+               toy_bigball=1361, toy_campfire=1363, toy_vines=1364, toy_rink=1366, toy_skate=1368,
+               toy_icyhole=1369, toy_chillydrum=1376, toy_tparasol=1377, toy_flamingo=1378, toy_stage=1381,
+               toy_banana=1386, toy_igloo=1396, toy_snowman=1400, toy_tpool=1415, toy_icecastle=1418,
+               toy_iceferris=1421, toy_tcarousel=1426, toy_bigbed=1431, toy_shavedice=1439)
 # Neon Planets only (ids in the Neon collection)
 ROLES_N = dict(th_cloud=2383, th_fish=2384, th_fruit=2385, th_curling=2386, th_escape=2387, th_concert=2388, th_donuts=2389, th_jump=2390, th_photo=2391,
                ph_bg=2432, ph_cam=2435, ph_back=2437, ph_0=2438, ph_1=2439, ph_2=2440, ph_3=2441, ph_4=2442, ph_5=2443, ph_6=2444, ph_7=2445,
@@ -79,24 +93,25 @@ WALK = {
     'neon': dict(cosmic=[2564, 2571, 2568, None], newtama=[2565, 2572, 2569, None], tama=[2566, 2573, 2570, None]),
 }
 
+# Hatch IDs name the 64 × 64 three-frame sheets. The smaller egg is the resting field sprite.
 FIELDS = {
     'water': dict(
-        land=dict(bg=list(range(1202, 1208)), map=list(range(683, 690)), hunt=[1280, 1281, 1282], face=1289, egg=1185, cellbig=132),
-        water=dict(bg=list(range(1208, 1214)), map=list(range(690, 697)), hunt=[1283, 1284, 1285], face=None, egg=1186, cellbig=133),
-        sky=dict(bg=list(range(1214, 1220)), map=list(range(697, 704)), hunt=[1286, 1287, 1288], face=None, egg=1187, cellbig=134)),
+        land=dict(bg=list(range(1202, 1208)), map=list(range(683, 690)), hunt=[1280, 1281, 1282], face=1289, egg=1185, hatch=132),
+        water=dict(bg=list(range(1208, 1214)), map=list(range(690, 697)), hunt=[1283, 1284, 1285], face=None, egg=1186, hatch=133),
+        sky=dict(bg=list(range(1214, 1220)), map=list(range(697, 704)), hunt=[1286, 1287, 1288], face=None, egg=1187, hatch=134)),
     'jade': dict(
-        land=dict(bg=list(range(1401, 1407)), map=list(range(829, 836)), hunt=[1488, 1491, 1493], face=1489, egg=1383),
-        water=dict(bg=list(range(1407, 1413)), map=list(range(836, 843)), hunt=[1494, 1495, 1496], face=None, egg=1384),
-        sky=dict(bg=list(range(1413, 1419)), map=list(range(843, 850)), hunt=[1497, 1498, 1499], face=None, egg=1385),
-        forest=dict(bg=list(range(1419, 1425)), map=list(range(850, 857)), hunt=[1506, 1509, 1510], face=1507, egg=1386)),
+        land=dict(bg=list(range(1401, 1407)), map=list(range(829, 836)), hunt=[1488, 1491, 1493], face=1489, egg=1383, hatch=133),
+        water=dict(bg=list(range(1407, 1413)), map=list(range(836, 843)), hunt=[1494, 1495, 1496], face=None, egg=1384, hatch=134),
+        sky=dict(bg=list(range(1413, 1419)), map=list(range(843, 850)), hunt=[1497, 1498, 1499], face=None, egg=1385, hatch=135),
+        forest=dict(bg=list(range(1419, 1425)), map=list(range(850, 857)), hunt=[1506, 1509, 1510], face=1507, egg=1386, hatch=136)),
     'tropical': dict(
-        forest=dict(bg=list(range(1890, 1896)), map=list(range(1118, 1125)), wide=list(range(1125, 1132)), hunt=[1995, 1998, 1999], face=1996, egg=1855),
-        tropical=dict(bg=list(range(1896, 1902)), map=list(range(1132, 1139)), wide=list(range(1139, 1146)), hunt=[2001, 2004, 2005], face=2002, egg=1856),
-        ice=dict(bg=list(range(1902, 1908)), map=list(range(1146, 1153)), wide=list(range(1153, 1160)), hunt=[2007, 2010, 2011], face=2008, egg=1857)),
+        forest=dict(bg=list(range(1890, 1896)), map=list(range(1118, 1125)), wide=list(range(1125, 1132)), hunt=[1995, 1998, 1999], face=1996, egg=1855, hatch=138),
+        tropical=dict(bg=list(range(1896, 1902)), map=list(range(1132, 1139)), wide=list(range(1139, 1146)), hunt=[2001, 2004, 2005], face=2002, egg=1856, hatch=139),
+        ice=dict(bg=list(range(1902, 1908)), map=list(range(1146, 1153)), wide=list(range(1153, 1160)), hunt=[2007, 2010, 2011], face=2008, egg=1857, hatch=140)),
     'neon': dict(
-        cosmic=dict(bg=[191] * 6, map=list(range(1317, 1324)), wide=list(range(1324, 1331)), hunt=[2317, 2320, 2322], face=2318, egg=2220),
-        newtama=dict(bg=[192] * 6, map=list(range(1331, 1338)), wide=list(range(1338, 1345)), hunt=[2323, 2324, 2325], face=None, egg=2221),
-        tama=dict(bg=[193] * 6, map=list(range(1345, 1352)), wide=list(range(1352, 1359)), hunt=[2326, 2327, 2328], face=None, egg=2222)),
+        cosmic=dict(bg=[191] * 6, map=list(range(1317, 1324)), wide=list(range(1324, 1331)), hunt=[2317, 2320, 2322], face=2318, egg=2220, hatch=147),
+        newtama=dict(bg=[192] * 6, map=list(range(1331, 1338)), wide=list(range(1338, 1345)), hunt=[2323, 2324, 2325], face=None, egg=2221, hatch=148),
+        tama=dict(bg=[193] * 6, map=list(range(1345, 1352)), wide=list(range(1352, 1359)), hunt=[2326, 2327, 2328], face=None, egg=2222, hatch=149)),
 }
 
 def q565(a):
@@ -186,6 +201,10 @@ for fw in FWS:
     if fw == 'neon':
         for role, sid in ROLES_N.items():
             if (fw, 'main', sid) in idx and geom(role, fw, sid) is None: F['roles'][role] = sid
+    # The same saved inventory keys name different snacks on these shells (sim-core.js).
+    # GMMan's item list 6046/6047: Be Dark Green Juice and Random Boba.
+    if fw in ('jade', 'tropical'):
+        F['roles']['j_green'], F['roles']['s_randomjelly'] = (1331, 1332) if fw == 'jade' else (1796, 1797)
     # fields
     rs = [r for r in R if r['source'] == fw and r['pack'] == 'main']
     c16 = [r for r in rs if r['width'] == 16 and r['height'] == 16 and r['frames'] == 2]
@@ -263,6 +282,9 @@ for i in range(10):
 acc = ['Bonnet', 'Knit hat', 'Hair bow', 'Wig', 'Glasses', 'Beard', 'Flower pin', 'Ribbon', 'Charm', 'Swirl hat']
 for i in range(10):
     pk = packs[50 + i]; items.append([acc[i], pk, 0, 'wear'])
+for item in items:
+    record = idx[('mylab', item[1], item[2])]
+    item.append([record['width'], record['height']])
 ML['craft'] = items
 for fw in FWS:
     out['fw'][fw]['label'] = dict(water='Water / Original', jade='Jade Forest', tropical='Tropical / Glacier', neon='Neon Fields v10', mylab='MyLab Paradise v15 Dial')[fw]

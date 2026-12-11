@@ -415,6 +415,11 @@ const SOURCES = {
     'In-game character sprite reference. Character designs and Tamagotchi are © Bandai.',
     'https://www.spriters-resource.com/lcd_handhelds/tamagotchiparadise/',
   ],
+  spriteBrowser: [
+    'catalystwyrm · Paradise Sprite Browser v2',
+    'Offline catalog used to identify animation frames and palettes. Your optional copy supplies device graphics in this browser. Game artwork © BANDAI.',
+    'https://ko-fi.com/s/d48fe485c7',
+  ],
   labCodes: [
     'Tamagotchi Center · Lab sticker codes',
     'The Lab codes on the Codes page, and where each one is typed in.',

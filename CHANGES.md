@@ -1,5 +1,15 @@
 # Changes to the original guide
 
+## Sprite Browser v2 in the simulators, arcade and character guide · December 11, 2026
+
+- Each shell’s hatch scene uses its field’s egg sequence. With device graphics loaded, Field view can show a complete face while the close-up sheets are still loading. Outside Toy menus show the verified shop pictures, including the corrected Pool, Tree Stump, Hot Spring and Swim Ring.
+- My Lab’s Craft Room shows the full potion bottle, material and crafted item. During field research, scenery that finishes loading appears during the activity.
+- On Orange, White and Neon, the camera and toy spots fit the expanded field picture. Tamas walk on the banks and ice floes visible in the pack.
+- Zoom Arcade uses a visitor’s original-shell collection for postcards, cleanup objects, Land ingredients and care pickups. Flushes, growth celebrations and game-over collisions resolve in order.
+- A character’s growth sheet can look up its close-up and field body IDs across the five Sprite Browser collections. The graphics importer names the simulators a pack covers and keeps a previous import usable if a replacement fails.
+
+[Archive evidence and reproduction steps](HANDOFF-gameplay.md#sprite-browser-v2-archive-review-december-11)
+
 ## Shell cases, the sprite-pack switch and Neon’s field expansion · December 11, 2026
 
 Copilot’s [PR #50](https://github.com/Eran-Barak/tama-atlas/pull/50), finished on a fresh branch from `main` with the fixes its review asked for. Every picture is code or CSS; no picture file was added. [Sources, estimates and how to recheck](HANDOFF-gameplay.md#shell-cases-the-dial-and-sprite-packs-december-11)

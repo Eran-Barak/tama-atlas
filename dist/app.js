@@ -1336,6 +1336,29 @@ function myLabSteps(g) {
     'Check <b>Special Food › Raising</b> on Neon. Raise the new baby on the displayed planet. Feed the indicated food from <b>Meal › Food</b> once during Kid and again during Young. Once the Tama becomes an adult, the Special Food no longer appears under Food.',
   ];
 }
+// Keep the sprite manifest off ordinary guide pages. A decimal ID is an exact search in the offline catalog.
+sheetBody.addEventListener('toggle', async (event) => {
+  const fold = event.target;
+  if (!fold.open || !fold.matches('details[data-sprite-character]')) return;
+  const output = fold.querySelector('[data-sprite-rows]');
+  if (output.querySelector('table')) return;
+  try {
+    await simHub.loadData();
+    if (!fold.isConnected) return;
+    const rows = [];
+    for (const collection of Object.values(SIM_DATA.fw)) {
+      const entry = collection.chars[fold.dataset.spriteCharacter];
+      if (!entry) continue;
+      const [body] = entry;
+      rows.push('<tr><th scope="row">' + esc(collection.label) + '</th><td>' + body + '</td><td>' + (body + 3) + '</td></tr>');
+    }
+    output.innerHTML = rows.length
+      ? '<table class="matrix sprite-ids" aria-label="Body sprite IDs by collection"><thead><tr><th scope="col">Collection</th><th scope="col">Tama view</th><th scope="col">Field view</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>'
+      : 'The guide has no verified body sprite ID for this character.';
+  } catch {
+    output.textContent = 'The sprite IDs couldn’t load. Close and reopen this section to try again.';
+  }
+}, true);
 function routeDetail(id, routeIndex) {
   state.detail = id;
   const routes = groups.get(id);
@@ -1514,7 +1537,9 @@ function routeDetail(id, routeIndex) {
         '<div class="source-links">' + sourceLink(chartImageUrl('land'), 'Land chart · see the three connecting lines') +
         sourceLink('https://tamavault.com/paradise/pink-land/growth-chart/', 'TamaVault · Pink Land') + '</div>'
       : '') +
-    '</details></div></div>';
+    '</details><details class="fold route-reference" data-sprite-character="' + esc(id) + '"><summary>Find this character in the Sprite Browser</summary>' +
+    '<p class="sheet-p">In your offline Sprite Browser, choose a collection and select <b>Main sprite table</b>. Search the number for the body in Tama view (close up) or Field view (small). The eyes and mouth have separate sheets.</p>' +
+    '<div data-sprite-rows aria-live="polite">Loading sprite IDs…</div><p class="sheet-p">A collection can include artwork for visiting Tamas. Check the growth route above for the shells that can raise this character.</p>' + refs('spriteBrowser') + '</details></div></div>';
   showSheet('Character route', body);
 }
 function openDetail(data, indexCard = false) {
@@ -1567,7 +1592,7 @@ function showSources(modelOnly = false) {
       '<small>Kuchipatchi at two to five mistakes and Pochitchi at six.</small></li><li>' +
       sourceLink(ATLAS.neonSources['neon-tamayuu'], 'Yuu · Tamagotchi Planet') +
       '<small>Alternative Pochitchi and Kuchipatchi care order.</small></li></ul>' +
-      listSources(['collection', 'sprites', 'wiki', 'levels']) +
+      listSources(['collection', 'sprites', 'spriteBrowser', 'wiki', 'levels']) +
       '<h3>Codes</h3>' +
       listSources(SHOP_CODES.length ? ['labCodes', 'shopCodes', 'labSticker'] : ['labCodes', 'labSticker']) +
       '<p class="sheet-p">The codes are a community list, copied on December 5, 2026 and not tried on a device by this guide. What a code does, and that it can be used again, comes from Bandai’s news post and its FAQ below.</p>' +
