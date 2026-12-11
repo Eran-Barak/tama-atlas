@@ -1,5 +1,18 @@
 # Changes to the original guide
 
+## Zoom Arcade closer to the toy · December 11, 2026
+
+The owner asked for Zoom Arcade's pictures to be improved and checked against the real Tamagotchi Paradise, with their Paradise Sprite Browser zip as the reference. The zip was not in the shared folder, Google Drive, Dropbox, OneDrive or the chats, so the device moments were checked against Bandai's own manual and how-to captures instead. No picture file was added and no firmware art is used: every drawing is code in `dist/zoom.js`. [Open the arcade](https://tamaatlas.com/#fun/zoom)
+
+- **The zoom gauge.** After each turn of the dial a white bar of four coloured parts shows for about two seconds over the scene, with a yellow pointer over the level reached, and the scene flashes white as the zoom arrives, as on the device. Bar, colours and pointer are the simulators' measured copy of [Bandai's capture](https://tamagotchi-official.com/us/series/paradise/images/howto/img_care_01.gif) from the [how-to page](https://tamagotchi-official.com/us/series/paradise/howto/).
+- **Poop Scoop: Clean Poop.** The bonus is a water drop. Tap it and a sheet of water crosses the field from the right, each poop goes as the water reaches it, and a guide Tama follows with a tall wiper. [Bandai's manual, p. 15](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=15): “Clean the poop by flushing it with water!”, with the wiper and its helper coming from the right. It used to be a broom from the left.
+- **Feed and Grow: growing up.** A full food cell flashes the screen; the Tama blinks between a white outline and itself, then a ribbon announces the Young it grew into.
+- **Biofuel Blast-off.** The guide's Tama rides in the rocket's porthole. Each planet sends a postcard with its name and a souvenir from the guide's travel list (`TRAVEL_PAIRS`, from Neo_Mametchi's travel chart); a second visit in a round brings the planet's second souvenir. The postcard lands on the half of the screen away from the rocket. The seven planets are dressed for their names: icing, steam, a bite, paint, a headband, a sprout and rings.
+- **Germ Guard: illness.** From 20 seconds in, now and then five germs arrive together, as an illness is five germs round the cell in [Bandai's capture](https://tamagotchi-official.com/us/series/paradise/images/howto/gif_care08.gif). While they come the cell looks sick, with a tear and three gloomy lines as in the capture. Knock all five away before one reaches the middle: CURED! and 10 points. Germs are now navy and spiky with yellow eyes, coloured like the capture's.
+- **Tama view.** The Tama level on the dial was a pink room. It is now the Tama up close on the grass of its field, on a little mat, as [Bandai's manual, p. 16](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_IS_EN.pdf#page=16) pictures feeding.
+- **Score card.** A Tama sits on the card and cheers for a star or a new best, and looks sad otherwise.
+- **Checks.** `tools/check-zoom.py` now plays the flush and an illness as rules: the water takes the poop on the right first, and an illness brings five germs that can be cured.
+
 ## Health check: addresses and facts Bandai’s own pages correct · December 11, 2026
 
 A walk of tamaatlas.com in the cloud browser (desktop 1440 wide and 500 × 900, light and dark; no iPhone) found every section, game, simulator, the 39 Lab codes and the footer sheets working. It found one fault for visitors, and a fact-check of the guide that night found points that Bandai’s own pages contradict. Each fix below was rechecked at its source on December 11.
