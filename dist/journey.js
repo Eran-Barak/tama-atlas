@@ -579,10 +579,11 @@ function journeyClick(a) {
       return;
     }
     case 'jr-level': {
-      const mid = planetModel(), planet = planetProgress(mid);
+      // The My Tama card's level box names its own shell; My Tama's panel uses the shell it is on.
+      const mid = Object.hasOwn(modelsById, d.model) ? d.model : planetModel(), planet = planetProgress(mid);
       planet.level = Math.min(10, Math.max(0, planet.level + Number(d.step)));
       savePlanet(mid, planet);
-      if (state.view === 'tama') {
+      if (state.view === 'tama' || state.view === 'card') {
         renderPage();
         const next = guide.querySelector('[data-action="jr-level"][data-step="' + d.step + '"]:not(:disabled)') ||
           guide.querySelector('[data-action="jr-level"]:not(:disabled)');
@@ -593,7 +594,7 @@ function journeyClick(a) {
       return;
     }
     case 'jr-levels':
-      showSheet('Shell levels', levelsBody(planetModel()));
+      showSheet('Shell levels', levelsBody(Object.hasOwn(modelsById, d.model) ? d.model : planetModel()));
       return;
     case 'jr-missions':
       showSheet('Missions', missionsBody(planetModel()));

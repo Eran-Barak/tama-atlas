@@ -1,0 +1,442 @@
+/* My Tama card: the homepage strip of its six numbers, its own page, and the small card drawn in CSS */
+
+/* ---------- The small card (search results, the homepage strip) ---------- */
+.art-card {
+  background: #d8efff;
+}
+.mini-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  width: 40px;
+  height: 52px;
+  padding-top: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.18);
+  transform: rotate(-5deg);
+}
+.mini-card b {
+  width: 100%;
+  height: 10px;
+  background: #174c48;
+}
+.arc-art .mini-card img {
+  width: 22px;
+  height: 22px;
+}
+.mini-card u {
+  width: 26px;
+  height: 3px;
+  border-radius: 3px;
+  background: #ccd7cf;
+}
+
+/* ---------- Homepage: the card's numbers, each a way to raise it ---------- */
+.card-strip {
+  margin: 14px 0 4px;
+  border: 1px solid #b9dcae;
+  border-radius: 18px;
+  background: #fff;
+  overflow: hidden;
+}
+.card-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  background: linear-gradient(110deg, #174c48, #12695d);
+}
+.card-strip-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: #fff;
+  font: 800 1.2rem/1.1 var(--title);
+  letter-spacing: -0.03em;
+}
+.card-strip-head .mini-card {
+  flex: none;
+  gap: 2px;
+  width: 28px;
+  height: 36px;
+  border-radius: 5px;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.3);
+  transform: rotate(-7deg);
+}
+.card-strip-head .mini-card b {
+  height: 7px;
+}
+.card-strip-head .mini-card img {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.card-strip-head .mini-card u {
+  width: 17px;
+  height: 2px;
+}
+.card-strip-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  color: #d8f0cc;
+  font-size: 0.9rem;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.card-strip-all:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+.card-strip-all .ic {
+  width: 16px;
+  height: 16px;
+}
+.card-strip-lead {
+  padding: 9px 12px 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.card-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
+.card-stat {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 8px 6px 7px;
+  border: 1px solid #e3ebe0;
+  border-radius: 13px;
+  background: #f1f6ee;
+  color: var(--ink);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.card-stat:hover {
+  border-color: #9fc9a0;
+}
+.card-stat b {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font: 800 1.45rem/1.05 var(--title);
+  letter-spacing: -0.02em;
+}
+.card-stat b .ic {
+  align-self: center;
+  width: 19px;
+  height: 19px;
+  color: #2f7d62;
+}
+.card-stat b small {
+  margin-left: 1px;
+  color: var(--muted);
+  font-size: 0.66em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.card-stat-label {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.card-stat em {
+  margin-top: 3px;
+  color: #1d6a4f;
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 750;
+  line-height: 1.2;
+}
+@media (min-width: 560px) {
+  .card-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1041px) {
+  .card-strip {
+    margin-top: 16px;
+  }
+  .card-stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 374px) {
+  .card-strip-head h2 {
+    font-size: 1.08rem;
+  }
+  .card-strip-all {
+    font-size: 0.84rem;
+  }
+  .card-stat b {
+    font-size: 1.3rem;
+  }
+}
+@media (hover: none) {
+  .card-stat:hover {
+    border-color: #e3ebe0;
+  }
+}
+@media print {
+  .card-strip {
+    display: none !important;
+  }
+}
+
+/* ---------- The page ---------- */
+.card-layout {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+.card-show {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.card-preview {
+  /* The picture's place is kept while it is drawn, so nothing below it moves when it arrives. */
+  display: grid;
+  place-items: center;
+  width: min(100%, 330px);
+  aspect-ratio: 1080 / 1350;
+}
+.card-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+  box-shadow: 0 6px 22px rgb(0 0 0 / 0.16);
+}
+.card-wait {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.card-actions[hidden] {
+  display: none;
+}
+.card-actions > *,
+.card-row-acts > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  text-decoration: none;
+}
+.card-about,
+.card-note,
+.card-credit {
+  max-width: 44ch;
+  color: var(--muted);
+  font-size: 0.88rem;
+  text-align: center;
+}
+.card-about b {
+  color: var(--ink);
+}
+.card-credit {
+  font-size: 0.8rem;
+}
+.card-raise {
+  min-width: 0;
+}
+.card-raise h2 {
+  font-size: 1.55rem;
+}
+.card-raise-lead {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.card-guide {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.card-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  scroll-margin: 90px 0 24px;
+}
+.card-row:focus {
+  outline: none;
+}
+.card-row:focus-visible {
+  outline: 3px solid #2f8a6a;
+  outline-offset: 2px;
+}
+/* The box that #card/level and the like open the page at glows for a moment. */
+.card-row.jumped {
+  animation: card-jump 1.8s ease-out;
+}
+@keyframes card-jump {
+  0%,
+  45% {
+    box-shadow: 0 0 0 4px #2f8a6a;
+  }
+  100% {
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-row.jumped {
+    animation: none;
+    box-shadow: 0 0 0 4px #2f8a6a;
+  }
+}
+.card-num {
+  display: grid;
+  align-self: start;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-height: 96px;
+  padding: 10px 6px;
+  border-radius: 13px;
+  background: #f1f6ee;
+  text-align: center;
+}
+.card-num .ic {
+  width: 22px;
+  height: 22px;
+  color: #2f7d62;
+}
+.card-num b {
+  font: 800 1.55rem/1 var(--title);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.card-num span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.card-row-text {
+  min-width: 0;
+  font-size: 0.92rem;
+}
+.card-now {
+  margin-top: 5px;
+  font-weight: 650;
+}
+.card-meter {
+  display: block;
+  height: 7px;
+  margin-top: 8px;
+  border-radius: 99px;
+  background: #e3e8df;
+  overflow: hidden;
+}
+.card-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #79c3a9, #2d684c);
+}
+.card-row-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.card-stepper {
+  display: inline-flex;
+  gap: 6px;
+}
+.card-step {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--deep);
+  font-size: 1.35rem;
+  font-weight: 750;
+  line-height: 1;
+}
+.card-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 20px 0 8px;
+}
+@media (pointer: coarse) {
+  .card-foot .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+}
+/* Two columns where there is room: the card on the left, its numbers on the right. On an opened folding
+   phone the two columns sit either side of the fold. */
+@media (min-width: 760px) {
+  .card-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+  }
+  .card-preview {
+    width: min(100%, 380px);
+  }
+}
+/* A tall window keeps the card in view beside its numbers. */
+@media (min-width: 760px) and (min-height: 760px) {
+  .card-show {
+    position: sticky;
+    top: 84px;
+  }
+}
+@media (max-width: 374px) {
+  .card-row {
+    grid-template-columns: 86px minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+  .card-num b {
+    font-size: 1.3rem;
+  }
+}
+@media print {
+  .card-actions,
+  .card-row-acts {
+    display: none !important;
+  }
+}

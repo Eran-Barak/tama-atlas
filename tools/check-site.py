@@ -44,14 +44,15 @@ AUDIT = r"""() => {
 }"""
 
 ROUTES = ["", "growth", "foods", "find-food", "play", "play/pink/timing", "play/pink/travel", "play/pink/games/flags",
-          "play/neon", "tama", "compare", "characters", "codes", "codes/lab/all/mame", "search", "search/all/mametchi", "fun"]
+          "play/neon", "tama", "compare", "characters", "codes", "codes/lab/all/mame", "search", "search/all/mametchi", "fun",
+          "card", "card/level"]
 # Sheets and games, opened by calling the site's own functions.
 OPENERS = [
     "showQuiz()", "showStickers('all')", "openDetail({id:'mametchi'})", "showAnswers()", "showTamaSearch('land')",
     "showCare()", "showSources()", "showSources(true)",
     "openGame('mystery')", "openGame('match')", "openGame('trivia')", "openGame('flags')", "openGame('ufo')",
     "openGame('egg')", "openGame('you')", "openGame('you');youPick('ice');youPick('2');youPick('3')",
-    "openGame('mycard')", "openGame('stickers')", "openGame('quiz')",
+    "openGame('stickers')", "openGame('quiz')",
     "openGame('zoom')", "openGame('blast')", "openGame('scoop')", "openGame('feed')", "openGame('guard')",
     "showSheet('Levels', levelsBody('pink'))", "showSheet('Missions', missionsBody('pink'))",
     "evolutionReveal('mametchi','toddle-young',['First steps'])", "evolutionReveal('mametchi','no-such-id',[])",
@@ -235,6 +236,83 @@ def check_sticker_album(browser):
         }""")
         if progress != [11, 16, False]:
             raise AssertionError("incomplete habitat earned Field master: " + str(progress))
+    finally:
+        page.close()
+
+
+def check_tama_card(browser):
+    """The My Tama card: the homepage shows its six numbers, each one opening what raises it, and the card has a page
+    of its own, out of the Fun zone's games."""
+    page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce", has_touch=True)
+    try:
+        page.goto(URL)
+        tiles = page.locator(".card-strip .card-stat")
+        expect(tiles).to_have_count(6)
+        labels = tiles.locator(".card-stat-label").all_inner_texts()
+        want = page.evaluate("cardNumbers().map((n) => n.label)")
+        if labels != want or labels[0] != "Adults raised":
+            raise AssertionError("the homepage strip does not show the card's six numbers: " + str(labels) + " " + str(want))
+        if page.locator(".home-shortcuts > *").count() != 2:
+            raise AssertionError("the card strip should follow the homepage's two cards, not join them")
+        # Adults raised opens the sticker book. Ticking an adult off raises the number when the book closes, and the
+        # tile that opened it has focus again.
+        raised = page.locator('.card-stat[data-stat="raised"]')
+        expect(raised).to_contain_text("0/")
+        raised.click()
+        expect(page.locator("#sheet-title")).to_have_text("Sticker book")
+        page.locator('dialog .sticker[data-id="mametchi"]').first.click()
+        page.locator('dialog [data-action="my-raised"]').click()
+        page.keyboard.press("Escape")
+        expect(page.locator('.card-stat[data-stat="raised"]')).to_contain_text("1/")
+        expect(page.locator('.card-stat[data-stat="raised"]')).to_be_focused()
+        expect(page.locator('.card-stat[data-stat="badges"]')).to_contain_text("1/8")
+        # Badges open the book at its badges; the streaks open their games.
+        page.locator('.card-stat[data-stat="badges"]').click()
+        expect(page.locator("dialog .sticker-badges")).to_have_attribute("open", "")
+        page.keyboard.press("Escape")
+        page.locator('.card-stat[data-stat="puzzle"]').click()
+        expect(page.locator("#sheet-title")).to_have_text("Mystery Tama")
+        page.keyboard.press("Escape")
+        page.locator('.card-stat[data-stat="quiz"]').click()
+        expect(page.locator("#sheet-title")).to_have_text("Who’s that Tama?")
+        for _ in range(2):
+            page.locator('dialog [data-action="fun-answer"][data-id="%s"]' % page.evaluate("quiz.target")).click()
+            page.locator('dialog [data-action="fun-next"]').click()
+        page.keyboard.press("Escape")
+        expect(page.locator('.card-stat[data-stat="quiz"] b')).to_have_text("2")
+        expect(page.locator('.card-stat[data-stat="generations"]')).to_have_attribute("href", "#tama")
+        # Planet level opens the card's page at its box, whose buttons save the level.
+        page.locator('.card-stat[data-stat="level"]').click()
+        expect(page).to_have_url(URL + "#card")
+        expect(page.locator("#card-level")).to_be_focused()
+        box = page.locator("#card-level").bounding_box()
+        if box["y"] < 0 or box["y"] + box["height"] > 580:
+            raise AssertionError("the level box is not in view when the card page opens at it: " + str(box))
+        page.locator('#card-level [data-action="jr-level"][data-step="1"]').click()
+        expect(page.locator("#card-level .card-num b")).to_have_text("1")
+        if page.evaluate("planetProgress(cardLevelModel()).level") != 1:
+            raise AssertionError("the card's level box did not save the level")
+        # Every box on the page matches the picture (drawn again a moment after a change), and each one has a way to raise it.
+        expect(page.locator(".card-page .card-img")).to_have_attribute("alt", re.compile(r"Planet level 1\."))
+        alt = page.locator(".card-page .card-img").get_attribute("alt")
+        rows = page.locator(".card-row")
+        expect(rows).to_have_count(6)
+        for row in rows.all():
+            value = row.locator(".card-num b").inner_text()
+            label = row.locator(".card-num span").inner_text()
+            if label + " " + value not in alt:
+                raise AssertionError("the card page shows " + label + " " + value + " but the picture says " + alt)
+            if not row.locator(".card-row-acts :is(button, a)").count():
+                raise AssertionError(label + " has no way to raise it")
+        expect(page.locator('.navigation [data-nav="tama"]')).to_have_attribute("aria-current", "page")
+        # The Fun zone lists games only, and points to the card.
+        page.goto(URL + "#fun")
+        expect(page.locator(".arc-tile").first).to_be_visible()
+        if page.locator('.arc-tile[data-game="mycard"]').count() or not page.locator('.arc-page-foot a[href="#card"]').count():
+            raise AssertionError("the Fun zone should link to the card, not list it as a game")
+        # Search finds the card under its own heading.
+        page.goto(URL + "#search/all/my%20tama%20card")
+        expect(page.locator('.lookup-group:has(a[href="#card"]) h2')).to_contain_text("Your progress")
     finally:
         page.close()
 
@@ -758,14 +836,26 @@ with sync_playwright() as p:
     planner.click('[data-action="my-result"][data-id="kuchipatchi"]')
     planner.reload()
     expect_text("recorded evolution", planner.inner_text('.tama-now'), "Kuchipatchi")
-    # The exported picture must identify the shell where this adult was recorded.
+    # The exported picture must identify the shell where this adult was recorded. The card has its own page; the
+    # Fun zone address it had as a game still leads there.
     planner.goto(URL + '#fun/mycard')
-    card = planner.locator('dialog .card-img')
+    expect(planner).to_have_url(URL + '#card')
+    card = planner.locator('.card-page .card-img')
     expect(card).to_be_visible()
     alt = card.get_attribute('alt')
     for phrase in ('Kuchipatchi', 'Neon Planets', 'Tamagotchi Planet'):
         expect_text('collector card', alt, phrase)
-    expect(planner.locator('dialog .sheet-credit')).to_have_count(1)
+    expect(planner.locator('.card-page .card-credit')).to_have_text('Tamagotchi pictures © BANDAI')
+    # Its level box is for the same shell as the picture's level, and changes that shell's saved level.
+    expect_text('collector card level', planner.inner_text('#card-level'), 'Galaxy level')
+    expect_text('collector card level', planner.inner_text('#card-level'), 'Neon Planets')
+    planner.click('#card-level [data-action="jr-level"][data-step="1"]')
+    expect(planner.locator('#card-level .card-num b')).to_have_text('1')
+    if planner.evaluate("planetProgress('neon').level") != 1:
+        problems += 1
+        print("The card's level box did not raise Neon's saved Galaxy level")
+    expect(planner.locator('#card-level [data-action="jr-level"][data-step="1"]')).to_be_focused()
+    expect(planner.locator('.card-page .card-img')).to_have_attribute('alt', re.compile('Galaxy level 1'))
     with planner.expect_download() as downloaded:
         planner.locator('.card-save').click()
     with open(downloaded.value.path(), 'rb') as png:
@@ -854,6 +944,7 @@ with sync_playwright() as p:
     check_lab_code_routes(browser)
     check_sticker_album(browser)
     check_play_return(browser)
+    check_tama_card(browser)
 
     # The illustrated picker uses the saved field for each shell. Just visiting a title screen doesn't start a save.
     page.evaluate("""async () => {

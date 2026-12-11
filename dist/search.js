@@ -191,6 +191,18 @@ function searchSections(query, scope) {
         href: '#fun/' + id,
       });
   }
+  // The My Tama card is not a game: it has a page of its own, under its own heading here.
+  const cardRank = matchRank(query, ['My Tama card', 'player card', 'card', 'picture', 'share picture', 'streak', 'badges', 'progress']);
+  sections['Your progress'] =
+    cardRank < 3
+      ? [{
+          rank: cardRank,
+          title: 'My Tama card',
+          detail: 'Your six numbers, what raises each one, and the picture to share',
+          image: '<span class="arc-art art-card" aria-hidden="true"><i class="mini-card lit"><b></b>' + nimg(cardStar().star) + '<u></u><u></u></i></span>',
+          href: '#card',
+        }]
+      : [];
   sections.Codes = codeMatches(query, model);
   sections.Answers = answerMatches(query);
   for (const list of Object.values(sections)) list.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title, 'en'));

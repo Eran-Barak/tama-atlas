@@ -151,7 +151,7 @@ const ACTION_ICONS = {
   'compare-this': 'compare',
   'arc-you-share': 'share',
   'arc-share': 'share',
-  'arc-card-share': 'share',
+  'card-share': 'share',
   'arc-fact': 'bulb',
   'play-now': 'clock',
 };
@@ -170,6 +170,7 @@ const selected = (on) => ' aria-pressed="' + Boolean(on) + '"';
 const slugView = {
   fun: 'Fun Zone',
   tama: 'My Tama',
+  card: 'My Tama Card',
   play: 'Play & Care',
   growth: 'Growth Charts',
   foods: 'Food Cells',
@@ -1103,6 +1104,7 @@ const homeShortcuts = () =>
   funStrip() +
   homeTamaCard() +
   '</div><div class="home-dots" aria-hidden="true"><i class="on"></i><i></i></div>' +
+  cardStrip() +
   startCard();
 // The dots follow the card that fills the row, however it got there: a swipe, a key, or the row settling on a
 // card by itself. (Safari can move the row that last step without telling the page it scrolled, so the cards are
@@ -1131,6 +1133,7 @@ function renderPage() {
   const pages = {
     fun: funPage,
     tama: myTamaPage,
+    card: cardPage,
     play: playGuide,
     growth,
     foods,
@@ -1146,11 +1149,13 @@ function renderPage() {
     if (h) h.insertAdjacentHTML('afterend', homeShortcuts());
     decorateHero();
   } else if (state.view === 'fun') markFunSeen();
+  else if (state.view === 'card') paintCard();
   else if (state.view !== 'search') guide.insertAdjacentHTML('beforeend', funPromo());
   watchHomeCards();
   paintFunDot();
   document.querySelectorAll('[data-nav]').forEach((a) => {
-    if (a.dataset.nav === (state.view === 'find-food' ? 'foods' : state.view)) a.setAttribute('aria-current', 'page');
+    // Find food belongs to Food, and the My Tama card to My Tama.
+    if (a.dataset.nav === ({ 'find-food': 'foods', card: 'tama' }[state.view] || state.view)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   document.title = 'Tama Atlas · Tamagotchi Paradise ' + slugView[state.view];
@@ -1160,6 +1165,11 @@ function applyHash() {
   const queryStart = /^(?:characters|play|codes)(?:\/|\?|$)/.test(fragment) ? fragment.indexOf('?') : -1;
   const path = queryStart < 0 ? fragment : fragment.slice(0, queryStart);
   const [view, model, field, branch, layout] = path.split('/');
+  // The My Tama card was once a game in the Fun zone; it has its own page now.
+  if (view === 'fun' && model === 'mycard') {
+    history.replaceState(history.state, '', '#card');
+    return applyHash();
+  }
   if (Object.hasOwn(slugView, view)) state.view = view;
   else if (!view) state.view = 'growth';
   // An address that names a place on the page, such as the skip link's #content, leaves the page as it is.
@@ -1257,7 +1267,7 @@ function syncSheetCredit() {
   const inner = sheetBody.querySelector('.sheet-inner');
   if (!inner) return;
   const needsCredit = Array.from(inner.querySelectorAll('img[src]')).some((img) =>
-    BANDAI_PICTURE.test(img.getAttribute('src')) || img.matches('.card-maker .card-img'));
+    BANDAI_PICTURE.test(img.getAttribute('src')));
   const existing = inner.querySelector('.sheet-credit');
   if (!needsCredit) existing?.remove();
   else if (!existing) {
@@ -1825,6 +1835,10 @@ document.addEventListener('click', (e) => {
     funClick(a);
     return;
   }
+  if (d.action.startsWith('card-')) {
+    cardClick(a);
+    return;
+  }
   if (d.action.startsWith('arc-')) {
     arcadeClick(a);
     return;
@@ -2229,6 +2243,7 @@ window.addEventListener('hashchange', () => {
   closeSheet();
   applyHash();
   if (state.view === 'play' && focusPlayLaunch(history.state?.playLaunch)) return;
+  if (state.view === 'card' && cardJump()) return;
   if (state.view === 'tama' && Number.isInteger(history.state?.diaryRow) && restoreDiaryRow(history.state.diaryRow)) return;
   if (state.view === 'characters' && !sheet.open && history.state?.indexCard) {
     const card = guide.querySelector('.character-card[data-id="' + CSS.escape(history.state.indexCard) + '"]');
@@ -2239,6 +2254,7 @@ window.addEventListener('hashchange', () => {
   if (location.hash !== '#content') window.scrollTo(0, 0);
 });
 applyHash();
+if (state.view === 'card') cardJump();
 
 (() => {
   const root = document.documentElement,
