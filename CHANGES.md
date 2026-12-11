@@ -1,5 +1,16 @@
 # Changes to the original guide
 
+## My planets: each shell keeps its own level · December 11, 2026
+
+The owner reported on December 11, with three iPhone screenshots, that recording planet upgrades while changing between shells was confusing, and that upgrades seemed to unlock all at once, as if one shell's record carried over to another. It did, in effect: the **+** and **−** on [My Tama](https://tamaatlas.com/#tama) always changed the shell of the Tama being tracked, while **All levels** let a visitor look at another shell's ladder without changing it, and missions could be ticked for the tracked shell only. [Details and checks](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)
+
+- **My planets** shows the seven shells side by side, each photo with its own level. The shell tapped is the one the level buttons, **All levels** and **Missions** change, named on a card in its colour; the tracked Tama's shell is marked **Your Tama’s shell** and is shown first. The choice stays through a reload.
+- **Planet levels** has the same row of shells, and its ladder is where a level is set: tap the level the device shows, and the levels before it count as reached. **Not at Level 1 yet** sets it back to 0. On Neon Planets, Galaxy Levels 4 to 9 share one row with a button for each.
+- **Missions** has the same row, so any shell's checklist can be ticked.
+- Where sources disagree about a level, the note now sits on that level: cooking on Level 5 of the first four shells, and the Orange Tropics and White Glacier schedule on Level 6.
+
+Nothing is stored differently: the same `paradise-planets-v2` map, so backups, transfer codes and accounts carry the levels as before.
+
 ## Pull request and deployment retries, draft recovery and account saves · December 11, 2026
 
 Pull requests check a single verified commit across all five jobs. An old preview cannot replace a newer phone link. Cloudflare deploys and verifies the chosen release, and an older run can no longer interrupt a newer release or upload the wrong revision. The backup sweep now recovers missed intermediate versions from deleted and merged branches. Copilot uses the same browser test environment as PR checks, and the touch-cancel test waits for Chromium to deliver the event.

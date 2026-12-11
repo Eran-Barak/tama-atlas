@@ -23,7 +23,12 @@
   color: var(--muted);
 }
 
-/* Planet panel */
+/* My planets: the seven shells side by side, each with its own level, and the picked shell below */
+.planet-panel > h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
 .planet-globe {
   flex: none;
   width: 26px;
@@ -35,9 +40,154 @@
     linear-gradient(140deg, #6ec5e8, #3b8fc4);
   box-shadow: inset -3px -3px 0 rgb(0 0 0 / 0.12);
 }
+.planet-intro {
+  font-size: 0.92rem;
+}
+.shell-chips {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 10px 0 12px;
+}
+.shell-chip {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 7px 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.shell-chip:hover {
+  background: #f3f7ef;
+}
+.shell-chip[aria-pressed="true"] {
+  border-color: #245646;
+  background: #e6f1df;
+  box-shadow: inset 0 0 0 1.5px #245646;
+}
+.shell-photo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--tile, #eef3ec);
+  overflow: hidden;
+}
+.shell-photo img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+/* The shell photos are on white. In the dark theme they sit on a light disc of the same shade as their dimmed white. */
+html[data-theme="dark"] .shell-photo,
+html[data-theme="dark"] .level-head .shell-photo {
+  background: #e9e9e9;
+}
+html[data-theme="dark"] .shell-photo img {
+  mix-blend-mode: normal;
+}
+.shell-word {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.shell-level {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #245646;
+  color: #fff;
+  font: 800 0.7rem/19px var(--title);
+  text-align: center;
+}
+.shell-chip.fresh .shell-level {
+  background: #e6ebe4;
+  color: #516563;
+}
+.planet-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--tile, #f3f7ef);
+}
+.tama-panel .planet-shell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--ink);
+}
+.planet-shell strong {
+  font: 750 1.15rem var(--title);
+}
+.planet-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #245646;
+}
+.planet-card .tama-counter {
+  border-top: 0;
+  padding-top: 6px;
+}
 .planet-next {
   margin: 8px 0 10px;
   font-size: 0.95rem;
+}
+
+/* A shell's levels and missions sheets */
+.level-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--tile, #f3f7ef);
+}
+.level-head .shell-photo {
+  width: 50px;
+  height: 50px;
+  background: #fff;
+}
+.level-head p {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  color: var(--muted);
+}
+.level-head strong {
+  font: 750 1.2rem var(--title);
+  color: var(--ink);
+}
+.level-head b {
+  font: 800 1.12rem var(--title);
+  color: var(--ink);
+}
+.missions .level-head + .sticker-track {
+  margin: 8px 0 0;
+}
+.level-hint {
+  margin: 10px 0 0;
 }
 .level-ladder {
   display: grid;
@@ -47,9 +197,7 @@
   list-style: none;
 }
 .level-ladder > li {
-  display: flex;
-  gap: 11px;
-  padding: 10px 12px;
+  padding: 6px 12px 10px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: #fff;
@@ -62,6 +210,43 @@
   border: 2px solid #e2a23a;
   background: #fffaea;
 }
+.level-ladder > li.current {
+  border: 2px solid #245646;
+  background: #e6f1df;
+}
+.level-ladder > li.level-zero {
+  padding-bottom: 6px;
+}
+.level-line {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 46px;
+}
+.level-pick {
+  cursor: pointer;
+}
+.level-pick > input {
+  order: 3;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0 0 0 auto;
+  border: 2px solid #9fb5a5;
+  border-radius: 50%;
+  background: #fff;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.level-pick > input:checked {
+  border-color: #245646;
+  background: radial-gradient(circle, #245646 0 42%, #fff 46%);
+}
+.level-title {
+  flex: 1;
+  min-width: 0;
+}
 .level-num {
   flex: none;
   display: grid;
@@ -73,6 +258,9 @@
   font: 800 1.05rem var(--title);
   color: var(--ink);
 }
+.level-span .level-num {
+  font-size: 0.82rem;
+}
 .done .level-num {
   background: #79c3a9;
   color: #0e3a2c;
@@ -81,8 +269,11 @@
   background: #f0cf58;
   color: #4a3600;
 }
+.current .level-num {
+  background: #245646;
+  color: #fff;
+}
 .level-ladder strong {
-  display: block;
   line-height: 1.25;
 }
 .level-check {
@@ -95,26 +286,92 @@
 .next .level-check {
   color: #7a5b00;
 }
-.level-ladder ul {
-  margin: 4px 0 0;
+.level-ladder > li > ul,
+.level-ladder > li > p {
+  margin: 2px 0 0 45px;
+}
+.level-ladder > li > ul {
   padding-left: 18px;
   font-size: 0.9rem;
   color: var(--muted);
 }
-.level-ladder p {
-  margin: 4px 0 0;
+.level-ladder > li > p {
   font-size: 0.86rem;
+}
+.level-ladder > li > .level-note {
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-left: 3px solid #e2a23a;
+  border-radius: 6px;
+  background: #fffaea;
+  color: var(--ink);
+}
+.level-ladder > li > .level-minis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 0;
+}
+.level-mini {
+  position: relative;
+  display: block;
+}
+.level-mini input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.level-mini > span {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font: 800 1rem var(--title);
+  color: var(--ink);
+}
+.level-mini input:checked + span {
+  border-color: #245646;
+  background: #245646;
+  color: #fff;
+}
+.level-mini input:focus-visible + span {
+  outline: 3px solid #256dad;
+  outline-offset: 3px;
+}
+@media (max-width: 359px) {
+  .shell-chips {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .planet-card {
+    padding: 10px;
+  }
+  .level-ladder > li > ul,
+  .level-ladder > li > p {
+    margin-left: 0;
+  }
+}
+@media (min-width: 600px) {
+  .shell-chips {
+    gap: 6px;
+  }
+  .shell-photo {
+    width: 44px;
+    height: 44px;
+  }
+  .shell-word {
+    font-size: 0.78rem;
+  }
 }
 
 /* Missions */
-.mission-count {
-  margin: 4px 0;
-  color: var(--muted);
-}
-.mission-count b {
-  font: 800 1.5rem var(--title);
-  color: var(--ink);
-}
 .mission-list {
   display: grid;
   gap: 6px;
