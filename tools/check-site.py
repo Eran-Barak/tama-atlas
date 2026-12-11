@@ -335,6 +335,22 @@ with sync_playwright() as p:
         page.fill(box, typed)
         page.wait_for_timeout(400)
         expect_text("#" + route + " " + typed, page.inner_text("main"), want)
+    # A mistyped or outdated address opens the home page rather than staying on "Opening your field guide…" (it did,
+    # December 11, 2026), and the skip link's #content still leaves the page as it is.
+    for odd in ("#nonsense-route", "#growthh/pink", "#search/../x"):
+        page.goto(URL + odd)
+        page.reload()
+        page.wait_for_timeout(600)
+        if page.locator("#guide .loading").count() or not page.locator("#guide .hero").count():
+            problems += 1
+            print("an unknown address", odd, "did not open the home page")
+    page.goto(URL + "#characters")
+    page.wait_for_timeout(300)
+    page.evaluate("location.hash = 'content'")
+    page.wait_for_timeout(300)
+    if not page.locator(".character-card").count():
+        problems += 1
+        print("the skip link's #content left the Characters page")
     page.goto(URL + "#characters")
     page.fill('[data-input="query"]', "Mametchi")
     if page.locator(".character-card").first.get_attribute("data-id") != "mametchi":
