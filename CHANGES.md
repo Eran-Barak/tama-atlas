@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The Clean Tama and saves release is live (notes only) · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #73](https://github.com/Eran-Barak/tama-atlas/pull/73) is live: its merge commit, the deployment and its 55 live checks, the site version `tama-atlas-af363da729c1`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#clean-tama-and-saves-that-cross-december-11)
+
 ## Clean Tama shows the Tama, and one device never has to choose between its own saves · December 11, 2026
 
 The owner reported two things on December 11, with screenshots from their iPhone: in Clean Tama the Tama was hidden behind a blue box, and the “Two devices changed the same saved progress” bar came back after nearly every tap. [Details, sources and checks](HANDOFF.md#clean-tama-and-saves-that-cross-december-11)
