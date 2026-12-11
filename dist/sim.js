@@ -473,11 +473,7 @@ const tamaSim = (() => {
       c.fillRect(x + size * 0.22, y + size - 3, size * 0.56, 2);
       c.fillRect(x + size * 0.3, y + size - 4, size * 0.4, 4);
     }
-    // A Tama dyed by a Be Juice keeps its colour. Canvas filters are a recent addition in Safari; without them the dye is not shown.
-    const dyed = (t.hue || t.pastel) && 'filter' in c;
-    if (dyed) c.filter = (t.pastel ? 'saturate(55%) brightness(112%) ' : '') + (t.hue ? 'hue-rotate(' + t.hue + 'deg)' : '');
-    A.drawChar(c, fw, t.id, p, x + (p.dx || 0), y + (p.dy || 0), { small: o.small, flip: o.flip, eyesFrom: t.eyes });
-    if (dyed) c.filter = 'none';
+    A.drawChar(c, fw, t.id, p, x + (p.dx || 0), y + (p.dy || 0), { small: o.small, flip: o.flip, eyesFrom: t.eyes, dye: { hue: t.hue || 0, pastel: !!t.pastel } });
     if (p.mark && !o.noMark) {
       const s = spr(p.mark[0]);
       A.draw(c, s, p.mark[1], x + size - (o.small ? 8 : 16), y - (o.small ? 4 : 2) + (s.h > 16 ? -8 : 0));
@@ -507,7 +503,10 @@ const tamaSim = (() => {
       dx = Math.floor(time * 3) % 128;
     A.draw(c, s, 0, -dx, 0);
     A.draw(c, s, 0, 128 - dx, 0);
-    const tw = spr('stars2');
+    const tw = spr('stars2'),
+      star3 = spr('star3');
+    if (tw.src) A.draw(c, tw, tick2() % tw.n, 8 + (tick2() * 19) % 104, 7 + (tick2() * 11) % 30);
+    if (star3.src) A.draw(c, star3, tick2() % star3.n, 18 + (tick2() * 31) % 88, 14 + (tick2() * 7) % 34);
     if (tick2() % 3) A.draw(c, tw, 0, 0, 0);
   }
   function viewSpace(c) {
@@ -711,10 +710,7 @@ const tamaSim = (() => {
       c.fillRect(x - 6, y - 2, 12, 4);
     }
     // A released Tama keeps the colour a Be Juice gave it.
-    const dyed = (who.hue || who.pastel) && 'filter' in c;
-    if (dyed) c.filter = (who.pastel ? 'saturate(55%) brightness(112%) ' : '') + (who.hue ? 'hue-rotate(' + who.hue + 'deg)' : '');
-    A.drawChar(c, fw, who.id, look.pose, x - 16, y - 30, { small: true, flip: look.flip, eyesFrom: who.eyes });
-    if (dyed) c.filter = 'none';
+    A.drawChar(c, fw, who.id, look.pose, x - 16, y - 30, { small: true, flip: look.flip, eyesFrom: who.eyes, dye: { hue: who.hue || 0, pastel: !!who.pastel } });
     const mk = look.pose && look.pose.mark;
     if (mk) {
       const s = spr(mk[0]);
@@ -2038,7 +2034,7 @@ const tamaSim = (() => {
         const calm = motionPreference.matches;
         const guide = spr('evobg').lite;
         const face = { b: el > 2.6 && !calm ? (tick2() % 2 ? 3 : 10) : 0, e: el > 2.6 ? 2 : 0, m: el > 2.6 ? 1 : 0 };
-        const paint = (id) => A.drawChar(c, fw, id, face, 32, 34, { eyesFrom: S.tama.eyes });
+        const paint = (id) => A.drawChar(c, fw, id, face, 32, 34, { eyesFrom: S.tama.eyes, dye: { hue: S.tama.hue || 0, pastel: !!S.tama.pastel } });
         if (guide && !calm && reveal > 0 && reveal < 1) {
           // A rising seam uncovers the new portrait. Only the revealed pixels of each form are painted.
           const seam = Math.round(98 - 64 * reveal);
@@ -2317,7 +2313,7 @@ const tamaSim = (() => {
         const k = tick2();
         drawPet(c, 4, 40, { pose: { b: k % 2 ? 3 : 10, e: 2, m: 1 }, noMark: true });
         // The visitor is drawn with its own shell's graphics.
-        A.drawChar(c, ofw, o.tama.id, { b: k % 2 ? 10 : 3, e: 2, m: 1 }, 60, 40, { flip: true, eyesFrom: o.tama.eyes });
+        A.drawChar(c, ofw, o.tama.id, { b: k % 2 ? 10 : 3, e: 2, m: 1 }, 60, 40, { flip: true, eyesFrom: o.tama.eyes, dye: { hue: o.tama.hue || 0, pastel: !!o.tama.pastel } });
         put(c, 'e_heartbig', k % 2, 48, 24);
         box(c, 2, 104, W - 4, 22, 'box24');
         txt(c, 'Playdate!', W / 2, 107, NAVY, { align: 'center' });

@@ -19,6 +19,7 @@ const simArt = (() => {
     ready = null;
   const cache = new Map(); // key -> { img, ok }
   const liteCache = new Map();
+  const dyeCache = new WeakMap();
   const motionPreference = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   // Decorative layers may hold a still pose. The simulator keeps its own game clock and input timing.
   const sceneryTime = (t) => motionPreference && motionPreference.matches ? 0 : t;
@@ -32,6 +33,76 @@ const simArt = (() => {
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = false;
     return { cv, c };
+  };
+  function dyeImage(src, hue, pastel) {
+    if (!src || !(hue || pastel)) return src;
+    let colors = dyeCache.get(src);
+    if (!colors) dyeCache.set(src, (colors = new Map()));
+    const key = hue + '|' + (pastel ? 1 : 0);
+    if (colors.has(key)) return colors.get(key);
+    const w = src.naturalWidth || src.width,
+      h = src.naturalHeight || src.height;
+    if (!w || !h) return src;
+    const m = mk(w, h);
+    let data;
+    try {
+      m.c.drawImage(src, 0, 0);
+      data = m.c.getImageData(0, 0, w, h);
+    } catch {
+      colors.set(key, src);
+      return src;
+    }
+    const px = data.data,
+      to565 = (v, max) => Math.round(v * max / 255) * 255 / max,
+      rgbToHsl = (r, g, b) => {
+        const hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;
+        let hh = 0, ss = 0;
+        const ll = (hi + lo) / 2;
+        if (d) {
+          ss = d / (1 - Math.abs(2 * ll - 1));
+          if (hi === r) hh = ((g - b) / d) % 6;
+          else if (hi === g) hh = (b - r) / d + 2;
+          else hh = (r - g) / d + 4;
+          hh /= 6;
+          if (hh < 0) hh += 1;
+        }
+        return [hh, ss, ll];
+      },
+      hslToRgb = (hh, ss, ll) => {
+        const chroma = (1 - Math.abs(2 * ll - 1)) * ss,
+          x = chroma * (1 - Math.abs((hh * 6) % 2 - 1)),
+          m0 = ll - chroma / 2;
+        const parts = hh < 1 / 6 ? [chroma, x, 0] : hh < 2 / 6 ? [x, chroma, 0] : hh < 3 / 6 ? [0, chroma, x] : hh < 4 / 6 ? [0, x, chroma] : hh < 5 / 6 ? [x, 0, chroma] : [chroma, 0, x];
+        return parts.map((v) => (v + m0) * 255);
+      };
+    for (let i = 0; i < px.length; i += 4) {
+      if (!px[i + 3]) continue;
+      const r = to565(px[i], 31),
+        g = to565(px[i + 1], 63),
+        b = to565(px[i + 2], 31),
+        hi = Math.max(r, g, b),
+        lo = Math.min(r, g, b);
+      if (hi < 54 || lo > 246) continue;
+      let [hh, ss, ll] = rgbToHsl(r / 255, g / 255, b / 255);
+      hh = (hh + hue / 360) % 1;
+      if (hh < 0) hh += 1;
+      if (pastel) {
+        ss *= 0.55;
+        ll = Math.min(0.94, ll * 1.12);
+      }
+      const out = hslToRgb(hh, ss, ll);
+      px[i] = to565(out[0], 31);
+      px[i + 1] = to565(out[1], 63);
+      px[i + 2] = to565(out[2], 31);
+    }
+    m.c.putImageData(data, 0, 0);
+    colors.set(key, m.cv);
+    return m.cv;
+  }
+  const dyeSprite = (s, hue, pastel) => {
+    if (!s || !s.src || !(hue || pastel)) return s;
+    const src = dyeImage(s.src, hue, pastel);
+    return src === s.src ? s : { ...s, src, lite: true };
   };
   const keyOf = (fw, pack, id, pal) => fw + '|' + pack + '|' + id + '|' + pal;
   const pathOf = (fw, pack, id, pal) => 'extracted/' + fw + '/' + pack + '/sprite_' + String(id).padStart(4, '0') + '_p' + String(pal).padStart(3, '0') + '.png';
@@ -4533,7 +4604,7 @@ const simArt = (() => {
       // The small sprite has four extra frames before its sleeping and sick frames.
       if (small) b = b >= 18 ? b + 4 : b >= 14 ? b + 6 : b;
       b = Math.min(b, body.n - 1);
-      draw(c, body, b, x, y);
+      draw(c, o.dye ? dyeSprite(body, o.dye.hue, o.dye.pastel) : body, b, x, y);
       const sh = shiftAt(small ? r[9] : r[4], b);
       if (sh) {
         let donor = o.eyesFrom && o.eyesFrom !== cid ? character(fw, o.eyesFrom) : null;
@@ -4577,7 +4648,7 @@ const simArt = (() => {
           c.translate(x + size / 2, y + size - Math.round(iw * k * 0.5));
           c.rotate(Math.PI / 2);
           c.drawImage(e.img, -dh / 2, -dw / 2, dh, dw);
-        } else c.drawImage(e.img, x + Math.round((size - dw) / 2), y + size - dh + Math.round(dy * k), dw, dh);
+        } else c.drawImage(o.dye ? dyeImage(e.img, o.dye.hue, o.dye.pastel) : e.img, x + Math.round((size - dw) / 2), y + size - dh + Math.round(dy * k), dw, dh);
       } else {
         // The portrait is still on its way: a soft outline of a Tama stands in, not a blank disc.
         const cx = x + size / 2,
@@ -4779,6 +4850,7 @@ const simArt = (() => {
     food,
     character,
     drawChar,
+    dyeSprite,
     draw,
     panel,
     text,
