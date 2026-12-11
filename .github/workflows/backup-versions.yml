@@ -1,11 +1,17 @@
 name: Back up versions
 
+# GitHub holds every run that Copilot's cloud agent starts, on its copilot/ branches, until the owner taps
+# "Approve and run workflows". A run still waiting when the pull request closes ends as a red "Failure" with no
+# jobs and saves nothing (PR #70, December 11, 2026). So this workflow leaves copilot/ branches alone, and
+# Back up drafts (backup-drafts.yml) saves them from main every hour instead, with no tap needed.
 on:
   push:
-    branches: ['**', '!recovery-store']
+    branches: ['**', '!recovery-store', '!copilot/**']
   workflow_run:
     workflows: [Check a pull request]
     types: [in_progress]
+    # The branch of the pull request being checked.
+    branches: ['**', '!copilot/**']
   workflow_dispatch:
     inputs:
       commit:
