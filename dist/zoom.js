@@ -2196,11 +2196,11 @@ const zoomArcade = (() => {
   const SCENES = [sceneSpace, sceneField, sceneTama, sceneCell];
   // How the device zooms, from Bandai's capture of its screen (img_care_01.gif on the Paradise how-to page, looked at
   // frame by frame): the view swells toward what it is looking at until its pixels are big blocks, and washes out; then
-  // the next view rushes in from further away behind white speed lines, which fade as it settles. Into the planet and
-  // into the field it washes to white. Into the Tama's body it goes through the Tama's open mouth, washes to pink and
-  // arrives in a crowd of cells, which turn from pink to blue as one comes close. The capture gives the steps and their
-  // order; the drawings and the exact timing are this site's own. It is all a function of the dial's position, so a
-  // slow turn of the dial scrubs through it.
+  // the next view rushes in from further away behind white speed lines, which fade as it settles. Into the field it
+  // washes to white. From the field to a Tama it only rings the Tama, comes a little closer and cuts to the Tama view.
+  // Into the Tama's body it goes through the Tama's open mouth, washes to pink and arrives in a crowd of cells, which
+  // turn from pink to blue as one comes close. The capture gives the steps and their order; the drawings and the exact
+  // timing are this site's own. It is all a function of the dial's position, so a slow turn of the dial scrubs it.
   // Where each view dives in: the planet, the Tama in the field, the Tama's mouth.
   const DIVE = [
     { x: 75, y: 90 },
@@ -2209,12 +2209,12 @@ const zoomArcade = (() => {
   ];
   // Where each view settles from: the Tama in the field, the Tama's face, the middle of the cell.
   const LAND = [null, { x: 75, y: 105 }, { x: 75, y: 87 }, { x: 75, y: 92 }];
-  const WASH = ['#ffffff', '#ffffff', '#f596d4'];
+  const WASH = ['#ffffff', null, '#f596d4']; // into the field, (into a Tama: a cut), into the body
   const bufA = mk(W, H);
   let yawn = 0; // 0 to 1 as the Tama view dives into the body: the Tama opens its mouth wide (sceneTama)
 
-  // Draw a whole view s times its size about (fx, fy), in whole pixels. Smaller than the screen, its edge pixels are
-  // pulled out to the edges, a rush of colour; with `tile`, it repeats in every direction instead.
+  // Draw a whole view s times its size about (fx, fy), in whole pixels. Smaller than the screen, the view is mirrored
+  // outward at its edges, so its land and sky run on to the edges of the screen; with `tile`, it repeats instead.
   function zoomAbout(c, src, fx, fy, s, tile) {
     const w = Math.max(1, Math.round(W * s)),
       h = Math.max(1, Math.round(H * s)),
@@ -2222,24 +2222,22 @@ const zoomArcade = (() => {
       y0 = Math.round(fy - fy * s),
       x1 = x0 + w,
       y1 = y0 + h;
-    if (s >= 1 || !tile) c.drawImage(src, x0, y0, w, h);
+    c.drawImage(src, x0, y0, w, h);
     if (s >= 1) return;
-    const put = (sx, sy, sw, sh, dx, dy, dw, dh) => {
-      if (dw > 0 && dh > 0) c.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
-    };
     if (tile) {
       for (let ty = y0 - Math.ceil(y0 / h) * h; ty < H; ty += h)
-        for (let tx = x0 - Math.ceil(x0 / w) * w; tx < W; tx += w) c.drawImage(src, tx, ty, w, h);
+        for (let tx = x0 - Math.ceil(x0 / w) * w; tx < W; tx += w) if (tx !== x0 || ty !== y0) c.drawImage(src, tx, ty, w, h);
       return;
     }
-    put(0, 0, W, 1, x0, 0, w, y0);
-    put(0, H - 1, W, 1, x0, y1, w, H - y1);
-    put(0, 0, 1, H, 0, y0, x0, h);
-    put(W - 1, 0, 1, H, x1, y0, W - x1, h);
-    put(0, 0, 1, 1, 0, 0, x0, y0);
-    put(W - 1, 0, 1, 1, x1, 0, W - x1, y0);
-    put(0, H - 1, 1, 1, 0, y1, x0, H - y1);
-    put(W - 1, H - 1, 1, 1, x1, y1, W - x1, H - y1);
+    for (const [mx, tx] of [[-1, x0], [0, x0], [1, x1 + w]])
+      for (const [my, ty] of [[-1, y0], [0, y0], [1, y1 + h]]) {
+        if ((!mx && !my) || (mx < 0 && x0 <= 0) || (mx > 0 && x1 >= W) || (my < 0 && y0 <= 0) || (my > 0 && y1 >= H)) continue;
+        c.save();
+        c.translate(tx, ty);
+        c.scale(mx ? -1 : 1, my ? -1 : 1);
+        c.drawImage(src, 0, 0, w, h);
+        c.restore();
+      }
   }
   // A wash of colour over the screen, a from 0 to 1, laid down in an ordered dither, the way an old handheld fades.
   const washes = new Map();
@@ -2293,10 +2291,13 @@ const zoomArcade = (() => {
       yawn = i === 2 ? clamp(k * 4, 0, 1) : 0;
       SCENES[i](bufA.c, t);
       yawn = 0;
-      // Before it zooms to a Tama in the field, the device rings it.
-      if (i === 1 && k < 0.34) {
+      if (i === 1) {
+        // From the field to a Tama the capture has no wash: the device rings the Tama, comes a little closer, then
+        // cuts to the Tama view.
         dots(bufA.c, F.x, F.y - 1, 11, P.k, 44);
         dots(bufA.c, F.x, F.y - 1, 10, '#ffffff', 44);
+        zoomAbout(c, bufA.cv, F.x, F.y, 1 + k * 1.6);
+        return;
       }
       zoomAbout(c, bufA.cv, F.x, F.y, Math.pow(14, clamp(k / 0.62, 0, 1)));
       washOver(c, WASH[i], (k - 0.34) / 0.56);
@@ -2307,6 +2308,11 @@ const zoomArcade = (() => {
         cell = i === 2,
         F = LAND[i + 1];
       SCENES[i + 1](bufA.c, t);
+      if (i === 1) {
+        // the Tama view, cut to from half its size and settling
+        zoomAbout(c, bufA.cv, F.x, F.y, lerp(0.5, 1, e));
+        return;
+      }
       // The crowd of cells closes in at a steady rate from a fifth of the size, so many show at first.
       zoomAbout(c, bufA.cv, F.x, F.y, cell ? 0.2 * Math.pow(5, k) : lerp(0.6, 1, e), cell);
       if (cell) washOver(c, WASH[2], 0.6 * (1 - e));
