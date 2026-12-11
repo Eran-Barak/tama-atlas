@@ -30,7 +30,8 @@ env:
 jobs:
   checks:
     name: Checks (${{ matrix.part }})
-    runs-on: ubuntu-latest
+    # The Chromium dependency installer requires font packages absent on the Ubuntu 26.04 runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
