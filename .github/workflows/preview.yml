@@ -80,18 +80,38 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
-          # refs/pull/N/merge is main with this pull request merged in. GitHub only makes it when the two fit together.
-          if ! git fetch --depth 2 origin "refs/pull/$PR/merge"; then
-            # GitHub also removes that ref once the pull request is merged, which can happen while this job waits
-            # for a machine. Its site is then published from main, so there is nothing left to preview.
-            if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .merged)" = true ]; then
+          # refs/pull/N/merge is main with this pull request merged in. GitHub keeps it only while the pull request
+          # is open and fits main, and works it out again in the background after main or the branch moves.
+          tries=0
+          until git fetch --depth 2 origin "refs/pull/$PR/merge"; do
+            pr_info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.state, .merged, (.mergeable | tostring)] | @tsv') || {
+              echo "::error title=Cannot read the pull request::GitHub has no merged version of #$PR and its details could not be read."
+              exit 1
+            }
+            IFS=$'\t' read -r state merged mergeable <<< "$pr_info"
+            # A pull request can be merged while this job waits for a machine. Its site is then published from main.
+            if [ "$merged" = true ]; then
               echo "::notice title=Already merged::Pull request #$PR was merged before its preview was made, so none is needed. Its changes are published from main."
-              echo "merged=yes" >> "$GITHUB_OUTPUT"
+              echo "skip=yes" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files, so there is nothing to preview. Update the branch from main."
-            exit 1
-          fi
+            if [ "$state" = closed ]; then
+              echo "::notice title=Pull request #$PR is closed::It was closed without merging, so there is nothing to preview. Reopen it to have a preview made."
+              echo "skip=yes" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$mergeable" = false ]; then
+              echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files, so there is nothing to preview. Update the branch from main."
+              exit 1
+            fi
+            # GitHub has not finished working out the merge yet (reading the pull request above asks it to).
+            tries=$((tries + 1))
+            if [ "$tries" -ge 6 ]; then
+              echo "::error title=No merged version yet::After a minute GitHub had still not prepared this pull request merged with main. Run the preview again."
+              exit 1
+            fi
+            sleep 10
+          done
           git checkout --quiet FETCH_HEAD
           git log -1 --format='%H %s'
           {
@@ -100,17 +120,17 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Node 22
-        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.merged != 'yes'
+        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.skip != 'yes'
         uses: actions/setup-node@v6
         with:
           node-version: 22
 
       - name: Prepare the preview
-        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.merged != 'yes'
+        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.skip != 'yes'
         run: node tools/vercel-preview.mjs "$RUNNER_TEMP/preview"
 
       - name: Upload to Vercel
-        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.merged != 'yes'
+        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.skip != 'yes'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
@@ -130,7 +150,7 @@ jobs:
           echo "URL=$url" >> "$GITHUB_ENV"
 
       - name: Post the link on the pull request
-        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.merged != 'yes'
+        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.skip != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
