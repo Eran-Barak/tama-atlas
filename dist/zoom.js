@@ -204,6 +204,29 @@ const zoomArcade = (() => {
     if (o && o.alpha !== undefined) c.globalAlpha = 1;
   }
 
+  // The arcade uses the original-shell collection for its Land ingredients and seven destinations.
+  // Check for a previous import when the sheet opens, keeping a first visit free of simulator downloads.
+  let localArt = null;
+  async function useStoredArt(el) {
+    try {
+      if (!window.indexedDB) return;
+      if (typeof simArt === 'undefined' && indexedDB.databases &&
+          !(await indexedDB.databases()).some((db) => db.name === 'tama-atlas-sprites')) return;
+      await simHub.loadArt();
+      if (root === el && simArt.has('water')) localArt = simArt;
+    } catch {
+      // Storage may be unavailable in a private browsing session. The arcade draws all of its own cues.
+    }
+  }
+  // Scale one frame to the size of its arcade cue. Missing and pending sheets keep their original cue.
+  function packPicture(c, s, frame, x, y, size) {
+    if (!s?.src || s.lite) return false;
+    const f = frame % s.n, w = Math.round(size * s.w / Math.max(s.w, s.h)), h = Math.round(size * s.h / Math.max(s.w, s.h));
+    c.drawImage(s.src, (f % s.cols) * s.w, Math.floor(f / s.cols) * s.h, s.w, s.h,
+      Math.round(x - w / 2), Math.round(y - h / 2), w, h);
+    return true;
+  }
+
   /* ---------- 5 x 7 pixel font ---------- */
   const GLYPHS = {
     A: '.###. #...# #...# ##### #...# #...# #...#',
@@ -930,16 +953,17 @@ const zoomArcade = (() => {
   }
 
   // The seven planets a Tama can fly to on the original shells, in the order they unlock.
-  // The names match TRAVEL_PAIRS in play-data.js. Each row: name, planet colour, band colour, stamp colour.
-  const TRIPS = [
-    ['SWEET PLANET', '#f7a8b8', '#fbd0d9', '#f7a8b8'],
-    ['RELAX PLANET', '#6fd0c8', '#a9e8e2', '#6fd0c8'],
-    ['FOODIE PLANET', '#f5b84a', '#e58a3a', '#f5b84a'],
-    ['ART PLANET', '#f3ead2', '#e2d5b2', '#f3ead2'],
-    ['NINJA PLANET', '#5b4b8a', '#443870', '#8f7fd0'],
-    ['ECO PLANET', '#6fc36a', '#4fa85a', '#6fc36a'],
-    ['MUSIC PLANET', '#4a8fe0', '#7cb6f2', '#4a8fe0'],
-  ];
+  // Colours are the guide's original artwork. Names and souvenirs come from the shared travel list.
+  const TRIP_COLORS = {
+    sweet: ['#f7a8b8', '#fbd0d9', '#f7a8b8'],
+    relax: ['#6fd0c8', '#a9e8e2', '#6fd0c8'],
+    foodie: ['#f5b84a', '#e58a3a', '#f5b84a'],
+    art: ['#f3ead2', '#e2d5b2', '#f3ead2'],
+    ninja: ['#5b4b8a', '#443870', '#8f7fd0'],
+    eco: ['#6fc36a', '#4fa85a', '#6fc36a'],
+    music: ['#4a8fe0', '#7cb6f2', '#4a8fe0'],
+  };
+  const TRIPS = ORIGINAL_TRIPS.map((id) => [TRAVEL_PAIRS[id][0].toUpperCase(), ...TRIP_COLORS[id]]);
   // Each planet wears a little of its name: icing on Sweet, steam on Relax, a plate on Foodie, paint on Art, a
   // headband on Ninja, a sprout on Eco and rings on Music. These are this guide's own pictures, not the device's.
   function planetDress(c, k, o, r, phase) {
@@ -2539,8 +2563,8 @@ const zoomArcade = (() => {
   // guide's travel list (TRAVEL_PAIRS in play-data.js, from Neo_Mametchi's travel chart). Each planet has two, and a
   // second visit in a round brings the second, as repeat trips complete the pair on the device.
   function souvenir(k, visits) {
-    const pair = typeof TRAVEL_PAIRS !== 'undefined' && typeof ORIGINAL_TRIPS !== 'undefined' && TRAVEL_PAIRS[ORIGINAL_TRIPS[k]];
-    return pair ? pair[1][visits % 2] : '';
+    const gifts = TRAVEL_PAIRS[ORIGINAL_TRIPS[k]][1];
+    return gifts[visits % gifts.length];
   }
   function postcard(c, card, t) {
     const [name, base] = TRIPS[card.k],
@@ -2561,7 +2585,8 @@ const zoomArcade = (() => {
       R(c, x + i, y + 28, 3, 2, '#ffffff');
       R(c, x + i + 3, y + 28, 3, 2, base);
     }
-    c.drawImage(DEST[card.k], x - 19, y - 6);
+    if (!packPicture(c, localArt?.role('water', 't' + card.k), 0, x + 1, y + 14, 40))
+      c.drawImage(DEST[card.k], x - 19, y - 6);
     text(c, name, x + 20, y + 6, '#173f3d');
     if (gift) {
       spr(c, S.gift, x + 23, y + 20);
@@ -2834,21 +2859,10 @@ const zoomArcade = (() => {
         if (free.length) pick(walking.length ? walking : free).squat = 0.45;
         this.spawnT = Math.max(0.1, 1.45 * Math.exp(-T / 62)) * rnd(0.75, 1.25);
       }
-      let dark = 0;
       for (const p of this.poops) {
         p.age += dt;
         p.dark = p.age >= fresh;
         p.warn = !p.dark && p.age > fresh * 0.7;
-        if (p.dark) dark++;
-      }
-      if (dark > this.dark) beeps.soft();
-      this.dark = dark;
-      if (dark >= 6) {
-        this.sick = 0.001;
-        this.press = false;
-        beeps.over();
-        buzz(90);
-        fx.shake = 0.4;
       }
       this.eggT -= dt;
       if (!this.egg && this.eggT <= 0) {
@@ -2896,6 +2910,17 @@ const zoomArcade = (() => {
         this.scoop(this.cur.x, this.cur.y);
       }
       if (this.press) this.scoop(this.px, this.py);
+      // Water and the scooping hand can clear a sixth decayed poop in the same frame.
+      const dark = this.poops.filter((p) => p.dark).length;
+      if (dark > this.dark) beeps.soft();
+      this.dark = dark;
+      if (dark >= 6) {
+        this.sick = 0.001;
+        this.press = false;
+        beeps.over();
+        buzz(90);
+        fx.shake = 0.4;
+      }
     },
     draw(c) {
       const t = reduced ? 1 : this.t,
@@ -2951,7 +2976,11 @@ const zoomArcade = (() => {
           f: () => {
             const wob = p.warn && !reduced ? Math.round(Math.sin(t * 24)) : 0,
               drop = Math.max(0, 1 - p.age / 0.14) * 4;
-            spr(c, p.dark ? S.poopDark : p.gold ? S.poopGold : S.poop, p.x + wob, p.y - 5 - drop);
+            const py = p.y - 5 - drop;
+            // Gold is an arcade bonus with its own artwork. The pack has fresh and decayed palettes.
+            const pack = (p.dark || !p.gold) && localArt?.role('water', 'poop', p.dark ? 1 : 0);
+            if (!packPicture(c, pack, reduced ? 0 : Math.floor(t * 2), p.x + wob, py, 13))
+              spr(c, p.dark ? S.poopDark : p.gold ? S.poopGold : S.poop, p.x + wob, py);
             if (!p.dark && !p.warn && !p.gold) stink(c, p.x, p.y - 12 - drop, t + p.x * 0.37);
             if (p.warn) {
               // Two amber ticks remain readable when motion is reduced.
@@ -3095,7 +3124,8 @@ const zoomArcade = (() => {
     return { ...line, ingredients, young: ATLAS.names[branch.id].name };
   });
   function drawIngredient(c, L, portion, x, y) {
-    spr(c, S[L.art[portion]], x, y, { scale: L.cell === 'Meat' ? (portion ? 1.15 : 0.75) : 1 });
+    if (!packPicture(c, localArt?.food('water', L.ingredients[portion].id), 0, x, y, 14))
+      spr(c, S[L.art[portion]], x, y, { scale: L.cell === 'Meat' ? (portion ? 1.15 : 0.75) : 1 });
   }
   const PET_Y = 203;
   const Feed = {
@@ -3208,6 +3238,7 @@ const zoomArcade = (() => {
         top = PET_Y - r * 2;
       let grown = false;
       for (const it of this.items) {
+        if (this.fever > 0 && it.food !== target && it.food !== 'heart') continue;
         it.y += it.v * dt;
         if (it.y > top && it.y < PET_Y - 3 && Math.abs(it.x - this.x) < r + 5) {
           it.hit = true;
@@ -3237,11 +3268,13 @@ const zoomArcade = (() => {
               this.run = 0;
               this.fever = 5;
               this.said = { str: 'FEVER!', t: 1.6 };
-              this.items = this.items.filter((o) => o.food === target || o.food === 'heart');
               beeps.win();
               buzz([15, 30, 15]);
             }
-            if (this.grow > 0.999) grown = true;
+            if (this.grow > 0.999) {
+              grown = true;
+              break;
+            }
           } else {
             this.streak = 0;
             this.run = 0;
@@ -3255,6 +3288,7 @@ const zoomArcade = (() => {
             if (this.lives <= 0) {
               this.end = 0.001;
               beeps.over();
+              break;
             }
           }
         } else if (it.y > PET_Y + 2) {
@@ -3262,7 +3296,7 @@ const zoomArcade = (() => {
           burst(it.x, PET_Y, ['#a8e284', '#74c05a'], 3, 22, 0.25);
         }
       }
-      this.items = this.items.filter((i) => !i.hit);
+      this.items = this.items.filter((i) => !i.hit && (!this.fever || i.food === target || i.food === 'heart'));
       if (grown && !this.end) {
         this.party = 1.5;
         this.score += 50;
@@ -3687,10 +3721,12 @@ const zoomArcade = (() => {
           if (this.hp <= 0) {
             this.end = 0.001;
             beeps.over();
+            break;
           }
         }
       }
       this.germs = this.germs.filter((m) => !m.gone);
+      if (this.end) return;
       for (const f of this.friends) {
         if (f.out > 0) {
           // bumped away by the guard
@@ -3778,11 +3814,13 @@ const zoomArcade = (() => {
       }
       for (const f of this.friends) {
         if (!reduced && f.out > 0 && Math.floor(f.out * 4) % 2) continue;
-        if (f.kind === 'sun') drawSun(c, f.x, f.y, t, f.out > 0);
-        else if (f.kind === 'vit') {
+        if (f.kind === 'sun') {
+          if (!packPicture(c, localArt?.role('water', 'ic_sun'), reduced ? 0 : Math.floor(t * 2), f.x, f.y, 12)) drawSun(c, f.x, f.y, t, f.out > 0);
+        } else if (f.kind === 'vit') {
           dots(c, f.x, f.y, 8 + (Math.floor(t * 6) % 2), '#ffffff', 10, t * 2);
-          spr(c, S.vitamin, f.x, f.y + Math.round(Math.sin(t * 5 + f.ph)));
-        } else spr(c, S.rice, f.x, f.y);
+          const y = f.y + Math.round(Math.sin(t * 5 + f.ph));
+          if (!packPicture(c, localArt?.role('water', 'vitamin'), 0, f.x, y, 14)) spr(c, S.vitamin, f.x, y);
+        } else if (!packPicture(c, localArt?.role('water', 'ic_rice'), reduced ? 0 : Math.floor(t * 2), f.x, f.y, 12)) spr(c, S.rice, f.x, f.y);
       }
       for (const m of this.germs) {
         if (m.kind === 'fast') {
@@ -4763,6 +4801,7 @@ const zoomArcade = (() => {
     unmount();
     wake();
     root = el;
+    useStoredArt(el);
     reduced = !!motionPreference?.matches;
     if (motionPreference?.addEventListener) on(motionPreference, 'change', (event) => { reduced = event.matches; });
     stage = el.querySelector('.za-stage');
@@ -4877,6 +4916,7 @@ const zoomArcade = (() => {
       sizeWatch = null;
     }
     root = stage = view = vg = hit = null;
+    localArt = null;
     game = null;
     result = null;
     trans = null;

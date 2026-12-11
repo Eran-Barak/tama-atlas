@@ -39,6 +39,7 @@ const CHECKS = [
   ['account-rules', 'quick', 'node', 'check-account.mjs'],
   ['account', 'accounts', 'browser', 'check-account.py', 'PORT'],
   ['live-local', 'accounts', 'node', 'check-live.mjs', 'http://localhost:PORT'],
+  ['sprite-import', 'games', 'browser', 'check-sprite-import.py', 'PORT'],
   ['zoom-light', 'games', 'browser', 'check-zoom.py', 'light', 'PORT'],
   ['zoom-dark', 'games', 'browser', 'check-zoom.py', 'dark', 'PORT'],
   ['sim-light', 'games', 'browser', 'check-sim.py', 'light', 'PORT'],

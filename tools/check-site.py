@@ -390,6 +390,18 @@ with sync_playwright() as p:
     if not page.url.endswith("#growth/neon/tama/0/guided"):
         problems += 1
         print("Opening the growth chart from the linked character lost the shell or branch:", page.url)
+    # Verified against the Water/Original and Neon v10 main tables in Sprite Browser v2.
+    # Merely opening a character, then looking up its numbers, must not start a simulator.
+    page.goto(URL + '#characters/pink/mametchi/land')
+    page.reload()
+    sprite_fold = page.locator('details[data-sprite-character="mametchi"]')
+    sprite_fold.wait_for()
+    assert page.evaluate("typeof SIM_DATA === 'undefined'"), 'Closed sprite reference loaded the manifest'
+    sprite_fold.locator('summary').press('Enter')
+    expect(sprite_fold.get_by_role('row', name='Water / Original 363 366')).to_be_visible()
+    expect(sprite_fold.get_by_role('row', name='Neon Fields v10 387 390')).to_be_visible()
+    expect(sprite_fold.get_by_role('link', name='catalystwyrm · Paradise Sprite Browser v2')).to_be_visible()
+    assert page.evaluate("typeof simArt === 'undefined'"), 'A guide lookup started the sprite renderer'
     page.goto(URL + "#search/all")
     page.get_by_role("link", name="Character index", exact=True).click()
     if page.locator('[data-change="indexModel"]').input_value() != "all":
