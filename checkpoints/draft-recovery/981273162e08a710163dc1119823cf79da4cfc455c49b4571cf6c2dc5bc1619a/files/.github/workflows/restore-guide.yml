@@ -1,0 +1,28 @@
+name: Restore a guide version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Recovery ID from Back up versions, or the full commit ID of a published version
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Prepare a restore for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          git clone --quiet --no-tags --depth 1 --branch main "https://github.com/$GITHUB_REPOSITORY" .
+          gh auth setup-git
+          python3 tools/restore-guide.py prepare "$VERSION"

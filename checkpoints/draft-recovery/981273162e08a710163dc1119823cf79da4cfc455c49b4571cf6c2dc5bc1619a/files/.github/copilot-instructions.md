@@ -1,0 +1,11 @@
+# Copilot working on Tama Atlas
+
+Read these files on the current `main` branch before editing.
+
+1. [AGENTS.md](../AGENTS.md) gives the owner’s rules and code review requirements.
+2. [HANDOFF.md](../HANDOFF.md) gives the live release, open questions, checks and publishing procedure.
+3. [HANDOFF-gameplay.md](../HANDOFF-gameplay.md) records the shipped gameplay, artwork, guide routes and phone tests. Use the [first-task record](../HANDOFF-first-task.md) for the completed introductory task.
+
+Use a SHA-256-capable Git client. The repository workflows use a plain Git clone. For site changes, rebuild the offline files and run the applicable checks from the handoff. Factual additions need sources for the exact shell or region. Keep the Shop code list empty, keep Bandai picture credits visible and preserve saved progress. Handle visitor account data as aggregate counts. Cloudflare, DNS or live database changes need the owner’s explicit agreement.
+
+The pull request gate is **Safe to merge?**. For a release, follow the merge commit through both deployment jobs and verify the affected visitor experience on [tamaatlas.com](https://tamaatlas.com). For documentation updates, check the published repository instructions. Report the result in a few plain lines for an iPhone reader.

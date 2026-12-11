@@ -1,0 +1,3 @@
+{
+  "install": "if [ -f tools/agent-setup.sh ]; then bash tools/agent-setup.sh; else echo 'Tama Atlas: run bash tools/agent-setup.sh in the repository folder to set up Node, Playwright and Chromium.'; fi"
+}

@@ -1,0 +1,274 @@
+'use strict';
+// Shell simulators: the small part that every page loads. It knows which simulators exist, draws their
+// cards and the shell picker, and fetches the simulators themselves (sim-data.js, sim-art.js, sim-core.js,
+// sim-toys.js, sim-touch.js, sim.js, sim-games.js, sim-lab.js) the first time one is opened, so other pages do not pay for them.
+const simHub = (() => {
+  const SIM_KEY = 'paradise-sim-v1';
+  const FILES = ['sim-data.js', 'sim-art.js', 'sim-core.js', 'sim-toys.js', 'sim-touch.js', 'sim.js', 'sim-games.js', 'sim-lab.js'];
+  const LAB = { id: 'lab', name: 'My Lab', image: 'my-lab-tamagotchi' };
+  const shells = () => [...MODELS, LAB];
+  const shellOf = (id) => shells().find((m) => 'sim-' + m.id === id);
+  let loading = null;
+  let loadedFiles = 0;
+
+  // Rows for the Fun zone's list of games, so search and links such as #fun/sim-pink work.
+  GAMES.push(['sim', 'Shell simulators', 'Raise a Tama on a simulated shell, with the dial and three buttons.', ['simulator', 'virtual pet', 'device', 'raise', 'shell']]);
+  for (const m of shells())
+    GAMES.push([
+      'sim-' + m.id,
+      m.name + ' simulator',
+      m.id === 'lab' ? 'Research, craft and garden on a simulated My Lab.' : 'Raise a Tama on a simulated ' + m.name + '.',
+      ['simulator', 'shell', m.name.toLowerCase()],
+    ]);
+
+  function load() {
+    if (!loading)
+      loading = FILES.slice(loadedFiles).reduce(
+        (chain, file) =>
+          chain.then(
+            () =>
+              new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = file;
+                s.onload = () => {
+                  loadedFiles++;
+                  resolve();
+                };
+                s.onerror = () => {
+                  s.remove();
+                  reject(new Error(file));
+                };
+                document.head.appendChild(s);
+              }),
+          ),
+        Promise.resolve(),
+      )
+        .then(() => simArt.init())
+        .catch((e) => {
+          loading = null;
+          throw e;
+        });
+    return loading;
+  }
+
+  /* ---------- What each saved shell is up to, read straight from storage ---------- */
+  function saved() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SIM_KEY) || 'null');
+      return s && s.v === 1 ? s : null;
+    } catch {
+      return null;
+    }
+  }
+  function stat(id, s = saved()) {
+    if (id === 'sim') {
+      const n = MODELS.filter((m) => s?.shells?.[m.id]?.boot > 0).length + (s?.lab?.boot ? 1 : 0);
+      return n ? n + ' of 8 started' : '7 shells and My Lab';
+    }
+    const m = shellOf(id);
+    if (!m) return '';
+    if (m.id === 'lab') return s?.lab?.boot ? 'Researcher Lv. ' + (s.lab.level || 1) + ' · ' + (s.lab.log || []).length + ' found' : 'Research and craft';
+    const g = s && s.shells && s.shells[m.id];
+    if (g?.boot === 1) return 'Continue Egg Bang';
+    if (!(g?.boot >= 2)) return (isPlanet(m.start) ? 'Start on ' : 'Start in ') + HABITATS[m.start].name;
+    const t = g.tama;
+    const who = !t ? 'No Tama' : t.stage === 'egg' ? 'Egg' : t.stage === 'dead' ? 'Tama Star' : ATLAS.names[t.id] ? ATLAS.names[t.id].name : 'Tama';
+    return 'Lv. ' + (g.planet?.level || 0) + ' · ' + who;
+  }
+  const adults = () => {
+    const s = saved();
+    return s ? Object.values(s.shells || {}).reduce((n, g) => n + ((g.planet && g.planet.adults) || 0), 0) : 0;
+  };
+  const shot = (m, cls = '') => '<img class="' + cls + '" src="art/models/' + m.image + '.webp" alt="" loading="lazy" decoding="async">';
+  function art(id) {
+    if (id === 'sim') return '<i class="sim-screen lit"><b></b></i>';
+    const m = shellOf(id);
+    return m ? shot(m) : '';
+  }
+
+  /* ---------- Cards ---------- */
+  // The card on the Fun page, under the Zoom Arcade card.
+  function card() {
+    return packed(
+      'arc-open',
+      'game',
+      'sim',
+      '<span class="arc-art art-sim" aria-hidden="true">' +
+        art('sim') +
+        '</span><span class="fun-daily-text"><b>Shell simulators</b><small>' +
+        esc(stat('sim')) +
+        '</small></span><span class="fun-cta">Play</span>',
+      'zoom-card sim-card',
+    );
+  }
+  function tile(m, save) {
+    const game = save?.shells?.[m.id];
+    const field = m.fields?.includes(game?.field) ? game.field : m.start;
+    const caption = game?.boot >= 2 && field ? HABITATS[field].name : '';
+    return packed(
+      'sim-choose',
+      'game',
+      'sim-' + m.id,
+      '<span class="sim-shot" style="' +
+        toneVars('tile', m.tint || '#e9f6ff') +
+      '" aria-hidden="true">' +
+        (field ? habitatPreview(field) : '<span class="sim-research">' + ic('search') + '</span>') +
+        shot(m, 'sim-product lit') +
+        '</span><span class="sim-caption"><strong>' +
+        esc(m.name) +
+        '</strong><em>' +
+        esc(stat('sim-' + m.id, save)) +
+        (caption ? ' · ' + esc(caption) : '') +
+        '</em></span>',
+      'sim-tile',
+    );
+  }
+  function picker() {
+    // Flush the device before reading its card. Back replaces the sheet without firing dialog.close.
+    if (typeof tamaSim !== 'undefined') tamaSim.unmount();
+    if (typeof tamaLab !== 'undefined') tamaLab.unmount();
+    const save = saved();
+    showSheet(
+      'Shell simulators',
+      '<div class="arc sim-pick" data-game="sim">' +
+        '<div class="sim-grid">' +
+        shells().map((m) => tile(m, save)).join('') +
+        '</div>' +
+        packed('sim-choose', 'game', 'sim-purple',
+          '<img src="art/models/purple-sky-takepara-shinako.webp" alt="" width="40" height="40">' +
+          '<span><strong>TAKEPARA &amp; SHINAKO</strong><small>Play with your Purple Sky save</small></span>' + ic('play'), 'sim-edition') +
+        packPanel() +
+        more(
+          'About the simulators',
+          '<p>Each shell keeps its own Tama. Turn the dial to zoom. Use A for the menu, B to choose and C to go back.</p><p>These are unofficial fan simulators. They follow the growth charts, food cells, care levels, unlocks and minigame patterns in this guide. Where nobody has published a number (how fast a Kid gets hungry, for example) the simulator uses a stand-in and says so.</p><p>My Lab sends crafted toys to the seven shells, one way, as the real one does. Two different shells can meet for a Playdate from the Space view.</p>',
+        ) +
+        '</div>',
+    );
+    // Find out whether a pack is already loaded, and say so on the fold.
+    load()
+      .then(paintPacks)
+      .catch(() => {});
+  }
+
+  /* ---------- Sprite packs ---------- */
+  // The simulators can show the device's own graphics from a sprite pack the visitor already has.
+  // It is read on the visitor's device and stays there.
+  function packState(fw) {
+    if (typeof simArt === 'undefined') return 'Guide graphics';
+    // A pack loaded before the simulators learned to use more of the zip is topped up by loading the zip again.
+    const stale = (f) => simArt.has(f) && simArt.missing(f) > 0;
+    if (fw) return simArt.has(fw) ? 'Device graphics' + (stale(fw) ? ' · load the zip again for new parts' : '') : 'Guide graphics';
+    const n = simArt.packCount();
+    return n ? 'Device graphics · ' + n + ' of 5 sets' + (simArt.FWS.some(stale) ? ' · load the zip again for new parts' : '') : 'Guide graphics';
+  }
+  function packPanel(fw = '') {
+    return (
+      '<details class="more ts-pack" data-fw="' +
+      fw +
+      '"' +
+      // On the picker the fold starts open until a pack is loaded, so the offer is seen once.
+      (!fw && (typeof simArt === 'undefined' || !simArt.packCount()) ? ' open' : '') +
+      '><summary>' +
+      ic('image') +
+      '<span>Graphics: <b class="ts-pack-state">' +
+      esc(packState(fw)) +
+      '</b></span></summary><div class="more-body">' +
+      facts([
+        ['image', 'Have the <b>Paradise Sprite Browser</b> zip? Load it to play with the device’s own graphics.'],
+        ['check', 'It is read on this device and <b>never uploaded</b>.'],
+      ]) +
+      '<div class="ts-pack-row"><label class="primary ts-file">Load sprite pack<input type="file" accept=".zip,application/zip,application/x-zip-compressed" class="ts-file-input" aria-label="Load a sprite pack zip from this device"></label>' +
+      action('sim-pack-clear', 'Remove pack', 'text-link') +
+      '</div><p class="ts-pack-note" role="status"></p></div></details>'
+    );
+  }
+  function paintPacks() {
+    document.querySelectorAll('.ts-pack').forEach((el) => {
+      el.querySelector('.ts-pack-state').textContent = packState(el.dataset.fw);
+    });
+  }
+  const packNote = (text) => {
+    document.querySelectorAll('.ts-pack-note').forEach((el) => (el.textContent = text));
+    broadcast(text);
+  };
+  document.addEventListener('change', (e) => {
+    const input = e.target.closest('.ts-file-input');
+    if (!input || !input.files || !input.files[0]) return;
+    const file = input.files[0];
+    packNote('Opening ' + file.name + '…');
+    load()
+      .then(() =>
+        simArt.importZip(file, (done, total) =>
+          document.querySelectorAll('.ts-pack-note').forEach((el) => (el.textContent = 'Copying sprites… ' + Math.round((done / total) * 100) + '%')),
+        ),
+      )
+      .then((res) => {
+        packNote('Done: ' + res.files.toLocaleString() + ' sprites loaded for ' + res.packs.length + ' of 5 sets. They stay on this device.');
+        paintPacks();
+      })
+      .catch((err) => packNote(err && err.message ? err.message : 'That file could not be read.'))
+      .finally(() => (input.value = ''));
+  });
+  function click(a) {
+    if (a.dataset.action === 'sim-choose') {
+      const id = a.dataset.game, scroll = sheet.scrollTop;
+      const selector = a.matches('.sim-edition') ? '.sim-edition' : '.sim-tile[data-game="' + id + '"]';
+      sheetHistory.push({ restore() {
+        picker();
+        restoreSheetFocus(sheetBody.querySelector(selector), scroll);
+      } });
+      return openGame(id);
+    }
+    if (a.dataset.action === 'sim-pack-clear')
+      load()
+        .then(() => simArt.clearPacks())
+        .then(() => {
+          packNote('Sprite pack removed. The simulators are back to guide graphics.');
+          paintPacks();
+        })
+        .catch(() => packNote('Nothing to remove.'));
+  }
+
+  /* ---------- Opening ---------- */
+  function open(id) {
+    if (id === 'sim') return picker();
+    const m = shellOf(id);
+    if (!m) return;
+    // The sheet opens at once; the simulator moves in when its files have arrived.
+    showSheet(m.name + ' simulator', '<div class="arc ts-wait" data-game="' + id + '"><p class="arc-status" role="status">Starting the simulator…</p></div>');
+    const pending = sheetBody.querySelector('.ts-wait');
+    load()
+      .then(() => {
+        if (!sheet.open || !pending.isConnected) return;
+        if (m.id === 'lab') tamaLab.open();
+        else tamaSim.open(m.id);
+        paintPacks();
+      })
+      .catch(() => {
+        if (!sheet.open || !pending.isConnected) return;
+        pending.querySelector('.arc-status').textContent = 'The simulator couldn’t finish loading. Check your connection.';
+        pending.insertAdjacentHTML('beforeend', packed('arc-open', 'game', id, 'Try again', 'primary'));
+      });
+  }
+
+  /* ---------- Room for the screen ---------- */
+  // How large a simulator's screen may be inside the sheet, as [width, height] in CSS pixels.
+  // fold.css decides the layout and says so in custom properties on the simulator's root:
+  //   --ts-pages: 2   a sideways, short screen: the sheet opens as two pages and the screen has the left
+  //                   page to itself, from the top of the sheet to the bottom (--ts-pad is its plate's rim);
+  //   --ts-reserve    a short upright screen: the height the sheet needs besides the screen.
+  // With neither, the usual layout applies and `reserve` is the height kept for the dial, the buttons and
+  // the lines under the device.
+  function room(root, reserve) {
+    const look = getComputedStyle(root),
+      limit = parseFloat(getComputedStyle(sheet).maxHeight) || window.innerHeight * 0.9;
+    if (look.getPropertyValue('--ts-pages').trim() === '2') {
+      const rim = 2 * (parseFloat(look.getPropertyValue('--ts-pad')) || 13),
+        box = getComputedStyle(root.parentElement);
+      return [(root.clientWidth - (parseFloat(look.columnGap) || 0)) / 2 - rim, limit - 2 - parseFloat(box.paddingTop) - parseFloat(box.paddingBottom) - rim];
+    }
+    return [root.clientWidth - 44, limit - (parseFloat(look.getPropertyValue('--ts-reserve')) || reserve)];
+  }
+
+  return { open, stat, art, card, adults, packPanel, paintPacks, click, load, shells, room };
+})();
