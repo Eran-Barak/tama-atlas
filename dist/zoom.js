@@ -886,6 +886,7 @@ const zoomArcade = (() => {
             d = rn() * r * 0.5;
           disc(c, o + Math.cos(a) * d, o + Math.sin(a) * d, 1 + rn(), 0.8 + rn() * 0.6, '#66717b');
         }
+        R(c, o - Math.round(r * 0.45), o - Math.round(r * 0.55), 2, 1, '#dce6ee');
         return m.cv;
       });
     }
@@ -920,6 +921,8 @@ const zoomArcade = (() => {
           R(c, o - hw, o + yy, hw * 2 + 1, 1, band);
         }
       shadeBall(c, o, o, r);
+      dots(c, o, o, r + 2, 'rgba(255,255,255,.32)', 32);
+      R(c, o - 6, o - 7, 2, 1, 'rgba(255,255,255,.65)');
       spr(c, S.glyph[k], o, o);
       DEST[k] = m.cv;
     });
@@ -2227,10 +2230,16 @@ const zoomArcade = (() => {
       }
       if (this.planet) {
         const p = this.planet;
-        c.drawImage(DEST[p.k], Math.round(p.x) - 16, Math.round(p.y) - 16);
-        if (!p.got) {
-          const rr = 19 + Math.round(Math.sin(t * 6));
-          dots(c, p.x, p.y, rr, '#ffffff', 26, t);
+        if (p.x > W + 10 && !p.got) {
+          const ry = clamp(Math.round(p.y), 32, H - 18);
+          blob(c, W - 7, ry, 3, 3, TRIPS[p.k][3], '#ffffff');
+          R(c, W - 3, ry - 1, 2, 3, '#ffffff');
+        } else {
+          c.drawImage(DEST[p.k], Math.round(p.x) - 16, Math.round(p.y) - 16);
+          if (!p.got) {
+            const rr = 19 + Math.round(Math.sin(t * 6));
+            dots(c, p.x, p.y, rr, '#ffffff', 26, t);
+          }
         }
       }
       for (const d of this.drops) {
@@ -2254,6 +2263,7 @@ const zoomArcade = (() => {
       }
       {
         const y = Math.round(this.y);
+        if (this.thrust && this.speed > 64) dots(c, 21, y, 5 + (reduced ? 0 : Math.floor(t * 12) % 2), 'rgba(255,210,102,.5)', 10);
         flightRocket(c, 32, y, this.vy / 38, this.thrust, t);
         // Keep the ship visible throughout the brief post-hit grace period.
         if (this.inv > 0) dots(c, 32, y, 12, '#feb792', 12, reduced ? 0 : t);
@@ -2266,7 +2276,10 @@ const zoomArcade = (() => {
       // On-screen gauges: fuel bar, distance, one stamp per planet visited
       const f = this.fuel / 100;
       spr(c, S.drop, 8, 9);
+      R(c, 13, 5, 54, 6, P.k);
       R(c, 14, 4, 52, 8, P.k);
+      R(c, 14, 5, 1, 6, '#9fb1c4');
+      R(c, 65, 5, 1, 6, '#9fb1c4');
       R(c, 15, 5, 50, 6, '#243043');
       R(c, 15, 5, Math.round(50 * f), 6, f > 0.5 ? '#8ee06a' : f > 0.2 ? '#ffd23f' : '#e5484d');
       R(c, 15, 5, Math.round(50 * f), 1, 'rgba(255,255,255,.45)');
@@ -2594,6 +2607,12 @@ const zoomArcade = (() => {
       volcano(c, 112, 52, t);
       windPump(c, 44, 52, t);
       ground(c, 54);
+      // Far pasture wooden rail fence and sunlit brook bend (above the playable grass)
+      R(c, 56, 51, 38, 1, '#f4efe2');
+      R(c, 56, 53, 38, 1, '#d8ceb8');
+      for (let fx = 58; fx <= 92; fx += 8) R(c, fx, 49, 2, 6, '#b89b78');
+      disc(c, 123, 58, 11, 2.5, '#58b6ef');
+      R(c, 118 + (reduced ? 0 : Math.round(Math.sin(t * 2) * 2)), 58, 5, 1, '#d9f2ff');
       tree(c, 13, 70);
       tree(c, 139, 66);
       // Flowers in the grass, and two butterflies.
@@ -2686,6 +2705,7 @@ const zoomArcade = (() => {
           y: e.y,
           f: () => {
             if (!reduced && e.life < 1 && Math.floor(e.life * 4) % 2) return;
+            disc(c, e.x, e.y + 1, 7, 2, 'rgba(255,224,102,.42)');
             spr(c, S.egg, e.x, e.y - 5 - Math.abs(Math.sin(t * 6)) * 2);
             const a = t * 4;
             R(c, e.x + Math.cos(a) * 9, e.y - 6 + Math.sin(a) * 7, 1, 1, '#ffffff');
@@ -2998,6 +3018,18 @@ const zoomArcade = (() => {
         R(c, bx - (open ? 2 : 1), by - 1, open ? 2 : 1, 2, '#f58fb0');
         R(c, bx + 1, by - 1, open ? 2 : 1, 2, '#f58fb0');
         R(c, bx, by - 1, 1, 3, P.k);
+      }
+      // Woven picnic runner across the landing strip
+      for (let rx = 20; rx < W - 20; rx += 6) {
+        R(c, rx, PET_Y + 9, 3, 2, night ? 'rgba(255,214,232,.28)' : 'rgba(255,255,255,.42)');
+        R(c, rx + 3, PET_Y + 9, 3, 2, night ? 'rgba(180,140,190,.24)' : 'rgba(245,143,176,.32)');
+      }
+      if (this.party > 0) {
+        for (let i = 0; i < 10; i++) {
+          const cx0 = 12 + ((i * 29 + (reduced ? 0 : Math.round(t * 22))) % (W - 24)),
+            cy0 = 56 + ((i * 37 + (reduced ? 0 : Math.round((1.5 - this.party) * 55))) % 110);
+          R(c, cx0, cy0, 2, 3, [P.y, P.p, P.s, '#ffffff'][i % 4]);
+        }
       }
       // A flower gains one petal for each food point.
       const petals = Math.round(this.grow * 5);
@@ -3312,8 +3344,16 @@ const zoomArcade = (() => {
         const beat = (t % 1.4) / 1.4;
         dots(c, CELL.x, CELL.y, 13 + beat * 15, 'rgba(255,255,255,' + (0.3 * (1 - beat)).toFixed(2) + ')', 28, t * 0.2);
       }
+      // Inner cytoplasmic organelles orbiting softly inside the membrane
+      for (let i = 0; i < 4; i++) {
+        const oa = i * (TAU / 4) + (reduced ? 0.4 : t * 0.25),
+          ox = CELL.x + Math.cos(oa) * 15,
+          oy = CELL.y + Math.sin(oa) * 15;
+        disc(c, ox, oy, 2.2, 1.4, i % 2 ? 'rgba(168,240,225,.35)' : 'rgba(255,210,230,.32)');
+      }
       cellMembrane(c, CELL.x, CELL.y, t, this.hurt, this.hurtAngle, this.glad);
       drawCellWall(c, CELL.x, CELL.y, t, this.hurt, this.hurtAngle);
+      if (this.vitamin) dots(c, CELL.x, CELL.y, 16, P.y, 22, reduced ? 0 : -t * 1.3);
       drawCore(c, CELL.x, CELL.y, 11, this.end ? 'sick' : this.hurt > 0 ? 'hurt' : this.glad > 0 ? 'glad' : 'calm', t);
       if (this.vitamin) spr(c, S.vitamin, CELL.x + 11, CELL.y - 10);
       // A short notch marks where the next nearby germ approaches the guard's orbit.
