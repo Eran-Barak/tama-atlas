@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Neon’s planets under both of Bandai’s names · December 11, 2026
+
+Bandai names the three Neon Planets planets two ways. Its [English manual, p. 3](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_neonplanets_IS_EN.pdf#page=3) and [FAQ](https://tamagotchi-official.com/us/series/paradise/faq/) say Cosmic Planet, New Tamagotchi Planet and Tamagotchi Planet, as the guide does. Its [English product page](https://toy.bandai.co.jp/en/item/01_21322/) says Cosmic Star, New Tamagotchi Star and Tamagotchi Star, and [Bandai’s US news of November 20](https://tamagotchi-official.com/us/series/paradise/news/01_1870/) announces Cosmic as a new planet, “Cosmic Star”. The guide keeps its names and now shows the others too.
+
+- **Model details** on Neon Planets names the Star forms under the unlock order, with the manual, the FAQ and the product page.
+- **Search** for Cosmic Star, New Tamagotchi Star or Tamagotchi Star finds a new Quick answer that links to the [Cosmic Planet chart](https://tamaatlas.com/#growth/neon/cosmic/0/guided). [Try it](https://tamaatlas.com/#search/neon/cosmic%20star)
+- **Sources & credits** lists the manual page and the product page. `check-site.py` searches for Cosmic Star and reads Neon’s Model details.
+
 ## GitHub waits for Safe to merge? before a merge · December 10, 2026
 
 Nothing changes on the site. Since 10:16 PM Eastern on December 10, a pull request cannot be merged into `main` until **Safe to merge?** is green on its latest version. The owner switched the rule on in the repository’s Rulesets, with nobody allowed to skip it. Read back from GitHub, it is active on `main` and waits for **Safe to merge?** from GitHub Actions. [PR #55](https://github.com/Eran-Barak/tama-atlas/pull/55) was sent to merge while its checks were still running, and GitHub answered with HTTP 405, “Required status check "Safe to merge?" is expected.” [The rule on main](HANDOFF.md#the-rule-on-main-december-10)
