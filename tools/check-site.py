@@ -11,6 +11,7 @@ Ends with "problems: 0" when all is well. Takes about eight minutes.
 Needs Python Playwright with Chromium.
 """
 import json
+import re
 import sys
 from playwright.sync_api import expect, sync_playwright
 
@@ -377,7 +378,8 @@ with sync_playwright() as p:
         print("moving from www: the offer lacks Go without it")
     page.click('dialog[open] [data-action="my-www-move"]')
     page.wait_for_timeout(1500)
-    if not gone or not gone[0].startswith("https://tamaatlas.com/?move=") or not gone[0].endswith("#tama"):
+    # A request carries no #fragment, so #tama is not part of what is read here.
+    if not gone or not re.fullmatch(r"https://tamaatlas\.com/\?move=[2-9A-Z]{8}", gone[0]):
         problems += 1
         print("moving from www: Move my progress did not open tamaatlas.com with a code", gone[:1])
     page.unroute("https://tamaatlas.com/**")
