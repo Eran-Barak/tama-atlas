@@ -2,6 +2,19 @@
 
 Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
 
+## Zoom Arcade colours of the toy, December 11
+
+Second round on the same request. Each change was compared with a picture on [Bandai's how-to page](https://tamagotchi-official.com/us/series/paradise/howto/), scrolled into view in the cloud browser on December 11 (the page fades its pictures in, so a screenshot before scrolling shows them pale).
+
+- **Cell.** `cellField` paints soft blue (`#5eb2d6` in the middle to `#90afdb` at the edges), the out-of-focus neighbours in paler blue, fibres, and fixed marks: blue-violet dot clusters, green dots, pink and yellow-green streaks. The how-to page's Tama Cell pictures and its "treating an illness in cell mode" capture show those colours and marks. `drawCore` gives the cell a paler pink ring. `cellMembrane`, `drawCellWall`, `drawGuard`, Germ Guard's empty slots and the dial's cell icon (`S.icon[3]`, a pink cell on blue) moved from teal to blue. The Fun zone tiles take the same field.
+- **Poop.** `S.poop` is golden-brown (`#e2a634`), `S.poopDark` olive, `S.poopGold` a paler shining gold with a ring of white dots. `stink` draws two wavy lines over fresh poop in Poop Scoop and on the Field level. Source: the page's "cleaning up poop" and "recycling poop into biofuel" pictures, where poop is golden with stink lines.
+- **Flush.** `flushWater` draws an 8-pixel column of bright water outlined in navy with white zigzags running down it, a short wet trail, and the helper's green pole. Source: the page's cleaning picture. The collection rule (`sweep`) is unchanged.
+- **Tank.** `drawTank` is a glass tank with a lid face (eyes, cheeks, beak), a pink bar and rising golden poop with ridges, 12 × 16 pixels. Source: the page's biofuel tank picture. The face is drawn small in the guide's style.
+- **Space.** `spaceField` uses `#0b0f50`/`#121864`/`#1c1a6c`; big stars draw yellow (`#ffe066`); `worldFace` puts blinking eyes, cheeks and a smile on the planet in `sceneSpace`. Source: the page's Tama Space pictures (a deep blue sky with yellow stars and a planet with a face).
+- **Feed and Grow.** The runner under the Tama is now the Tama view's mat. The sky and day cycle were kept because green foods would be hard to see falling over grass.
+
+**Left alone.** The device's own cell mini game (a Tama riding a red blood cell past white fuzz germs, also on the how-to page) and cleaning mini game differ from Germ Guard and Poop Scoop, which stay the guide's own games. The arcade's teal bezel stays the same on every level. Checked outside a browser with the game's code (renders looked at) and by the full suite on the pull request.
+
 ## Zoom Arcade closer to the toy, December 11
 
 The owner asked for Zoom Arcade's pictures and logic to be improved and made true to the device, “refer to Paradise-Sprite-Browser.zip”. The zip could not be found in the channel's folder, Google Drive, Dropbox, OneDrive or the chat attachments. Their saved rule keeps Bandai firmware sprites off the site, so the zip would only have been a reference in any case. The checks below were made against Bandai's own pages, opened in a browser during the task. All drawings are code in `dist/zoom.js`.
