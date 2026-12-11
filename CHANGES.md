@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Choose your model stays simple · December 11, 2026
+
+Nothing changes for visitors. The owner chose the simple **Choose your model** sheet, each shell’s photo, name and starting field on a plain card, over a look with each field’s landscape behind the shell, which they found cluttered, and asked that no AI agent bring that look back. The rule is now written in the handoff, in the Copilot, ChatGPT, Gemini and Cowork instructions and beside the sheet’s code, and the site check fails if field landscapes, background pictures, colours per shell or extra lines are added to the sheet. [The owner’s rule and the check](HANDOFF.md#choose-your-model-stays-simple-december-11)
+
 ## The My Tama card release is live; its level box opens in full · December 11, 2026
 
 The [My Tama card](https://tamaatlas.com/#card) page and the home page band are live through [PR #88](https://github.com/Eran-Barak/tama-atlas/pull/88), and the handoff records the release. One fix from the check on tamaatlas.com: **Planet level › Update** on the home page now jumps straight to the level box with its **−** and **+** in view. In Safari’s engine on the outer screen, the smooth scroll had stopped short with the buttons below the screen. [Release and checks](HANDOFF.md#current-release)
