@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The zoom dial’s word stays readable · December 11, 2026
+
+In every [shell simulator](https://tamaatlas.com/#fun/sim), the word in the middle of the zoom dial (Galaxy, Space, Field, Tama, Cell or Lab) has a soft halo in the dial’s own colour, so the two turning arrows no longer run through its letters. Seen on tamaatlas.com at 951 × 600 and 669 × 867 before the change.
+
 ## Fan-only facts are marked where players read them · December 11, 2026
 
 The December 11 fact-check left eight points that only fan sources support. Bandai’s [Neon manual](https://tamagotchi-official.com/manual/toy/paradise/paradise_web_manual_neonplanets_IS_EN.pdf) (pages 1 to 3 and 9 to 29, read as pictures) and its [US](https://tamagotchi-official.com/us/series/paradise/faq/) and [Japanese](https://tamagotchi-official.com/jp/series/paradise/faq/) FAQs settle none of them, so each now says who reports it. [Sources and what each establishes](HANDOFF.md#fan-only-facts-marked-december-11)
