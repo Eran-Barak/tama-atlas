@@ -4,7 +4,7 @@
 
 A second pass over every arcade screen against the pictures on [Bandai's how-to page](https://tamagotchi-official.com/us/series/paradise/howto/), opened in a browser on December 11. Every drawing is still code in `dist/zoom.js`; no picture file was added. [Open the arcade](https://tamaatlas.com/#fun/zoom)
 
-- **Cell level and Germ Guard.** The inside of the Tama is soft blue, paler and lilac at the edges, with small dot clusters and streaks of colour, and the pink cell has a paler pink ring, as in the how-to page's Tama Cell pictures and its illness capture. It was dark teal. The cell wall, the guard and the empty sun and rice slots follow the blue.
+- **Cell level and Germ Guard.** The inside of the Tama is soft blue, paler and lilac at the edges, with small dot clusters and streaks of colour, and the pink cell has a paler pink ring, as in the how-to page's Tama Cell pictures and its illness capture. It was dark teal. The cell wall, the guard, the empty sun and rice slots and the cell picture on the dial follow the blue.
 - **Poop.** Poop is golden-brown with two wavy stink lines, as in the page's pictures of cleaning poop and of the biofuel tank. It was dark brown. Old poop is olive; the bonus poop is a paler shining gold.
 - **Clean Poop.** The flush is a narrow bright column of water with white zigzag ripples, outlined dark and pushed by a helper Tama on a green pole, as in the page's cleaning picture. It was a wide pale sheet with a grey wiper.
 - **Biofuel tank.** The tank in Poop Scoop and on the Space level is a glass tank with a face on its lid and a pink bar, filling with golden poop, as the page's recycling picture shows. It filled with green liquid.
