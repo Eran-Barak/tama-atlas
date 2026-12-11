@@ -816,7 +816,7 @@ const tamaSim = (() => {
     });
   }
   function viewTama(c, o = {}) {
-    const fid = (S.tama && S.tama.field) || S.field,
+    const fid = S.field, // where the Tama is: a Kid that has just changed field is still its old field's Kid
       bg = A.field.bg(fw, fid, lightNow() * 2 + (o.wide ? 0 : 1), morningNow()),
       hz = Math.floor(128 * (o.wide ? 0.37 : 0.47)); // where the painted scene's horizon is (paintScene in sim-art.js)
     A.draw(c, bg, 0, 0, 0);
@@ -847,10 +847,13 @@ const tamaSim = (() => {
       out = [];
     if (!t || ['egg', 'dead'].includes(t.stage)) return out;
     if (t.stage === 'baby' || t.stage === 'bb') for (const [fid, n] of Object.entries(t.cells)) for (let i = 0; i < Math.min(n, 4); i++) out.push(A.field.cell(fw, fid));
-    else if (ATLAS.fields[t.field]) for (let i = 0; i < 4; i++) out.push(A.field.cell(fw, t.field));
-    t.pts.forEach((p, i) => {
-      for (let k = 0; k < Math.min(6, Math.floor(p / T.TUNE.foodPoint)); k++) out.push(A.field.foodCell(fw, t.field, i));
-    });
+    // A Kid in another field shows one of that field's cells for every 15 minutes there (T.fieldCells).
+    else if (ATLAS.fields[t.field]) for (const fid of T.fieldCells(t)) out.push(A.field.cell(fw, fid));
+    // Food cells: four at most, the oldest first (T.foodIcons). Each is the cell of the food that made it.
+    for (const key of T.foodIcons(t)) {
+      const [fid, i] = key.split(':');
+      if (FOOD_CELLS[fid] && FOOD_CELLS[fid][i]) out.push(A.field.foodCell(fw, fid, Number(i)));
+    }
     for (let i = 0; i < Math.min(6, t.rice); i++) out.push(spr('ic_rice'));
     for (let i = 0; i < Math.min(6, t.sun); i++) out.push(spr('ic_sun'));
     for (let i = 0; i < Math.min(6, t.mistakes); i++) out.push(spr('ic_spiral'));
@@ -1014,7 +1017,23 @@ const tamaSim = (() => {
       ? 'Ready to evolve. Press B' + (touchy ? ' or tap the screen.' : '.')
       : t && t.ill
         ? 'Germs! Press any button' + (touchy ? ', or tap the screen,' : '') + ' to knock them away one by one.'
-        : 'The cells your Tama has gathered. Press B for status.';
+        : 'The cells your Tama has gathered.' + cellWords(t) + ' Press B for status.';
+  }
+  // The Cell view in words: the food cells by name, and a Kid's field cells while it is changing field.
+  function cellWords(t) {
+    if (!t || ['egg', 'dead'].includes(t.stage)) return '';
+    const count = {};
+    for (const key of T.foodIcons(t)) {
+      const [fid, i] = key.split(':'),
+        cell = FOOD_CELLS[fid] && FOOD_CELLS[fid][i];
+      if (cell) count[cell.cell] = (count[cell.cell] || 0) + 1;
+    }
+    const food = Object.entries(count).map(([name, n]) => n + ' ' + name),
+      moved = t.stage === 'kid' && t.move ? T.fieldCells(t).filter((fid) => fid !== t.field).length : -1;
+    return (
+      (food.length ? ' Food cells: ' + food.join(', ') + '.' : '') +
+      (moved >= 0 ? ' ' + moved + ' of its 4 field cells are ' + HABITATS[t.move.field].short + ' cells now. At 4 it becomes the ' + HABITATS[t.move.field].short + ' Kid.' : '')
+    );
   }
   function status() {
     const t = S.tama;
@@ -1466,16 +1485,17 @@ const tamaSim = (() => {
         const info = r.info || T.foodInfo(S, r.key);
         if (!info) return '';
         // Food points count only while the Tama is a Kid: they fill the food cells that choose its Young (T.feed).
-        if (info.cell >= 0 && info.field === S.tama.field && S.tama.stage === 'kid') return '+' + info.points + ' ' + FOOD_CELLS[info.field][info.cell].cell;
+        if (info.cell >= 0 && S.tama.stage === 'kid' && modelsById[shell].fields.includes(info.field)) return '+' + info.points + ' ' + FOOD_CELLS[info.field][info.cell].cell;
         return '+' + info.hunger + (info.hunger === 1 ? ' rice ball' : ' rice balls');
       },
       onPick(r, i, scene) {
-        const res = T.feed(S, r.key);
+        const dozing = !!S.tama.asleep,
+          res = T.feed(S, r.key);
         if (!res.ok) {
           snd.no();
           const why = {
             full: 'Hunger is already full.',
-            asleep: 'Your Tama is asleep.',
+            gone: 'There is no Tama to feed.',
             baby: 'A Baby drinks only milk.',
             grown: 'Baby Milk is for Babies.',
           };
@@ -1484,7 +1504,13 @@ const tamaSim = (() => {
         clearScenes();
         zoom = 2;
         paintDial(2);
-        eatScene(r.icon, res.info.name, res.full ? 'Hunger is full!' : '', 'hunger');
+        // What the food did for the Kid's food cells: every five points of one kind make a cell of that kind.
+        const cell = res.cell,
+          step = T.TUNE.foodPoint,
+          other = cell && !cell.own ? ' It is a ' + HABITATS[res.info.field].short + ' food, so it cannot choose a ' + HABITATS[S.tama.field].short + ' Young.' : '',
+          news = cell && cell.gained ? 'New food cell: ' + cell.name + '!' + other : '',
+          progress = !cell ? '' : cell.gained ? ' New ' + cell.name + ' food cell!' + other : ' ' + cell.name + ' food cell: ' + (cell.points % step) + ' of ' + step + ' points.' + other;
+        eatScene(r.icon, res.info.name, [news, res.full ? 'Hunger is full!' : ''].filter(Boolean).join(' '), 'hunger', 'joy', false, progress, dozing);
       },
     });
   }
@@ -1506,10 +1532,11 @@ const tamaSim = (() => {
         return '+' + row[3] + ' Happy';
       },
       onPick(r) {
-        const res = T.snack(S, r.key);
+        const dozing = !!S.tama.asleep,
+          res = T.snack(S, r.key);
         if (!res.ok) {
           snd.no();
-          return tell(res.why === 'asleep' ? 'Your Tama is asleep.' : 'You have none left.');
+          return tell(res.why === 'gone' ? 'There is no Tama to feed.' : 'You have none left.');
         }
         clearScenes();
         zoom = 2;
@@ -1524,12 +1551,14 @@ const tamaSim = (() => {
           peach: res.forgave ? 'A Golden Peach! One care mistake is forgiven.' : 'A Golden Peach! No care mistake to forgive.',
         };
         const after = said[res.fx] || (res.fx.startsWith('hue') ? 'A new colour!' : res.full ? 'Happy is full!' : '');
-        eatScene(r.icon, res.row[1], after, res.fx === 'peach' ? '' : 'happy', res.fx === 'dance' ? 'dance' : res.fx === 'love' ? 'love' : 'joy', res.fx.startsWith('hue'));
+        eatScene(r.icon, res.row[1], after, res.fx === 'peach' ? '' : 'happy', res.fx === 'dance' ? 'dance' : res.fx === 'love' ? 'love' : 'joy', res.fx.startsWith('hue'), '', dozing);
       },
     });
   }
-  // The Tama eats: the food shrinks in three bites, then the gauge shows.
-  function eatScene(icon, name, after, gaugeKey, cheer = 'joy', juice = false) {
+  // The Tama eats: the food shrinks in three bites, then the gauge shows. A Tama that was asleep (dozing) eats
+  // without waking (the owner's instruction, December 10, 2026): it stays lying down, and the food goes all the same.
+  // extra: more for the line under the screen, such as what the food did for a Kid's food cells.
+  function eatScene(icon, name, after, gaugeKey, cheer = 'joy', juice = false, extra = '', dozing = false) {
     let t0 = time,
       bite = -1;
     const scene = {
@@ -1538,7 +1567,7 @@ const tamaSim = (() => {
         viewTama(c, { noPet: true });
         const el = time - t0;
         const stage = Math.min(3, Math.floor(el / 0.7));
-        drawPet(c, 38, 42, { pose: stage < 3 ? pose('eat') : pose(cheer), noMark: stage < 3 });
+        drawPet(c, 38, 42, dozing ? { pose: pose('sleep') } : { pose: stage < 3 ? pose('eat') : pose(cheer), noMark: stage < 3 });
         const food = icon ? icon() : null;
         if (stage < 3 && food && food.src) {
           const lift = food.lite && !motionPreference.matches ? Math.sin(Math.PI * (el % 0.7) / 0.7) : 0;
@@ -1560,17 +1589,20 @@ const tamaSim = (() => {
         if (el > 2.6 && gaugeKey) drawNeed(c, gaugeKey, 100); // a Golden Peach moves neither gauge, so it shows none
         if (el > 4.2) {
           pop(scene);
-          act(cheer, 2);
+          if (!dozing) act(cheer, 2);
           if (after) message(after);
         }
       },
       press() {
         if (time - t0 > 1) t0 = Math.min(t0, time - 4.2);
       },
-      describe: () => charName(S.tama.id) + ' is eating ' + name + '.',
+      describe: () => charName(S.tama.id) + ' is eating ' + name + (dozing ? ' in its sleep.' : '.'),
     };
     push(scene);
-    tell(charName(S.tama.id) + ' eats ' + name + '.' + (gaugeKey === 'hunger' ? ' Hunger ' + T.riceBalls(S.tama) + ' of 6 rice balls.' : gaugeKey ? ' Happy ' + S.tama.happy + ' of 20.' : ''));
+    tell(
+      charName(S.tama.id) + ' eats ' + name + (dozing ? ' in its sleep.' : '.') +
+        (gaugeKey === 'hunger' ? ' Hunger ' + T.riceBalls(S.tama) + ' of 6 rice balls.' : gaugeKey ? ' Happy ' + S.tama.happy + ' of 20.' : '') + extra,
+    );
   }
 
   /* ---------- Clean Tama ---------- */
@@ -1912,20 +1944,39 @@ const tamaSim = (() => {
     push(scene);
     tell(scene.describe());
   }
+  // Fields, and Neon's Switch Planets. An egg, a Baby or a Kid goes along. A Young, an adult or Bbmarutchi lives in
+  // the field it was raised in and cannot move (T.switchField has the sources).
   function fieldsMenu() {
-    const order = modelsById[shell].fields;
+    const order = modelsById[shell].fields,
+      place = shell === 'neon' ? 'planet' : 'field';
     menu(
       order.map((fid, i) => [
         HABITATS[fid].short + (fid === S.field ? ' ●' : ''),
         () => {
           if (fid === S.field) return;
-          if (!T.switchField(S, fid)) return message(shell === 'neon' ? 'Switch planets during Baby or Kid.' : 'Switch fields during Baby or Kid.');
+          const t = S.tama,
+            kidHome = t && t.stage === 'kid' ? t.field : '',
+            name = t && !['egg', 'dead'].includes(t.stage) ? charName(t.id) : '';
+          if (!T.switchField(S, fid))
+            return message(
+              name && ['young', 'adult', 'bb'].includes(t.stage)
+                ? name + ' lives in ' + HABITATS[S.field].name + '. A Young or an adult cannot move to another ' + place + '.'
+                : shell === 'neon'
+                  ? 'Switch planets during Baby or Kid.'
+                  : 'Switch fields during Baby or Kid.',
+            );
           settleWanderers();
           pet.x = pet.tx = 256;
           cam.x = -1;
           banner = { text: HABITATS[fid].name, t: 2 };
           snd.zoom(true);
-          tell('Now in ' + HABITATS[fid].name + '.');
+          const here = HABITATS[fid].name;
+          // A Kid keeps its character for now (T.kidMove): say what an hour here will do.
+          if (kidHome && fid !== kidHome)
+            return message(name + ' came along. After one hour in ' + here + ' it becomes the Kid of this ' + place + ', and its food cells are cleared. Go back before then to keep them.');
+          if (kidHome) return tell('Back in ' + here + '. ' + name + ' stays as it is, with its food cells.');
+          if (t && t.stage === 'baby') return tell('Now in ' + here + '. The Baby gathers a ' + HABITATS[fid].short + ' cell every 15 minutes here; the count to its next cell starts again.');
+          tell('Now in ' + here + '.');
         },
         S.fields.includes(fid) ? null : { off: (shell === 'neon' ? 'In this simulator, opens at Galaxy Level ' : 'Opens at planet level ') + (i === 1 ? 4 : 6) + '.' },
       ]),
@@ -2318,45 +2369,150 @@ const tamaSim = (() => {
     snd.bang();
     tell(scene.describe());
   }
+  // Connection > Playdate with another shell's simulator in this browser. What a playdate does (hearts, a fight, a
+  // meal, a family) is in T.playdate, with its sources.
+  const heartsLine = (n) => n + ' of 4 hearts';
   function connectMenu() {
     const others = MODELS.map((m) => T.game(m.id)).filter((o) => o && o.shell !== shell && o.tama && !['egg', 'dead'].includes(o.tama.stage));
     if (!others.length) return message('No other shell is nearby. Raise a Tama in another shell’s simulator, then come back here to connect the two.');
-    menu(
-      others.map((o) => [
-        modelsById[o.shell].name,
-        () => {
-          if (!T.playdate(S, o)) return message(S.tama && S.tama.asleep ? 'Your Tama is asleep.' : 'There is no Tama here to go on a playdate yet.');
+    const known = (o) => (T.met(S, o) ? heartsLine(T.hearts(S, o)) : 'Not met yet');
+    list(
+      others.map((o) => ({ key: o.shell, label: modelsById[o.shell].name, o, say: charName(o.tama.id) + ', ' + known(o) })),
+      {
+        title: 'Playdate',
+        footLines: 2,
+        foot: (r) => charName(r.o.tama.id) + '\n' + known(r.o),
+        onPick(r) {
+          const o = r.o;
+          if (!T.awake(S)) {
+            snd.no();
+            return tell(S.tama && S.tama.asleep ? 'Your Tama is asleep.' : 'There is no Tama here to go on a playdate yet.');
+          }
+          const res = T.playdate(S, o);
+          if (!res) {
+            snd.no();
+            return tell('There is no Tama there to go on a playdate with.');
+          }
+          T.save(); // both shells changed
           clearScenes();
-          playdateScene(o);
+          playdateScene(o, res);
         },
-      ]),
+      },
     );
   }
-  function playdateScene(o) {
+  // How the two behave on a playdate: one look for each number of hearts they arrived with, from the two not caring
+  // for each other up to a dance (GMMan's notes describe four animations so). The poses are this simulator's own.
+  const DATE_LOOKS = [
+    ['Not friends yet.', (k) => ({ b: 9, e: 4, m: 2, mark: k % 4 === 0 ? ['e_sweat', 0] : null })],
+    ['They say hello.', (k) => ({ b: k % 2 ? 8 : 0, e: 1, m: 1, mark: k % 2 ? ['e_q', 0] : null })],
+    ['They play!', (k) => ({ b: k % 2 ? 3 : 10, e: 2, m: 1, mark: ['e_note', k % 2], dy: k % 2 ? -3 : 0 })],
+    ['They dance!', (k) => ({ b: [3, 10, 12, 1][k % 4], e: 2, m: 6, mark: ['e_note', k % 2], dx: k % 2 ? 2 : -2 })],
+  ];
+  function playdateScene(o, res) {
     let t0 = time;
-    const ofw = T.SHELLS[o.shell].fw;
+    const ofw = T.SHELLS[o.shell].fw,
+      me = charName(S.tama.id),
+      you = charName(o.tama.id),
+      their = modelsById[o.shell].name,
+      guest = { id: o.tama.id, eyes: o.tama.eyes, hue: o.tama.hue, pastel: o.tama.pastel },
+      iAte = res.kind === 'eat' && res.eater === shell,
+      eater = iAte ? me : you,
+      eaten = iAte ? you : me,
+      look = DATE_LOOKS[clamp(res.before, 1, 4) - 1],
+      line = res.kind === 'fight' ? 'They fight!' : res.kind === 'eat' ? 'Gulp!' : look[0], // short enough for the screen
+      told = res.kind === 'eat' ? eater + ' eats ' + eaten + '!' : line,
+      linked = S.tama.stage === 'young' ? ' Different shells met while Young: ' + new Set(S.tama.linked).size + ' of 2.' : '';
+    // The visitor is drawn with its own shell's graphics and Be Juice colour.
+    const drawGuest = (c, p) => {
+      A.drawChar(c, ofw, guest.id, p, 60 + (p.dx || 0), 22 + (p.dy || 0), { flip: true, eyesFrom: guest.eyes, hue: guest.hue, pastel: guest.pastel });
+      if (p.mark) A.draw(c, spr(p.mark[0]), p.mark[1], 106, 16);
+    };
+    // What comes after the scene: the news in words, and the question when the two may start a family.
+    const after = () => {
+      if (res.kind === 'fight')
+        return message(me + ' and ' + you + ' fought. No hearts this time: ' + heartsLine(res.after) + '. Both were hungry or unhappy. Feed and cheer them up before the next playdate.');
+      if (res.kind === 'eat')
+        return message(
+          eater + ' ate ' + eaten + '! ' + eaten + ' is not hurt: it ' + (iAte ? 'goes' : 'came') + ' home washed clean, with biofuel for its planet. No hearts this time: ' + heartsLine(res.after) + '.',
+        );
+      const grown = S.tama.stage === 'adult' && o.tama.stage === 'adult';
+      if (!res.breed)
+        return message(
+          heartsLine(res.after) + ' with ' + you + '.' +
+            (res.after >= 4 ? (grown ? ' On their next playdate they can start a family.' : ' Two adults at 4 hearts can start a family.') : ' At 4 hearts, two adults can start a family.'),
+        );
+      const stay = () => message('Not this time. ' + me + ' and ' + you + ' stay at ' + heartsLine(res.after) + '.');
+      ask(
+        me + ' and ' + you + ' are at 4 hearts. Start a family? ' + me + ' moves out to live in ' + HABITATS[S.tama.field].name + ' and a new egg comes.',
+        () =>
+          // Both sides must say yes, as on two devices.
+          ask(
+            'On ' + their + ', ' + you + ' moves out too and that shell also gets an egg. Go ahead?',
+            () => {
+              const genes = T.breedTogether(S, o);
+              if (!genes) return stay();
+              T.save();
+              clearScenes();
+              settleWanderers();
+              zoom = 2;
+              paintDial(2);
+              snd.evolve();
+              message('A new egg! It carries the eyes of ' + charName(genes[shell].eyes) + '. ' + their + ' has an egg of the two as well.');
+            },
+            stay,
+          ),
+        stay,
+      );
+    };
     const scene = {
       busy: true,
       draw(c) {
         put(c, 'hearts', 0, 0, 0);
-        const k = tick2();
-        drawPet(c, 4, 40, { pose: { b: k % 2 ? 3 : 10, e: 2, m: 1 }, noMark: true });
-        // The visitor is drawn with its own shell's graphics and Be Juice colour.
-        A.drawChar(c, ofw, o.tama.id, { b: k % 2 ? 10 : 3, e: 2, m: 1 }, 60, 40, { flip: true, eyesFrom: o.tama.eyes, hue: o.tama.hue, pastel: o.tama.pastel });
-        put(c, 'e_heartbig', k % 2, 48, 24);
-        box(c, 2, 104, W - 4, 22, 'box24');
-        txt(c, 'Playdate!', W / 2, 107, NAVY, { align: 'center' });
-        if (time - t0 > 4) pop(scene);
+        const k = tick2(),
+          el = time - t0,
+          shake = Math.floor(time * 8) % 2 ? 1 : -1;
+        let mine = look[1](k),
+          theirs = look[1](k + 1),
+          showMe = true,
+          showYou = true;
+        if (res.kind === 'fight') {
+          mine = { b: 9, e: 6, m: 2, dx: shake, mark: ['e_anger', 0] };
+          theirs = { b: 9, e: 6, m: 2, dx: -shake, mark: ['e_anger', 0] };
+        } else if (res.kind === 'eat') {
+          // The hungry one opens wide, and the other is gone in a gulp. It comes home safe (the message says so).
+          const gulp = el > 1.6,
+            chew = { b: 5, e: k % 2 ? 1 : 0, m: Math.floor(time * 6) % 2 ? 7 : 0 },
+            fear = { b: k % 2 ? 0 : 4, e: 3, m: 2, mark: ['e_sweat', 0] };
+          mine = iAte ? chew : fear;
+          theirs = iAte ? fear : chew;
+          if (gulp) iAte ? (showYou = false) : (showMe = false);
+        }
+        if (showMe) drawPet(c, 4, 22, { pose: mine });
+        if (showYou) drawGuest(c, theirs);
+        if (res.kind === 'play' && res.before >= 4) put(c, 'e_heartbig', k % 2, 48, 2);
+        box(c, 2, 84, W - 4, 42, 'box40');
+        txt(c, fitLabel(el < 2.4 && res.kind === 'play' ? 'Playdate!' : line, W - 14), W / 2, 88, NAVY, { align: 'center' });
+        // The hearts between the two. A heart won today blinks in.
+        const heart = spr('e_heart');
+        for (let i = 0; i < 4; i++) {
+          const won = i >= res.before && i < res.after,
+            on = i < res.before || (won && el > 2.4 && (motionPreference.matches || k % 2 === 0 || el > 4.4));
+          c.globalAlpha = on ? 1 : 0.22;
+          A.draw(c, heart, 0, W / 2 - 38 + i * 20, 106);
+        }
+        c.globalAlpha = 1;
+        if (el > 7) scene.press();
       },
       press() {
-        if (time - t0 > 1.5) pop(scene);
+        if (time - t0 < 2) return;
+        pop(scene);
+        after();
       },
-      describe: () => 'A playdate with ' + charName(o.tama.id) + ' from ' + modelsById[o.shell].name + '.',
+      describe: () => 'A playdate with ' + you + ' from ' + their + '. ' + told + ' ' + heartsLine(res.after) + '. Press B.',
     };
     push(scene);
-    snd.good();
-    const linked = new Set(S.tama.linked).size;
-    tell(scene.describe() + (S.tama.stage === 'young' ? ' Different shells met while Young: ' + linked + ' of 2.' : ''));
+    res.kind === 'play' ? snd.good() : snd.bad();
+    tell(scene.describe() + linked);
   }
 
   /* ---------- Play (Tama level) and the Lab's minigames are in sim-games.js ---------- */
@@ -2916,6 +3072,12 @@ const tamaSim = (() => {
           );
         }
       } else if (n.kind === 'evolve') queue.push(() => evolveScene(n.from, n.to));
+      else if (n.kind === 'moved')
+        queue.push(() => {
+          snd.good();
+          A.preload([n.to]);
+          message(charName(n.from) + ' has spent an hour in ' + HABITATS[S.tama.field].name + ' and is now ' + charName(n.to) + '. Its four field cells changed, and its food cells are cleared.');
+        });
       else if (n.kind === 'call') {
         snd.call();
         tell(charName(S.tama.id) + ' is calling! ' + (n.what === 'hunger' ? 'Hunger' : 'Happy') + ' is empty.');
@@ -3401,6 +3563,10 @@ const tamaSim = (() => {
           ['growth', 'Growth follows the guide’s charts: <b>field → food → care</b>.'],
           ['clock', '<b>15 minutes</b> per Baby cell, about <b>26 hours</b> as a Kid and <b>24</b> as a Young, at real-time speed.'],
           ['moon', 'Sleeps at <b>10 PM</b>, wakes at <b>10 AM</b>. While this page is closed, a Tama Sitter looks after it (Lab › Settings).'],
+          ['food', 'A sleeping Tama can still be <b>fed</b>, and poop can be <b>cleaned</b> while it sleeps. That is the owner’s instruction for these simulators; players’ reports do not settle whether the device feeds a sleeping Tama.'],
+          ['pin', 'A <b>Young or an adult lives in the ' + (id === 'neon' ? 'planet' : 'field') + ' it was raised in</b> and cannot move, as Bandai’s manual says. An egg, a Baby or a Kid goes along when you change ' + (id === 'neon' ? 'planet' : 'field') + '. A Kid keeps its character at first: after <b>one hour</b> there it becomes that ' + (id === 'neon' ? 'planet' : 'field') + '’s Kid and its food cells are cleared (Tamagotchi Wiki). How its cells look on the way, a Kid waiting to grow up until it has settled, and going back cancelling the change at once are estimates. Owners report that the device lets you visit another field while a grown Tama waits at home; that visit is not simulated.'],
+          ['scope', 'Every <b>5 food points</b> of one kind make a food cell. A Tama carries <b>4 food cells</b> at most, and a fifth replaces the oldest (Tamagotchi Wiki, TamaVault); Paradise Tools reads it as 4 of each kind. The kind with the most cells chooses the Young. No cells, a tie, or a leading food from another ' + (id === 'neon' ? 'planet' : 'field') + ' gives the fourth Young; that last case is an estimate. The line under the screen counts the points, which the device keeps hidden.'],
+          ['swap', 'A <b>playdate</b> (Space › Connection) follows GMMan’s notes from the firmware. Two Tamas have 1 to 4 hearts and gain one each time they play. Two adults who arrive at <b>4 hearts</b> can start a family, and each shell gets an egg with one parent’s eyes and one’s colour. A hungry predator eats its prey, and two hungry or unhappy Tamas fight: neither adds a heart. The Tamagotchi Wiki differs on three points: a fight when either one is low, a meal only when the predator’s Hunger is 0 to 2, and no family at a first meeting. The poses, the +50% biofuel after a meal, both shells getting an egg and Bbmarutchi’s rank are estimates. Injuries after a fight are not simulated.'],
           ['target', 'The screen works by touch too: <b>tap</b> it for the menu and to choose, <b>swipe or pinch</b> it to zoom, <b>hold</b> it for Lab mode. In games, tap, hold or slide where you play.'],
           ...(id === 'neon' ? [['planet', 'Zoom out past Space to <b>Tama Galaxy</b>. Switch planets during Baby or Kid. Galaxy progression and travel unlock levels here are simulator estimates.']] : []),
           ...(T.SHELLS[id].family === 'late' ? [['planet', 'From level 5, starting each new generation raises your level, following Paradise Tools. The Japanese Paradise Complete Guide instead counts adults. At level 10, expand a field in the Lab shop for 10,000 G.']] : []),
@@ -3449,7 +3615,7 @@ const tamaSim = (() => {
     banner = null;
     zoomGauge = null;
     T.wakeUp(S);
-    S.notes = S.notes.filter((n) => n.kind === 'away' || n.kind === 'evolve' || n.kind === 'death' || n.kind === 'level');
+    S.notes = S.notes.filter((n) => n.kind === 'away' || n.kind === 'evolve' || n.kind === 'moved' || n.kind === 'death' || n.kind === 'level');
     zoom = 2;
     pet.x = pet.tx = 256;
     pet.y = pet.ty = 290;
