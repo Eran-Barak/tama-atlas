@@ -190,7 +190,6 @@ const GAMES = [
   ['ufo', 'UFO shuffle', 'Follow your Tama through the shuffle, as in 3 UFOs.', ['ufos', 'shuffle', 'practice']],
   ['egg', 'Mystery egg', 'Hatch an idea for the next Tama to raise.', ['hatch', 'surprise', 'random']],
   ['you', 'Which Tama are you?', 'Three questions, one adult, by the real growth rules.', ['personality', 'which', 'match me']],
-  ['mycard', 'My Tama card', 'Your collection and scores as a picture to save or share.', ['share', 'picture', 'image']],
   ['stickers', 'Sticker book', 'Your collection, field by field, with badges.', ['collection', 'badges', 'album']],
 ];
 // The Zoom Arcade entry is the dial that leads to its four games, so it is not counted as a game.
@@ -234,9 +233,6 @@ function openGame(id, pattern) {
     case 'you':
       showYou();
       return;
-    case 'mycard':
-      showCard();
-      return;
     case 'stickers':
       showStickers(state.model);
       return;
@@ -272,8 +268,6 @@ function tileStat(id) {
       return arcade.eggs ? arcade.eggs + ' hatched' : 'Tap to hatch';
     case 'you':
       return '3 questions';
-    case 'mycard':
-      return 'Save or share';
     case 'stickers': {
       const { done, total } = collectionProgress('all');
       return done + ' of ' + total + ' stickers';
@@ -308,8 +302,6 @@ function tileArt(id) {
       return '<i class="mini-egg lit"></i>';
     case 'you':
       return sprite(mine[2]) + '<i class="art-q small">?</i>';
-    case 'mycard':
-      return '<i class="mini-card lit"><b></b>' + sprite(mine[1]) + '<u></u><u></u></i>';
     case 'stickers':
       return sprite(mine[0]) + sprite(mine[1]) + sprite(mine[2]);
   }
@@ -421,7 +413,7 @@ function funPage() {
     trophyShelf() +
     '</section><div class="arc-page-foot">' +
     soundButton() +
-    '<a class="text-link" href="#tama">My Tama</a><a class="text-link" href="#characters">Characters</a></div></div>'
+    '<a class="text-link" href="#card">My Tama card</a><a class="text-link" href="#tama">My Tama</a><a class="text-link" href="#characters">Characters</a></div></div>'
   );
 }
 // The Zoom Arcade card under today's puzzle on the Fun page. It must not carry the fun-daily class,
