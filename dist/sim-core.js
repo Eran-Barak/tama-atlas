@@ -752,20 +752,28 @@ const TSIM = (() => {
   function advance(s, minutes, cared) {
     for (let i = 0; i < minutes; i++) minute(s, cared);
   }
-  // Called when a simulator opens: catch up on the time the page was closed.
+  const returnNews = new Set(['away', 'evolve', 'moved', 'death', 'level', 'star-rescue']);
+  const reportOnReturn = (event) => returnNews.has(event.kind);
+  // Catch up when a simulator opens or its tab returns to the foreground.
   function wakeUp(s) {
     const now = Date.now(),
       away = Math.max(0, Math.min(now - s.seen, 14 * 1440 * MIN));
     const mins = Math.floor(away / MIN);
     const before = s.tama ? s.tama.id : '';
-    if (mins > 0) {
-      advance(s, mins, store.set.sitter);
-      if (s.boot >= 2 && mins >= 30) note(s, 'away', { mins, sitter: store.set.sitter, changed: !!s.tama && s.tama.id !== before });
+    const news = s.notes.filter(reportOnReturn);
+    s.notes = [];
+    // Collect each minute's milestones before the twelve-note buffer fills with ordinary care calls.
+    for (let i = 0; i < mins; i++) {
+      minute(s, store.set.sitter);
+      for (const event of s.notes) if (reportOnReturn(event)) news.push(event);
+      s.notes.length = 0;
     }
+    if (s.boot >= 2 && mins >= 30) note(s, 'away', { mins, sitter: store.set.sitter, changed: !!s.tama && s.tama.id !== before });
     // At real-time speed the device clock simply shows the time of day.
     if (store.set.speed === 1 && now > s.clock) s.clock = now;
     s.seen = now;
     levelUp(s);
+    s.notes = news.concat(s.notes);
   }
 
   /* ---------- Care ---------- */

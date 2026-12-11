@@ -28,7 +28,8 @@ on:
         type: string
 
 concurrency:
-  group: preview-${{ github.event.pull_request.number || inputs.pr }}
+  # Retrying an older run must leave the current preview running.
+  group: preview-${{ github.event.pull_request.number || inputs.pr }}-${{ github.run_attempt > 1 && github.run_id || 'latest' }}
   cancel-in-progress: true
 
 permissions:
@@ -49,6 +50,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      url: ${{ steps.upload.outputs.url }}
+      head: ${{ steps.code.outputs.head }}
+      base: ${{ steps.code.outputs.base }}
+      site_changed: ${{ steps.code.outputs.site_changed }}
     steps:
       - name: Check the pull request and the Vercel token
         id: ready
@@ -78,46 +84,52 @@ jobs:
         if: steps.ready.outputs.go == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY" .
-          # refs/pull/N/merge is main with this pull request merged in. GitHub keeps it only while the pull request
-          # is open and fits main, and works it out again in the background after main or the branch moves.
-          tries=0
-          until git fetch --depth 2 origin "refs/pull/$PR/merge"; do
-            pr_info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.state, .merged, (.mergeable | tostring)] | @tsv') || {
-              echo "::error title=Cannot read the pull request::GitHub has no merged version of #$PR and its details could not be read."
-              exit 1
-            }
-            IFS=$'\t' read -r state merged mergeable <<< "$pr_info"
-            # A pull request can be merged while this job waits for a machine. Its site is then published from main.
-            if [ "$merged" = true ]; then
-              echo "::notice title=Already merged::Pull request #$PR was merged before its preview was made, so none is needed. Its changes are published from main."
+          for attempt in 1 2 3 4 5 6; do
+            pr_info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+              --jq '[.state, .merged, (.mergeable | tostring), .base.sha, .head.sha, (.merge_commit_sha // "")] | @tsv')
+            IFS=$'\t' read -r state merged mergeable base head merge_sha <<< "$pr_info"
+            if [ "$state" = closed ]; then
+              echo "::notice title=Pull request #$PR is closed::No preview is needed for a closed or merged pull request."
               echo "skip=yes" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            if [ "$state" = closed ]; then
-              echo "::notice title=Pull request #$PR is closed::It was closed without merging, so there is nothing to preview. Reopen it to have a preview made."
-              echo "skip=yes" >> "$GITHUB_OUTPUT"
-              exit 0
+            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              if [ "$base" != "$PR_BASE_SHA" ] || [ "$head" != "$PR_HEAD_SHA" ]; then
+                echo "::notice title=Preview superseded::Use the preview for the current pull request revision."
+                echo "skip=yes" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              merge_sha=$GITHUB_SHA
             fi
             if [ "$mergeable" = false ]; then
-              echo "::error title=Cannot be merged as it is::This change conflicts with the site's current files, so there is nothing to preview. Update the branch from main."
+              echo "::error title=Cannot be merged as it is::Update the branch from main to resolve its conflicts."
               exit 1
             fi
-            # GitHub has not finished working out the merge yet (reading the pull request above asks it to).
-            tries=$((tries + 1))
-            if [ "$tries" -ge 6 ]; then
-              echo "::error title=No merged version yet::After a minute GitHub had still not prepared this pull request merged with main. Run the preview again."
+            # A manual preview uses GitHub's current synthetic merge. Both parents must match the API snapshot
+            # even when GitHub temporarily serves the old merge ref while recomputing a new one.
+            if [ -n "$merge_sha" ] &&
+               { git fetch --depth 2 origin "$merge_sha" || git fetch --depth 2 origin "refs/pull/$PR/merge"; } &&
+               [ "$(git rev-parse FETCH_HEAD)" = "$merge_sha" ] &&
+               [ "$(git rev-parse FETCH_HEAD^1)" = "$base" ] && [ "$(git rev-parse FETCH_HEAD^2)" = "$head" ]; then
+              break
+            fi
+            if [ "$attempt" = 6 ]; then
+              echo "::error title=No merged version yet::GitHub has not supplied a verified merge for this revision. Run the preview again."
               exit 1
             fi
             sleep 10
           done
-          git checkout --quiet FETCH_HEAD
+          git checkout --quiet --detach FETCH_HEAD
           git log -1 --format='%H %s'
           {
-            echo "HEAD_SHA=$(git rev-parse --short=12 HEAD^2)"
-            if git diff --quiet HEAD^1 HEAD -- dist; then echo 'SITE_CHANGED=no'; else echo 'SITE_CHANGED=yes'; fi
-          } >> "$GITHUB_ENV"
+            echo "head=$head"
+            echo "base=$base"
+            if git diff --quiet HEAD^1 HEAD -- dist; then echo 'site_changed=no'; else echo 'site_changed=yes'; fi
+          } >> "$GITHUB_OUTPUT"
 
       - name: Node 22
         if: steps.ready.outputs.go == 'yes' && steps.code.outputs.skip != 'yes'
@@ -130,6 +142,7 @@ jobs:
         run: node tools/vercel-preview.mjs "$RUNNER_TEMP/preview"
 
       - name: Upload to Vercel
+        id: upload
         if: steps.ready.outputs.go == 'yes' && steps.code.outputs.skip != 'yes'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -147,13 +160,33 @@ jobs:
             echo "::error title=No preview address::Vercel finished but printed no address. Its output is above."
             exit 1
           fi
-          echo "URL=$url" >> "$GITHUB_ENV"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
 
+  post:
+    name: Post the preview
+    needs: preview
+    if: needs.preview.outputs.url != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # New previews and manual retries share one comment. Recheck the PR while this job holds its turn.
+    concurrency:
+      group: preview-comment-${{ github.event.pull_request.number || inputs.pr }}
+      queue: max
+    steps:
       - name: Post the link on the pull request
-        if: steps.ready.outputs.go == 'yes' && steps.code.outputs.skip != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
+          URL: ${{ needs.preview.outputs.url }}
+          BASE_SHA: ${{ needs.preview.outputs.base }}
+          HEAD_SHA: ${{ needs.preview.outputs.head }}
+          SITE_CHANGED: ${{ needs.preview.outputs.site_changed }}
         run: |
+          pr_info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.state, .base.sha, .head.sha] | @tsv')
+          IFS=$'\t' read -r state base head <<< "$pr_info"
+          if [ "$state" != open ] || [ "$base" != "$BASE_SHA" ] || [ "$head" != "$HEAD_SHA" ]; then
+            echo "::notice title=Preview superseded::The pull request moved or closed before the link was ready."
+            exit 0
+          fi
           if [ "$SITE_CHANGED" = yes ]; then
             what="The site as it would be after merging pull request #$PR."
           else
@@ -163,7 +196,7 @@ jobs:
           body=$(printf '%s\n' "$marker" \
             "**Try it on your phone:** $URL" \
             '' \
-            "$what Built from \`$HEAD_SHA\` merged with main. Open the link while signed in to Vercel." \
+            "$what Built from \`${HEAD_SHA:0:12}\` merged with main. Open the link while signed in to Vercel." \
             '' \
             'Accounts and moving progress with a code do not work in a preview: they stay on tamaatlas.com.')
           # One comment per pull request, updated after each new push.

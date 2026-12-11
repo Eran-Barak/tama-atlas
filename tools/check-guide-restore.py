@@ -177,6 +177,23 @@ with tempfile.TemporaryDirectory() as tmp:
         git(source, "fetch", "--quiet", "origin", f"refs/heads/{branch}:refs/heads/{branch}")
         merged(source, base, branch)
         restore(source, "verify", branch)
+        if kind == "recovery":
+            # A post-merge checkout can prove a landed squash. A local or still-open proposal stays strict.
+            merge = git(source, "rev-parse", "HEAD")
+            tree = git(source, "rev-parse", "HEAD^{tree}")
+            squash = git(source, "commit-tree", tree, "-p", base, "-m", "Landed restore")
+            other_base = git(source, "commit-tree", tree, "-p", head, "-m", "Wrong base")
+            other_tree = git(source, "commit-tree", git(source, "rev-parse", base + "^{tree}"),
+                             "-p", base, "-m", "Wrong guide files")
+            git(source, "checkout", "--quiet", "--detach", squash)
+            restore(source, "verify", branch, ok=False)
+            command(source, "env", "VERIFIED_LANDED_SHA=" + merge, sys.executable, str(SCRIPT),
+                    "verify", branch, ok=False)
+            for landed in (squash, other_base, other_tree):
+                git(source, "checkout", "--quiet", "--detach", landed)
+                command(source, "env", "VERIFIED_LANDED_SHA=" + landed, sys.executable, str(SCRIPT),
+                        "verify", branch, ok=(landed == squash))
+            git(source, "checkout", "--quiet", "--detach", merge)
         # A main-branch guide is tested with the checks saved with it, a draft with today's.
         restore(source, "tests", branch)
         assert held_checks(source) == (early if kind == "recovery" else today), held_checks(source)

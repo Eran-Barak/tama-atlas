@@ -130,16 +130,18 @@ async function signedIn(request, db, now) {
 
 // Keep only well-formed entries for the guide's own storage keys. Times from a clock that runs ahead are pulled back to now.
 export function cleanEntries(raw, now) {
-  if (raw === undefined) return {};
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (raw === undefined) return { entries: {} };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: fail('That saved data is not in the right shape.') };
   const out = {};
   let count = 0;
   for (const [key, e] of Object.entries(raw)) {
     if (!STORE_KEY.test(key) || !e || typeof e !== 'object') continue;
-    const v = e.v === null ? null : typeof e.v === 'string' && e.v.length <= MAX_VALUE ? e.v : undefined;
+    const v = e.v;
+    if (typeof v === 'string' && v.length > MAX_VALUE)
+      return { error: fail('One part of your progress exceeds the account limit of 100,000 characters. Your changes are still on this device. To keep a copy, choose Download backup in My Tama.', 413) };
     const t = Math.floor(Number(e.t));
-    if (v === undefined || !Number.isFinite(t) || t <= 0) continue;
-    if (++count > MAX_KEYS) return null;
+    if ((v !== null && typeof v !== 'string') || !Number.isFinite(t) || t <= 0) continue;
+    if (++count > MAX_KEYS) return { error: fail('That saved data has too many parts.') };
     const entry = { v, t: Math.min(t, now + 5 * 60000) };
     if (Object.hasOwn(e, 'base')) {
       const base = e.base === null ? null : Math.floor(Number(e.base));
@@ -148,7 +150,7 @@ export function cleanEntries(raw, now) {
     }
     out[key] = entry;
   }
-  return out;
+  return { entries: out };
 }
 // One saved value or version: { v, t }, plus s (the browser that wrote it) and k (for each browser, the time of its
 // newest change this value already holds), written by every browser since December 11, 2026.
@@ -296,8 +298,8 @@ async function login(request, env, body, now, ip) {
 }
 
 async function sync(env, user, body, now) {
-  const incoming = cleanEntries(body.entries, now);
-  if (!incoming) return fail('That saved data is not in the right shape.');
+  const { entries: incoming, error } = cleanEntries(body.entries, now);
+  if (error) return error;
   const resolve = body.resolve === undefined ? {} : body.resolve;
   if (!resolve || typeof resolve !== 'object' || Array.isArray(resolve) || Object.entries(resolve).some(([key, value]) => !STORE_KEY.test(key) || (value !== null && typeof value !== 'string'))) {
     return fail('That conflict choice is not in the right shape.');
