@@ -944,6 +944,12 @@ function trackerClick(a) {
     case 'my-restore-yes':
       applyRestore();
       return;
+    case 'www-move':
+      wwwMove();
+      return;
+    case 'www-go':
+      location.replace(MAIN_SITE + location.pathname + location.hash);
+      return;
     case 'my-restore-no':
       startBackupAction();
       backupMessage('');
@@ -1588,7 +1594,7 @@ function dataPanel() {
     '</p>' +
     action('acct-open', 'Account', 'bookmark') +
     '</div>' +
-    '<details class="fold tama-data"><summary>Back up or move my data</summary><p>Your tracker, collection and saved characters live in this browser, and in your account if you are signed in to one. Download a backup to keep a copy of your own, or to carry them to another phone or computer.</p>' +
+    '<details class="fold tama-data"' + (backupFeedback ? ' open' : '') + '><summary>Back up or move my data</summary><p>Your tracker, collection and saved characters live in this browser, and in your account if you are signed in to one. Download a backup to keep a copy of your own, or to carry them to another phone or computer.</p>' +
     '<div class="tama-row">' +
     action('my-backup', 'Download backup', 'bookmark') +
     '<label class="bookmark tama-file">Restore from a file<input type="file" accept=".json,application/json" data-my-file class="sr-only"></label></div>' +
@@ -1724,7 +1730,7 @@ function sendSync() {
     })
     .catch((err) => backupMessage('<p class="note">' + esc(!err.status && navigator.onLine === false ? SYNC_OFFLINE : err.message) + '</p>', actionId));
 }
-function receiveSync(raw) {
+function receiveSync(raw, source = 'Data from your other device, sent ') {
   const code = String(raw || '').toUpperCase().replace(/[\s-]/g, '');
   if (code && code === restoreCode) return;
   const actionId = startBackupAction();
@@ -1738,7 +1744,7 @@ function receiveSync(raw) {
     .then((parsed) => {
       if (actionId !== backupAction) return;
       try {
-        previewBackup(parsed, 'Data from your other device, sent ');
+        previewBackup(parsed, source);
       } catch {
         restoreCode = '';
         backupMessage('<p class="note">What came back was not a Tama Atlas backup. Nothing was changed.</p>');
@@ -1750,6 +1756,63 @@ function receiveSync(raw) {
       backupMessage('<p class="note">' + esc(!err.status && navigator.onLine === false ? SYNC_OFFLINE : err.message) + '</p>');
     });
 }
+// www.tamaatlas.com sends visitors to tamaatlas.com, where the guide lives (the owner's decision, December 11, 2026).
+// Browsers keep each address's saved data apart, so a visitor with progress saved at www is offered to bring it: a
+// one-time code carries it, and tamaatlas.com opens My Tama with it ready to restore. A browser with nothing saved at
+// www has already been sent on by account-boot.js.
+const MAIN_SITE = 'https://tamaatlas.com';
+const OLD_HOST = 'www.tamaatlas.com';
+function wwwMessage(html) {
+  const box = document.getElementById('www-move-message');
+  if (box) box.innerHTML = html;
+}
+function wwwOffer() {
+  showSheet(
+    'Tama Atlas lives at tamaatlas.com',
+    '<p class="sheet-p">This address is closing. Your tracker, collection and games are saved in this browser for www.tamaatlas.com, and tamaatlas.com cannot see them. Bring them with you in one tap.</p>' +
+      '<div class="tama-row">' +
+      action('www-move', 'Move my progress', 'primary') +
+      action('www-go', 'Go without it', 'bookmark') +
+      '</div><div id="www-move-message" role="status"></div>' +
+      '<p class="note">Moving stores a copy on the Tama Atlas server for a moment, as a code does, and deletes it when tamaatlas.com picks it up. If you use an account, sign in again on tamaatlas.com.</p>',
+  );
+}
+function wwwMove() {
+  const backup = currentBackup();
+  if (!backup || !Object.keys(backup.data).length) return location.replace(MAIN_SITE + location.pathname + location.hash);
+  if (Object.values(backup.data).some((value) => value.length > SYNC_SECTION_LIMIT) || JSON.stringify(backup).length > SYNC_BODY_LIMIT)
+    return wwwMessage(
+      '<p class="note">Your progress is too big to move this way. Download a backup here, then on tamaatlas.com open <b>My Tama › Back up or move my data › Restore from a file</b>.</p><div class="tama-row">' +
+        action('my-backup', 'Download backup', 'primary') +
+        action('www-go', 'Go to tamaatlas.com', 'bookmark') +
+        '</div>',
+    );
+  wwwMessage('<p class="note">Moving your progress…</p>');
+  syncRequest('/api/sync', backup)
+    .then((res) => location.replace(MAIN_SITE + '/?move=' + encodeURIComponent(String(res.code || '')) + '#tama'))
+    .catch((err) => wwwMessage('<p class="note">' + esc(!err.status && navigator.onLine === false ? SYNC_OFFLINE : err.message) + '</p>'));
+}
+// On tamaatlas.com, ?move=<code> fetches what www sent and asks before restoring it, in My Tama's data panel.
+function receiveMove() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('move');
+  if (!code) return;
+  params.delete('move');
+  const rest = params.toString();
+  history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+  if (state.view !== 'tama') location.hash = 'tama';
+  const fold = document.querySelector('.tama-data');
+  if (fold) {
+    fold.open = true;
+    fold.scrollIntoView({ block: 'start' });
+  }
+  receiveSync(code, 'Your progress from www.tamaatlas.com, sent ');
+}
+// Every deferred script, app.js included, has run and drawn the page by DOMContentLoaded.
+document.addEventListener('DOMContentLoaded', () => {
+  if (location.hostname === OLD_HOST) wwwOffer();
+  else receiveMove();
+});
 document.addEventListener('submit', (e) => {
   if (e.target.matches && e.target.matches('[data-sync-form]')) {
     e.preventDefault();
