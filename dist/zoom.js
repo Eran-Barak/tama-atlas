@@ -2227,11 +2227,18 @@ const zoomArcade = (() => {
       }
       if (this.planet) {
         const p = this.planet;
+        glow(c, p.x, p.y, 26, 'rgba(125,190,255,.2)');
+        if (!reduced) dots(c, p.x, p.y, 21, 'rgba(175,225,255,.48)', 28, t * 0.25);
         c.drawImage(DEST[p.k], Math.round(p.x) - 16, Math.round(p.y) - 16);
         if (!p.got) {
           const rr = 19 + Math.round(Math.sin(t * 6));
           dots(c, p.x, p.y, rr, '#ffffff', 26, t);
         }
+      } else if (this.nextPlanet - this.dist < 48) {
+        const rx = 137, ry = 22;
+        dots(c, rx, ry, 8, 'rgba(175,225,255,.6)', 16, reduced ? 0 : t);
+        R(c, rx - 1, ry - 1, 3, 3, '#ffe07a');
+        line(c, rx - 1, ry - 1, rx - 7, ry - 6, '#ffffff');
       }
       for (const d of this.drops) {
         const y = d.y + (reduced ? 0 : Math.sin(t * 5 + d.ph) * 1.5);
@@ -2247,13 +2254,24 @@ const zoomArcade = (() => {
         dots(c, q.x, y, 8 + (Math.floor(t * 6) % 2), q.kind === 'gold' ? '#fff6bf' : q.kind === 'magnet' ? '#ff9aa2' : '#bfe6ff', 10, t * 2);
         spr(c, q.kind === 'gold' ? S.dropGold : q.kind === 'magnet' ? S.magnet : S.shield, q.x, y);
       }
-      for (const r of this.rocks) spr(c, ROCKS[r.r][r.v], r.x, r.y);
+      for (const r of this.rocks) {
+        spr(c, ROCKS[r.r][r.v], r.x, r.y);
+        R(c, r.x - 3, r.y - 3, 2, 1, '#e8f7ff');
+        R(c, r.x - 5, r.y - 1, 1, 1, '#ffffff');
+      }
       for (const p of this.puffs) {
         const k = p.life / p.max;
         R(c, p.x, p.y - (k > 0.5 ? 1 : 0), k > 0.5 ? 2 : 1, k > 0.5 ? 2 : 1, k > 0.6 ? '#ffd23f' : k > 0.3 ? '#f58a3c' : '#8792a0');
       }
       {
         const y = Math.round(this.y);
+        if (this.thrust && !this.dead) {
+          c.strokeStyle = reduced ? 'rgba(255,215,120,.5)' : 'rgba(255,215,120,' + (0.25 + (Math.floor(t * 8) % 2) * 0.2) + ')';
+          c.lineWidth = 1;
+          c.beginPath();
+          c.ellipse(22, y + 2, 9, 5, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
         flightRocket(c, 32, y, this.vy / 38, this.thrust, t);
         // Keep the ship visible throughout the brief post-hit grace period.
         if (this.inv > 0) dots(c, 32, y, 12, '#feb792', 12, reduced ? 0 : t);
@@ -2594,6 +2612,13 @@ const zoomArcade = (() => {
       volcano(c, 112, 52, t);
       windPump(c, 44, 52, t);
       ground(c, 54);
+      for (let x = 4; x < W; x += 18) {
+        R(c, x, 66, 2, 8, '#b78255');
+        R(c, x - 1, 65, 4, 2, '#d6ad70');
+      }
+      R(c, 94, H - 31, 31, 3, '#78cbd0');
+      R(c, 97, H - 29, 24, 1, '#bceff0');
+      for (let i = 0; i < 5; i++) R(c, 96 + ((i * 13 + Math.floor(t * 8)) % 28), H - 31 + (i % 2), 2, 1, '#ffffff');
       tree(c, 13, 70);
       tree(c, 139, 66);
       // Flowers in the grass, and two butterflies.
@@ -2686,6 +2711,8 @@ const zoomArcade = (() => {
           y: e.y,
           f: () => {
             if (!reduced && e.life < 1 && Math.floor(e.life * 4) % 2) return;
+            glow(c, e.x, e.y - 5, 13, 'rgba(255,226,125,.3)');
+            dots(c, e.x, e.y - 5, 11, 'rgba(255,243,177,.62)', 16, reduced ? 0 : t * 0.3);
             spr(c, S.egg, e.x, e.y - 5 - Math.abs(Math.sin(t * 6)) * 2);
             const a = t * 4;
             R(c, e.x + Math.cos(a) * 9, e.y - 6 + Math.sin(a) * 7, 1, 1, '#ffffff');
@@ -2984,6 +3011,10 @@ const zoomArcade = (() => {
       hill(c, 20, PET_Y + 2, 44, 20, night ? '#3f8a62' : '#5fb878', night ? '#4f9b72' : '#86cf8e');
       hill(c, 128, PET_Y + 4, 50, 24, night ? '#347a58' : '#4fa86c', night ? '#438a68' : '#78c48a');
       ground(c, PET_Y - 3);
+      // The basket runner is a quiet, woven strip on the picnic ground.
+      R(c, 41, PET_Y + 17, 68, 5, '#d98475');
+      for (let x = 43; x < 107; x += 4) R(c, x, PET_Y + 18, 1, 3, x % 8 ? '#ffe4ae' : '#f5b5a6');
+      for (let y = PET_Y + 18; y < PET_Y + 21; y++) R(c, 44, y, 62, 1, y % 2 ? '#f3c6a9' : '#fff0d5');
       if (night) R(c, 0, PET_Y - 3, W, H, 'rgba(20,26,80,.35)');
       // By day a butterfly crosses the sky; at night the fireflies come out.
       if (night) {
@@ -3016,6 +3047,10 @@ const zoomArcade = (() => {
         const h = Math.round((H - 38) * this.fever / 5);
         R(c, 0, H - h, 2, h, '#ffc85a');
         R(c, W - 2, H - h, 2, h, '#ffc85a');
+      }
+      if (this.party > 0) {
+        text(c, 'CELL FULL!', W / 2, 128, '#fff2a1', { align: 'center', outline: P.k });
+        for (let i = 0; i < 16; i++) R(c, (i * 23 + Math.floor(t * 22)) % W, 76 + ((i * 31 + Math.floor(t * 18)) % 95), 2, 2, ['#ffe07a', '#ffb1dc', '#9dd2ff', '#a9f0ea'][i % 4]);
       }
       for (const it of this.items) {
         const iy = it.y + (reduced ? 0 : Math.sin(t * 6 + it.ph));
@@ -3306,6 +3341,11 @@ const zoomArcade = (() => {
       const t = reduced ? 1 : this.t;
       cellBack(c);
       drawMicro(c, t);
+      for (let i = 0; i < 8; i++) {
+        const ox = 20 + (i % 4) * 34, oy = 34 + Math.floor(i / 4) * 126;
+        disc(c, ox, oy, 5, 3, i % 2 ? 'rgba(173,222,210,.35)' : 'rgba(255,230,174,.3)');
+        R(c, ox - 2, oy - 1, 2, 1, 'rgba(255,255,255,.55)');
+      }
       dots(c, CELL.x, CELL.y, CELL.ring, 'rgba(255,255,255,.3)', 46, t * 0.15);
       // The cell's slow heartbeat.
       if (!this.end && !reduced) {
@@ -3313,6 +3353,14 @@ const zoomArcade = (() => {
         dots(c, CELL.x, CELL.y, 13 + beat * 15, 'rgba(255,255,255,' + (0.3 * (1 - beat)).toFixed(2) + ')', 28, t * 0.2);
       }
       cellMembrane(c, CELL.x, CELL.y, t, this.hurt, this.hurtAngle, this.glad);
+      if (this.vitamin) {
+        c.strokeStyle = '#ffe07a';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(CELL.x, CELL.y, CELL.ring + 9, 0, Math.PI * 2);
+        c.stroke();
+        dots(c, CELL.x, CELL.y, CELL.ring + 9, 'rgba(255,240,160,.8)', 30, reduced ? 0 : t);
+      }
       drawCellWall(c, CELL.x, CELL.y, t, this.hurt, this.hurtAngle);
       drawCore(c, CELL.x, CELL.y, 11, this.end ? 'sick' : this.hurt > 0 ? 'hurt' : this.glad > 0 ? 'glad' : 'calm', t);
       if (this.vitamin) spr(c, S.vitamin, CELL.x + 11, CELL.y - 10);

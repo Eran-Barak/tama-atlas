@@ -82,7 +82,7 @@ const simArt = (() => {
         b = to565(px[i + 2], 31),
         hi = Math.max(r, g, b),
         lo = Math.min(r, g, b);
-      if (hi < 54 || lo > 246) continue;
+      if (hi < 96 || lo > 246) continue;
       let [hh, ss, ll] = rgbToHsl(r / 255, g / 255, b / 255);
       hh = (hh + hue / 360) % 1;
       if (hh < 0) hh += 1;
@@ -2705,6 +2705,139 @@ const simArt = (() => {
       }
       c.globalCompositeOperation = 'source-over';
     };
+  const PAIR_GLYPHS = {
+    k_d0: ['...yy...', '..yYy..', '.yYkYy.', '.yYkYy.', '..yyy..', '.kkkkk.', '.......', '.......'],
+    k_d1: ['..kk...', '.krrk..', 'krrRrk.', 'krrRrrk', '.kkkkk.', '..nn...', '..nn...', '.......'],
+    k_d2: ['.ooooo.', 'oYYYYYo', '.kkkkk.', '.rRRRr.', '.kbbbk.', '..kkk..', '.......', '.......'],
+    k_d3: ['.k.k.k.', 'kkkkkkk', '.krRrk.', 'krrRrrk', '.kkkkk.', '..nn...', '.......', '.......'],
+    k_d4: ['...gg..', '..gGg..', '.gGgGg.', '.gGgGg.', '..kkkk.', '.yyyyy.', '.......', '.......'],
+    k_d5: ['..ww...', '.wYYw..', 'wYYYYw.', '.wYYw..', '..ww...', '.kkkkk.', '.......', '.......'],
+    k_d6: ['.ooooo.', 'oOOOOOo', 'oYYYYYo', '.kkkkk.', '.rRRRr.', '..kkk..', '.......', '.......'],
+    k_d7: ['..nn...', '.nYYn..', 'nYYYYn.', '.nwwn..', '..nn...', '.kkkkk.', '.......', '.......'],
+    f_0: ['........', '...kk...', '..krrk..', '.krrRrk.', 'krrrrrk.', '.krrrk..', '..kk....', '........'],
+    f_1: ['........', '..kk....', '.kbbk...', 'kbbBbk..', '.kbbbk..', '..k.k....', '.k..k....', '........'],
+    f_2: ['........', '...kk...', '..kggk..', '.kgGgk..', 'kggGggk.', '.kkkkk..', '..k.k...', '........'],
+    f_3: ['........', '....kk..', '...kppk.', '..kpPPpk', '.kppppk.', '..kkkk..', '...k.k..', '........'],
+    f_4: ['........', '..kkkk..', '.kYYk...', 'kYYYYk..', '.kkkkkk.', '...kk.k.', '..k..k..', '........'],
+    f_5: ['........', '..kk....', '.kcck...', 'kccCck..', '.kccck..', '..kkkk..', '.k..k...', '........'],
+    f_6: ['........', '...kk...', '..kOOkk.', '.kOOOOkk', 'kOOOOOkk', '.kkkkk..', '..k.k...', '........'],
+    ph_0: ['...yy...', '..yYYy..', '.yYYYYy.', 'yYYYYYYy', '.yYYYYy.', '..yYYy..', '...yy...', '........'],
+    ph_1: ['....g...', '...ggg..', '..gGgGg.', '.gGGGGGg', '..kkk...', '..kNk...', '.kNNNk..', 'kkkkkkk.'],
+    ph_2: ['........', '..bbbb..', '.bBBBBb.', 'bBBBBBBb', '.bBBBBb.', '..bbbb..', '...kk...', '........'],
+    ph_3: ['........', '...kk...', '..kYYk..', '.kYYYYk.', 'kYYYYYYk', '..kkkk..', '..k..k..', '........'],
+    ph_4: ['....kk..', '...krrk.', '..krrrrk', '.krrrrrrk', 'krrRRRrrk', '.kkkkkk..', '..k..k...', '..k..k...'],
+    ph_5: ['........', '..k..k..', '.k....k.', 'k..yy..k.', 'k......k.', '.k....k..', '..kkkk...', '........'],
+    ph_6: ['........', '...kk...', '..kcck..', '.kcccck.', 'kcccccck.', '.kcccck..', '..kkkk...', '........'],
+    ph_7: ['........', '..oooo..', '.oOOOOo.', 'oOOOOOOo.', '.oOOOOo..', '..oooo...', '...kk....', '........'],
+  };
+  function paintPairCard(c, role, w, h) {
+    const rows = PAIR_GLYPHS[role];
+    if (!rows) return false;
+    c.fillStyle = '#fff8e9';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#1c2a4a';
+    c.fillRect(1, 0, w - 2, 1);
+    c.fillRect(1, h - 1, w - 2, 1);
+    c.fillRect(0, 1, 1, h - 2);
+    c.fillRect(w - 1, 1, 1, h - 2);
+    const scale = Math.max(1, Math.floor(Math.min((w - 6) / 8, (h - 6) / 8))),
+      x = Math.floor((w - 8 * scale) / 2),
+      y = Math.floor((h - 8 * scale) / 2);
+    stampRows(c, rows, x, y, scale);
+    return true;
+  }
+  const PIXEL_ROLES = {
+    m_bottle: ['...kk...', '..kwwk..', '..kcck..', '..kcck..', '..kcck..', '..kcck..', '.kkkkkk.', '........'],
+    m_milk: ['...ww...', '..kwwk..', '..kWWk..', '..kwwk..', '..kwwk..', '..kwwk..', '.kkkkkk.', '........'],
+    tub: ['k........k', 'k........k', 'kbbbbbbbbk', '.kbbbbbbk.', '..kkkkkk..', '...k..k...', '...k..k...', '..........'],
+    brush: ['....kkkk..', '....kwwk..', '....kwwk..', '....kkkk..', '.....k.....', '.....k.....', '..kkk......', '.krrrk.....'],
+    bubbles: ['..cc..', '.cCCc.', 'cCwwCc', '.cCCc.', '...cc.', '......'],
+    e_bolt: ['.....yy.', '....yYk.', '...yYk..', '..yYk...', '.yYkkkkk', '...kYy..', '..kYy...', '.kYYk...'],
+    e_skull: ['..kkkk..', '.kwwwwk.', 'kwwkwwwwk', 'kwwwwwwwwk', '.kwwwwk.', '..k..k..', '.k.k.k..', '..kk.kk..'],
+    e_shock: ['...yy...', '..yYYy..', '.yYkkYy.', 'yYk..kYy', '.yYkkYy.', '..yYYy..', '...yy...', '........'],
+    e_steam: ['..cc..', '.cCCc.', '..cc..', '.wwww.', 'wwWWww', '.wwww.', '..kk..', '........'],
+    angel: ['.ww....ww.', 'wWWw..wWWw', '.wWwwwwWw.', '..wkkkkw..', '..kwkkwk..', '..kwkwk...', '...kkk....', '..w...w...'],
+    angelbig: ['ww......ww', 'wWWw..wWWw', '.wWWwwWWw.', '..wkkkkw..', '..kwkkwk..', '..kwkwk...', '...kkkk...', '..w....w..'],
+    tamastar: ['....yy....', '..yYYYYy..', '.yYYYYYYy.', 'yYYkYYkYYy', 'yYYYYYYYYy', '.yYYwwYYy.', '..yYYYYy..', '....kk....'],
+    co_violin: ['....nn...', '...nNn...', '..nnNn...', '.nNnNn...', '..nNn.....', '..nnk.....', '.kkkkk....', '...kk.....'],
+    co_spot: ['.wwwww.', 'wWkWkWw', 'wWWWWWw', '.wwwww.', '..kkk..', '.k...k.'],
+    co_note: ['....kk.', '...kwwk', '..kwwk.', '.kwwk..', 'kwwk...', 'kk.....', '........'],
+    do_cup: ['.kkkkk.', 'kwwwwwk', 'kwwrwwk', '.krrrk.', '..kkk..', '.kkkkk.'],
+    d_vac: ['..kkkk....', '.kcck..kk.', 'kccCCCk.k.', '.kkkkkkk..', '....kk.....', '....kk.....'],
+    d_dust: ['..nn..', '.nNNn.', 'nNNNNn', '.nNNn.', '..nn..', '.k..k.'],
+    v_chute: ['k........k', 'kbbbbbbbbk', '.kbbbbbbk.', '..kbbbbk..', '...kkkk...', '....kk....'],
+    v_imp: ['...kk...', '..krrk..', '.krrrrk.', 'krrRrrk.', '.krrrk..', '..k.k...'],
+    cl_goal: ['...yy...', '..yYYy..', '.yYYkYy.', 'yYYkkYYy', '.yYYYYy.', '..yyyy..', '..kkkk..'],
+    cl_pile: ['.kk..kk.', 'kYYkkGGk', '.kkkkkk.', 'kGGkYYk.', '.kkkkkk.', '..k..k..'],
+    cu_goal: ['..ccccc..', '.c..k..c.', 'c..kck..c', '.c..k..c.', '..ccccc..', '....k....'],
+    cu_spark: ['...yy...', '..yYYy..', '.yYwwYy.', 'yYwWWwYy', '.yYwwYy.', '..yYYy..', '...yy...'],
+    k_table: ['k........k', 'kkkkkkkkkk', '.k......k.', '.k......k.', 'kkkkkkkkkk', '..........'],
+    k_fork: ['.k.k.k.', '.k.k.k.', '.kkkkk.', '...k...', '...k...', '...k...'],
+    c_bits: ['...yy...', '..yYYy..', '.yYYYYy.', 'yYwYYwYy', '.yYYYYy.', '..yYYy..', '...yy...', '........'],
+    g_face0: ['..kkkk..', '.kwwwwk.', 'kwwkwwwwk', 'kwwwwwwwwk', 'kwwwwwwwwk', '.kwwwwk.', '..k..k..', '...kk...'],
+    g_face1: ['..kkkk..', '.kwwwwk.', 'kwwkwwwwk', 'kwwwwwwwwk', 'kwwwwwwwwk', '.kwrrwk.', '..k..k..', '...kk...'],
+    l_notes: ['.kk...kk.', 'kwwk.kwwk.', 'kkk..kkk..', '...kkkk...', '..k....k..', '...kkkk...'],
+    l_basket: ['.kkkkkk.', 'kYYYYYYk', 'kYkYYkYk', '.kGGGGk.', '..kkkk..', '.k....k.'],
+    l_pc: ['.kkkkkk.', 'kbbbbbbk', 'kbbbbbbk', 'kkkkkkkk', '..k..k..', '.kkkkkk.'],
+    l_popper: ['...kk...', '..kYYk..', '.kYkYkYk.', 'kYkYkYkYk', '..k..k..', '.k....k.'],
+    lab_potion: ['...kk...', '..kwwk..', '..kcck..', '.kcccck.', '.kcccck.', '..kkkk..'],
+    lab_mat: ['.kkkkkk.', 'kGGGGGGk', 'kGkGGkGk', 'kGGGGGGk', '.kkkkkk.', '........'],
+  };
+  for (const [role, rows] of Object.entries(PIXEL_ROLES)) {
+    GAME_ART[role] = (c, w, h, f = 0) => {
+      if (role === 'm_bottle' || role === 'm_milk') {
+        const fill = role === 'm_milk' ? '#fff6db' : ['#b2e9e3', '#5bc7b9', '#1d9a8b'][f % 3];
+        c.fillStyle = '#1c2a4a';
+        c.fillRect(Math.floor(w * 0.3), Math.floor(h * 0.16), Math.ceil(w * 0.4), Math.ceil(h * 0.7));
+        c.fillStyle = fill;
+        c.fillRect(Math.floor(w * 0.36), Math.floor(h * 0.44), Math.ceil(w * 0.28), Math.ceil(h * (role === 'm_milk' ? 0.3 : 0.12 + (f % 3) * 0.13)));
+        c.fillStyle = '#ffffff';
+        c.fillRect(Math.floor(w * 0.4), Math.floor(h * 0.24), Math.max(1, Math.floor(w * 0.08)), Math.max(1, Math.floor(h * 0.12)));
+        return;
+      }
+      const sc = Math.max(1, Math.floor(Math.min((w - 4) / Math.max(...rows.map((r) => r.length)), (h - 4) / rows.length))),
+        x = Math.floor((w - Math.max(...rows.map((r) => r.length)) * sc) / 2),
+        y = Math.floor((h - rows.length * sc) / 2);
+      stampRows(c, rows, x, y, sc, role === 'c_bits' && f % 3 === 1 ? { y: '#9dd2ff', Y: '#3a8fe0' } : role === 'c_bits' && f % 3 === 2 ? { y: '#ffb1dc', Y: '#ee6fb6' } : null);
+    };
+  }
+  function paintLabBackdrop(c, w, h, variant) {
+    const palettes = [
+      ['#bcebf0', '#e7f2ca', '#82c77d', '#f7d67a'],
+      ['#d3c7f1', '#f4e3fa', '#9c84cc', '#f1c879'],
+      ['#b9d8f6', '#e9eef8', '#7889b9', '#f0d47a'],
+      ['#f7d8bd', '#f8ead8', '#d99966', '#a8d7c1'],
+    ][variant % 4];
+    c.fillStyle = palettes[0]; c.fillRect(0, 0, w, h);
+    c.fillStyle = palettes[1]; c.fillRect(0, Math.floor(h * 0.62), w, h);
+    c.fillStyle = '#ffffff'; c.fillRect(Math.floor(w * 0.12), Math.floor(h * 0.12), Math.floor(w * 0.32), Math.floor(h * 0.28));
+    c.fillStyle = '#6b9fbb'; c.fillRect(Math.floor(w * 0.27), Math.floor(h * 0.12), 2, Math.floor(h * 0.28)); c.fillRect(Math.floor(w * 0.12), Math.floor(h * 0.25), Math.floor(w * 0.32), 2);
+    c.fillStyle = palettes[2]; c.fillRect(0, Math.floor(h * 0.82), w, Math.ceil(h * 0.18));
+    c.fillStyle = palettes[3]; c.fillRect(Math.floor(w * 0.68), Math.floor(h * 0.4), Math.floor(w * 0.2), Math.floor(h * 0.04));
+    for (let x = 5; x < w; x += 16) { c.fillStyle = variant % 2 ? '#f5f0ff' : '#f9fff0'; c.fillRect(x, Math.floor(h * 0.7), 3, 3); }
+  }
+  for (const [i, role] of ['l_bg0', 'l_bg2', 'l_bg3', 'l_bg4'].entries())
+    GAME_ART[role] = (c, w, h) => paintLabBackdrop(c, w, h, i);
+  GAME_ART.gcoin = (c, w, h) => {
+    const r = Math.max(2, Math.floor(Math.min(w, h) / 2) - 1), cx = Math.floor(w / 2), cy = Math.floor(h / 2);
+    disc(c, cx, cy, r, r, '#8a5a2b'); disc(c, cx, cy, r - 1, r - 1, '#f2b632'); disc(c, cx, cy, Math.max(1, r - 3), Math.max(1, r - 3), '#ffe07a');
+    const u = Math.max(1, Math.floor(r / 5));
+    stampRows(c, ['..y..', '.yyy.', 'yYyYy', '.yyy.', '..y..'], cx - 2 * u, cy - 2 * u, u, { y: '#c98a3f', Y: '#fff2ae' });
+  };
+  GAME_ART.gbag = (c, w, h) => { stampRows(c, ['..kkkk..', '.kYYYYk.', 'kYkYYkYk', 'kYYYYYYk', '.kYYYYk.', '..kkkk..'], Math.floor((w - 8) / 2), Math.floor((h - 6) / 2), 1); };
+  const PIXEL_FONT = { A:['010','101','111','101','101'], E:['111','100','110','100','111'], L:['100','100','100','100','111'], N:['101','111','111','111','101'], S:['011','100','010','001','110'], W:['101','101','101','111','101'] };
+  function pixelLabel(c, text, w, h) {
+    const scale = Math.max(1, Math.floor(Math.min((w - 4) / (text.length * 4 - 1), (h - 2) / 5))),
+      x0 = Math.floor((w - (text.length * 4 - 1) * scale) / 2), y0 = Math.floor((h - 5 * scale) / 2);
+    c.fillStyle = '#1c2a4a';
+    [...text].forEach((ch, index) => PIXEL_FONT[ch].forEach((row, y) => [...row].forEach((bit, x) => { if (bit === '1') c.fillRect(x0 + (index * 4 + x) * scale, y0 + y * scale, scale, scale); })));
+  }
+  GAME_ART.sale = (c, w, h) => { box(c, 0, 0, w, h, '#ffb1dc', '#1c2a4a', 1); pixelLabel(c, 'SALE', w, h); };
+  GAME_ART.new = (c, w, h) => { box(c, 0, 0, w, h, '#9dd2ff', '#1c2a4a', 1); pixelLabel(c, 'NEW', w, h); };
+  GAME_ART.lock = (c, w, h) => { const s = Math.max(1, Math.floor(Math.min(w, h) / 8)), x = Math.floor((w - 8 * s) / 2), y = Math.floor((h - 8 * s) / 2); stampRows(c, ['..kkkk..', '.k....k.', '.k....k.', 'kkkkkkkk', 'kYYYYYYk', 'kYkYYkYk', 'kYYYYYYk', 'kkkkkkkk'], x, y, s); };
+  GAME_ART.star3 = (c, w, h, f) => { const cols = ['#9dd2ff', '#ffe07a', '#ffb1dc']; stampRows(c, ['...y...', '..yYy..', '.yYYYy.', 'yYYYYYy', '.yYYYy.', '..yYy..', '...y...'], Math.floor((w - 7) / 2), Math.floor((h - 7) / 2), 1, { y: cols[f % 3], Y: '#ffffff' }); };
+  GAME_ART.shootstar = (c, w, h, f) => { c.fillStyle = '#9dd2ff'; c.fillRect(2, h - 6, Math.floor(w * 0.55), 2); c.fillStyle = '#ffffff'; c.fillRect(1, h - 4, Math.floor(w * 0.4), 1); GAME_ART.star3(c, Math.min(16, w), Math.min(16, h), f); };
+  GAME_ART.co_crowd = (c, w, h, f) => { c.fillStyle = '#4c4a78'; c.fillRect(0, Math.floor(h * 0.62), w, Math.ceil(h * 0.38)); for (let i=0;i<8;i++){const x=Math.floor((i+.5)*w/8), y=Math.floor(h*(.5+((i+f)%3)*.06)); disc(c,x,y,Math.max(2,Math.floor(w/24)),Math.max(2,Math.floor(h/8)),['#ffb1dc','#9dd2ff','#ffe07a','#a9f0ea'][i%4]); c.fillStyle='#1c2a4a'; c.fillRect(x-1,y,1,1); c.fillRect(x+1,y,1,1); if ((i+f)%2===0) c.fillRect(x,y-4,1,3); } };
   // A triangle hanging point down (bunting).
   function downTri(c, x, y, halfW, height, col) {
     c.fillStyle = col;
@@ -3070,6 +3203,7 @@ const simArt = (() => {
   }
   // One frame of a part that no pack supplies. The role's name picks the picture.
   function paintLite(c, role, w, h, f, n, pal) {
+    if (PAIR_GLYPHS[role]) return paintPairCard(c, role, w, h);
     if (HELPERS[role]) return paintHelper(c, role, w, h, f); // the helpers come first: several older rules below would also match their names
     if (GAME_ART[role]) return GAME_ART[role](c, w, h, f, pal); // then the pieces painted one by one, which take the place of older, plainer rules
     const wb = /^walkblock@(\w+)$/.exec(role);
@@ -4490,6 +4624,19 @@ const simArt = (() => {
     if (id === null || id === undefined || !has(fw)) return fb();
     return wrap(load(fw, pack, id, pal), w, h, n, fb);
   }
+  const lab = {
+    mat(index, fw = 'water') {
+      const id = Number(index) >= 1473 ? Number(index) : 1473 + Number(index);
+      return byId(fw, id, 32, 32, 1, () => lite('lab_mat', 32, 32, 1, id - 1473));
+    },
+    potion(index, fw = 'water') {
+      const id = Number(index) >= 1409 ? Number(index) : 1409 + Number(index);
+      return byId(fw, id, 32, 32, 1, () => lite('lab_potion', 32, 32, 1, id - 1409));
+    },
+    fieldThumb(fw = 'water') {
+      return byId(fw, 1463, 128, 64, 9, () => lite('l_fthumb', 128, 64, 9));
+    },
+  };
   const fieldOf = (fw, fid) => (SIM_DATA.fw[fw].fields || {})[fid] || {};
   // Which of the nine planet pictures a planet level shows.
   const planetStage = (level) => [0, 0, 1, 1, 2, 3, 4, 5, 6, 7, 8][Math.max(0, Math.min(10, level))];
@@ -4632,7 +4779,8 @@ const simArt = (() => {
       if (e && e.ok) {
         const iw = e.img.naturalWidth,
           ih = e.img.naturalHeight,
-          k = small ? 0.5 : 1;
+          k = small ? 0.5 : 1,
+          portrait = o.dye ? dyeImage(e.img, o.dye.hue, o.dye.pastel) : e.img;
         const b = pose.b;
         let sx = 1,
           sy = 1,
@@ -4647,8 +4795,8 @@ const simArt = (() => {
         if (lie) {
           c.translate(x + size / 2, y + size - Math.round(iw * k * 0.5));
           c.rotate(Math.PI / 2);
-          c.drawImage(e.img, -dh / 2, -dw / 2, dh, dw);
-        } else c.drawImage(o.dye ? dyeImage(e.img, o.dye.hue, o.dye.pastel) : e.img, x + Math.round((size - dw) / 2), y + size - dh + Math.round(dy * k), dw, dh);
+          c.drawImage(portrait, -dh / 2, -dw / 2, dh, dw);
+        } else c.drawImage(portrait, x + Math.round((size - dw) / 2), y + size - dh + Math.round(dy * k), dw, dh);
       } else {
         // The portrait is still on its way: a soft outline of a Tama stands in, not a blank disc.
         const cx = x + size / 2,
@@ -4849,6 +4997,7 @@ const simArt = (() => {
     field,
     food,
     character,
+    lab,
     drawChar,
     dyeSprite,
     draw,

@@ -1600,6 +1600,7 @@ const tamaSim = (() => {
       pad: 'rub', // rub the screen from side to side: each side is a button, and every press is a scrub
       draw(c) {
         viewTama(c, { noPet: true });
+        A.draw(c, spr('tub'), 0, 7, 77);
         if (!shine) {
           drawPet(c, 32, 42, { pose: { b: 17, e: -1, m: -1 }, noMark: true });
           if (dirty) drawDirt(c, 32, 42, 1 - scrubs / NEED);
@@ -1607,6 +1608,7 @@ const tamaSim = (() => {
             const [x, y, r] = FOAM[i],
               grow = still ? 1 : Math.min(1, (time - (i === scrubs - 1 ? scrubAt : -9)) / 0.18);
             A.live.foam(c, x, y + (still ? 0 : Math.round(Math.sin(time * 2.4 + i) * 1)), Math.max(2, Math.round(r * grow)));
+            if (i < scrubs) A.draw(c, spr('bubbles'), tick2() % 3, x - 5, y - 10);
           }
           // The sponge slides to wherever it scrubs next, and rocks while it waits.
           const [tx, ty] = FOAM[scrubs % NEED],
@@ -1614,6 +1616,7 @@ const tamaSim = (() => {
             k = scrubs && !still ? Math.min(1, (time - scrubAt) / 0.14) : 1,
             rock = still ? 0 : Math.round(Math.sin(time * 9) * (time - scrubAt < 0.4 ? 2 : 1));
           put(c, 'sponge', 0, Math.round(fx + (tx - fx) * k) - 16 + rock, Math.round(fy + (ty - fy) * k) - 18);
+          A.draw(c, spr('brush'), 0, Math.round(fx + (tx - fx) * k) + 10 + rock, Math.round(fy + (ty - fy) * k) - 12);
           if (spr('sponge').lite) A.live.foam(c, Math.round(fx + (tx - fx) * k) - 9 + rock, Math.round(fy + (ty - fy) * k) + 1, 4);
           glints(c, tx, ty - 8, time - scrubAt, '#bfeeff');
           label(c, touchy ? 'Rub, or any button' : 'Any button or the dial', W / 2, 108, { align: 'center', color: GOLD });
@@ -2167,6 +2170,7 @@ const tamaSim = (() => {
         c.fillRect(0, 0, W, H);
         const x = 96 - Math.min(40, el * 8) + hits * 3;
         A.draw(c, spr('grim'), tick2() % 2, x, 30 + Math.round(Math.sin(time * 4) * 2));
+        A.draw(c, spr('e_shock'), tick2() % 2, x - 8, 24);
         label(c, touchy ? 'Tap, tap, tap!' : 'Press any button!', W / 2, 108, { align: 'center', color: GOLD });
         if (el > 6) {
           pop(scene);
@@ -2202,8 +2206,8 @@ const tamaSim = (() => {
         const y = 70 - Math.min(60, el * 12);
         if (el < 5) {
           A.drawChar(c, fw, star.id, { b: 0, e: 1, m: 1 }, 32, y, { alpha: clamp(1 - (el - 3) / 2, 0, 1) });
-          A.draw(c, spr('angel'), tick2() % 2, 14, y + 6);
-          A.draw(c, spr('angel'), tick2() % 2, 82, y + 6, true);
+          A.draw(c, spr('angelbig'), tick2() % 2, 9, y + 4);
+          A.draw(c, spr('angelbig'), tick2() % 2, 85, y + 4, true);
         } else {
           A.draw(c, spr('tamastar'), star.smile ? 2 : tick2() % 2, 48, 20);
           box(c, 2, 70, W - 4, 56, 'box64');
@@ -2485,6 +2489,7 @@ const tamaSim = (() => {
         const el = time - t0;
         put(c, 'menubg', 0, 0, 0);
         A.draw(c, spr('chef'), Math.floor(el * 5) % 3, 32, 12 + (Math.floor(el * 5) % 2));
+        A.draw(c, spr('e_steam'), Math.floor(el * 3) % 2, 61, 13);
         if (el > 1.5) {
           if (!rang) ((rang = true), snd.good());
           const f = A.food(fw, r.key);

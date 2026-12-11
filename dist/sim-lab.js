@@ -494,7 +494,7 @@ const tamaLab = (() => {
         label: HABITATS[fid].short,
         right: open ? '' : 'Lv' + FIELD_LV[fid],
         off: open ? '' : 'Opens at researcher level ' + FIELD_LV[fid] + '.',
-        icon: () => spr('l_fball'),
+        icon: () => A.lab.fieldThumb(),
         frame: i < 7 ? i : 8,
       };
     });
@@ -562,6 +562,7 @@ const tamaLab = (() => {
       put(c, 'menubg', 0, 0, 0);
       put(c, 'menubg', 0, 128, 0);
       box(c, 4, 4, W - 8, 120, 'box104');
+      A.draw(c, spr('l_basket'), 0, 58, 84);
       txt(c, found.length + (found.length === 1 ? ' egg' : ' eggs') + (got === total ? ' · Perfect!' : ''), W / 2, 8, NAVY, { align: 'center' });
       found.forEach((f, k) => {
         const s = A.food(FW, f.key);
@@ -819,7 +820,10 @@ const tamaLab = (() => {
           box(c, 4, 94, W - 8, 30, 'box40');
           txt(c, fitLabel(charName(id), W - 16), W / 2, 96, NAVY, { align: 'center' });
           txt(c, isNew ? 'New in the Lab Log!' : 'Welcome back', W / 2, 109, PINK, { align: 'center' });
-          if (isNew && !spr('new').lite) put(c, 'new', 0, 100, 22);
+          if (isNew) {
+            A.draw(c, spr('l_popper'), tick2() % 4, 112, 6);
+            put(c, 'new', 0, 126, 28);
+          }
         }
       },
       press() {
@@ -1226,6 +1230,10 @@ const tamaLab = (() => {
         put(c, 'l_craft', 0, 0, 0);
         box(c, 2, 2, W - 4, 20, 'box24');
         txt(c, 'Craft Room', W / 2, 4, NAVY, { align: 'center' });
+        for (let i = 0; i < 4; i++) {
+          A.draw(c, A.lab.mat(1473 + i * 5), 0, 4 + i * 38, 31);
+          A.draw(c, A.lab.potion(1409 + i), 0, 14 + i * 34, 65);
+        }
       },
       () => 'The Craft Room. Make an Outside Toy or a Deco Item and choose a spray colour.',
       () =>
@@ -1308,6 +1316,12 @@ const tamaLab = (() => {
           80,
           22,
         );
+        for (let i = 0; i < 3; i++) {
+          const mat = A.lab.mat([1473, 1482, 1491][i]),
+            potion = A.lab.potion(1409 + i);
+          if (mat.src) c.drawImage(mat.src, 0, 0, mat.w, mat.h, 12 + i * 18, 60, 14, 14);
+          if (potion.src) c.drawImage(potion.src, 0, 0, potion.w, potion.h, 103 + i * 15, 60, 12, 12);
+        }
         put(c, 'arrows', 2, 66, 50);
         put(c, 'arrows', 3, 144, 50);
         for (let i = 0; i < PAINT.length; i++) {
@@ -1422,6 +1436,7 @@ const tamaLab = (() => {
             (c) => {
               const note = spr('l_note');
               A.draw(c, note, 0, 0, 0);
+              A.draw(c, spr('l_notes'), 0, W - 22, 3);
               if (note.lite) {
                 c.fillStyle = '#376260';
                 c.fillRect(0, 0, 4, H);
@@ -1458,7 +1473,22 @@ const tamaLab = (() => {
     L.jobs++;
     earn(pay);
     snd.good();
-    message('Shift over. ' + n + ' of ' + total + ' correct. You earned ' + pay + ' Gotchi Points.');
+    const bg = ['l_bg2', 'l_bg3', 'l_bg4'][(L.jobs - 1) % 3];
+    panel(
+      (c) => {
+        A.draw(c, spr(bg), 0, 0, 0);
+        A.draw(c, spr('l_coatbig'), tick2() % 2, 20, 32);
+        A.draw(c, spr('l_shirobig'), tick2() % 2, 69, 37);
+        A.draw(c, spr('gbag'), 0, 120, 67);
+        A.draw(c, spr('gcoin'), 0, 130, 93);
+        box(c, 4, 4, W - 8, 24, 'box24');
+        txt(c, 'Shift over', W / 2, 7, NAVY, { align: 'center' });
+        box(c, 4, 94, W - 8, 30, 'box40');
+        txt(c, n + ' of ' + total + ' correct · +' + pay + 'G', W / 2, 98, NAVY, { align: 'center' });
+        txt(c, L.gp + ' Gotchi Points', W / 2, 110, PINK, { align: 'center' });
+      },
+      () => 'Shift over. ' + n + ' of ' + total + ' correct. You earned ' + pay + ' Gotchi Points.',
+    );
   }
   function digFossils() {
     let lane = 1, target = irnd(3), pos = 0, rows = 0, got = 0, judged = false;
@@ -1699,6 +1729,8 @@ const tamaLab = (() => {
           kind: 'full',
           draw(c) {
             room(c, i);
+            A.draw(c, spr('l_pc'), 0, 124, 26);
+            A.draw(c, spr('gcoin'), 0, 138, 6);
             box(c, 2, 2, W - 4, 20, 'box24');
             txt(c, r.label, 8, 4, NAVY);
             txt(c, L.gp + 'G', W - 8, 4, PINK, { align: 'right' });
@@ -1971,6 +2003,9 @@ const tamaLab = (() => {
           drawRoom(c);
           box(c, 2, 2, W - 4, 20, 'box24');
           txt(c, 'Researcher’s room', W / 2, 4, NAVY, { align: 'center' });
+          A.draw(c, spr('l_coatbig'), tick2() % 2, 83, 35);
+          A.draw(c, spr('l_shirobig'), tick2() % 2, 112, 42);
+          A.draw(c, spr('gbag'), 0, 132, 91);
         } else notebookCover(c);
         label(c, K.touchy ? 'Tap or press B' : 'Press B', W / 2, phase && art.lite ? 69 : 108, { align: 'center', color: GOLD });
       },
