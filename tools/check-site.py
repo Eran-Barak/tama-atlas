@@ -48,7 +48,7 @@ ROUTES = ["", "growth", "foods", "find-food", "play", "play/pink/timing", "play/
 # Sheets and games, opened by calling the site's own functions.
 OPENERS = [
     "showQuiz()", "showStickers('all')", "openDetail({id:'mametchi'})", "showAnswers()", "showTamaSearch('land')",
-    "showCare()", "showSources()", "showSources(true)",
+    "showCare()", "showSnacks()", "showSources()", "showSources(true)",
     "openGame('mystery')", "openGame('match')", "openGame('trivia')", "openGame('flags')", "openGame('ufo')",
     "openGame('egg')", "openGame('you')", "openGame('you');youPick('ice');youPick('2');youPick('3')",
     "openGame('mycard')", "openGame('stickers')", "openGame('quiz')",
@@ -194,6 +194,28 @@ def check_lab_code_routes(browser):
             }).length""")
             if mismatches:
                 raise AssertionError("incorrect Lab code route on " + mid)
+    finally:
+        page.close()
+
+
+def check_special_snacks(browser):
+    """The Food page opens Special snacks for the shell on screen, and the sheet leads on to Care thresholds."""
+    page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+    try:
+        page.goto(URL + "#foods/orange/tropical/0")
+        page.locator('.food-toolbar [data-action="snacks"]').click()
+        expect(page.locator("#sheet-title")).to_have_text("Special snacks")
+        expect(page.locator("dialog .snack-list > li")).to_have_count(20)
+        expect(page.locator("dialog .snack-levels .current")).to_have_count(20)
+        expect(page.locator("dialog .snack-levels .current").first).to_contain_text("Orange, White")
+        orange = page.locator("dialog .snack-list > li", has_text="Sunsun Orange")
+        expect(orange).to_contain_text("3,000 G · +1 Happy")
+        expect(orange.locator(".current")).to_have_text("Orange, White Lv. 5")
+        expect(page.locator("dialog .snack-list > li", has_text="Random Jelly").locator(".current")).to_contain_text("not sold")
+        page.locator('dialog [data-action="care"]').click()
+        expect(page.locator("#sheet-title")).to_have_text("Care thresholds")
+        page.locator(".sheet-back").click()
+        expect(page.locator("#sheet-title")).to_have_text("Special snacks")
     finally:
         page.close()
 
@@ -1037,6 +1059,7 @@ with sync_playwright() as p:
     check_tracker_timing(browser)
     check_lab_code_routes(browser)
     check_sticker_album(browser)
+    check_special_snacks(browser)
     check_planets_per_shell(browser)
     check_play_return(browser)
 

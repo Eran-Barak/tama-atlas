@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Special snacks list on the Food page · December 11, 2026
+
+The [Food page](https://tamaatlas.com/#foods) has a **Special snacks** button. It opens a list of the 20 special snacks sold in the Lab shop, each with its price, Happy, effect and the planet level it goes on sale on Pink, Blue and Purple, on Jade, and on Orange and White, with the visitor's shell highlighted. Where the Japanese Paradise Complete Guide and Paradise Tools describe an effect differently (Love-Love Ice Cream, Random Jelly, Happy Pancakes, Large Soft Serve), the line gives both. The Golden Peach and Neon Planets each get a note, and shop-code snacks are left out. Sources: [GMMan’s item list](https://github.com/GMMan/tama-paradise-items-list) for prices, the [Paradise Complete Guide’s snack list](https://tamapara-wiki.com/おやつリスト/) for Happy and effects, and [Paradise Tools](https://tools.bbamorachi.us/guide) for levels, all read December 11. The site check opens the list for Orange Tropics and follows it to Care thresholds and back.
+
 ## The My planets release is live (notes only) · December 11, 2026
 
 Nothing changes on the site. The handoff now says that [PR #77](https://github.com/Eran-Barak/tama-atlas/pull/77) is live: its merge commit under its new ID, the deployment and its 56 live checks, the site version `tama-atlas-d989143d110c`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium and WebKit after the release. [The release in the handoff](HANDOFF.md#my-planets-one-shell-at-a-time-december-11)

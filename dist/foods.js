@@ -525,6 +525,73 @@ function foodSources(fid) {
     '</div></details>'
   );
 }
+// Special snacks in the Lab shop, for the sheet the Food page opens. Prices are the device's (GMMan's item list).
+// Happy and effects: the Paradise Complete Guide's snack list (Japanese). The level each shell's Lab shop starts
+// selling it: Paradise Tools' Special Snacks and Planet Level Unlocks, as base (Pink, Blue, Purple), Jade and late
+// (Orange, White); null where that shell does not sell it. Where the two fan sources describe an effect differently,
+// the line says so. The swatch colours are the guide's own, close to each juice's colour.
+// [name, price, Happy, icon or 'swatch:' CSS colour, effect, base, jade, late]
+const SPECIAL_SNACKS = [
+  ['Be Vivid Juice', 3000, 1, 'swatch:linear-gradient(135deg,#ff4f6d,#ffb321,#3fbf5f,#3d7bff,#b45cff)', 'Turns the Tama a random vivid colour.', 6, 6, 3],
+  ['Be Pastel Juice', 3000, 1, 'swatch:linear-gradient(135deg,#ffc1d9,#fff1a8,#c4f2cf,#bfe0ff,#e3cbff)', 'Turns the Tama a random pastel colour.', 6, 6, 3],
+  ['Love-Love Ice Cream', 3000, 5, 'heart', 'Breeding succeeds more easily. Paradise Tools says it always succeeds, except for a predator and its prey.', 6, 6, 3],
+  ['Random Jelly', 3000, 5, 'dice', 'A random effect. Paradise Tools names the same three as Random Boba.', 6, null, null],
+  ['Random Boba', 3000, 5, 'dice', 'The effect of Happy Pancakes, Love-Love Ice Cream or Cheerful Popcorn.', null, 6, 3],
+  ['Cheerful Popcorn', 3000, 5, 'check', 'A vitamin that keeps away the next illness after a care mistake.', 7, 7, 4],
+  ['Happy Pancakes', 3000, 20, 'sun', 'Fills Happy, a Happy state. Paradise Tools adds that Happy drops more slowly for a while.', 7, 7, 4],
+  ['Be Red Juice', 5000, 1, 'swatch:#f0564a', 'Turns the Tama red.', 8, 8, 5],
+  ['Be Blue Juice', 5000, 1, 'swatch:#3a6fe0', 'Turns the Tama blue.', 8, 8, 5],
+  ['Be Green Juice', 5000, 1, 'swatch:#3dbe5b', 'Turns the Tama green.', 8, null, null],
+  ['Be Dark Green Juice', 5000, 1, 'swatch:#1f8a44', 'Turns the Tama green.', null, 8, 5],
+  ['Large Soft Serve', 3000, 5, 'cone', 'Lots of poop. Paradise Tools: one large poop, worth extra biofuel.', 8, 8, 5],
+  ['Sleepy Herbal Tea', 3000, 20, 'moon', 'The Tama takes a nap.', 8, 8, 5],
+  ['Sunsun Orange', 3000, 1, 'swatch:#ff9a3c', 'Turns the Tama orange.', null, null, 5],
+  ['White Slushy', 3000, 1, 'swatch:#f4f8ff', 'Turns the Tama white.', null, null, 5],
+  ['Be Pink Juice', 5000, 1, 'swatch:#ffb1dc', 'Turns the Tama pastel pink.', 9, 9, 6],
+  ['Be Sky Blue Juice', 5000, 1, 'swatch:#a9e4ff', 'Turns the Tama pastel blue.', 9, 9, 6],
+  ['Be Purple Juice', 5000, 1, 'swatch:#c8a9ff', 'Turns the Tama pastel purple.', 9, 9, 6],
+  ['Dancing Cotton Candy', 3000, 5, 'sound', 'The Tama may dance.', 9, 9, 6],
+  ['Sparkling Drink', 3000, 5, 'sparkle', 'The Tama may sparkle for a while.', 9, 9, 6],
+];
+const SNACK_SHELLS = [
+  ['base', 'Pink, Blue, Purple'],
+  ['jade', 'Jade'],
+  ['late', 'Orange, White'],
+];
+function showSnacks() {
+  const m = modelsById[state.model],
+    book = m ? bookForModel(m.id) : 'base';
+  const mark = (look) =>
+    look.startsWith('swatch:')
+      ? '<span class="snack-mark snack-swatch" style="background:' + esc(look.slice(7)) + '"></span>'
+      : '<span class="snack-mark">' + ic(look) + '</span>';
+  const levels = (row) =>
+    '<span class="snack-levels">' +
+    SNACK_SHELLS.map(([key, label], i) => {
+      const lv = row[5 + i];
+      return '<span' + (key === book ? ' class="current"' : '') + '>' + label + ' <b>' + (lv == null ? 'not sold' : 'Lv. ' + lv) + '</b></span>';
+    }).join('') +
+    '</span>';
+  const rows = SPECIAL_SNACKS.map(
+    (row) =>
+      '<li>' + mark(row[3]) + '<div><b>' + esc(row[0]) + '</b><span class="snack-meta">' + row[1].toLocaleString('en-US') + ' G · +' + row[2] +
+      ' Happy</span><p>' + esc(row[4]) + '</p>' + levels(row) + '</div></li>',
+  ).join('');
+  const neon =
+    book === 'neon'
+      ? '<p class="sheet-p"><b>On Neon Planets</b> no source gives the level of each snack yet. The Japanese guide lists Random Boba, Sunsun Orange, White Slushy and the Golden Peach on Neon too, with Be Green Juice and Random Jelly by item exchange, and adds アンドロメダわたあめ (Andromeda cotton candy, 3,000 G, +5 Happy), which turns the Tama blue-violet.</p>'
+      : '<p class="sheet-p">On Neon Planets no source gives the level of each snack yet.</p>';
+  showSheet(
+    'Special snacks',
+    '<p class="sheet-p">Sold in the Lab shop once your planet reaches the level shown. The Jelly Stick is free and always there (+1 Happy). Snacks from shop codes are not listed.' +
+      (m ? ' Your shell, ' + esc(m.name) + ', is highlighted.' : '') +
+      '</p><ul class="snack-list">' + rows + '</ul>' +
+      '<p class="sheet-p"><b>Golden Peach</b> is not sold: a great Egg Hunt can give one on Orange Tropics and White Glacier. It takes away one care mistake, and the sources disagree about its Happy. ' +
+      action('care', 'Care thresholds', 'text-link') + '</p>' +
+      neon +
+      refs('gmItems', 'snackList', 'snackTools'),
+  );
+}
 function foods() {
   const m = modelsById[state.model],
     fid = state.field,
@@ -583,6 +650,7 @@ function foods() {
       ],
       'chips',
     ) +
+    action('snacks', 'Special snacks', 'text-link') +
     '</div><div class="chart-body">' +
     branchChoices(fid, true) +
     targetRoute(f, b) +
