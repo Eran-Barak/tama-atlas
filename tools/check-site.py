@@ -10,6 +10,7 @@ broken pictures. Then tries the forgiving search with misspelt names and a quest
 Ends with "problems: 0" when all is well. Takes about eight minutes.
 Needs Python Playwright with Chromium.
 """
+import json
 import sys
 from playwright.sync_api import expect, sync_playwright
 
@@ -58,6 +59,185 @@ OPENERS = [
 ]
 
 problems = 0
+def check_play_return(browser):
+    page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+    try:
+        page.goto(URL + "#growth/blue/water/0/guided")
+        page.goto(URL + "#play/neon/games/ufos")
+        row = page.locator('[data-play-control="row"]')
+        row.select_option("10")
+        guide = URL + "#play/neon/games/ufos?run=11"
+        expect(page).to_have_url(guide)
+        practice = page.locator('.game-panel [data-id="practice"]')
+        practice.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("#sheet-title")).to_have_text("UFO shuffle")
+        assert page.evaluate("ufoGame.run") == 10, "Practice opened a different UFO run"
+        simulator = page.get_by_role("link", name="Open shell simulator")
+        simulator.click()
+        page.locator('.ts[data-game="sim-neon"] canvas').wait_for()
+        page.go_back()
+        expect(simulator).to_be_focused()
+        page.get_by_role("link", name="Solution sheet").click()
+        expect(page).to_have_url(guide)
+        expect(practice).to_be_focused()
+        expect(row).to_have_value("10")
+        page.go_forward()
+        expect(page.locator("#sheet-title")).to_have_text("UFO shuffle")
+        page.go_back()
+        expect(practice).to_be_focused()
+        page.go_back()
+        expect(page).to_have_url(URL + "#growth/blue/water/0/guided")
+
+        # A shared link can open the trainer in a fresh visit, with no guide history entry to go back to.
+        page.goto(URL + "#play/purple/games/flags/practice?set=3&round=9")
+        expect(page.locator("dialog .choice.active")).to_have_text("Set 3")
+        page.keyboard.press("Escape")
+        expect(page).to_have_url(URL + "#play/purple/games/flags?set=3&round=9")
+        expect(practice).to_be_focused()
+        page.reload()
+        expect(page.locator('[data-play-control="set"]')).to_have_value("2")
+        expect(row).to_have_value("8")
+
+        page.goto(URL + "#play/white/games/jobs")
+        launch = page.get_by_role("link", name="Open My Lab simulator")
+        launch.click()
+        page.locator('.ts[data-game="sim-lab"] canvas').wait_for()
+        page.get_by_role("button", name="Close dialog").click()
+        expect(launch).to_be_focused()
+        expect(page).to_have_url(URL + "#play/white/games/jobs")
+    finally:
+        page.close()
+
+
+def check_tracker_timing(browser):
+    context = browser.new_context(viewport={"width": 382, "height": 580}, reduced_motion="reduce", service_workers="block")
+    try:
+        # Use the same clock in both tabs and count only delivery by the page, without sending a real notification.
+        context.clock.install()
+        context.add_init_script("""window.Notification = class {
+          static permission = 'granted';
+          constructor(title) { window.timerNotices.push(title); }
+        }; window.timerNotices = [];""")
+        tracker = context.new_page()
+        tracker.goto(URL + "#tama")
+        tracker.select_option('[data-my-change="stage"]', 'kid')
+        tracker.click('[data-action="my-start"]')
+        tracker.click('[data-action="my-call-start"]')
+        other = context.new_page()
+        other.goto(URL + "#tama")
+        tracker.click('[data-action="my-call-clear"]')
+        tracker.click('[data-action="my-inc"][data-key="mistakes"]')
+        context.clock.fast_forward(61 * 60000)
+        expect(other.locator('[data-action="my-call-start"]')).to_be_visible()
+        expect(tracker.locator('.tama-now p')).to_contain_text('1 h')
+        expect(tracker.locator('.stage-time small')).to_contain_text('25 hours')
+        tracker.reload()
+        saved = tracker.evaluate("JSON.parse(localStorage.getItem(RUN_KEY))")
+        assert [saved['mistakes'], saved['callEnds'], saved['callDone']] == [1, 0, False], 'An old tab restored a canceled call or lost a care mistake'
+
+        tracker.click('[data-action="my-alert"]')
+        tracker.click('[data-action="my-call-start"]')
+        tracker.locator('.tama-data > summary').click()
+        other.goto(URL + '#growth/pink/land/0/guided')
+        context.clock.fast_forward(16 * 60000)
+        expect(tracker.locator('.tama-timer-done')).to_contain_text('go unanswered')
+        expect(tracker.locator('.tama-data')).to_have_attribute('open', '')
+        expect(other.locator('.tama-home strong')).to_contain_text('timer finished')
+        notices = sum(page.evaluate("timerNotices.length") for page in (tracker, other))
+        assert notices == 1, 'An expired care call should notify once across both tabs'
+        tracker.reload()
+        expect(tracker.locator('[data-action="my-call-missed"]')).to_be_visible()
+        assert tracker.evaluate('run.mistakes') == 1, 'An unanswered timer should wait for the player'
+        tracker.click('[data-action="my-call-missed"]')
+        other.goto(URL + '#tama')
+        expect(other.locator('[data-action="my-call-start"]')).to_be_visible()
+        assert other.evaluate('run.mistakes') == 2, 'Acknowledging a missed call should add exactly one mistake'
+    finally:
+        context.close()
+
+
+def check_lab_code_routes(browser):
+    page = browser.new_page(viewport={"width": 382, "height": 580})
+    try:
+        page.goto(URL + "#search/neon/Violetchi")
+        hit = page.locator('a[href^="#codes/lab/all/"]').first
+        expect(hit).to_have_attribute("href", "#codes/lab/all/Furawatchi?shell=neon")
+        hit.click()
+        card = page.locator("button.code-who")
+        expect(card).to_have_attribute("data-field", "tama")
+        card.click()
+        expect(page.locator('[data-action="copy-route"]')).to_have_attribute("data-path", "#characters/neon/furawatchi/tama")
+        page.keyboard.press("Escape")
+        shell = page.get_by_label("Shell for raising routes")
+        shell.select_option("pink")
+        expect(card).to_have_attribute("data-field", "land")
+        page.get_by_role("searchbox", name="Character or code").fill("Violetchi")
+        page.locator('[data-action="code-done"]').click()
+        page.get_by_role("button", name="Hide done").click()
+        page.reload()
+        expect(shell).to_have_value("pink")
+        expect(page.locator(".finder-empty")).to_contain_text("Matching codes are marked done.")
+        page.get_by_role("button", name="Show completed codes").click()
+        expect(card).to_have_count(1)
+        expect(page.locator('[data-input="code-query"]')).to_have_value("Violetchi")
+        page.goto(URL + "#codes/lab?shell=neon")
+        expect(card).to_have_count(39)
+        for mid in shell.locator("option").evaluate_all("opts => opts.map(o => o.value)"):
+            shell.select_option(mid)
+            expect(card).to_have_count(39)
+            mismatches = page.evaluate("""() => [...document.querySelectorAll('button.code-who')].filter(b => {
+              const routes = groups.get(b.dataset.id);
+              const eligible = routes.some(r => compatible(r, codesState.model));
+              return eligible && !routes.some(r => r.field === (b.dataset.field || null) && compatible(r, codesState.model));
+            }).length""")
+            if mismatches:
+                raise AssertionError("incorrect Lab code route on " + mid)
+    finally:
+        page.close()
+
+
+def check_sticker_album(browser):
+    page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+    try:
+        page.goto(URL + "#fun/stickers")
+        scope = page.locator("[data-fun-sticker-scope]")
+        scope.select_option("all")
+        counts = page.locator(".sticker-group:has(.habitat-preview)").evaluate_all(
+            "sections => sections.map(s => s.querySelectorAll('.sticker').length)")
+        if counts != [16] * 9:
+            raise AssertionError("missing shared adult routes in the sticker book: " + str(counts))
+        scope.select_option("white")
+        sticker = page.locator('.sticker[data-id="lessapantchi"]')
+        sticker.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator('[data-action="copy-route"]')).to_have_attribute("data-path", "#characters/white/lessapantchi/forest")
+        expect(page.locator(".food-link").first).to_have_attribute("href", "#foods/white/forest/1/lessapantchi")
+        page.locator('[data-action="my-raised"]').click()
+        page.set_viewport_size({"width": 951, "height": 585})
+        page.locator(".sheet-back").click()
+        expect(sticker).to_be_focused()
+        expect(sticker.locator(".sticker-check")).to_have_count(1)
+        expect(scope).to_have_value("white")
+        expect(page.locator(".sticker-total b")).to_have_text("1")
+        expect(page.locator(".badge.earned").first).to_contain_text("First adult")
+        scope.select_option("all")
+        # The eleven exclusive routes on Tamagotchi Planet used to award Field master by themselves.
+        progress = page.evaluate("""() => {
+          raised.clear();
+          for (const [id, routes] of groups) {
+            const adults = routes.filter(r => r.kind === 'Adult');
+            if (adults.length && adults.every(r => r.field === 'tama')) raised.add(id);
+          }
+          const s = collectionStats();
+          return [s.bestField, s.bestFieldTotal, earnedBadges(s).includes('Field master')];
+        }""")
+        if progress != [11, 16, False]:
+            raise AssertionError("incomplete habitat earned Field master: " + str(progress))
+    finally:
+        page.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for theme in ("light", "dark"):
@@ -187,6 +367,51 @@ with sync_playwright() as p:
     if page.locator('[data-change="indexModel"]').input_value() != "all":
         problems += 1
         print("Browsing all characters kept a shell filter from an earlier search")
+    # Keep the list, route and return focus separate. Saved is a bookmark; Raised tracks completed adults.
+    index_context = browser.new_context(viewport={"width": 382, "height": 580})
+    index_page = index_context.new_page()
+    index_page.goto(URL + "#characters/pink")
+    index_page.fill('[data-input="query"]', "tchi")
+    index_page.click(".index-filters summary")
+    index_page.select_option('[data-change="indexField"]', "land")
+    index_page.select_option('[data-change="indexStage"]', "Adult")
+    index_page.select_option('[data-my-change="raisedFilter"]', "todo")
+    index_page.get_by_role("button", name="Next", exact=True).press("Enter")
+    list_url = URL + "#characters/pink?q=tchi&field=land&stage=Adult&raised=todo&page=2"
+    if index_page.url != list_url:
+        problems += 1
+        print("Filtered index address lost a filter or page:", index_page.url)
+    first = index_page.locator(".character-card").first
+    first_id = first.get_attribute("data-id")
+    index_page.reload()
+    if first.get_attribute("data-id") != first_id or index_page.input_value('[data-input="query"]') != "tchi":
+        problems += 1
+        print("Reload did not restore the filtered character page")
+    first.press("Enter")
+    index_page.click('dialog [data-action="save"]')
+    index_page.click('dialog [data-action="show-route"]')
+    index_page.go_back()
+    index_page.wait_for_url(list_url)
+    if not first.evaluate("card => card === document.activeElement") or first.get_attribute("data-id") != first_id:
+        problems += 1
+        print("Back from the growth chart did not restore focus to the chosen index card")
+    index_page.click('[data-action="only-saved"]')
+    if index_page.locator(".character-card").count() != 1 or "saved=1&raised=todo" not in index_page.url:
+        problems += 1
+        print("Saved and not-raised index filters did not remain independent")
+    first.press("Enter")
+    index_page.click('dialog [data-action="my-raised"]')
+    index_page.locator("dialog .close").press("Enter")
+    index_page.wait_for_function("!document.querySelector('dialog[open]') && location.hash.includes('saved=1')")
+    if index_page.locator(".character-card").count() or not index_page.locator('[data-input="query"]').evaluate("input => input === document.activeElement"):
+        problems += 1
+        print("Closing a removed card did not return focus to the empty filtered index")
+    index_page.select_option('[data-my-change="raisedFilter"]', "done")
+    index_page.reload()
+    if first.get_attribute("data-id") != first_id or index_page.locator('[data-action="only-saved"]').get_attribute("aria-pressed") != "true":
+        problems += 1
+        print("Saved and raised filters or collection membership changed on reload")
+    index_context.close()
     # The footer's own link opens the credits sheet. (The sheets above are opened by calling the site's functions.)
     page.goto(URL + "#growth")
     page.locator('[data-action="sources"]').first.click()
@@ -258,9 +483,161 @@ with sync_playwright() as p:
         print("Neon level sheet has an original-shell goal or is missing its source")
     page.select_option("[data-jr-level-model]", "orange")
     expect_text("Orange level sheet", page.inner_text(".levels"), "Start another new generation")
+    expect(page.locator('.level-ladder > li.done')).to_have_count(0)
     page.select_option("[data-jr-level-model]", "pink")
     expect_text("Pink level sheet", page.inner_text(".levels"), "Raise your second adult")
     page.click("dialog .close")
+    # Shell records stay separate. A backup made before shell tracking asks where its progress belongs.
+    worlds = browser.new_context(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+    pink, blue = worlds.new_page(), worlds.new_page()
+    for tab, shell in [(pink, 'pink'), (blue, 'blue')]:
+        tab.goto(URL + '#tama')
+        tab.select_option('[data-my-change="model"]', shell)
+    up = blue.get_by_role('button', name="Planet level up")
+    up.click()
+    expect(up).to_be_focused()
+    pink.get_by_role('button', name="Planet level up").click()
+    up.click()
+    blue.click('[data-action="jr-missions"]')
+    blue.check('[data-jr-mission="sleep"]')
+    blue.click('dialog .close')
+    expect(blue.locator('[data-action="jr-missions"]')).to_be_focused()
+
+    def restore_worlds(data):
+        blue.locator('.tama-data summary').click()
+        payload = json.dumps({'app': 'tama-atlas', 'version': 1, 'data': data}).encode()
+        blue.locator('[data-my-file]').set_input_files({'name': 'progress.json', 'mimeType': 'application/json', 'buffer': payload})
+        blue.click('[data-action="my-restore-yes"]')
+        blue.wait_for_load_state()
+
+    older = {'paradise-planet-v1': json.dumps({'level': 4, 'missions': {'field-1': True}})}
+    restore_worlds(older)
+    earlier_shell = blue.locator('[data-jr-assign-model]')
+    expect(earlier_shell).to_have_value('')
+    expect(blue.locator('[data-action="jr-assign"]')).to_be_disabled()
+    blue.select_option('[data-my-change="model"]', 'blue')
+    expect(blue.locator('.planet-panel output')).to_have_text('2')
+    earlier_shell.select_option('blue')
+    blue.click('[data-action="jr-assign"]')
+    expect(blue.locator('[data-action="jr-levels"]')).to_be_focused()
+    expect(blue.locator('.planet-panel output')).to_have_text('4')
+    expect(blue.locator('[data-action="jr-missions"]')).to_contain_text('2 / 22')
+    blue.click('[data-action="jr-missions"]')
+    expect(blue.locator('[data-jr-mission="field-1"]')).to_be_checked()
+    expect(blue.locator('[data-jr-mission="sleep"]')).to_be_checked()
+    blue.click('dialog .close')
+    restore_worlds(older)
+    # Two older devices can have identical totals. A second explicitly restored file can belong to another shell.
+    expect(earlier_shell).to_have_value('')
+    earlier_shell.select_option('white')
+    # Interrupted destination writes leave a recoverable source with the chosen shell.
+    blue.evaluate("""() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key === 'paradise-planets-v2') throw new Error('Test storage failure');
+        return write.call(this, key, value);
+      };
+    }""")
+    blue.click('[data-action="jr-assign"]')
+    expect(blue.get_by_role('button', name='Finish saving')).to_be_focused()
+    blue.reload()
+    expect(blue.locator('.planet-panel .note')).to_contain_text('White Glacier')
+    blue.get_by_role('button', name='Finish saving').click()
+    blue.select_option('[data-my-change="model"]', 'white')
+    expect(blue.locator('.planet-panel output')).to_have_text('4')
+    expect(blue.locator('[data-action="jr-missions"]')).to_contain_text('1 / 22')
+    pink.reload()
+    pink.select_option('[data-my-change="model"]', 'pink')
+    expect(pink.locator('.planet-panel output')).to_have_text('1')
+    expect(pink.locator('[data-action="jr-missions"]')).to_contain_text('0 / 22')
+    # A modern backup replaces its whole shell map. Backup keys not present keep their previous values.
+    restore_worlds(older)
+    restore_worlds({'paradise-planets-v2': json.dumps({'neon': {'level': 3, 'missions': {}}})})
+    expect(earlier_shell).to_have_value('')
+    blue.select_option('[data-my-change="model"]', 'blue')
+    expect(blue.locator('.planet-panel output')).to_have_text('0')
+    blue.select_option('[data-my-change="model"]', 'neon')
+    expect(blue.locator('.planet-panel output')).to_have_text('3')
+    expect(blue.locator('.planet-panel h3')).to_contain_text('Neon Planets')
+    worlds.close()
+    # A one-time claim can be retried locally after a storage failure. No section should be left half-restored.
+    sender = browser.new_page(viewport={"width": 382, "height": 580}, service_workers="block")
+    receiver = browser.new_page(viewport={"width": 382, "height": 580}, service_workers="block")
+    for tab in [sender, receiver]:
+        tab.goto(URL + '#tama')
+        tab.locator('.tama-data summary').click()
+    pad_sim = """size => localStorage.setItem('paradise-sim-v1', '{"shells":{}}'.padEnd(size, ' '))"""
+    sender.evaluate(pad_sim, 100000)
+    sender.evaluate("""() => {
+      localStorage.setItem('paradise-raised-v1', '["pochitchi"]');
+      localStorage.setItem('paradise-travel-v1', '[]');
+    }""")
+    sender.click('[data-action="my-sync-send"]')
+    code = sender.inner_text('.sync-code')
+    receiver.evaluate("""() => {
+      localStorage.setItem('paradise-raised-v1', '["milktchi","mametchi"]');
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key === 'paradise-sim-v1') {
+          Storage.prototype.setItem = write;
+          throw Error('Simulated storage failure');
+        }
+        return write.call(this, key, value);
+      };
+    }""")
+    receiver.fill('#sync-code', code)
+    receiver.get_by_role('button', name='Receive', exact=True).click()
+    receiver.get_by_role('button', name='Restore now').click()
+    retry = receiver.get_by_role('button', name='Try restore again')
+    expect(retry).to_be_focused()
+    if not receiver.evaluate("""localStorage.getItem('paradise-raised-v1') === '["milktchi","mametchi"]' &&
+                                localStorage.getItem('paradise-travel-v1') === null"""):
+        problems += 1
+        print('Failure midway through a restore changed existing progress')
+    retry.click()
+    receiver.wait_for_load_state()
+    if not receiver.evaluate("""localStorage.getItem('paradise-raised-v1') === '["pochitchi"]' &&
+                                localStorage.getItem('paradise-sim-v1')?.length === 100000"""):
+        problems += 1
+        print('Retry lost the claimed code or a maximum-size transfer section')
+    # Local files can round-trip a profile larger than the transfer service will accept.
+    sender.evaluate(pad_sim, 350000)
+    sender.click('[data-action="my-sync-send"]')
+    expect(sender.locator('#backup-message')).to_contain_text('Download backup')
+    with sender.expect_download() as downloaded:
+        sender.click('[data-action="my-backup"]')
+    receiver.locator('.tama-data summary').click()
+    receiver.locator('[data-my-file]').set_input_files(downloaded.value.path())
+    receiver.get_by_role('button', name='Restore now').click()
+    receiver.wait_for_load_state()
+    if receiver.evaluate("localStorage.getItem('paradise-sim-v1')?.length") != 350000:
+        problems += 1
+        print('Large saved section disappeared during the downloaded-file round trip')
+    # A slower first file must not replace or resurrect the later selection.
+    receiver.locator('.tama-data summary').click()
+    receiver.evaluate("""() => {
+      const read = Blob.prototype.text;
+      Blob.prototype.text = async function() {
+        const contents = await read.call(this);
+        if (this.name === 'first.json') await new Promise(resolve => window.finishFirstRead = resolve);
+        return contents;
+      };
+    }""")
+    def choose_backup(name, data):
+        receiver.locator('[data-my-file]').set_input_files({
+          'name': name, 'mimeType': 'application/json', 'buffer': json.dumps({'app':'tama-atlas','data':data}).encode()})
+    choose_backup('first.json', {'paradise-raised-v1': '[]'})
+    receiver.wait_for_function("typeof window.finishFirstRead === 'function'")
+    choose_backup('second.json', {'paradise-raised-v1': '["mametchi","milktchi"]'})
+    expect(receiver.locator('#backup-message')).to_contain_text('2 raised adults')
+    receiver.evaluate('finishFirstRead()')
+    receiver.get_by_role('button', name='Restore now').click()
+    receiver.wait_for_load_state()
+    if receiver.evaluate("JSON.parse(localStorage.getItem('paradise-raised-v1'))") != ['mametchi', 'milktchi']:
+        problems += 1
+        print('A stale file read replaced the selected backup')
+    sender.close()
+    receiver.close()
     # Forest planners keep separate ingredients and point sources across shells and reloads.
     planner = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
     planner.goto(URL + '#foods/orange/forest/1')
@@ -300,6 +677,22 @@ with sync_playwright() as p:
     planner.click('[data-action="my-result"][data-id="kuchipatchi"]')
     planner.reload()
     expect_text("recorded evolution", planner.inner_text('.tama-now'), "Kuchipatchi")
+    # The exported picture must identify the shell where this adult was recorded.
+    planner.goto(URL + '#fun/mycard')
+    card = planner.locator('dialog .card-img')
+    expect(card).to_be_visible()
+    alt = card.get_attribute('alt')
+    for phrase in ('Kuchipatchi', 'Neon Planets', 'Tamagotchi Planet'):
+        expect_text('collector card', alt, phrase)
+    expect(planner.locator('dialog .sheet-credit')).to_have_count(1)
+    with planner.expect_download() as downloaded:
+        planner.locator('.card-save').click()
+    with open(downloaded.value.path(), 'rb') as png:
+        header = png.read(24)
+    if (header[:8] != bytes.fromhex('89504e470d0a1a0a') or
+            (int.from_bytes(header[16:20], 'big'), int.from_bytes(header[20:24], 'big')) != (1080, 1350)):
+        problems += 1
+        print("Collector card did not download a full-size PNG")
     planner.close()
     # Track a Blue Water goal from a browser that last viewed Pink Land.
     page.goto(URL + "#growth/pink/land/0/guided")
@@ -375,6 +768,11 @@ with sync_playwright() as p:
     if page.locator(".field-tab.active").get_attribute("data-id") != "newtama":
         problems += 1
         print("Comparison did not open the selected planet")
+
+    check_tracker_timing(browser)
+    check_lab_code_routes(browser)
+    check_sticker_album(browser)
+    check_play_return(browser)
 
     # The illustrated picker uses the saved field for each shell. Just visiting a title screen doesn't start a save.
     page.evaluate("""async () => {

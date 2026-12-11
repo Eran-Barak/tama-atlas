@@ -303,8 +303,15 @@ html[data-theme='dark'] .quiz-stage.revealed .quiz-art {
 }
 
 /* Sticker book */
+.sticker-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
 .sticker-total {
-  margin: 6px 0 0;
+  margin: 0;
   color: var(--muted);
 }
 .sticker-total b {
@@ -370,11 +377,26 @@ html[data-theme='dark'] .quiz-stage.revealed .quiz-art {
   box-shadow: 0 1px 0 rgb(0 0 0 / 0.12);
 }
 .sticker-group h3 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   margin: 18px 0 4px;
 }
+.sticker-group h3 .habitat-preview {
+  width: 46px;
+}
 .sticker-group h3 small {
+  margin-left: auto;
   font: 500 0.82rem var(--body);
   color: var(--muted);
+}
+.sticker-badges summary small {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.sticker-badges .badges {
+  margin-top: 8px;
 }
 .sticker-track {
   height: 6px;

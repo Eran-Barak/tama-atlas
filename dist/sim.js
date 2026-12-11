@@ -3134,8 +3134,15 @@ const tamaSim = (() => {
     } catch {
       /* capture is a nicety */
     }
-    dialDrag = { el, id: e.pointerId, cx, cy, r: r.width / 2, x0: e.clientX, y0: e.clientY, a: Math.atan2(e.clientY - cy, e.clientX - cx), sum: 0, lin: 0, mode: '', axis: '', held: false }; // prettier-ignore
+    startDialPress({ el, id: e.pointerId, cx, cy, r: r.width / 2, x0: e.clientX, y0: e.clientY, a: Math.atan2(e.clientY - cy, e.clientX - cx), sum: 0, lin: 0 }); // prettier-ignore
+    e.preventDefault();
+  }
+  function startDialPress(input) {
+    dialDrag = input;
+    input.el.classList.add('is-pressed');
     clearTimeout(holdTimer);
+    // During setup and games the dial can confirm, but holding it cannot open Lab.
+    if (S.boot < 2 || zt || top()?.busy) return;
     holdTimer = setTimeout(() => {
       if (dialDrag && !dialDrag.mode) {
         dialDrag.held = true;
@@ -3143,7 +3150,6 @@ const tamaSim = (() => {
         labMode();
       }
     }, 600);
-    e.preventDefault();
   }
   function dialMove(e) {
     const d = dialDrag;
@@ -3181,15 +3187,15 @@ const tamaSim = (() => {
       while (d.lin > want) (d.lin--, turn(-1));
     }
   }
-  function dialUp(e) {
+  function endDialPress(id, activate) {
     const d = dialDrag;
-    if (!d || e.pointerId !== d.id) return;
+    if (!d || id !== d.id) return;
     clearTimeout(holdTimer);
     dialDrag = null;
-    d.el.classList.remove('is-turning');
+    d.el.classList.remove('is-turning', 'is-pressed');
     d.el.style.removeProperty('--spin');
     // A short press of the dial is the same as B, as on the device.
-    if (e.type === 'pointerup' && !d.mode && !d.held) press('B');
+    if (activate && !d.mode && !d.held) press('B');
   }
   // − and + : one step, then more while the button is held.
   function stepStart(d) {
@@ -3263,8 +3269,9 @@ const tamaSim = (() => {
     if (k === 'a' || k === 'b' || k === 'c') {
       // A held key repeats; a held button does not. Count the first press only.
       if (!e.repeat) touch.keyboardDown(k.toUpperCase());
+    } else if ((k === 'enter' || k === ' ') && e.target.closest('.ts-dial')) {
+      if (!e.repeat && !dialDrag) startDialPress({ el: e.target.closest('.ts-dial'), id: k });
     } else if (k === 'enter' && !e.target.closest('button, a')) { if (!e.repeat) press('B'); }
-    else if (k === ' ' && e.target.closest('.ts-dial')) { if (!e.repeat) press('B'); }
     else if (k === 'backspace') press('C');
     else if (k === 'arrowup' || k === 'arrowdown') {
       const forward = top()?.axis === 'y' ? k === 'arrowdown' : k === 'arrowup';
@@ -3292,7 +3299,7 @@ const tamaSim = (() => {
     '<button type="button" class="ts-key" data-ts="' + b + '" aria-label="' + b + ' button: ' + name + '"><span aria-hidden="true">' + b + '</span></button>';
   // The card over the screen that says what touch does (see coach()). rows: [[gesture, what it does], …]
   const coachCard = (rows) =>
-    '<div class="ts-coach" hidden><div class="ts-coach-card"><b>The screen works by touch, too</b><ul>' +
+    '<div class="ts-coach" hidden><div class="ts-coach-card"><b>Touch controls</b><ul>' +
     rows.map(([k, v]) => '<li><b>' + k + '</b> ' + v + '</li>').join('') +
     '</ul><button type="button" class="ts-coach-ok">Got it</button></div></div>';
   function body(id) {
@@ -3329,10 +3336,10 @@ const tamaSim = (() => {
       '</div></div>' +
       '<div class="ts-bezel"><canvas class="ts-screen" width="128" height="128" aria-hidden="true"></canvas>' +
       coachCard([
-        ['Tap', 'for the menu, then tap an item'],
-        ['Swipe or pinch', 'to zoom in and out'],
+        ['Tap', 'to open menus or choose'],
+        ['Swipe or pinch', 'to zoom'],
         ['Hold', 'for Lab mode'],
-        ['In games', 'tap, hold or slide where you play'],
+        ['In games', 'tap, hold or slide'],
       ]) +
       '</div>' +
       '<div class="ts-keys">' +
@@ -3420,11 +3427,12 @@ const tamaSim = (() => {
     offs.push(touch.bindButtons(el, on));
     let stepPointer = null;
     const stopDial = () => {
-      if (dialDrag) dialUp({ pointerId: dialDrag.id });
+      if (dialDrag) endDialPress(dialDrag.id, false);
       stepPointer = null;
       stepStop();
     };
     on(window, 'blur', stopDial);
+    on(window, 'pagehide', stopDial);
     on(el, 'pointerdown', (e) => {
       if (e.pointerType === 'touch') touchy = true;
     });
@@ -3463,15 +3471,18 @@ const tamaSim = (() => {
     const dial = el.querySelector('.ts-dial');
     on(dial, 'pointerdown', dialDown);
     on(dial, 'pointermove', dialMove);
-    on(dial, 'pointerup', dialUp);
-    on(dial, 'pointercancel', dialUp);
-    on(dial, 'lostpointercapture', dialUp);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      on(dial, type, (e) => endDialPress(e.pointerId, type === 'pointerup'));
+    on(dial, 'keyup', (e) => endDialPress(e.key.toLowerCase(), true));
+    on(dial, 'blur', () => { if (typeof dialDrag?.id === 'string') endDialPress(dialDrag.id, false); });
     // Assistive controls may activate the dial with a click and no pointer events.
     on(dial, 'click', (e) => { if (e.detail === 0) press('B'); });
     on(dial, 'contextmenu', (e) => e.preventDefault());
     on(dial, 'wheel', (e) => {
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;
+      if (e.ctrlKey || !delta) return;
       e.preventDefault();
-      turn(e.deltaY > 0 ? -1 : 1);
+      turn(Math.sign(delta));
     }, { passive: false }); // prettier-ignore
     // The screen answers touch (and a mouse), as well as the buttons.
     offs.push(simTouch.attach(view, touch));

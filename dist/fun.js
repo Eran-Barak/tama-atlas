@@ -215,23 +215,31 @@ function answerQuiz(id) {
 /* ---------- Sticker book and badges ---------- */
 const FIELD_ORDER = ['land', 'water', 'sky', 'forest', 'tropical', 'ice', 'cosmic', 'newtama', 'tama'];
 const GROUP_LABEL = { Secret: 'Shell secrets', Gene: 'My Lab exclusives', Alternate: 'Alternate growth' };
+function stickerGroups(scope) {
+  const sections = new Map();
+  for (const id of allIds) {
+    for (const r of groups.get(id)) {
+      if (!COLLECT_KINDS.includes(r.kind) || !compatible(r, scope)) continue;
+      const key = r.kind === 'Adult' ? r.field : r.kind;
+      if (!sections.has(key)) sections.set(key, []);
+      sections.get(key).push([id, r]);
+    }
+  }
+  return sections;
+}
 function collectionStats() {
   const ids = collectibleIds('all');
   const s = { all: ids.length, total: 0, secrets: 0, genes: 0, fields: 0, bestField: 0, bestFieldTotal: 16 };
-  const perField = {};
   for (const id of ids) {
-    const r = collectibleRoute(id, 'all');
-    if (r.kind === 'Adult') {
-      const p = (perField[r.field] = perField[r.field] || [0, 0]);
-      p[1]++;
-      if (raised.has(id)) p[0]++;
-    }
     if (!raised.has(id)) continue;
+    const r = collectibleRoute(id, 'all');
     s.total++;
     if (r.kind === 'Secret') s.secrets++;
     if (r.kind === 'Gene') s.genes++;
   }
-  for (const [done, total] of Object.values(perField)) {
+  for (const [key, items] of stickerGroups('all')) {
+    if (!HABITATS[key]) continue;
+    const done = items.filter(([id]) => raised.has(id)).length, total = items.length;
     if (done) s.fields++;
     if (done / total > s.bestField / s.bestFieldTotal) {
       s.bestField = done;
@@ -254,21 +262,19 @@ const BADGE_HELP = {
   'First adult': 'Raise any adult',
   'Tama family': 'Raise 10 adults',
   'Field master': 'Raise all 16 adults of one field',
-  Globetrotter: 'Raise adults in 6 fields or planets',
+  Globetrotter: 'Collect adults appearing in 6 habitats',
   'Secret keeper': 'Raise a shell secret',
   'Gene scientist': 'Raise a My Lab exclusive',
   'Halfway there': 'Raise half of all adults',
   Completionist: 'Raise every adult',
 };
-function earnedBadges() {
-  const s = collectionStats();
+function earnedBadges(s = collectionStats()) {
   return BADGES.filter(([, , f]) => {
     const [v, goal] = f(s);
     return goal > 0 && v >= goal;
   }).map((b) => b[1]);
 }
-function badgeList() {
-  const s = collectionStats();
+function badgeList(s) {
   return (
     '<ul class="badges">' +
     BADGES.map(([icon, title, f]) => {
@@ -289,15 +295,10 @@ function badgeList() {
     '</ul>'
   );
 }
-function stickerBody(scope) {
-  const byGroup = new Map();
-  for (const id of collectibleIds(scope)) {
-    const r = collectibleRoute(id, scope),
-      key = r.kind === 'Adult' ? r.field : r.kind;
-    if (!byGroup.has(key)) byGroup.set(key, []);
-    byGroup.get(key).push([id, r]);
-  }
-  const order = [...FIELD_ORDER, 'Secret', 'Gene', 'Alternate'].filter((k) => byGroup.has(k));
+function stickerBody(scope, badgesOpen = false) {
+  const byGroup = stickerGroups(scope);
+  const fields = modelsById[scope]?.fields || FIELD_ORDER;
+  const order = [...fields, 'Secret', 'Gene', 'Alternate'].filter((k) => byGroup.has(k));
   const groupsHtml = order
     .map((key) => {
       const items = byGroup.get(key),
@@ -306,6 +307,7 @@ function stickerBody(scope) {
       if (FIELD_ORDER.includes(key)) items.sort((a, b) => a[1].branch - b[1].branch || a[1].tier - b[1].tier);
       return (
         '<section class="sticker-group"><h3>' +
+        (HABITATS[key] ? habitatPreview(key) : ic({ Secret: 'key', Gene: 'sparkle', Alternate: 'egg' }[key])) +
         esc(FIELD_ORDER.includes(key) ? titleField(key) : GROUP_LABEL[key]) +
         ' <small>' +
         done +
@@ -318,11 +320,8 @@ function stickerBody(scope) {
         items
           .map(([id, r]) => {
             const got = raised.has(id);
-            return imgButton(
-              id,
-              r.field,
-              r.branch,
-              r.tier,
+            return packed(
+              'fun-sticker', 'id', id,
               '<span class="sticker-art" style="' + toneVars('tile', funTone(r)) + '">' +
                 nimg(id) +
                 (got ? '<b class="sticker-check" aria-hidden="true">✓</b>' : '') +
@@ -332,6 +331,7 @@ function stickerBody(scope) {
                 (got ? 'Raised' : 'Not raised yet') +
                 '</span>',
               'sticker' + (got ? ' got' : ''),
+              'data-index="' + groups.get(id).indexOf(r) + '"',
             );
           })
           .join('') +
@@ -340,26 +340,28 @@ function stickerBody(scope) {
     })
     .join('');
   const { done, total } = collectionProgress(scope);
+  const stats = collectionStats();
   return (
     '<div class="stickers" data-scope="' +
     esc(scope) +
-    '"><p class="sheet-p">Every adult you mark as raised fills in its sticker. Tap a sticker to see how to raise it.</p>' +
-    '<label class="control quiz-scope"><span>Show</span><select data-fun-sticker-scope>' +
+    '"><p class="sheet-p">Tap a portrait for its raising route. Mark it as raised to fill its sticker in every habitat where it appears.</p>' +
+    '<div class="sticker-summary"><label class="control quiz-scope"><span>Shell</span><select data-fun-sticker-scope>' +
     choice('all', 'All seven models', scope === 'all') +
     MODELS.map((m) => choice(m.id, m.name, m.id === scope)).join('') +
     '</select></label><p class="sticker-total"><b>' +
     done +
     '</b> of ' +
     total +
-    ' stickers</p><h3>' + ic('trophy') + ' Badges</h3>' +
-    badgeList() +
+    ' unique stickers</p></div><details class="fold sticker-badges"' + (badgesOpen ? ' open' : '') + '><summary>' +
+    ic('trophy') + ' Collection badges <small>' + earnedBadges(stats).length + ' / ' + BADGES.length + '</small></summary>' +
+    badgeList(stats) + '</details>' +
     groupsHtml +
     '</div>'
   );
 }
-function showStickers(scope) {
+function showStickers(scope, badgesOpen = false) {
   const s = scope || (state.view === 'characters' ? state.indexModel : 'all') || 'all';
-  showSheet('Sticker book', stickerBody(modelsById[s] || s === 'all' ? s : 'all'));
+  showSheet('Sticker book', stickerBody(modelsById[s] || s === 'all' ? s : 'all', badgesOpen));
 }
 
 // Called after a character is marked as raised: celebrate any badge that just became earned.
@@ -396,6 +398,20 @@ function funClick(a) {
     case 'fun-stickers':
       showStickers();
       return;
+    case 'fun-sticker': {
+      const album = a.closest('.stickers'), scope = album.dataset.scope;
+      const badgesOpen = album.querySelector('.sticker-badges').open, scroll = sheet.scrollTop;
+      sheetHistory.push({
+        modelScope: scope,
+        restore() {
+          showStickers(scope, badgesOpen);
+          const sticker = sheetBody.querySelector('.sticker[data-id="' + d.id + '"][data-index="' + d.index + '"]');
+          restoreSheetFocus(sticker, scroll);
+        },
+      });
+      routeDetail(d.id, Number(d.index));
+      return;
+    }
   }
 }
 document.addEventListener('change', (e) => {
@@ -408,7 +424,7 @@ document.addEventListener('change', (e) => {
     redrawQuiz('[data-fun-scope]');
   } else if (t.matches && t.matches('[data-fun-sticker-scope]')) {
     const box = sheetBody.querySelector('.stickers');
-    if (box) box.outerHTML = stickerBody(t.value);
+    if (box) box.outerHTML = stickerBody(t.value, box.querySelector('.sticker-badges').open);
     sheetBody.querySelector('[data-fun-sticker-scope]')?.focus({ preventScroll: true });
   }
 });
