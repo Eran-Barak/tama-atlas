@@ -588,7 +588,7 @@ function myTamaPage() {
     action('my-answers', 'Quick answers', 'text-link') +
     '<a class="text-link" href="#characters/' +
     esc(run ? run.model : state.model) +
-    '">My collection</a></div>';
+    '">My collection</a><a class="text-link" href="#card">My Tama card</a></div>';
   if (!run)
     return '<div class="tama-page">' + head + startForm() + '<p class="tama-privacy">' + (typeof account !== 'undefined' ? account.storageLine() : 'Saved on this device only.') + '</p>' + foot + '</div>';
   const m = modelsById[run.model],
@@ -1115,8 +1115,14 @@ const ANSWERS = [
       [
         'games',
         'Where are the games and puzzles?',
-        'In the <a href="#fun" data-dismiss-sheet>Fun zone</a>: a daily Mystery Tama puzzle, four action games in the Zoom Arcade, Who’s that Tama?, memory match, trivia, Flags and UFO practice, a mystery egg, Which Tama are you?, a My Tama card picture to share, and your sticker book.',
+        'In the <a href="#fun" data-dismiss-sheet>Fun zone</a>: a daily Mystery Tama puzzle, four action games in the Zoom Arcade, Who’s that Tama?, memory match, trivia, Flags and UFO practice, a mystery egg, Which Tama are you?, and your sticker book.',
         ['games', 'puzzle', 'quiz', 'fun', 'memory', 'trivia', 'arcade', 'action', 'practice'],
+      ],
+      [
+        'card',
+        'How do I raise the numbers on my Tama card?',
+        'Your <a href="#card" data-dismiss-sheet>My Tama card</a> shows six numbers, and its page says what raises each one: adults you mark as raised in the sticker book, the badges they earn, adults you record in My Tama, your best Mystery Tama and Who’s that Tama? streaks, and the planet level from your device. The home page has a button for each.',
+        ['card', 'my tama card', 'player card', 'share', 'picture', 'streak', 'badges', 'stats', 'progress'],
       ],
       [
         'planet-level',
