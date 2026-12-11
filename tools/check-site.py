@@ -344,6 +344,32 @@ with sync_playwright() as p:
         if page.locator("#guide .loading").count() or not page.locator("#guide .hero").count():
             problems += 1
             print("an unknown address", odd, "did not open the home page")
+    # Moving from www.tamaatlas.com (December 11, 2026): www sends its saved data with a one-time code, and
+    # tamaatlas.com/?move=<code> opens My Tama with it ready to restore, asking first.
+    page.evaluate("localStorage.removeItem('paradise-start-dismissed')")
+    code = page.evaluate("""() => fetch('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ app: 'tama-atlas', version: 1, data: { 'paradise-start-dismissed': '1' } }) }).then((r) => r.json()).then((r) => r.code)""")
+    page.goto(URL + "?move=" + str(code) + "#tama")
+    page.wait_for_timeout(1500)
+    offer = page.inner_text("#backup-message") if page.locator("#backup-message").count() else ""
+    if "www.tamaatlas.com" not in offer or not page.locator('[data-action="my-restore-yes"]').is_visible() or "move=" in page.url:
+        problems += 1
+        print("moving from www: no restore offer in My Tama", repr(offer[:120]), page.url)
+    else:
+        with page.expect_navigation():
+            page.click('[data-action="my-restore-yes"]')
+        page.wait_for_timeout(600)
+        if page.evaluate("localStorage.getItem('paradise-start-dismissed')") != "1":
+            problems += 1
+            print("moving from www: the restore did not save what www sent")
+    page.evaluate("localStorage.removeItem('paradise-start-dismissed')")
+    # The offer www shows has its two choices. The test copy is not www, so it is opened by hand and closed unused.
+    page.evaluate("wwwOffer()")
+    page.wait_for_timeout(200)
+    if page.locator('dialog[open] [data-action="www-move"]').count() != 1 or page.locator('dialog[open] [data-action="www-go"]').count() != 1:
+        problems += 1
+        print("moving from www: the offer lacks its two choices")
+    page.keyboard.press("Escape")
     page.goto(URL + "#characters")
     page.wait_for_timeout(300)
     page.evaluate("location.hash = 'content'")

@@ -97,6 +97,15 @@ That is emulation with test hooks moving the clock. Nothing was tried on an iPho
 
 The [arcade](https://tamaatlas.com/#fun/zoom) shows the device's zoom gauge and white flash after each turn of the dial, Poop Scoop's bonus flushes the field with water from the right as Clean Poop does, a full food cell in Feed and Grow flashes and names the Young, Blast-off's planets send postcards with souvenirs, Germ Guard has five-germ illnesses, the Tama level is the device's Tama view on grass instead of a pink room, and a Tama reacts on the score card. The owner's Paradise Sprite Browser zip was not found anywhere the session could look, so Bandai's manual and how-to captures were the reference; no sprite from it is on the site. Copilot's PR #50 also drew a gauge in the arcade menu; when it was finished, this gauge stayed and PR #50’s was left out. [What changed, sources and checks](HANDOFF-gameplay.md#zoom-arcade-closer-to-the-toy-december-11)
 
+### www moves to tamaatlas.com, December 11
+
+The owner said yes on December 11 to sending `www.tamaatlas.com` visitors to `tamaatlas.com`. Browsers keep each address’s saved data apart, so a plain redirect would have hidden a www visitor’s tracker, collection and games. The guide does it itself, with no Cloudflare or DNS change: both custom domains stay in `wrangler.toml`.
+
+- **Nothing saved at www.** `account-boot.js`, the first script, sends the browser straight to the same page on `tamaatlas.com` (`location.replace`).
+- **Progress saved at www.** A sheet, **Tama Atlas lives at tamaatlas.com**, offers **Move my progress** or **Go without it** (`wwwOffer` in `tracker.js`). Moving sends the backup keys as a one-time code through `/api/sync`, as **Get a code** does, and opens `tamaatlas.com/?move=<code>#tama`. There My Tama’s data panel opens with “Your progress from www.tamaatlas.com, sent …” and asks before restoring (`receiveMove`). Progress over the code limits gets **Download backup** and the steps to restore the file on `tamaatlas.com`. Going without it leaves the www copy as it was, and the sheet comes back on the next visit.
+- **Not carried:** an account sign-in (the visitor signs in again; account progress is on the server), and a sprite pack imported at www (it stays in that address’s browser storage and has to be imported again).
+- `check-site.py` makes a code on the test server, opens `?move=<code>#tama`, restores it and opens the www sheet by hand. The test server is not www, so the redirect itself was tried on the public site after release.
+
 ### Health check, December 11
 
 The owner asked for a health check with the important fixes published. A walk of tamaatlas.com (`tama-atlas-5c49f19edde4`) in the cloud browser, at 1440 wide and 500 × 900 in light and dark, found every section, game and simulator working, 39 Lab codes and no Shop tab, and the footer sheets, `robots.txt`, `sitemap.xml` and the manifest whole. Nothing was tried on an iPhone or in WebKit. What changed, with each source: [changelog](CHANGES.md). In short: unknown addresses open the home page, and ten corrections from Bandai’s own pages and the guide’s cited sources (item sending, Special Food, the snack menu, Flap and Chirp links, three Japanese names, My Lab minigames, Kanokotchi’s minutes, the Quick answers source line, Neon’s galaxy naming and an adult’s field move in the simulators).
@@ -107,7 +116,7 @@ Found and left for the owner:
 
 | What | Why it was left |
 | --- | --- |
-| `www.tamaatlas.com` serves a separate copy with its own saved progress, theme and scores. | A redirect to `tamaatlas.com` is a domain and Cloudflare change, which needs the owner’s yes. Visitors who saved on www would lose sight of that progress after a redirect unless it is carried over. |
+| `www.tamaatlas.com` served a separate copy with its own saved progress, theme and scores. | Done the same day, on the owner’s yes: see [www moves to tamaatlas.com](#www-moves-to-tamaatlascom-december-11). |
 | **Reset tracker** in My Tama clears the tracker at one press, with no question. | A design choice for the owner. |
 | Closing the arcade leaves `#fun/zoom` in the address; **All at a glance** shares the Compare address. | Cosmetic. |
 | The simulator list offers **Remove pack** with no pack loaded. | Cosmetic. |
@@ -237,7 +246,7 @@ For repository-only changes, verify the changed files on GitHub at the merged re
 
 ## Operations and recovery
 
-- The [Worker configuration](wrangler.toml) declares the static site, custom domains and bindings. `ASSETS` serves the guide, `SYNC` stores short-lived one-time transfers, `DB` stores optional accounts and `EMAIL` handles visitor mail. The apex and www hosts have separate browser storage. Normal publishing uses the existing GitHub workflow.
+- The [Worker configuration](wrangler.toml) declares the static site, custom domains and bindings. `ASSETS` serves the guide, `SYNC` stores short-lived one-time transfers, `DB` stores optional accounts and `EMAIL` handles visitor mail. The apex and www hosts have separate browser storage. Since December 11 the guide sends www visitors to `tamaatlas.com`, bringing saved progress with a one-time code when there is any ([details](#www-moves-to-tamaatlascom-december-11)). Both custom domains stay attached, so old links keep working. Normal publishing uses the existing GitHub workflow.
 - Vercel hosts previews only. The Vercel project `tama-atlas` keeps its deployment protection, so a preview needs a Vercel sign-in. Vercel’s own builds from GitHub are switched off in [vercel.json](vercel.json): Vercel cannot fetch this repository’s SHA-256 Git format, and every one of those builds failed. If `VERCEL_TOKEN` expires or is deleted, the preview run fails with Vercel’s message. The owner then makes a new token on Vercel’s Account Tokens page, limited to the `tama-atlas` project, and replaces the secret.
 - Ask the owner before changing domains, DNS, Cloudflare settings, spending or production database schema. The [schema](worker/schema.sql) describes the tables. Deploying Worker code does not apply a planned schema migration. Use aggregate counts only for live visitor data. Keep credentials, personal addresses and database rows out of public files, chat and logs.
 - Preserve storage keys, account sign-in derivation, local progress during sign-in conflicts and the pending-reload sequence. Automatic saves from an idle or stale tab must not overwrite newer work. If server data collection changes, update the privacy explanation in the same release.
