@@ -25,11 +25,19 @@ preview = workflow_step('preview.yml', 'Get the site as it would be after mergin
 post = workflow_step('preview.yml', 'Post the link on the pull request')
 
 
+GIT_ENV = dict(os.environ, GIT_AUTHOR_NAME='Test', GIT_COMMITTER_NAME='Test',
+               GIT_AUTHOR_EMAIL='test@example.invalid', GIT_COMMITTER_EMAIL='test@example.invalid',
+               # Enforce Git's explicit bare-repository rule everywhere so workspaces and CI run the same check.
+               GIT_CONFIG_COUNT='2',
+               GIT_CONFIG_KEY_0='safe.bareRepository', GIT_CONFIG_VALUE_0='explicit',
+               GIT_CONFIG_KEY_1='commit.gpgsign', GIT_CONFIG_VALUE_1='false')
+
+
 def git(repo, *args, data=None):
     # The fixture remote is bare, so it is named with --git-dir: where safe.bareRepository is explicit, as in
     # some agent sandboxes, Git won't find a bare repository from -C.
     where = ['--git-dir', repo] if repo == remote else ['-C', repo]
-    result = subprocess.run(['git', *where, *args], input=data, text=True,
+    result = subprocess.run(['git', *where, *args], env=GIT_ENV, input=data, text=True,
                             capture_output=True, check=True)
     return result.stdout.strip()
 
@@ -37,8 +45,7 @@ def git(repo, *args, data=None):
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     remote = root / 'origin'
-    remote.mkdir()
-    git(remote, 'init', '--bare', '--object-format=sha256', '--initial-branch=main')
+    git(root, 'init', '--bare', '--object-format=sha256', '--initial-branch=main', str(remote))
     git(remote, 'config', 'user.name', 'Test')
     git(remote, 'config', 'user.email', 'test@example.invalid')
     tree = git(remote, 'mktree', data='')
@@ -63,6 +70,8 @@ with tempfile.TemporaryDirectory() as tmp:
                      ('refs/fixture/squash-other-tree', changed_squash),
                      ('refs/fixture/squash-other-base', moved_base_squash)]:
         git(remote, 'update-ref', ref, sha)
+    if subprocess.run(['git', '-C', str(remote), 'rev-parse', 'HEAD'], env=GIT_ENV, capture_output=True).returncode == 0:
+        raise AssertionError('implicit bare repository discovery was allowed under safe.bareRepository=explicit')
 
     bin_dir = root / 'bin'
     bin_dir.mkdir()
@@ -91,8 +100,12 @@ esac
             out = root / 'outputs'
             out.write_text('')
             env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ['PATH'],
-                       GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='url.' + remote.as_uri() + '.insteadOf',
-                       GIT_CONFIG_VALUE_0='https://github.com/fixture/guide', GIT_ALLOW_PROTOCOL='file',
+                       GIT_CONFIG_COUNT='2',
+                       GIT_CONFIG_KEY_0='url.' + remote.as_uri() + '.insteadOf',
+                       GIT_CONFIG_VALUE_0='https://github.com/fixture/guide',
+                       GIT_CONFIG_KEY_1='safe.bareRepository',
+                       GIT_CONFIG_VALUE_1='explicit',
+                       GIT_ALLOW_PROTOCOL='file',
                        GITHUB_OUTPUT=str(out), GITHUB_REPOSITORY='fixture/guide',
                        GITHUB_EVENT_NAME='pull_request', GITHUB_SHA=first, PR='1',
                        PR_HEAD_SHA=old, PR_BASE_SHA=base, PR_INFO=info)

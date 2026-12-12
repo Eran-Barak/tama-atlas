@@ -604,7 +604,7 @@
   }
 }
 @media (max-width: 760px) {
-  .topbar .navigation a {
+  .topbar .navigation :is(a, button) {
     padding-inline: 1px;
   }
 }
@@ -637,7 +637,7 @@
   .navigation {
     gap: 2px;
   }
-  .navigation a {
+  .navigation :is(a, button) {
     padding: 10px 11px;
   }
   .navigation .desktop-label {
