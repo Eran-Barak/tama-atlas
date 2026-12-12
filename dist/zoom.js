@@ -1447,29 +1447,33 @@ const zoomArcade = (() => {
     if (!status) return;
     status.style.minHeight = '';
     if (pages) return;
-    const probe = status.cloneNode(false),
-      big = '99999';
+    const probe = status.cloneNode(false);
     probe.removeAttribute('role');
     probe.setAttribute('aria-hidden', 'true');
     probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:' + status.getBoundingClientRect().width + 'px';
     status.after(probe);
     let most = 0;
-    // A round's longest line: a score short of the top star (1,500 at most) under an old best of five figures.
-    // Then the habitat badge's line and each planet's line in the passport, with and without its souvenirs.
-    const lines = [MENU_LINE, PAUSE_LINES[0], PAUSE_LINES[1], 'Paused at ' + big + ' points.', resultLine('1499', null, false, big, '1500'),
-      ...PLAYS.map((G) => HINTS[G.hint][touchy ? 0 : 1]),
-      ...(typeof HABITATS !== 'undefined' ? Object.values(HABITATS).map((h) => habitatLine(h.name)) : []),
-      ...ALL_TRIPS.flatMap((id) => [passportLine(id, []), passportLine(id, TRAVEL_PAIRS[id][1])])];
-    for (const line of lines) {
+    for (const [line, guide] of captionLines()) {
       const span = document.createElement('span');
       span.textContent = line + ' ';
-      // The longest of the guides offered after a round, in the style of its link.
-      if (line.startsWith('Score')) span.append(Object.assign(document.createElement('b'), { className: 'za-guide', textContent: 'Biofuel & travel guide' }));
+      if (guide) span.append(Object.assign(document.createElement('b'), { className: 'za-guide', textContent: guide }));
       probe.replaceChildren(span);
       most = Math.max(most, probe.getBoundingClientRect().height);
     }
     probe.remove();
     status.style.minHeight = Math.ceil(most) + 'px';
+  }
+  // Each line the arcade can write under the screen at its longest, with the guide link after it, if any: the dial's,
+  // the pauses', each game's hint, the habitat badge's, each planet's in the passport (with and without its souvenirs)
+  // and a round's result (the top star, 1,500 at most, still to reach under an old best of five figures).
+  function captionLines(touch = touchy) {
+    const big = '99999';
+    return [MENU_LINE, PAUSE_LINES[0], PAUSE_LINES[1], 'Paused at ' + big + ' points.',
+      ...PLAYS.map((G) => HINTS[G.hint][touch ? 0 : 1]),
+      ...(typeof HABITATS !== 'undefined' ? Object.values(HABITATS).map((h) => habitatLine(h.name)) : []),
+      ...ALL_TRIPS.flatMap((id) => [passportLine(id, []), passportLine(id, TRAVEL_PAIRS[id][1])])]
+      .map((line) => [line, ''])
+      .concat([[resultLine(null, null, false, big, '1500'), 'Biofuel & travel guide']]);
   }
   // Every art pixel covers the same part of the screen, so a sprite keeps its shape as it moves. The 150 × 220 frame
   // used to be enlarged by CSS alone with hard edges, at 5.6 to 10.8 screen pixels per art pixel on phones: each row
@@ -5461,16 +5465,17 @@ const zoomArcade = (() => {
   const PLAYS = [Space, Field, Feed, Guard]; // one game per zoom level, outermost first
   const IDS = PLAYS.map((G) => G.id);
   // One line under the screen says how to play: [by touch, by mouse or keyboard]. The touch lines fit in two lines on a
-  // phone's outer screen (382 pixels wide), so the screen stays as large as it can be (roomForCaptions).
+  // phone's outer screen (382 pixels wide) with a tenth of the width to spare, since browsers set the same words a
+  // little wider or narrower, so the screen stays as large as it can be (roomForCaptions).
   const HINTS = {
-    hold: ['Hold to fly up. Let go to sink. Gold drops, magnets and shields help.', 'Hold the mouse button or Space to fly up. Gold drops, magnets and shields help.'],
+    hold: ['Hold to fly up. Let go to sink. Grab gold, magnets and shields.', 'Hold the mouse button or Space to fly up. Gold drops, magnets and shields help.'],
     tap: [
-      'Tap or swipe poops before they go dark. A tap stops a squatting Tama.',
+      'Tap or swipe fresh poops. Tap a squatting Tama to stop it.',
       'Click or drag over the poops, or steer with the arrow keys. A squatting Tama can be stopped.',
     ],
-    drag: ['Tap or drag to catch either food in the bubble. Fill the five-point cell.', 'Move the mouse or press ← → to catch either food in the bubble. Fill the five-point cell.'],
+    drag: ['Drag to catch the foods in the bubble. Fill the five-point cell.', 'Move the mouse or press ← → to catch either food in the bubble. Fill the five-point cell.'],
     spin: [
-      'Tap or drag toward germs to block them. Let suns, rice and vitamins in.',
+      'Tap or drag to block germs. Let suns, rice and vitamins in.',
       'Move the mouse or press ← → to swing the guard into the germs. Let suns, rice and vitamins in.',
     ],
   };
@@ -5480,9 +5485,10 @@ const zoomArcade = (() => {
   const PAUSE_LINES = ['Resume this round, or return to the dial.', 'Pause this round to return to the dial.'];
   const habitatLine = (name) => name + ' habitat selected. Tap Play to start.';
   const passportLine = (id, gifts) => TRAVEL_PAIRS[id][0] + ': ' + (gifts.length ? gifts.join(', ') : 'Visit in Biofuel Blast-off to collect souvenirs.');
-  // After a round. The stars are drawn large on the score card, so the line leaves them to screen readers.
+  // After a round. The score and the stars are drawn large on the score card, so the line under the screen leaves them
+  // to screen readers (null leaves a part out).
   const resultLine = (score, stars, newBest, best, nextStar) =>
-    'Score ' + score + '.' + (stars === null ? '' : ' ' + stars + ' of 3 stars.') + (newBest ? ' New best!' : ' Best ' + best + '.') + (nextStar ? ' Next star at ' + nextStar + '.' : '');
+    (score === null ? '' : 'Score ' + score + '. ') + (stars === null ? '' : stars + ' of 3 stars. ') + (newBest ? 'New best!' : 'Best ' + best + '.') + (nextStar ? ' Next star at ' + nextStar + '.' : '');
   const titleCase = (s) => s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
 
   // mode: intro -> menu <-> play -> result
@@ -5828,7 +5834,7 @@ const zoomArcade = (() => {
     mode = 'result';
     syncHits();
     const nextStar = G.stars[result.stars];
-    caption(resultLine(s, null, result.nb, result.best, nextStar), resultLine(s, result.stars, result.nb, result.best, nextStar));
+    caption(resultLine(null, null, result.nb, result.best, nextStar), resultLine(s, result.stars, result.nb, result.best, nextStar));
     const status = root.querySelector('.arc-status'), summary = document.createElement('span');
     summary.textContent = status.textContent + ' ';
     const guide = document.createElement(G === Guard ? 'button' : 'a');
@@ -6712,6 +6718,7 @@ const zoomArcade = (() => {
       closePassport,
       PLAYS,
       keys,
+      captionLines,
       TRIPS,
       begin: beginRound,
       step(dt, quiet) {

@@ -543,6 +543,24 @@ with sync_playwright() as p:
       if (n !== Math.round(n) || cv.height !== 220 * n) return 'the screen is ' + cv.width + ' x ' + cv.height + ', not a whole multiple of 150 x 220';
       if (n !== (exact ? Math.round(k) : Math.ceil(k))) return 'the screen is shown ' + k.toFixed(2) + ' times larger and drawn ' + n + ' times';
       if (edges !== (exact ? 'pixelated' : 'auto')) return 'shown ' + k.toFixed(2) + ' times larger with image-rendering ' + edges;
+      // Every line under the screen fits two lines on the outer screen (232 to 234 pixels for the line) with a tenth to
+      // spare, measured here at 212, since browsers set the same words a little wider or narrower. The screen keeps
+      // room for the longest, so one line a hair too long makes the screen smaller everywhere (pull request #102).
+      const st = document.querySelector('dialog[open] .za .arc-status'), probe = st.cloneNode(false), long = [];
+      probe.removeAttribute('role');
+      probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;min-height:0;width:212px';
+      st.after(probe);
+      probe.textContent = 'Tap';
+      const one = probe.getBoundingClientRect().height;
+      for (const [line, guide] of D.captionLines(true)) {
+        const span = document.createElement('span');
+        span.textContent = line + ' ';
+        if (guide) span.append(Object.assign(document.createElement('b'), { className: 'za-guide', textContent: guide }));
+        probe.replaceChildren(span);
+        if (probe.getBoundingClientRect().height > one * 2 + 2) long.push(line);
+      }
+      probe.remove();
+      if (long.length) return 'longer than two lines on the outer screen, with a tenth to spare: ' + long.join(' | ');
       const pictures = [-80, -40, 0, 40, 84].map((vy) => {
         Object.assign(g, { y: 110, vy, hold: false, rocks: [], drops: [], powers: [], puffs: [], inv: 0, magnet: 0, shield: false });
         D.step(0);
