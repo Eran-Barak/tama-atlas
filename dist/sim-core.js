@@ -218,24 +218,73 @@ const TSIM = (() => {
   const HUNT_SITES = ['volcano', 'spring'];
 
   /* ---------- Saved games (one per shell, in this browser) ---------- */
-  let store = { v: 1, shells: {}, set: { speed: 1, sitter: true, hint: true, tip: true }, lab: null, gifts: {} };
-  try {
-    const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (raw && raw.v === 1 && raw.shells && typeof raw.shells === 'object') {
-      store = raw;
-      store.set = Object.assign({ speed: 1, sitter: true, hint: true, tip: true }, raw.set || {});
-      store.gifts = raw.gifts || {};
+  function readStore(text) {
+    let raw;
+    try { raw = JSON.parse(text); } catch { /* an unreadable save starts fresh */ }
+    const defaults = { speed: 1, sitter: true, hint: true, tip: true };
+    if (raw?.v === 1 && raw.shells && typeof raw.shells === 'object') {
+      return { ...raw, set: { ...defaults, ...raw.set }, gifts: raw.gifts || {} };
     }
-  } catch {
-    /* start fresh */
+    return { v: 1, shells: {}, set: defaults, lab: null, gifts: {} };
   }
-  function save() {
+  let stored = null, store = readStore(null);
+  try {
+    stored = localStorage.getItem(SAVE_KEY);
+    store = readStore(stored);
+  } catch {
+    stored = null;
+  }
+  // Each shell, the Lab, the delivery queue for each shell and each preference can change independently.
+  // Compare against the last storage value we saw. Keep live object references for unaffected games.
+  function refresh() {
+    const text = localStorage.getItem(SAVE_KEY);
+    if (text === stored) return;
+    const previous = readStore(stored), latest = readStore(text);
+    for (const group of ['shells', 'gifts', 'set']) {
+      const before = previous[group], after = latest[group];
+      for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+        if (Object.hasOwn(after, key)) store[group][key] = after[key];
+        else delete store[group][key];
+      }
+    }
+    if (JSON.stringify(previous.lab) !== JSON.stringify(latest.lab)) store.lab = latest.lab;
+    stored = text;
+  }
+  function refreshSaved() {
+    try { refresh(); } catch { /* storage can be blocked: keep playing in memory */ }
+  }
+  globalThis.addEventListener?.('storage', (event) => {
+    if (event.key === SAVE_KEY || event.key === null) refreshSaved();
+  });
+  function saveNow() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(store));
+      refresh();
+      const text = JSON.stringify(store);
+      if (text !== stored) localStorage.setItem(SAVE_KEY, text);
+      stored = text;
     } catch {
       /* storage full or blocked: the game still plays, it just is not kept */
     }
   }
+  // Tabs share one backup key. Serialize the read, merge and write so two renderer processes
+  // saving different shells at the same instant cannot each publish the earlier snapshot.
+  let pendingSave = null;
+  function save() {
+    if (!globalThis.navigator?.locks) return saveNow();
+    if (!pendingSave) {
+      pendingSave = navigator.locks.request(SAVE_KEY, () => {
+        pendingSave = null;
+        saveNow();
+      }).catch(() => {
+        pendingSave = null;
+        saveNow();
+      });
+    }
+    return pendingSave;
+  }
+  // A closing page may have no more tasks in which to acquire the lock.
+  globalThis.addEventListener?.('pagehide', () => { if (pendingSave) saveNow(); });
   function fresh(shell) {
     const m = modelsById[shell];
     return {
@@ -277,6 +326,7 @@ const TSIM = (() => {
   const newUid = () => Math.random().toString(36).slice(2, 10);
   // A saved game from an earlier version of the simulators gains whatever has been added since.
   const game = (shell) => {
+    refreshSaved();
     const s = store.shells[shell];
     if (!s) return null;
     const d = fresh(shell);
@@ -1257,6 +1307,7 @@ const TSIM = (() => {
   // Items crafted in the My Lab simulator arrive here (one way, as on the devices).
   const giftPattern = (key) => key.split(':').slice(0, 3).join(':');
   function sendGift(shell, item) {
+    refreshSaved();
     const pattern = giftPattern(item.key);
     const pending = (store.gifts[shell] || []).filter((gift) => giftPattern(gift.key) !== pattern);
     pending.push({ key: item.key, name: item.name });
@@ -1264,6 +1315,7 @@ const TSIM = (() => {
     save();
   }
   function collectGifts(s) {
+    refreshSaved();
     const list = store.gifts[s.shell] || [];
     if (!list.length) return [];
     store.gifts[s.shell] = [];
@@ -1284,7 +1336,8 @@ const TSIM = (() => {
   return {
     MAX, BALLS, riceBalls, TUNE, SHELLS, STAR_RESCUE, SNACKS, snacksFor, TOYS, toyRow, toySize, toysFor, toyLayout, toyFree, placeToy, removeToy, SHOP_FOOD, HUNT_SITES, MIN, STAGES, stageNo,
     get store() { return store; },
-    save, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
+    get pendingSave() { return pendingSave; },
+    save, saveNow, refreshSaved, game, start, wipe, fresh, newEgg, wakeUp, advance, minute,
     dayMin, dayKeyOf, light, windowOf, saleToday, starNightAt,
     youngBranch, foodIcons, fieldCells, adultFor, heading, hatchKid, levelUp, hunters, capacity, expandField, canExpand, EXPANSION_PRICE, lateShell, cookingLevel, difficulty, playList,
     missionValue, checkMissions, bump, earn, addSet, note, logChar,

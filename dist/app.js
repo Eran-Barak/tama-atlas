@@ -1162,7 +1162,7 @@ function renderPage() {
   });
   document.title = 'Tama Atlas · Tamagotchi Paradise ' + slugView[state.view];
 }
-function applyHash() {
+function applyHash(firstLoad = false) {
   const fragment = location.hash.slice(1);
   const queryStart = /^(?:characters|play|codes)(?:\/|\?|$)/.test(fragment) ? fragment.indexOf('?') : -1;
   const path = queryStart < 0 ? fragment : fragment.slice(0, queryStart);
@@ -1174,9 +1174,9 @@ function applyHash() {
   }
   if (Object.hasOwn(slugView, view)) state.view = view;
   else if (!view) state.view = 'growth';
-  // An address that names a place on the page, such as the skip link's #content, leaves the page as it is.
-  else if (document.getElementById(view)) return;
-  // Any other address (a mistyped or outdated link) opens the home page, never an endless "Opening…".
+  // An in-page anchor leaves the rendered page in place. On first load, it still needs a page to land on.
+  else if (!firstLoad && document.getElementById(view)) return;
+  // An anchor on first load, a typo or an outdated link opens the home page.
   else state.view = 'growth';
   if ((view === 'growth' || view === 'foods') && Object.hasOwn(modelsById, model)) {
     state.model = model;
@@ -1968,6 +1968,13 @@ function focusAfterRender(el) {
     candidates.find((c) => ['id', 'index', 'n'].every((a) => !el.dataset[a] || c.dataset[a] === el.dataset[a])) || candidates[0];
   if (replacement) replacement.focus({ preventScroll: true });
 }
+document.querySelector('.skip-link').addEventListener('click', (e) => {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const main = document.getElementById('content');
+  main.focus({ preventScroll: true });
+  main.scrollIntoView({ block: 'start' });
+});
 document.addEventListener('click', (e) => {
   if (sheet.open && e.target.closest('a[data-dismiss-sheet]')) closeSheet();
   const result = e.target.closest('#lookup-results a.lookup-result');
@@ -2444,7 +2451,7 @@ window.addEventListener('hashchange', () => {
   if (fromFeedingTab) guide.querySelector('.guide-tabs [aria-current="page"]')?.focus({ preventScroll: true });
   if (location.hash !== '#content') window.scrollTo(0, 0);
 });
-applyHash();
+applyHash(true);
 if (state.view === 'card') cardJump();
 
 (() => {

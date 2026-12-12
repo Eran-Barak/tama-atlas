@@ -26,7 +26,6 @@ const portAt = args.indexOf('--port');
 const wanted = args.filter((word, i) => !word.startsWith('--') && (portAt < 0 || i !== portAt + 1));
 const verbose = args.includes('--verbose');
 const onGitHub = Boolean(process.env.GITHUB_ACTIONS);
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // [name, group, program, script, arguments]. "PORT" becomes the test copy's port. Keep this order: quick ones first.
 const CHECKS = [
@@ -120,12 +119,13 @@ const spare = () =>
     });
   });
 let port = portAt >= 0 ? Number(args[portAt + 1]) : 8766;
-if (!Number.isInteger(port) || port < 1) {
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
   console.error('--port needs a number, for example --port 8766');
   process.exit(2);
 }
 let server = null;
 const answers = async () => {
+  if (!server?.connected) return false;
   try {
     await fetch('http://localhost:' + port + '/api/account/me', { signal: AbortSignal.timeout(3000) });
     return true;
@@ -134,12 +134,23 @@ const answers = async () => {
   }
 };
 async function startServer() {
-  server = spawn(process.execPath, [join('tools', 'dev-server.mjs'), String(port)], { cwd: root, stdio: 'ignore' });
-  for (let tries = 0; tries < 60; tries++) {
-    if (await answers()) return true;
-    await sleep(500);
+  const child = spawn(process.execPath, [join('tools', 'dev-server.mjs'), String(port)], { cwd: root, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+  server = child;
+  // Another local copy can answer HTTP even though this child failed to bind the port.
+  const listening = await new Promise((done) => {
+    const timer = setTimeout(() => done(false), 30000);
+    const finish = (ok) => {
+      clearTimeout(timer);
+      done(ok);
+    };
+    child.once('message', (message) => finish(message?.listening === port));
+    child.once('error', () => finish(false));
+    child.once('exit', () => finish(false));
+  });
+  if (!listening) {
+    console.error('The test copy could not listen on port ' + port + '. Check that the port is free and Node is 22.13 or newer.');
+    process.exit(2);
   }
-  return false;
 }
 const stopServer = () => {
   if (server) server.kill();
@@ -223,10 +234,7 @@ if (!args.includes('--no-build')) {
 }
 if (needsServer) {
   if (portAt < 0 && !(await portFree(port))) port = await spare();
-  if (!(await startServer())) {
-    console.error('The test copy did not start on port ' + port + ' (node tools/dev-server.mjs ' + port + '). Node 22.13 or newer is needed.');
-    process.exit(2);
-  }
+  await startServer();
 }
 
 // ---- The checks, one at a time ----

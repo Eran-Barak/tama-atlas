@@ -26,7 +26,10 @@ post = workflow_step('preview.yml', 'Post the link on the pull request')
 
 
 def git(repo, *args, data=None):
-    result = subprocess.run(['git', '-C', repo, *args], input=data, text=True,
+    # The fixture remote is bare, so it is named with --git-dir: where safe.bareRepository is explicit, as in
+    # some agent sandboxes, Git won't find a bare repository from -C.
+    where = ['--git-dir', repo] if repo == remote else ['-C', repo]
+    result = subprocess.run(['git', *where, *args], input=data, text=True,
                             capture_output=True, check=True)
     return result.stdout.strip()
 
