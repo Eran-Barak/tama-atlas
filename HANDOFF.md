@@ -79,6 +79,14 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4) completed the old “First task.” [PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) introduced the Arcade and simulator improvements, including Neon Galaxy. [PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) and [PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) fixed folding and replay. [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) added device controls, My Lab activities and phone layout improvements. Use the [gameplay handoff](HANDOFF-gameplay.md) for supporting sources and repeatable visitor journeys.
 
+### Second health check, December 11
+
+The owner asked at 10:35 PM Eastern for the site’s health to be checked again and anything found fixed. A walk of tamaatlas.com as PR #100 left it (Chromium, 500 × 600, 951 × 600 and 500 × 844, light and dark; the cloud browser goes no narrower than 500) found one game broken and a few smaller things.
+
+- **Memory match cards never turned over (fixed).** `card.js` (PR #88) declared a global `paintCard()`, and the pages share one global scope, so it replaced Memory match’s `paintCard(i)` in `arcade.js`: the readout named the card, but the card kept its back and its label said “face down”. `card.js`’s function is now `paintTamaCard()`. The new quick check `shared-names` (`tools/check-globals.mjs`) fails on any name declared at the top level of two scripts in `dist/`, and `check-touch.py` taps two Memory match cards and checks that each turns over.
+- **Reset tracker asked nothing (fixed).** One tap wiped the tracked Tama. It now opens **Reset the tracker?** with **Reset tracker** and **Keep tracking**; `check-site.py` tries both.
+- **Still open.** Back from a character sheet opened on the Growth page leaves the page instead of closing the sheet (only the Characters index gives a sheet its own address). The Neon simulator’s **Name your galaxy** row crowds “OK” at 500 wide, left to the simulator work under way. Unknown addresses fall back to home or the full list without saying so. A few text sizes differ in Growth’s link row, and Play’s **Neon growth** tab wraps at 500 wide.
+
 ### Merges checked and a steadier site check, December 11
 
 After the My planets release the owner asked to “verify all was integrated properly and fix any fail”: everything several chats merged on December 11, from PR #75 and the [history rewrite](#history-rewrite-december-11) to PR #89.

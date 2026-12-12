@@ -1,5 +1,12 @@
 # Changes to the original guide
 
+## Memory match turns its cards over again, and Reset tracker asks first · December 11, 2026
+
+- **[Memory match](https://tamaatlas.com/#fun/match)** works again. Since the My Tama card got its own page, a tapped card showed its name above the board but kept its back, so no pair could be found. A new quick check stops two scripts from using the same name.
+- **[My Tama](https://tamaatlas.com/#tama)**: **Reset tracker** now asks before it forgets the tracked Tama.
+
+[Details and what is still open](HANDOFF.md#second-health-check-december-11)
+
 ## The Shell simulators list is simple too · December 11, 2026
 
 In the [Shell simulators](https://tamaatlas.com/#fun/sim) list, each shell and My Lab is now its photo, its name and one line on a plain card, the same as **Choose your model**, at the owner’s request. The field pictures behind the shells, the colour behind each photo and My Lab’s grid are gone. The line still says where a new shell starts or, for a started one, its level, its Tama and its saved field. Two cards across on phones and the inner screen held upright, four on the open inner screen. The site check now guards both lists. [The owner’s rule and the checks](HANDOFF.md#choose-your-model-stays-simple-december-11)

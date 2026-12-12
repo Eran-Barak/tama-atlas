@@ -222,8 +222,9 @@ function cardPage() {
   );
 }
 // Draws the picture for the page. A picture already on show stays until the new one is ready, so a change
-// redraws it without a blank moment; only the newest of several drawings is shown.
-function paintCard() {
+// redraws it without a blank moment; only the newest of several drawings is shown. Its name is its own: the
+// pages share one global scope, and a paintCard here replaced Memory match's, so its cards never turned over.
+function paintTamaCard() {
   clearTimeout(cardTimer);
   const token = ++cardDrawing;
   const draw = async () => {
@@ -269,7 +270,7 @@ function refreshCardViews() {
   if (page) {
     page.querySelector('.card-guide').outerHTML = cardRows();
     page.querySelector('.card-about').outerHTML = cardAbout();
-    paintCard();
+    paintTamaCard();
   }
   if (key) returnFocus = guide.querySelector(key) || returnFocus;
 }
@@ -338,7 +339,7 @@ function cardClick(a) {
       if (cardFile && navigator.share) navigator.share({ files: [cardFile], title: 'My Tama card', text: 'My Tamagotchi Paradise collection on Tama Atlas' }).catch(() => {});
       return;
     case 'card-retry':
-      paintCard();
+      paintTamaCard();
       return;
   }
 }
