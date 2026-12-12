@@ -2975,6 +2975,7 @@ const tamaSim = (() => {
 
   /* ---------- First start: name the planet, the Egg Bang, the first egg ---------- */
   const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const SLOT = 23; // naming screen: pixels between letters
   function boot() {
     clearScenes();
     let phase = S.boot === 1 && S.planet.name ? 2 : 0,
@@ -2989,12 +2990,12 @@ const tamaSim = (() => {
       get axis() {
         return phase === 1 ? 'x' : '';
       },
-      stepPx: 17,
+      stepPx: SLOT,
       tap(x, y) {
         if (phase !== 1) return false;
-        if (y >= 72 && y < 98) {
+        if (y >= 68 && y < 94) {
           const n = LETTERS.length + 1;
-          at = (at + clamp(Math.round((x - 64) / 17), -3, 3) + n) % n;
+          at = (at + clamp(Math.round((x - 64) / SLOT), -2, 2) + n) % n;
           scene.press('B');
         }
         return true;
@@ -3019,16 +3020,19 @@ const tamaSim = (() => {
           put(c, 'menubg2', 0, 0, 0);
           txt(c, 'NAME YOUR', W / 2, 3, WHITE, { align: 'center' });
           txt(c, shell === 'neon' ? 'GALAXY' : 'PLANET', W / 2, 17, WHITE, { align: 'center' });
-          box(c, 8, 44, 112, 24, 'box24');
-          txt(c, name + (tick2() % 2 && name.length < 8 ? '_' : ''), W / 2, 48, NAVY, { align: 'center' });
-          const n = LETTERS.length + 1;
-          bar(c, 55, 78, 18, 16);
-          for (let i = -3; i <= 3; i++) {
+          box(c, 8, 40, 112, 24, 'box24');
+          txt(c, name + (tick2() % 2 && name.length < 8 ? '_' : ''), W / 2, 44, NAVY, { align: 'center' });
+          // Five letters with room between them, the chosen one on a gold key sized to fit (OK is wider).
+          const n = LETTERS.length + 1,
+            glyph = (k) => (k === LETTERS.length ? 'OK' : LETTERS[k]),
+            kw = Math.max(18, txtW(glyph(at)) + 8);
+          bar(c, 64 - Math.ceil(kw / 2), 73, kw, 16);
+          for (let i = -2; i <= 2; i++) {
             const k = (at + i + n * 2) % n;
-            txt(c, k === LETTERS.length ? 'OK' : LETTERS[k], 64 + i * 17, 79, i === 0 ? NAVY : '#5a62a8', { align: 'center' });
+            txt(c, glyph(k), 64 + i * SLOT, 74, i === 0 ? NAVY : '#5a62a8', { align: 'center' });
           }
-          txt(c, touchy ? 'Slide, tap a letter' : 'A:next  B:pick', W / 2, 100, '#3a3f8a', { align: 'center' });
-          txt(c, 'C:undo', W / 2, 113, '#3a3f8a', { align: 'center' });
+          txt(c, touchy ? 'Slide, tap a letter' : 'A:next  B:pick', W / 2, 95, '#3a3f8a', { align: 'center' });
+          txt(c, 'C:undo', W / 2, 108, '#3a3f8a', { align: 'center' });
         } else if (phase === 2) {
           sky(c);
           A.draw(c, spr('eggbang'), 0, 32, 28 + (tick2() % 2));
