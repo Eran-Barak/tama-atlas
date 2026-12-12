@@ -2102,6 +2102,7 @@ const tamaLab = (() => {
   function tick(now) {
     if (!root) return;
     if (!root.isConnected) return unmount();
+    if (L !== T.store.lab) return simHub.changedElsewhere('sim-lab');
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     raf = requestAnimationFrame(tick);
@@ -2215,6 +2216,7 @@ const tamaLab = (() => {
     stageEl = el.querySelector('.ts-bezel');
     sayEl = el.querySelector('.ts-say');
     vg = view.getContext('2d');
+    T.refreshSaved();
     if (!T.store.lab || T.store.lab.v !== 1) T.store.lab = fresh();
     L = T.store.lab;
     L.level = levelOf(L.log.length);
@@ -2231,7 +2233,7 @@ const tamaLab = (() => {
     on(el, 'pointerdown', (e) => {
       if (e.pointerType === 'touch') K.touchy = true;
     });
-    on(window, 'pagehide', () => T.save());
+    on(window, 'pagehide', T.saveNow);
     // The screen answers touch (and a mouse), as well as the buttons.
     offs.push(simTouch.attach(view, touch));
     on(el.querySelector('.ts-coach'), 'click', unCoach);

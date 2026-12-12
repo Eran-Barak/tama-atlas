@@ -118,9 +118,10 @@ const simArt = (() => {
   let storedPreference;
   globalThis.addEventListener?.('storage', (event) => {
     if (event.key !== 'paradise-sim-v1' && event.key !== null) return;
-    const previous = storedPreference;
+    const previous = typeof TSIM === 'undefined' ? storedPreference : usingPack();
     storedPreference = undefined;
-    if (typeof TSIM === 'undefined' && previous !== undefined && previous !== usingPack()) tellAll();
+    if (typeof TSIM !== 'undefined') TSIM.refreshSaved();
+    if (previous !== undefined && previous !== usingPack()) tellAll();
   });
   function usingPack() {
     if (typeof TSIM !== 'undefined') return TSIM.store.set.usePack !== false;

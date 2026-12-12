@@ -50,6 +50,10 @@ const simHub = (() => {
 
   /* ---------- What each saved shell is up to, read straight from storage ---------- */
   function saved() {
+    if (typeof TSIM !== 'undefined') {
+      TSIM.refreshSaved();
+      return TSIM.store;
+    }
     try {
       const s = JSON.parse(localStorage.getItem(SIM_KEY) || 'null');
       return s && s.v === 1 ? s : null;
@@ -146,6 +150,17 @@ const simHub = (() => {
     load()
       .then(paintPacks)
       .catch(() => {});
+  }
+
+  function changedElsewhere(id, edition) {
+    picker();
+    const note = document.createElement('p');
+    note.className = 'arc-status';
+    note.setAttribute('role', 'status');
+    note.textContent = shellOf(id).name + ' changed in another tab. Select it to continue from the latest save.';
+    sheetBody.querySelector('.sim-grid').before(note);
+    const selector = edition ? '.sim-edition' : '.sim-tile[data-game="' + id + '"]';
+    sheetBody.querySelector(selector).focus();
   }
 
   /* ---------- Sprite packs ---------- */
@@ -340,5 +355,5 @@ const simHub = (() => {
     return [root.clientWidth - 44, limit - (parseFloat(look.getPropertyValue('--ts-reserve')) || reserve)];
   }
 
-  return { open, stat, art, card, adults, packPanel, paintPacks, click, load, loadData, loadArt, shells, room };
+  return { open, changedElsewhere, stat, art, card, adults, packPanel, paintPacks, click, load, loadData, loadArt, shells, room };
 })();

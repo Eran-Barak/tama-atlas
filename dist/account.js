@@ -133,16 +133,22 @@ const account = (() => {
     const stop = typeof AbortController === 'undefined' ? null : new AbortController(),
       timer = stop && setTimeout(() => stop.abort(), 20000),
       how = body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
-    let res;
+    let res, data;
     try {
       res = await fetch('/api/account' + path, stop ? Object.assign(how, { signal: stop.signal }) : how);
+      data = await res.json().catch(() => null);
     } catch {
       throw new Error(UNREACHED);
     } finally {
       clearTimeout(timer);
     }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(data.error || 'The server did not answer properly. Try again in a minute.'), { status: res.status });
+    const invalid = 'The server did not answer properly. Try again in a minute.';
+    if (!res.ok) throw Object.assign(new Error(data?.error || invalid), { status: res.status });
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(invalid);
+    if (path === '/logout' && data.ok !== true) throw new Error(invalid);
+    // A preview or sign-in portal can return its own page with HTTP 200. Only a sync reply can acknowledge edits.
+    if (path === '/sync' && (!Number.isSafeInteger(data.rev) || data.rev < 0 || !Number.isSafeInteger(data.now) ||
+        (data.entries !== undefined && (!data.entries || typeof data.entries !== 'object' || Array.isArray(data.entries))))) throw new Error(invalid);
     return data;
   }
   async function stretch(email, password) {
@@ -667,7 +673,8 @@ const account = (() => {
         '<h3 class="acct-h">If you create an account, the site keeps</h3><ul class="acct-list"><li>your email address, and whether and when you confirmed it;</li><li>a scrambled form of your password. Your password itself never leaves your device, and nobody, including the site, can read it back;</li><li>the date you ticked the age box;</li><li>a copy of your saved guide progress: your tracker and history, collection and favourites, travel and planet notes, game scores, redeemed codes, simulator saves and a few settings. With each part it notes when it changed and a short code for the signed-in browser that saved it, made from the sign-in of that browser, so that the saves of one device are never mistaken for those of another.</li></ul>' +
         '<h3 class="acct-h">What it is used for</h3><p class="sheet-p">Signing you in and bringing your progress to your other devices. Nothing else. No advertising, no tracking, nothing sold or shared. The only emails sent are one to confirm your address (when you create the account or change its address, or ask for it again) and a password-reset email when you ask for one.</p>' +
         '<h3 class="acct-h">Stopping password guessing</h3><p class="sheet-p">Tries at signing in, creating an account or resetting a password are counted for up to an hour, together with the internet address (IP address) they came from and the email address that was tried. That stops anyone guessing a password by trying again and again. Counts that have run out are erased the next time someone signs in.</p>' +
-        '<h3 class="acct-h">Where it is kept</h3><p class="sheet-p">In a database at Cloudflare, the company that hosts this site. A signed-in browser also keeps one cookie, used only to keep you signed in.</p>' +
+        '<h3 class="acct-h">Where it is kept</h3><p class="sheet-p">In a database at Cloudflare, the company that hosts this site. A signed-in browser also keeps one cookie from the guide itself, used only to keep you signed in.</p>' +
+        '<h3 class="acct-h">Cloudflare security and analytics</h3><p class="sheet-p">Cloudflare adds a short security script to the pages of the site. When the script runs, Cloudflare can set a cookie called cf_clearance in your browser, with or without a Tama Atlas account. The guide never reads it. Cloudflare also counts page views and measures how fast pages load, without cookies or browser fingerprinting.</p>' +
         '<h3 class="acct-h">Deleting it</h3><p class="sheet-p">Open Account and choose Delete account. Your email, password record and saved copy are erased from the server at once. What is saved on your own device stays there until you clear it.</p>' +
         '<h3 class="acct-h">Who runs it</h3><p class="sheet-p">Tama Atlas is made by a fan, not by Bandai. For anything about your account or your data, or any other question, write to <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a>.</p>' +
         '<h3 class="acct-h">Age</h3><p class="sheet-p">Accounts are for people aged 13 or older. If you are younger, a parent or guardian needs to create the account for you. The guide itself needs no account at any age.</p>' +
@@ -1024,10 +1031,12 @@ const account = (() => {
       if (live()) scan();
       (live() && dirty.size ? sync() : Promise.resolve())
         .then(() => api('/logout', {}))
-        .catch(() => {})
         .then(() => {
           signedOut('Signed out. Your progress stays on this device.');
           open();
+        })
+        .catch(() => {
+          if (meta.email) say('Sign-out could not be confirmed. Check your connection and try Sign out again.');
         });
     } else if (d.action === 'acct-settle' && choice) {
       say('One moment…');
