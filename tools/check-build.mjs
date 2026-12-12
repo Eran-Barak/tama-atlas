@@ -17,7 +17,8 @@
 //   8. the rule on the main branch (.github/main-branch-rule.json) and the job whose answer it waits for,
 //      "Safe to merge?": renamed, skippable, or passing while a check failed, it would lock nothing.
 // Ends with "problems: 0" when all is well.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -140,6 +141,14 @@ for (const [name, tabs, expected] of notificationCases) {
 }
 
 /* ---- 4. the page's own files ---- */
+// Cloudflare serves this template at the missing URL, including inside nested directories.
+const notFound = read('dist/404.html');
+const missingAddress = new URL('https://guide.test/missing/nested/');
+const refreshHome = notFound.match(/<meta\b[^>]*http-equiv="refresh"[^>]*content="0;\s*url=([^"]+)"/i)?.[1];
+const linkedHome = notFound.match(/<a\b[^>]*href="([^"]+)"/i)?.[1];
+check('the 404 redirect and its fallback link reach home from a nested missing address',
+  [refreshHome, linkedHome].every(target => target && URL.canParse(target, missingAddress) &&
+    new URL(target, missingAddress).href === missingAddress.origin + '/'));
 const page = read('dist/index.html');
 const local = (path) => !/^(https?:|mailto:|data:|#|\/\/)/.test(path);
 const named = [...page.matchAll(/<(?:script|link|img|source)\b[^>]*?\b(?:src|href)="([^"]+)"/g)].map((m) => m[1]).filter(local).map((path) => path.split(/[?#]/)[0]);
@@ -392,6 +401,22 @@ const arrived = await waitForServiceWorker(expectedWorker, () => new Response(++
 check('live verification waits for the full worker even when the older one has the same version', !arrived.problem && reads === 2 && delays === 1);
 const stale = await waitForServiceWorker(expectedWorker, () => new Response(olderWorker), () => {});
 check('a persistently different worker with the same version fails live verification', Boolean(stale.problem) && stale.bytes.equals(olderWorker));
+
+// Even the readiness probe must stay away from a different instance on an explicitly chosen port.
+let requests = 0, occupiedRun;
+const occupied = createServer((_request, response) => {
+  requests++;
+  response.end('{}');
+  occupiedRun.kill();
+});
+await new Promise((done) => occupied.listen(0, done));
+const occupiedCode = await new Promise((done) => {
+  occupiedRun = spawn(process.execPath, ['tools/check-all.mjs', 'live-local', '--no-build', '--port', String(occupied.address().port)], { cwd: root, stdio: 'ignore' });
+  occupiedRun.once('close', done);
+  occupiedRun.once('error', () => done(null));
+});
+await new Promise((done) => occupied.close(done));
+check('an occupied test port fails without contacting the existing server', occupiedCode === 2 && requests === 0);
 
 console.log('problems:', problems);
 process.exit(problems ? 1 : 0);

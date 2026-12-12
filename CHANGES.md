@@ -2,7 +2,7 @@
 
 ## The privacy page names what Cloudflare adds for every visitor · December 11, 2026
 
-While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script leaves a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. The privacy page said that a signed-in browser keeps one cookie, used only to keep you signed in. It now calls that the guide’s one cookie and has a short part, **Cloudflare, for every visitor**. Nothing else changes for visitors. [Sources and settings](HANDOFF.md#operations-and-recovery)
+While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script can leave a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. Since [PR #100](https://github.com/Eran-Barak/tama-atlas/pull/100) the privacy page calls the sign-in cookie the guide’s one cookie and has a short part, **Cloudflare security and analytics**. [Sources and settings](HANDOFF.md#operations-and-recovery)
 
 ## The Guide Search release is live · December 11, 2026
 
