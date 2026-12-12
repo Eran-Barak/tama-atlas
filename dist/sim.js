@@ -607,8 +607,7 @@ const tamaSim = (() => {
       cam.y = clamp(Math.round(cam.y + (ty - cam.y) * k), 0, maxY);
       return { x: cam.x, y: cam.y };
     }
-    // On a toy the picture keeps the Tama's seat in sight: it follows a Ferris Wheel gondola round (Bandai's Sky
-    // capture) and otherwise stays put.
+    // Follow the rider around the Ferris Wheel or off the Balance Ball. Other toys keep their seat in view.
     const [px, py] = (toyCtl && pet.play && pet.play.on && toyCtl.where(pet)) || [pet.x, pet.y];
     cam.x = clamp(Math.round(clamp(cam.x, px - 92, px - 36)), 0, 512 - 128);
     cam.y = clamp(Math.round(clamp(cam.y, py - 104, py - 60)), 0, maxY);

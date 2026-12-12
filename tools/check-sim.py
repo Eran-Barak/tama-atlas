@@ -203,6 +203,32 @@ window.__sim = {
     try { this.run(secs); } finally { A.drawChar = real; }
     return box;
   },
+  // A rightward approach leaves the Balance Ball's seat at the camera's right margin. When the Kid
+  // falls off, its feet land 23 pixels to the right and 33 below the seat. Measure its actual portrait.
+  balanceBallDismount() {
+    const D = tamaSim.debug, S = D.S, p = D.pet, ctl = D.toys, old = S.placed[S.field];
+    if (D.wanderers.length) throw new Error('A released Tama would be counted in the dismount check');
+    ctl.clear();
+    try {
+      S.placed[S.field] = [null, null, 'toy_ball', null];
+      const ball = ctl.sync()[0];
+      D.focus = [0, 0];
+      for (let i = 0; i < 40; i++) D.camera();
+      D.focus = null;
+      p.x = ball.x; p.y = ball.y;
+      [p.x, p.y] = ctl.offer(p, 1);
+      p.tx = p.x; p.ty = p.y;
+      ctl.arrive(p);
+      p.play.dur = 14;
+      // With reduced motion the rider stays on top until the final dismount. Sample its last frame.
+      p.play.t = matchMedia('(prefers-reduced-motion: reduce)').matches ? 13.96 : 5;
+      return this.petBox(1 / 30);
+    } finally {
+      D.focus = null;
+      ctl.clear();
+      S.placed[S.field] = old;
+    }
+  },
   // The Field view of field `fid` with four toys, six poops and three visiting Tamas. Call groundCheck after the
   // pictures have had a moment to arrive: it walks everyone for `secs` seconds and reports where they went.
   groundPrep(fid) {
@@ -1054,6 +1080,13 @@ with sync_playwright() as p:
                 dpage.wait_for_timeout(600)
                 box = dv("__sim.petBox(40)")
                 if box[0] < 0 or box[1] < 0 or box[2] > 128 or box[3] > 128 or box[2] < 0: bad(label, "the Tama left the screen at zoom", lv, box)
+                if lv == 1:
+                    for motion in ("no-preference", "reduce"):
+                        dpage.emulate_media(reduced_motion=motion)
+                        box = dv("__sim.balanceBallDismount()")
+                        if not (0 <= box[0] < box[2] <= 128 and 0 <= box[1] < box[3] <= 128):
+                            bad(label, motion, "the Balance Ball dismount cut off the active Tama", box)
+                    dpage.emulate_media(reduced_motion="no-preference")
             # Clean Tama keeps the Tama in sight on its own Tama view, as Bandai's manual pictures it (p. 17): dust,
             # foam, a sponge and sparkles, and no tub. On December 10 a pack picture taken for a tub was laid over the
             # Tama, and on December 11 the owner, with their own pack, saw only that.
