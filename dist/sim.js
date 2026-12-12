@@ -573,7 +573,7 @@ const tamaSim = (() => {
     const sad = S.tama && S.tama.stage === 'dead';
     const k = tick2();
     const face = sad ? 4 : k % 9 === 0 ? 1 : zt || banner || zoomGauge ? 3 : 0;
-    if (p.lite) A.live.planet(c, S.field, planetStage(), 64, 56 + Math.round(Math.sin(time * 1.4)), time, { sad });
+    if (p.lite) A.live.planet(c, S.field, planetStage(), 64, 56 + Math.round(Math.sin(time * 1.4)), time, { sad, face });
     else A.draw(c, sad && !spr('psad').lite ? spr('psad') : p, sad ? 0 : face, 32, 26 + (k % 2));
     // Tama Stars, upper left: Tamas remembered.
     S.stars.slice(-6).forEach((st, i) => {
@@ -596,6 +596,9 @@ const tamaSim = (() => {
   const cam = { x: -1, y: -1 };
   // While a toy's spot is being chosen the picture slides to that spot instead (camFocus: a point on the field).
   let camFocus = null;
+  // While Clean Poop's water crosses the field: the screen x of its front. Tamas it reaches are pushed along in
+  // front of it, surprised, as in Bandai's capture of Clean Poop (how-to page, gif_travel_01.gif).
+  let washFront = null;
   function camera() {
     const maxY = ground().height - H;
     if (cam.x < 0) ((cam.x = pet.x - 64), (cam.y = pet.y - 84));
@@ -721,11 +724,21 @@ const tamaSim = (() => {
         const [x, y] = g.at(p.x, p.y);
         things.push({ y, draw: () => A.draw(c, spr('poop', p.dark ? 1 : 0), tick2() % 4, x - 8 - cam.x, y - 14 - cam.y) });
       });
+    // A Tama the water has reached stands just in front of it, its feet at the water's edge.
+    const front = washFront && time - washFront.at < 0.25 ? washFront.x : null, // a wash left over from a closed scene is ignored
+      shoved = (sx) => front !== null && sx > front - 15;
+    const SHOVED = { b: 4, e: 3, m: 3, mark: ['e_exclbig', 0] };
     wanderers.forEach((wd) => {
       if (toys.busy(wd)) return;
-      things.push({ y: wd.y, draw: () => drawTamaAt(c, wd, Math.round(wd.x - cam.x), Math.round(wd.y - cam.y), { pose: { b: wd.rest ? 0 : tick2() % 2, e: 0, m: 0 }, flip: wd.dir > 0, shadow: true }) });
+      const sx = Math.round(wd.x - cam.x),
+        push = shoved(sx);
+      things.push({ y: wd.y, draw: () => drawTamaAt(c, wd, push ? front - 15 : sx, Math.round(wd.y - cam.y), { pose: push ? SHOVED : { b: wd.rest ? 0 : tick2() % 2, e: 0, m: 0 }, flip: push ? false : wd.dir > 0, shadow: true }) });
     });
-    if (S.tama && S.tama.stage !== 'dead' && !toys.busy(pet)) things.push({ y: pet.y, draw: () => drawPet(c, pet.x - 16 - cam.x, pet.y - 30 - cam.y, { small: true, flip: pet.dir > 0 }) });
+    if (S.tama && S.tama.stage !== 'dead' && !toys.busy(pet)) {
+      const sx = Math.round(pet.x - cam.x),
+        push = shoved(sx) && !['egg'].includes(S.tama.stage);
+      things.push({ y: pet.y, draw: () => drawPet(c, (push ? front - 15 : sx) - 16, pet.y - 30 - cam.y, push ? { small: true, pose: SHOVED } : { small: true, flip: pet.dir > 0 }) });
+    }
     things.sort((a, b) => a.y - b.y).forEach((t) => t.draw(c));
     if (map.lite) life(c, S.field, 'field', 'front');
   }
@@ -1767,11 +1780,13 @@ const tamaSim = (() => {
       draw(c) {
         const el = time - t0;
         if (phase === 0) {
-          viewField(c);
           const cam = camera(),
             helper = spr('cleaner'),
             own = helper.lite, // guide graphics: this site's own sheet of water, and its helper behind it
             x = Math.round(134 - el * 84); // how far the water, or a pack's helper, has come
+          // Tamas are pushed along only with motion allowed; otherwise the water passes them by.
+          washFront = motionPreference.matches ? null : { x: x + (own ? 0 : 10), at: time };
+          viewField(c);
           for (const p of mess) {
             const px = p.x - cam.x,
               py = p.y - cam.y;
@@ -1792,7 +1807,7 @@ const tamaSim = (() => {
             scene.sw = Math.floor(el * 5);
             snd.sweep();
           }
-          if (x < -72) ((phase = 1), (t0 = time), snd.coin());
+          if (x < -72) ((phase = 1), (t0 = time), (washFront = null), snd.coin());
         } else {
           put(c, 'menubg', 0, 0, 0);
           A.draw(c, spr('tank'), clamp(Math.floor(S.fuel / 26), 0, 3), 16, 6);
@@ -2996,7 +3011,7 @@ const tamaSim = (() => {
           if (spr('title').lite) {
             // Guide graphics: the shell's own planet turning in its sky, and the shell's name.
             A.live.space(c, S.field, time);
-            A.live.planet(c, S.field, 3, 64, 54 + Math.round(Math.sin(time * 1.4)), time);
+            A.live.planet(c, S.field, 3, 64, 54 + Math.round(Math.sin(time * 1.4)), time, { face: tick2() % 9 === 0 ? 1 : 0 });
             label(c, modelsById[shell].name, W / 2, 6, { align: 'center' });
           } else put(c, 'title', 0, 0, 0);
           if (motionPreference.matches || tick2() % 2) label(c, touchy ? 'Tap or press B' : 'Press B', W / 2, 108, { align: 'center', color: GOLD });

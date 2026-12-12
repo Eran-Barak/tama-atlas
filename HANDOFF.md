@@ -79,6 +79,10 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4) completed the old “First task.” [PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) introduced the Arcade and simulator improvements, including Neon Galaxy. [PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) and [PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) fixed folding and replay. [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) added device controls, My Lab activities and phone layout improvements. Use the [gameplay handoff](HANDOFF-gameplay.md) for supporting sources and repeatable visitor journeys.
 
+### Simulators closer to the device’s screens, December 12
+
+In every shell simulator with guide graphics, Tama Space now has Bandai’s navy sky with a dotted Milky Way band and yellow twinkling stars, and the planet has a face that blinks, smiles while the dial turns and frowns when a Tama has died. Sleeping Tamas shut their eyes and idle ones blink (108 of the 198 character pictures; the rest stay as they were), Clean Poop’s water pushes Tamas along in front of it, and the Tama’s own cell in Cell view is pink. The owner’s Sprite Browser zip was too large for the Drive connector, so Bandai’s how-to pictures were the reference; no sprite is on the site. Zoom Arcade was not changed in this round (PR #102 was changing it). [What changed, sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)
+
 ### Second health check, December 11
 
 The owner asked at 10:35 PM Eastern for the site’s health to be checked again and anything found fixed. A walk of tamaatlas.com as PR #100 left it (Chromium, 500 × 600, 951 × 600 and 500 × 844, light and dark; the cloud browser goes no narrower than 500) found one game broken and a few smaller things.

@@ -1,5 +1,16 @@
 # Changes to the original guide
 
+## Simulators closer to the device’s screens · December 12, 2026
+
+The owner asked for the simulators and Zoom Arcade to be reviewed and made as close as possible to the real Tamagotchi Paradise. Each change below was compared with the pictures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/). All drawings are the guide’s own code; no Bandai picture or firmware sprite was added. [Sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)
+
+- **Tama Space** in every [shell simulator](https://tamaatlas.com/#fun/sim) (guide graphics): a deep navy sky crossed by a dotted Milky Way band, yellow five-pointed stars that twinkle, and a New Tamagotchi Planet with a face. It blinks, smiles while the dial turns or news shows, and frowns when a Tama has died. The title screen’s planet blinks too.
+- **Sleep and blinks.** A sleeping Tama shuts its eyes, and an idle Tama blinks now and then, on 108 of the 198 character pictures. Pictures with large or shining eyes stay as they were.
+- **Clean Poop.** The wall of water pushes any Tama in its way along in front of it, surprised, as in Bandai’s picture. Not with reduced motion.
+- **Tama Cell.** The Tama’s own little cell in the middle is pink, as on the device, and paler while it is sick.
+
+The Zoom Arcade was left alone in this round: another pull request was changing it at the time, and its space, planet face and stars already follow the same pictures.
+
 ## Memory match turns its cards over again, and Reset tracker asks first · December 11, 2026
 
 - **[Memory match](https://tamaatlas.com/#fun/match)** works again. Since the My Tama card got its own page, a tapped card showed its name above the board but kept its back, so no pair could be found. A new quick check stops two scripts from using the same name.
