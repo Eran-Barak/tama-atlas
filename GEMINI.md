@@ -99,6 +99,7 @@ The owner asked Gemini to analyse the whole guide in depth and then build featur
 - iPhone first, in Safari: on the iPhone Duo, both the outer screen and the big inner one, with the inner screen used fully wherever a game or feature can.
 - Simulators that behave like the real toy. The owner checks them against their own Tamagotchi Paradise.
 - Every fact sourced for the exact shell and region. Bandai’s pictures stay, with credit. No shop codes, firmware sprites or copies of other fans’ charts.
+- **Choose your model** stays as simple as it is: each shell’s photo, name and starting field on a plain card. No field landscapes or background pictures behind the shells, no colours per shell and no extra lines; the owner found that look cluttered and asked that no agent bring it back ([why](HANDOFF.md#choose-your-model-stays-simple-december-11)).
 
 **Phase 1, analysis. Change nothing.** Read the code you report on in full and use the live site. Report, ranked by what visitors gain:
 
