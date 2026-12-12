@@ -446,7 +446,7 @@ const simArt = (() => {
     sn_burger: ['...kkkkkkkk...', '..kOOwOOwOOk..', '.kOOOOOOOOOOk.', '.kOOOOOOOOOOk.', 'kGGGGGGGGGGGGk', 'knnnnnnnnnnnnk', 'kYYnnnnnnnYYnk', 'krrrrrrrrrrrrk', '.kOOOOOOOOOOk.', '.kOOOOOOOOOOk.',
       '..kkkkkkkkkk..'],
     // The scribble over an upset Tama. The care marks (rice ball, sun, tornado) are CARE_ART in meta.js.
-    m_tangle:['..nnnnnnn..', '.n.......n.', 'n..nnnnn..n', 'n.n.....n.n', 'n.n.nnn.n.n', 'n.n.n.n.n.n', 'n.n...n.n.n', 'n.nnnnn.n.n', 'n.......n..', '.nnnnnnn...'],
+    m_tangle: ['..nnnnnnn..', '.n.......n.', 'n..nnnnn..n', 'n.n.....n.n', 'n.n.nnn.n.n', 'n.n.n.n.n.n', 'n.n...n.n.n', 'n.nnnnn.n.n', 'n.......n..', '.nnnnnnn...'],
     // Mood marks at the screen's own grain: a note, a heart, a drop of sweat, a vein of anger, ? and !
     m_note: ['......kkkk..', '......kpPkk.', '......kpkpPk', '......kpkkpk', '......kpk.kk', '......kpk...', '......kpk...', '......kpk...', '..kkkkkpk...', '.kpPPpppk...',
       'kpPPppppk...', 'kpppppppk...', '.kppppkk....', '..kkkk......'],
