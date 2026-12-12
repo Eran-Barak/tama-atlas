@@ -778,21 +778,44 @@ def check_simulator_tabs(browser):
         context.close()
 
 
+def check_simulator_loading(browser):
+    with browser.new_context(service_workers='block') as context:
+        page = context.new_page()
+        requests, errors = [], []
+        files = ['sim-data.js', 'sim-art.js', 'sim-core.js', 'sim-toys.js', 'sim-touch.js', 'sim.js', 'sim-games.js', 'sim-lab.js']
+        page.on('request', lambda request: requests.append(request.url.rsplit('/', 1)[-1].split('?')[0]))
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(URL + '#fun')
+        assert not set(files).intersection(requests), 'Opening the guide downloaded the simulator'
+        page.evaluate('simHub.loadData()')
+        assert [f for f in requests if f in files] == files[:1], 'The sprite reference downloaded game code'
+        page.evaluate('simHub.loadArt()')
+        assert [f for f in requests if f in files] == files[:2], 'Zoom graphics downloaded game code'
+
+        # Hold the core response until a later dependency is requested. A serial loader cannot reach it.
+        held = []
+        page.route('**/sim-core.js', lambda route: held.append(route), times=1)
+        page.route('**/sim-touch.js*', lambda route: route.abort())
+        with page.expect_request('**/sim-core.js'), page.expect_request('**/sim-touch.js'):
+            page.evaluate("location.hash = '#fun/sim-pink'")
+        held[0].continue_()
+        retry = page.get_by_role('button', name='Try again')
+        retry.wait_for()
+        assert page.evaluate("typeof tamaSim === 'undefined'"), 'The game executed past a failed dependency'
+        page.unroute('**/sim-touch.js*')
+        retry.click()
+        page.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open")
+        scripts = page.locator('script[src]').evaluate_all(
+            "scripts => scripts.map(s => new URL(s.src).pathname.split('/').pop())")
+        assert [f for f in scripts if f in files] == files, 'The simulator did not load once in dependency order'
+        assert requests.count('sim-data.js') == requests.count('sim-art.js') == 1, 'Retry fetched shared graphics again'
+        assert not errors, errors
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    # A dropped script during the first visit must not require a page reload.
     if THEME == 'light':
-        retry = browser.new_context(service_workers='block')
-        cold = retry.new_page()
-        cold_errors = []
-        cold.on('pageerror', lambda error: cold_errors.append(str(error)))
-        cold.route('**/sim-touch.js', lambda route: route.abort(), times=1)
-        cold.goto(URL + '#fun/sim-pink')
-        cold.get_by_role('button', name='Try again').click()
-        cold.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open")
-        if cold_errors or cold.locator('script[src="sim-core.js"]').count() != 1:
-            bad('retry loaded a simulator script twice', cold_errors)
-        retry.close()
+        check_simulator_loading(browser)
         check_rescue_on_return(browser)
         check_simulator_tabs(browser)
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
