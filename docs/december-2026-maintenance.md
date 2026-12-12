@@ -20,6 +20,8 @@ The steady-rocket change in Blast-off shipped in PR #102. The deployment ran 56 
 - **Shell selection.** Choose your model uses the plain cards. Shell simulators opens in Simple for a new visitor. Field pictures is an optional layout for that list.
 - The main navigation provides a More button for Play & care, Compare and Codes. Existing deep links work. The Fun page opens the trophies list on demand.
 
+PR #117 shipped these repairs. All 27 repository checks and 56 production checks passed. The live site served `tama-atlas-19ec9b0644c2`. In an isolated Orange Tropics session, the Bridge and Ball riders stayed inside the 128 × 128 field throughout 674 and 701 observed frames, respectively. [Release](https://github.com/Eran-Barak/tama-atlas/pull/117) · [Production checks](https://github.com/Eran-Barak/tama-atlas/actions/runs/48978712599/job/150646233167)
+
 ## Source links checked December 12
 
 The previous automated check recorded 208 refusals. After removing punctuation attached to URLs in code comments, two spellings of the Fandom Character list point to the same destination. The 207 distinct destinations were checked as follows.
