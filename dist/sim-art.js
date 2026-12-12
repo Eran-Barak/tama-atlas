@@ -4879,11 +4879,13 @@ const simArt = (() => {
     // It sits in the middle, and the collected cells keep clear of it (cellSpot), so its face always shows.
     const nx = CELL.x + Math.sin(t * 0.3) * 2,
       ny = CELL.y - 1 + Math.cos(t * 0.25) * 2;
-    disc(c, nx, ny, 15, 13, o.ill ? '#8a78b8' : '#4aa8cc');
-    disc(c, nx, ny, 13, 11, o.ill ? '#9d8cc6' : '#62bcdc');
-    disc(c, nx - 4, ny - 4, 6, 4, o.ill ? '#b4a6d6' : '#8ed4ec');
+    // Pink, as the Tama's own little cell is in Bandai's captures of Tama Cell (the how-to page's TAMA CELL pictures);
+    // paler and greyer while it is sick.
+    disc(c, nx, ny, 15, 13, o.ill ? '#b88ab4' : '#e8679e');
+    disc(c, nx, ny, 13, 11, o.ill ? '#d2acd0' : '#f79cc3');
+    disc(c, nx - 4, ny - 4, 6, 4, o.ill ? '#e6cce4' : '#ffc6de');
     if (o.face) nucleusFace(c, Math.round(nx), Math.round(ny), o.face, t, o.ill);
-    else disc(c, nx + 3, ny + 2, 3, 3, o.ill ? '#6f5ea0' : '#2f86ac');
+    else disc(c, nx + 3, ny + 2, 3, 3, o.ill ? '#9a6e98' : '#d0508a');
     // organelles on slow orbits
     for (const g of ORGANELLES) {
       const a = g.a + t * g.v,
@@ -4920,7 +4922,7 @@ const simArt = (() => {
   // The middle of the cell wears a small face that follows the Tama's mood (sim.js chooses which): calm, glad,
   // asleep, or sad with a tear and three lines of gloom while germs are about. This site's own drawing.
   function nucleusFace(c, x, y, face, t, ill) {
-    const ink = ill ? '#35245c' : '#12365c',
+    const ink = ill ? '#35245c' : '#3a1240',
       dots = (list, col = ink) => {
         c.fillStyle = col;
         for (const [dx, dy, w = 1, h = 1] of list) c.fillRect(x + dx, y + dy, w, h);
@@ -4930,7 +4932,7 @@ const simArt = (() => {
       dots([[-7, -2], [-6, -3, 2, 1], [-4, -2], [4, -2], [5, -3, 2, 1], [7, -2]]);
       dots([[-3, 2, 7, 1], [-2, 3, 5, 2]]);
       dots([[-1, 4, 3, 1]], '#ff9ab8');
-      dots([[-10, 1, 2, 2], [9, 1, 2, 2]], ill ? '#d9a0d0' : '#ff9ec4');
+      dots([[-10, 1, 2, 2], [9, 1, 2, 2]], ill ? '#c47cb8' : '#ff5c9c');
     } else if (face === 'sad') {
       dots([[-7, -3], [-6, -2, 2, 1], [-4, -1], [7, -3], [5, -2, 2, 1], [4, -1]]);
       dots([[-2, 5], [-1, 4, 3, 1], [2, 5]]);
