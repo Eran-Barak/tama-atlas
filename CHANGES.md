@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Fewer tabs and a shorter Fun page · December 12, 2026
+
+The rest of the owner’s simpler-guide request (“Execute all”):
+
+- **Top bar:** five sections and **More** instead of eight tabs: Growth, Food, My Tama, Characters, Fun and More. **More** opens a short list with Play & care, Compare the models and Codes, and is marked while one of those pages is open. Their addresses (`#play`, `#compare`, `#codes`) are unchanged.
+- **Fun page:** **Trophies** is one line with the count (“0 of 12 earned”) that opens the list, and **Did you know?** follows it. The page is about 380 pixels shorter on the outer iPhone screen.
+- **Wording:** the Codes and growth-chart pages were read for wording to cut. Their length comes from content (39 codes, the routes), and their lines are already short, so no wording changed.
+
 ## Choose how the Shell simulators list looks · December 11, 2026
 
 The [Shell simulators](https://tamaatlas.com/#fun/sim) list now has **Layout** buttons over the cards. **Simple**, the default, is the plain list of photos, names and one line. **Field pictures** brings back the earlier look, each shell in front of its field’s picture, for visitors who prefer it. The guide remembers the choice in that browser. The site check still requires Simple first and plain, and now also tries Field pictures. Released with [PR #117](https://github.com/Eran-Barak/tama-atlas/pull/117). [The owner’s rule and the checks](HANDOFF.md#choose-your-model-stays-simple-december-11)
