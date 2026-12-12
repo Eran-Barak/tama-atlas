@@ -639,22 +639,22 @@ dialog:has(.ts-wait) {
   /* A game or simulator opens as two pages, as wide as the screen allows. Its title bar sits over the
      right page only, so the left page runs from the very top of the sheet to the bottom.
      The games that do this are named in the lists below; keep the lists the same. */
-  dialog:has(.sheet-inner > :is(.ts, .ts-wait, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) {
+  dialog:has(.sheet-inner > :is(.ts, .ts-wait, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle)) {
     width: min(980px, calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
     max-width: calc(100% - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   }
-  #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) {
+  #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) > .sheet-top {
+  #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle)) > .sheet-top {
     grid-column: 2;
     grid-row: 1;
     align-self: start;
     height: 44px;
     border-bottom-color: transparent;
   }
-  #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)) > .sheet-inner {
+  #sheet-content:has(> .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle)) > .sheet-inner {
     grid-column: 1 / -1;
     grid-row: 1;
     padding: 8px 10px 10px;
@@ -663,7 +663,7 @@ dialog:has(.ts-wait) {
      free); its last row takes up whatever height the left page needs beyond the right page's own
      (minmax(0, 1fr), not 1fr: a plain 1fr adds a few pixels under the picture, and the sheet then scrolls).
      Everything goes on the right page unless a rule below puts it on the left. */
-  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) {
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle) {
     /* The height of a page: the sheet's tallest, less its border and padding. */
     --page-h: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     display: grid;
@@ -673,12 +673,12 @@ dialog:has(.ts-wait) {
     align-items: start;
     justify-items: stretch;
   }
-  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle)::before {
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle)::before {
     content: '';
     grid-column: 2;
     grid-row: 1;
   }
-  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) > * {
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle) > * {
     grid-column: 2;
     margin-top: 8px;
   }
@@ -826,7 +826,6 @@ dialog:has(.ts-wait) {
   .match > .mgrid,
   .trivia > .trivia-q,
   .trivia > .trivia-score,
-  .card-maker > .card-preview,
   .puzzle > .puzzle-reveal {
     grid-column: 1;
     grid-row: 1 / -1;
@@ -948,24 +947,13 @@ dialog:has(.ts-wait) {
     text-align: left;
   }
 
-  /* Mystery egg and My Tama card. */
+  /* Mystery egg. */
   .eggs > .egg-count,
   .eggs > .quiz-prompt,
   .eggs > .quiz-route {
     text-align: left;
   }
   .eggs > .growth-strip {
-    justify-content: flex-start;
-  }
-  .card-maker > .card-preview {
-    min-height: 0;
-  }
-  .card-maker .card-img {
-    width: auto;
-    max-width: 100%;
-    max-height: calc(var(--page-h) - 8px);
-  }
-  .card-maker .card-actions {
     justify-content: flex-start;
   }
 
@@ -1092,10 +1080,10 @@ dialog:has(.ts-wait) {
   .sheet-inner > .flags {
     --scene: 1.5;
   }
-  .sheet-inner > :is(.flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) {
+  .sheet-inner > :is(.flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle) {
     gap: 0 16px;
   }
-  .sheet-inner > :is(.flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) > * {
+  .sheet-inner > :is(.flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle) > * {
     margin-top: 12px;
   }
   .puzzle:has(> .guess-form) > .overline {
@@ -1173,10 +1161,10 @@ dialog:has(.ts-wait) {
   .sheet-top h2 {
     font-size: 1.05rem;
   }
-  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) {
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle) {
     gap: 0 8px;
   }
-  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .card-maker, .puzzle) > * {
+  .sheet-inner > :is(.ts, .za, .flags, .ufos, .quiz, .match, .eggs, .trivia, .you, .puzzle) > * {
     margin-top: 6px;
   }
   .puzzle:has(> .guess-form) > .overline {
