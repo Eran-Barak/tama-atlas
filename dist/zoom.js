@@ -1915,66 +1915,73 @@ const zoomArcade = (() => {
     y: Math.floor(rs() * H),
     ph: rs() * TAU,
     sp: 0.6 + rs() * 2,
-    big: rs() > 0.9,
+    big: rs() > 0.86,
     col: rs() > 0.8 ? '#ffe9a8' : '#ffffff',
   }));
   const STAR_TINT = ['#ffffff', '#c4e6ff', '#ffffff', '#ffd9ec', '#ffffff'];
+  // A five-pointed star five pixels wide, like the big yellow stars in Bandai's pictures of Tama Space.
+  const STAR5 = ['..#..', '.###.', '#####', '.###.', '.#.#.'];
   function drawStars(c, t, ox = 0) {
     STARS.forEach((s, i) => {
       const w = Math.sin(t * s.sp + s.ph),
         x = (((s.x - ox * (s.big ? 0.5 : 0.25)) % W) + W) % W,
-        // Big stars are yellow, as in Bandai's pictures of Tama Space.
-        col = s.big ? '#ffe066' : s.col === '#ffffff' ? STAR_TINT[i % STAR_TINT.length] : s.col;
-      R(c, x, s.y, 1, 1, w > -0.4 ? col : '#5a649e');
-      if (s.big && w > -0.4) {
-        R(c, x - 1, s.y, 3, 1, col);
-        R(c, x, s.y - 1, 1, 3, col);
-        // At the top of its twinkle a big star glints.
-        if (w > 0.93 && !reduced) {
-          const glint = 'rgba(255,255,255,.5)';
-          R(c, x - 3, s.y, 2, 1, glint);
-          R(c, x + 2, s.y, 2, 1, glint);
-          R(c, x, s.y - 3, 1, 2, glint);
-          R(c, x, s.y + 2, 1, 2, glint);
+        col = s.big ? '#ffe23a' : s.col === '#ffffff' ? STAR_TINT[i % STAR_TINT.length] : s.col;
+      if (s.big) {
+        // A big star dims to a small cross now and then, and flashes pale at its brightest.
+        if (w < -0.7) {
+          R(c, x - 1, s.y, 3, 1, '#e8c63a');
+          R(c, x, s.y - 1, 1, 3, '#e8c63a');
+          return;
         }
+        const fill = w > 0.85 && !reduced ? '#fff6c4' : col;
+        STAR5.forEach((row, j) => {
+          for (let k = 0; k < 5; k++) if (row[k] === '#') R(c, x - 2 + k, s.y - 2 + j, 1, 1, fill);
+        });
+        R(c, x, s.y, 1, 1, '#fffbe0');
+        return;
       }
+      R(c, x, s.y, 1, 1, w > -0.4 ? col : '#5a649e');
     });
   }
-  // Space: deep blue, a band of nebula winding across it, star dust and two far galaxies. It is twice the
-  // screen's width, so the Space game can scroll it round, slowly, behind the stars.
+  // Space, as Bandai's pictures of Tama Space paint it (the how-to page's TAMA SPACE and space-travel pictures): a
+  // deep navy sky crossed from the lower left to the upper right by a band of the Milky Way, thick with fine star
+  // dust, under yellow stars. It is twice the screen's width, so the Space game can scroll it round, slowly, behind
+  // the stars; at rest the screen shows the band rising across it.
   const SPACE_W = W * 2;
   // The colour of each pixel of space (x repeats every SPACE_W).
   function spaceField() {
-    // Royal navy, nearer the deep blue of the device's Tama Space in Bandai's how-to pictures.
-    const top = hex('#0b0f50'),
-      mid = hex('#121864'),
-      low = hex('#1c1a6c'),
-      PURPLE = ['#262a6e', '#3a2c80', '#5b3590', '#8a4f9e'].map(hex),
-      TEAL = ['#1b3a6c', '#1d5480', '#257093', '#4a98a8'].map(hex),
+    const top = hex('#04043f'),
+      mid = hex('#07075c'),
+      low = hex('#0a0a6c'),
+      BAND = ['#0d1080', '#141a94', '#1b23a6'].map(hex),
+      DUST = ['#ffffff', '#cfe0ff', '#8fb2ff', '#c9b6ff'].map(hex),
       n1 = gridNoise(6, 10, 1),
-      n2 = gridNoise(16, 30, 2),
-      n3 = gridNoise(3, 10, 3),
       mid0 = new Float32Array(SPACE_W),
       wide = new Float32Array(SPACE_W);
-    // where the band of nebula runs, and how wide it is, column by column
+    // where the band of the Milky Way runs, and how wide it is, column by column
     for (let x = 0; x < SPACE_W; x++) {
       const u = (x / SPACE_W) * TAU;
-      mid0[x] = H * (0.47 + 0.2 * Math.sin(u + 0.4) + 0.07 * Math.sin(u * 2 + 1.3));
-      wide[x] = 22 + 9 * Math.sin(u * 3 + 0.5);
+      mid0[x] = H * (0.5 + 0.24 * Math.cos(u) + 0.03 * Math.sin(u * 3 + 1.3));
+      wide[x] = 20 + 5 * Math.sin(u * 3 + 0.5);
     }
     return (x, y) => {
       x = ((x % SPACE_W) + SPACE_W) % SPACE_W;
       const v = y / (H - 1),
-        d = (y - mid0[x]) / wide[x];
+        u = (x / SPACE_W) * TAU,
+        wob = 2 * Math.sin(u * 33) + 0.6 * Math.sin(u * 70),
+        d = (y - mid0[x] - wob) / wide[x];
       let col = v < 0.5 ? mixRGB(top, mid, steps(v * 2, 5, x, y)) : mixRGB(mid, low, steps(v * 2 - 1, 5, x, y)),
         k = 0;
-      if (d > -3 && d < 3) {
-        k = Math.exp(-d * d) * ((n1((x * 6) / SPACE_W, y / 30) * 0.6 + n2((x * 16) / SPACE_W, y / 12 + 9) * 0.4) * 1.5 - 0.2);
-        const lv = Math.min(4, Math.floor(clamp(k, 0, 1) * 4 + dith(x, y) - 0.25));
-        if (lv > 0) col = mixRGB(col, (n3((x * 3) / SPACE_W, y / 40 + 3) > 0.55 ? TEAL : PURPLE)[lv - 1], 0.62);
+      // The band: three lighter layers of navy with soft, uneven edges.
+      if (d > -1.2 && d < 1.2) {
+        const a = Math.abs(d) + (n1((x * 6) / SPACE_W, y / 30) - 0.5) * 0.35;
+        k = clamp(1.1 - a, 0, 1);
+        if (a < 0.22) col = BAND[2];
+        else if (a < 0.55) col = BAND[1];
+        else if (a < 1) col = BAND[0];
       }
-      // Dust: faint specks everywhere, a few more inside the cloud.
-      if (ihash(x, y + 7) > 0.988 - k * 0.02) col = mixRGB(col, [196, 204, 255], 0.28 + clamp(k, 0, 1) * 0.35);
+      // Star dust: thick along the middle of the band, a few faint specks everywhere else.
+      if (ihash(x, y + 7) > 0.985 - k * 0.16) col = mixRGB(col, DUST[Math.floor(ihash(y, x + 3) * 4)], 0.45 + k * 0.4);
       return col;
     };
   }
