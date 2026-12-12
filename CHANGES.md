@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Closing a character no longer undoes the next page · December 12, 2026
+
+On [Growth](https://tamaatlas.com/#growth), closing a character and going straight to another chart or page could land back on the old chart: closing took the character’s Back entry away a moment later, after the new address. The guide now keeps the address you chose. Found when the site check failed on a Claude Code cloud machine. [Details](HANDOFF.md#second-health-check-december-11)
+
 ## Fewer tabs and a shorter Fun page · December 12, 2026
 
 The rest of the owner’s simpler-guide request (“Execute all”):

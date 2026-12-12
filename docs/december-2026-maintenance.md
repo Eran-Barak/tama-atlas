@@ -22,6 +22,12 @@ The steady-rocket change in Blast-off shipped in PR #102. The deployment ran 56 
 
 PR #117 shipped these repairs. All 27 repository checks and 56 production checks passed. The live site served `tama-atlas-19ec9b0644c2`. In an isolated Orange Tropics session, the Bridge and Ball riders stayed inside the 128 × 128 field throughout 674 and 701 observed frames, respectively. [Release](https://github.com/Eran-Barak/tama-atlas/pull/117) · [Production checks](https://github.com/Eran-Barak/tama-atlas/actions/runs/48978712599/job/150646233167)
 
+## Simulator startup and Growth navigation
+
+PR #118 starts the eight simulator downloads together when a visitor opens a shell. Scripts still execute in order and a failed download can be retried. On the public site, Chromium and WebKit each fetched all eight scripts once and restored focus to Purple Sky on Back. [Simulator startup](https://github.com/Eran-Barak/tama-atlas/pull/118)
+
+PR #119 handles a new chart address arriving while a character sheet is closing. The guide identifies the original chart entry and restores intervening chart visits in order. After closing a character on Jade and immediately opening Orange, Back returns to Jade and Forward returns to Orange. The regression also covers two rapid chart changes, including a return to the original chart address. [Growth navigation](https://github.com/Eran-Barak/tama-atlas/pull/119)
+
 ## Source links checked December 12
 
 The previous automated check recorded 208 refusals. After removing punctuation attached to URLs in code comments, two spellings of the Fandom Character list point to the same destination. The 207 distinct destinations were checked as follows.
