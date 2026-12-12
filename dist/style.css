@@ -1979,6 +1979,15 @@ body:has(dialog[open]) {
   background: var(--mint);
   color: var(--deep);
 }
+/* Not sold on that shell: an outline only, even for the visitor's own shell, so it never reads as on sale. */
+.snack-levels .none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+}
+.snack-levels .none b {
+  font-weight: 500;
+}
 .food-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);

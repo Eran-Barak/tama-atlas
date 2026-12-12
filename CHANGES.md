@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Snacks named on each planet level, found by search · December 12, 2026
+
+- **Planet levels** (My planets › All levels) now name the special snacks each level puts on sale on Pink, Blue, Purple and Jade, in place of “More special snacks”: for example Level 7 lists Cheerful Popcorn and Happy Pancakes. The names come from the Food page’s Special snacks list (Paradise Tools’ levels); Orange Tropics and White Glacier already named theirs.
+- **Guide search** finds each special snack by name (try “pancake” or “juice”) and the list as a whole (“snacks”); a result opens the Special snacks list.
+- **Special snacks list:** a shell that doesn’t sell a snack now shows an outlined “not sold” tag, so it no longer looks like a level on sale when it is the visitor’s own shell.
+
+The site check covers all three.
+
 ## Choose your model stays simple · December 11, 2026
 
 Nothing changes for visitors. The owner chose the simple **Choose your model** sheet, each shell’s photo, name and starting field on a plain card, over a look with each field’s landscape behind the shell, which they found cluttered, and asked that no AI agent bring that look back. The rule is now written in the handoff, in the Copilot, ChatGPT, Gemini and Cowork instructions and beside the sheet’s code, and the site check fails if field landscapes, background pictures, colours per shell or extra lines are added to the sheet. [The owner’s rule and the check](HANDOFF.md#choose-your-model-stays-simple-december-11)

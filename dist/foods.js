@@ -558,18 +558,21 @@ const SNACK_SHELLS = [
   ['jade', 'Jade'],
   ['late', 'Orange, White'],
 ];
+// A snack's mark: a colour swatch for a colour drink, otherwise an icon from the site's set.
+const snackMark = (look) =>
+  look.startsWith('swatch:')
+    ? '<span class="snack-mark snack-swatch" style="background:' + esc(look.slice(7)) + '"></span>'
+    : '<span class="snack-mark">' + ic(look) + '</span>';
 function showSnacks() {
   const m = modelsById[state.model],
     book = m ? bookForModel(m.id) : 'base';
-  const mark = (look) =>
-    look.startsWith('swatch:')
-      ? '<span class="snack-mark snack-swatch" style="background:' + esc(look.slice(7)) + '"></span>'
-      : '<span class="snack-mark">' + ic(look) + '</span>';
+  const mark = snackMark;
   const levels = (row) =>
     '<span class="snack-levels">' +
     SNACK_SHELLS.map(([key, label], i) => {
       const lv = row[5 + i];
-      return '<span' + (key === book ? ' class="current"' : '') + '>' + label + ' <b>' + (lv == null ? 'not sold' : 'Lv. ' + lv) + '</b></span>';
+      const cls = [key === book ? 'current' : '', lv == null ? 'none' : ''].filter(Boolean).join(' ');
+      return '<span' + (cls ? ' class="' + cls + '"' : '') + '>' + label + ' <b>' + (lv == null ? 'not sold' : 'Lv. ' + lv) + '</b></span>';
     }).join('') +
     '</span>';
   const rows = SPECIAL_SNACKS.map(
