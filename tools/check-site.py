@@ -604,6 +604,48 @@ def picker_contexts(browser):
             yield theme, width, height, context
 
 
+def check_simpler_guide(browser):
+    """The owner's simpler guide (December 12): five sections and More in the top bar, More lists Play & care,
+    Compare and Codes and is marked on their pages, and the Fun page's Trophies are one line that opens."""
+    for width, height in ((382, 580), (951, 585), (1280, 900)):
+        page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce", has_touch=width < 1000)
+        try:
+            page.goto(URL)
+            names = [n.strip() for n in page.locator(".navigation a").evaluate_all("(a) => a.map((e) => e.dataset.nav)")]
+            if names != ["growth", "foods", "tama", "characters", "fun", "more"]:
+                raise AssertionError("the top bar should be five sections and More at %d wide: %s" % (width, names))
+            page.locator(".navigation .nav-more").click()
+            expect(page.locator("#sheet-title")).to_have_text("More")
+            links = page.locator("dialog .more-links a")
+            expect(links).to_have_count(3)
+            if links.evaluate_all("(a) => a.map((e) => e.getAttribute('href'))") != ["#play", "#compare", "#codes"]:
+                raise AssertionError("More should list Play & care, Compare and Codes")
+            links.nth(2).click()
+            expect(page.locator("dialog[open]")).to_have_count(0)
+            expect(page).to_have_url(URL + "#codes")
+            expect(page.locator('.navigation [data-nav="more"]')).to_have_attribute("aria-current", "page")
+            # Keyboard: More opens with Enter and Escape returns focus to it.
+            page.locator(".navigation .nav-more").focus()
+            page.keyboard.press("Enter")
+            expect(page.locator('dialog .more-links a[href="#codes"]')).to_have_attribute("aria-current", "page")
+            page.keyboard.press("Escape")
+            expect(page.locator(".navigation .nav-more")).to_be_focused()
+            # The Fun page: Trophies are one closed line with the count; a tap opens the shelf.
+            page.goto(URL + "#fun")
+            shelf = page.locator("details.arc-shelf")
+            expect(shelf).to_have_count(1)
+            expect(shelf).not_to_have_attribute("open", "")
+            expect(shelf.locator("summary")).to_have_text(re.compile(r"Trophies\s*0 of \d+ earned"))
+            if shelf.locator("summary").bounding_box()["height"] > 80:
+                raise AssertionError("the Trophies line should stay one short row")
+            shelf.locator("summary").click()
+            expect(shelf.locator(".trophies .badge").first).to_be_visible()
+            if page.locator(".arc-shelf ~ .arc-fact").count() != 1:
+                raise AssertionError("Did you know? belongs under the Trophies line")
+        finally:
+            page.close()
+
+
 def check_model_picker_simple(browser):
     """Choose your model stays simple, by the owner's decision of December 11, 2026 (HANDOFF.md, "Choose your model stays
     simple"). Each of the seven shells is its product photo, its name and "Starts on ..." on a plain card, and the
@@ -1430,6 +1472,7 @@ with sync_playwright() as p:
     check_planets_per_shell(browser)
     check_sheet_close_after_address(browser)
     check_model_picker_simple(browser)
+    check_simpler_guide(browser)
     check_sim_picker_simple(browser)
     check_play_return(browser)
     check_tama_card(browser)

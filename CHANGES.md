@@ -1,5 +1,13 @@
 # Changes to the original guide
 
+## Fewer tabs and a shorter Fun page · December 12, 2026
+
+The rest of the owner’s simpler-guide request (“Execute all”):
+
+- **Top bar:** five sections and **More** instead of eight tabs: Growth, Food, My Tama, Characters, Fun and More. **More** opens a short list with Play & care, Compare the models and Codes, and is marked while one of those pages is open. Their addresses (`#play`, `#compare`, `#codes`) are unchanged.
+- **Fun page:** **Trophies** is one line with the count (“0 of 12 earned”) that opens the list, and **Did you know?** follows it. The page is about 380 pixels shorter on the outer iPhone screen.
+- **Wording:** the Codes and growth-chart pages were read for wording to cut. Their length comes from content (39 codes, the routes), and their lines are already short, so no wording changed.
+
 ## The privacy page names what Cloudflare adds for every visitor · December 11, 2026
 
 While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script can leave a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. Since [PR #100](https://github.com/Eran-Barak/tama-atlas/pull/100) the privacy page calls the sign-in cookie the guide’s one cookie and has a short part, **Cloudflare security and analytics**. [Sources and settings](HANDOFF.md#operations-and-recovery)

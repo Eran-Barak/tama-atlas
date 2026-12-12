@@ -1156,8 +1156,8 @@ function renderPage() {
   watchHomeCards();
   paintFunDot();
   document.querySelectorAll('[data-nav]').forEach((a) => {
-    // Find food belongs to Food, and the My Tama card to My Tama.
-    if (a.dataset.nav === ({ 'find-food': 'foods', card: 'tama' }[state.view] || state.view)) a.setAttribute('aria-current', 'page');
+    // Find food belongs to Food, the My Tama card to My Tama, and the pages in More to More.
+    if (a.dataset.nav === ({ 'find-food': 'foods', card: 'tama', play: 'more', compare: 'more', codes: 'more' }[state.view] || state.view)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   document.title = 'Tama Atlas · Tamagotchi Paradise ' + slugView[state.view];
@@ -1299,6 +1299,22 @@ function showSheet(title, body) {
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
   sheetBody.querySelector('.close').focus({ preventScroll: true });
+}
+// The top bar keeps five sections and More (the owner's simpler guide, December 12); More lists the other three.
+const MORE_PAGES = [
+  ['play', 'play', 'Play & care', 'Games and care on each shell'],
+  ['compare', 'compare', 'Compare the models', 'The shells side by side'],
+  ['codes', 'key', 'Codes', 'Lab codes for each shell'],
+];
+function showMore() {
+  showSheet(
+    'More',
+    '<ul class="more-links">' +
+      MORE_PAGES.map(([view, icon, name, line]) =>
+        '<li><a href="#' + view + '" data-dismiss-sheet' + (state.view === view ? ' aria-current="page"' : '') + '>' + ic(icon) +
+        '<span><b>' + name + '</b><span>' + line + '</span></span></a></li>').join('') +
+      '</ul>'
+  );
 }
 function closeSheet() {
   if (sheet.open) sheet.close();
@@ -2033,6 +2049,10 @@ document.addEventListener('click', (e) => {
   switch (d.action) {
     case 'close':
       closeSheet();
+      return;
+    case 'nav-more':
+      e.preventDefault();
+      showMore();
       return;
     case 'sheet-back': {
       const previous = sheetHistory.pop();

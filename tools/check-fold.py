@@ -9,7 +9,7 @@ windows side by side. It also looks at a phone on its side, a short laptop windo
 computer, where nothing should have changed. dist/fold.css holds the layouts this checks. It checks that:
 
   - every page, sheet and game opens with no script error and nothing wider than the screen;
-  - the eight navigation tabs, Close and Back are fingertip-sized; Back returns to the tapped character;
+  - the six navigation tabs (five sections and More), Close and Back are fingertip-sized; Back returns to the tapped character;
   - unfolding a character route puts its portrait opposite its growth steps and keeps its selected route;
   - on a sideways, short screen each game and simulator opens as two pages: the picture on the left half,
     the controls on the right half, and the line between them in the middle of the screen (where an opened
@@ -296,7 +296,7 @@ with sync_playwright() as p:
           const b = a.getBoundingClientRect();
           return [a.textContent.trim(), b.width, b.height, b.left, b.right];
         })""")
-        if len(tabs) != 8 or any(w < 43.9 or h < 43.9 or l < -1 or r > width + 1 for _, w, h, l, r in tabs):
+        if len(tabs) != 6 or any(w < 43.9 or h < 43.9 or l < -1 or r > width + 1 for _, w, h, l, r in tabs):
             bad(name, "navigation targets should fit the screen and a fingertip", tabs)
 
         if name in FULL:

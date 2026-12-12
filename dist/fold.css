@@ -127,7 +127,7 @@ dialog:has(.ts-wait) {
 }
 
 /* Use the space beside the page gutter for the tabs. The folded screen and a mini iPhone
-   have room for eight fingertip targets when the character index uses its short name. */
+   have room for six fingertip targets when the character index uses its short name. */
 @media (pointer: coarse) and (max-width: 480px) {
   .topbar .navigation {
     flex-wrap: wrap;
@@ -148,12 +148,12 @@ dialog:has(.ts-wait) {
     display: inline;
   }
 }
-/* Below the width of eight adjacent targets, keep the eight sections in reading order.
+/* Below the width of six adjacent targets, keep the six tabs in reading order, three to a row.
    On a short screen these two rows scroll away so they never cover a care table. */
 @media (pointer: coarse) and (max-width: 374px) {
   .topbar .navigation {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, auto));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     justify-content: stretch;
     margin-inline: 0;
   }
