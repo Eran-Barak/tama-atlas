@@ -1258,6 +1258,7 @@ function selectModel(id) {
 function rememberModel(id) {
   try {
     localStorage.setItem('paradise-preferred-model', id);
+    if (typeof zoomArcade !== 'undefined' && zoomArcade.refreshPics) requestAnimationFrame(() => zoomArcade.refreshPics());
   } catch {}
 }
 // Pictures from the game (characters, foods, scenes, shells and product photos) are Bandai's, and every sheet that
@@ -1312,20 +1313,95 @@ function restoreSheetFocus(control, scroll) {
 function steps(lines) {
   return '<ol class="route-steps">' + lines.map((l) => '<li><div>' + l + '</div></li>').join('') + '</ol>';
 }
+function recipeSteps(cards) {
+  return '<ol class="route-steps recipe-steps">' + cards.map((c) => '<li class="recipe-card"><div>' + c + '</div></li>').join('') + '</ol>';
+}
+const recipeAva = (id) => '<span class="recipe-ava">' + nimg(id) + '</span>';
+const recipeHead = (stage, target, iconHtml = '') =>
+  '<div class="recipe-head"><span class="recipe-stage">' +
+  esc(stage) +
+  '</span>' +
+  (target
+    ? '<span class="recipe-arrow" aria-hidden="true">' +
+      ic('arrow') +
+      '</span><strong class="recipe-target">' +
+      iconHtml +
+      '<span>' +
+      target +
+      '</span></strong>'
+    : '') +
+  '</div>';
+const recipeChip = (iconHtml, html, cls = '') =>
+  '<span class="recipe-chip' + (cls ? ' ' + cls : '') + '">' + iconHtml + '<span>' + html + '</span></span>';
+const TIER_RECIPE_RULE = [
+  '0 mistakes + 5× full Hunger & 5× full Happy',
+  '1 mistake · or 0 with under 5 full refills',
+  '2–5 care mistakes total',
+  '6 care mistakes (device max)',
+];
 function habitatStep(fid) {
   const place = titleField(fid),
     kid = ATLAS.fields[fid].kid;
   return (
-    fieldCellGroup(fid) +
-    'Stay ' +
-    (isPlanet(fid) ? 'on ' : 'in the ') +
-    '<b>' +
-    esc(place) +
-    '</b>. 1 <b>' +
-    esc(fieldCellName(fid)) +
-    '</b> per 15 awake minutes. 4 cells offer <b>' +
+    recipeHead('Baby', esc(nm(kid)), recipeAva(kid)) +
+    '<div class="recipe-strip">' +
+    recipeChip(habitatPreview(fid), '<b>' + esc(place) + '</b>') +
+    recipeChip(fieldCellImage(fid), '<b>1</b> ' + esc(fieldCellName(fid)) + ' / 15m awake') +
+    '<span class="recipe-op" aria-hidden="true">→</span>' +
+    '<span class="recipe-cells" title="4 matching cells evolve to ' +
     esc(nm(kid)) +
-    '</b>.'
+    '">' +
+    fieldCellGroup(fid) +
+    '<b>×4</b></span></div>'
+  );
+}
+function kidFoodRecipe(fid, index, youngId) {
+  const family = familyAt(fid, index);
+  const head = recipeHead('Kid', esc(nm(youngId)), recipeAva(youngId));
+  if (!family) {
+    return (
+      head +
+      '<div class="recipe-strip">' +
+      sourceButton(
+        fid,
+        'free',
+        defaultFoodImage(fid) + '<span><b>' + esc(defaultSource(fid)) + '</b> only</span><b>+0</b>',
+        'meal-part',
+        'Where to get ' + defaultSource(fid),
+      ) +
+      '<span class="recipe-op">or</span>' +
+      recipeChip(ic('compare'), '<b>Tie</b> for top cell') +
+      '<span class="recipe-op" aria-hidden="true">→</span>' +
+      recipeChip(ic('check'), '<b>No dominant cell</b>', 'is-accent') +
+      '</div>'
+    );
+  }
+  return (
+    head +
+    '<div class="recipe-strip">' +
+    recipeChip(foodImage(family.icon), '<b>' + esc(familyTitle(family)) + '</b> · most-filled', 'is-accent') +
+    recipeChip(ic('food'), '<b>5 pts</b> = 1 cell') +
+    '</div>' +
+    quickMeal(fid, index)
+  );
+}
+function careRecipe(id, tier, branch) {
+  const spec = TIERS[tier];
+  const diff = disputed(branch, tier) ? '<span class="recipe-warn">' + ic('alert') + '<span>Sources differ</span></span>' : '';
+  return (
+    recipeHead('Young', esc(nm(id)), recipeAva(id)) +
+    '<div class="recipe-care ' +
+    spec.tone +
+    '"><div class="recipe-care-top"><span class="recipe-tier ' +
+    spec.tone +
+    '">' +
+    esc(spec.title) +
+    '</span>' +
+    careBadges(tier) +
+    diff +
+    '</div><small class="recipe-rule">' +
+    esc(TIER_RECIPE_RULE[tier]) +
+    '</small></div>'
   );
 }
 function growthSources(fid) {
@@ -1340,11 +1416,22 @@ function growthSources(fid) {
 }
 function myLabSteps(g) {
   return [
-    'On My Lab, save a Docking Simulator result matching your target. On Neon, raise your Galaxy Level until <b>' +
-      esc(labelField(g.field)) +
-      '</b> opens (Bandai gives no level for it), and raise an adult there.',
-    'Choose <b>Connection › Send Food</b> on My Lab. On Neon, open <b>Connection › Special Food › Get Food</b>. Accepting starts a new egg. Choose whether the current adult goes to its field or to the My Lab garden.',
-    'Check <b>Special Food › Raising</b> on Neon. Raise the new baby on the displayed planet. Feed the indicated food from <b>Meal › Food</b> once during Kid and again during Young. Once the Tama becomes an adult, the Special Food no longer appears under Food.',
+    recipeHead('Setup', 'My Lab + Neon', ic('target')) +
+      '<div class="recipe-strip">' +
+      recipeChip(ic('target'), '<b>My Lab:</b> Save Docking target') +
+      recipeChip(habitatPreview(g.field), '<b>Neon:</b> Open ' + esc(labelField(g.field)) + ' + Adult', 'is-accent') +
+      '</div><small class="recipe-sub">Raise Galaxy Level until ' + esc(labelField(g.field)) + ' opens (Bandai gives no level for it)</small>',
+    recipeHead('Transfer', 'Special Food → New Egg', ic('egg')) +
+      '<div class="recipe-strip">' +
+      recipeChip(ic('share'), '<b>My Lab:</b> Connection › Send Food') +
+      '<span class="recipe-op" aria-hidden="true">→</span>' +
+      recipeChip(ic('egg'), '<b>Neon:</b> Connection › Special Food › Get Food', 'is-accent') +
+      '</div><small class="recipe-sub">Starts a new egg · Send current adult to its field or My Lab garden</small>',
+    recipeHead('Raise', esc(nm(g.id)), recipeAva(g.id)) +
+      '<div class="recipe-strip">' +
+      recipeChip(habitatPreview(g.field), '<b>Special Food › Raising</b> planet') +
+      recipeChip(ic('food'), '<b>Meal › Food:</b> 1× Kid + 1× Young', 'is-accent') +
+      '</div><small class="recipe-sub">Special Food disappears from Meal › Food once adult</small>',
   ];
 }
 // Keep the sprite manifest off ordinary guide pages. A decimal ID is an exact search in the offline catalog.
@@ -1404,11 +1491,11 @@ function routeDetail(id, routeIndex) {
     tail = '';
   if (r.kind === 'Adult' || r.kind === 'Young') {
     list = [
-      '<h4>Baby · Reach ' + esc(nm(field.kid)) + '</h4>' + habitatStep(r.field),
-      '<h4>Kid · Feed for ' + esc(nm(b.id)) + '</h4>' + kidFoodInstruction(r.field, r.branch) + quickMeal(r.field, r.branch),
+      habitatStep(r.field),
+      kidFoodRecipe(r.field, r.branch, b.id),
     ];
     if (r.kind === 'Adult') {
-      list.push('<h4>Young · Care for ' + esc(nm(id)) + '</h4>' + careBadges(r.tier) + '<p>' + esc(TIERS[r.tier].detail) + '</p>');
+      list.push(careRecipe(id, r.tier, b));
       if (disputed(b, r.tier)) tail = disputeNote(b);
     } else {
       tail =
@@ -1430,9 +1517,20 @@ function routeDetail(id, routeIndex) {
     }
     tail = otherFoods(r.field, r.branch, r.kind === 'Adult' ? id : '') + tail;
   } else if (r.kind === 'Kid') {
+    const cellIcons =
+      '<span class="recipe-mini-icons" aria-hidden="true">' +
+      chartBranches(r.field)
+        .filter((i) => familyAt(r.field, i))
+        .map((i) => foodImage(familyAt(r.field, i).icon))
+        .join('') +
+      '</span>';
     list = [
       habitatStep(r.field),
-      'Each completed food cell takes 5 points in one category. The type with the most cells when Kid ends determines your Young. A tie or zero cells selects the fourth branch.',
+      recipeHead('Kid', '4 Young branches', ic('growth')) +
+        '<div class="recipe-strip">' +
+        recipeChip(cellIcons, '<b>5 pts = 1 cell</b> · most cells wins', 'is-accent') +
+        recipeChip(ic('compare'), '<b>0 cells / tie</b> → ' + esc(nm(field.branches[3].id))) +
+        '</div>',
     ];
     tail =
       '<div class="route-food-links">' +
@@ -1442,29 +1540,53 @@ function routeDetail(id, routeIndex) {
         .join('') +
       '</div>';
   } else if (r.kind === 'Secret') {
-    const s = secretsById[id];
+    const s = secretsById[id],
+      shell = modelsById[r.lockedModel];
     const young = chartBranches(s.field).map((i) => field.branches[i].id);
-    const eligible = young.filter((id) => s.branches.includes(id));
-    const excluded = young.find((id) => !s.branches.includes(id));
+    const eligible = young.filter((x) => s.branches.includes(x));
+    const excluded = young.find((x) => !s.branches.includes(x));
+    const youngPills =
+      eligible
+        .map(
+          (x) =>
+            '<span class="recipe-young is-ok">' +
+            nimg(x) +
+            '<span>' +
+            esc(nm(x)) +
+            '</span><b aria-hidden="true">✓</b></span>',
+        )
+        .join('') +
+      '<span class="recipe-young is-no" title="' +
+      esc(nm(excluded)) +
+      ' is not eligible">' +
+      nimg(excluded) +
+      '<span><s>' +
+      esc(nm(excluded)) +
+      '</s></span><small>Skip</small></span>';
     list = [
-      'Use <b>' +
-        esc(s.model) +
-        '</b>. Raise one of these Young forms in ' +
-        esc(titleField(s.field)) +
-        '<b> · ' +
-        eligible.map((x) => esc(nm(x))).join(', ') +
-        '</b>. ' +
-        esc(nm(excluded)) +
-        ' is ineligible for this Playdate evolution.',
-      'During that same Young stage, use <b>Playdate</b> with two different partner versions. Choose a different color from your own for each connection. Gift exchanges do not count.',
-      'Continue to the normal adult evolution. The connection secret takes priority over the ordinary care outcome.',
+      recipeHead('Shell & Young', esc(s.model), shell ? '<span class="recipe-shell">' + modelImage(shell) + '</span>' : '') +
+        '<div class="recipe-strip">' +
+        recipeChip(habitatPreview(s.field), '<b>' + esc(titleField(s.field)) + '</b> · 3 eligible Young') +
+        '</div><div class="recipe-young-grid">' +
+        youngPills +
+        '</div>',
+      recipeHead('Young', 'Playdate ×2', ic('swap')) +
+        '<div class="recipe-strip">' +
+        recipeChip(ic('compare'), '<b>2 different</b> partner versions') +
+        recipeChip(ic('sparkle'), '<b>Different colour</b> from yours each time', 'is-accent') +
+        recipeChip(ic('gift'), 'Gifts don’t count', 'is-muted') +
+        '</div>',
+      recipeHead('Adult', esc(nm(id)), recipeAva(id)) +
+        '<div class="recipe-strip">' +
+        recipeChip(ic('star'), '<b>Connection priority</b> overrides normal care tier', 'is-accent') +
+        '</div>',
     ];
     tail =
       '<h3>Kid diets for the eligible Young</h3><div class="route-food-links">' +
       eligible
-        .map((id) => {
-          const i = field.branches.findIndex((x) => x.id === id);
-          return foodLink(r.field, i, nm(id) + ' · ' + familyTitle(familyAt(r.field, i)), '', r.lockedModel);
+        .map((x) => {
+          const i = field.branches.findIndex((br) => br.id === x);
+          return foodLink(r.field, i, nm(x) + ' · ' + familyTitle(familyAt(r.field, i)), '', r.lockedModel);
         })
         .join('') +
       '</div>';
@@ -1478,8 +1600,16 @@ function routeDetail(id, routeIndex) {
       refs('mylab');
   } else if (r.kind === 'Baby') {
     list = [
-      'Hatch an egg to meet Babymarutchi. Your first habitat depends on the shell.',
-      'Babymarutchi earns one environment cell every 15 minutes awake. Four matching cells offer the Kid for that field or planet.',
+      recipeHead('Egg', esc(nm(id)), recipeAva(id)) +
+        '<div class="recipe-strip">' +
+        recipeChip(ic('egg'), '<b>Hatch egg</b> → shell’s home habitat', 'is-accent') +
+        '</div>',
+      recipeHead('Baby', 'Field or planet Kid', ic('growth')) +
+        '<div class="recipe-strip">' +
+        recipeChip(ic('clock'), '<b>1 cell / 15m</b> awake') +
+        '<span class="recipe-op" aria-hidden="true">→</span>' +
+        recipeChip(ic('check'), '<b>×4 matching cells</b> → Kid', 'is-accent') +
+        '</div>',
     ];
     const model = modelsById[scope] || modelsById[state.model];
     tail =
@@ -1508,9 +1638,21 @@ function routeDetail(id, routeIndex) {
       '</div>';
   } else {
     list = [
-      'Unlock a second environment and hatch a fresh egg.',
-      'The illustrated charts describe switching fields just before each 15-minute cell award. Keep every field type below four cells for four hours after hatching.',
-      'At the four-hour evolution, Babymarutchi can become <b>Bbmarutchi</b>. This adult cannot breed. Release it to begin a new generation.',
+      recipeHead('Setup', '2+ habitats unlocked', ic('planet')) +
+        '<div class="recipe-strip">' +
+        recipeChip(ic('planet'), '<b>Unlock 2nd habitat</b>') +
+        recipeChip(ic('egg'), '<b>Hatch fresh egg</b>', 'is-accent') +
+        '</div>',
+      recipeHead('0–4h Awake', 'Keep every habitat < 4 cells', ic('swap')) +
+        '<div class="recipe-strip">' +
+        recipeChip(ic('swap'), '<b>Switch fields</b> before 15m cell award') +
+        recipeChip(ic('alert'), '<b>< 4 cells</b> per habitat for 4h', 'is-accent') +
+        '</div>',
+      recipeHead('4h Mark', esc(nm(id)), recipeAva(id)) +
+        '<div class="recipe-strip">' +
+        recipeChip(ic('clock'), '<b>4h evolution</b> → <b>Bbmarutchi</b>', 'is-accent') +
+        recipeChip(ic('info'), 'Cannot breed · Release for new egg', 'is-muted') +
+        '</div>',
     ];
     tail =
       '<div class="note"><strong>One-switch method on field-based models</strong><p>In Fuzzy N Chic’s test, the baby woke from its first nap about 35 minutes after hatching. Switch fields then, let both growth prompts expire and leave the baby until the four-hour mark.</p></div>' +
@@ -1533,7 +1675,7 @@ function routeDetail(id, routeIndex) {
     actions +
     growthStrip(id, r) +
     '</div><div class="route-directions">' +
-    steps(list) +
+    recipeSteps(list) +
     tail +
     (routes.length > 1 ? routeButtons(routes, scope, true) : '') +
     '<details class="fold route-reference"><summary>Model availability and sources</summary><p class="sheet-p">' +

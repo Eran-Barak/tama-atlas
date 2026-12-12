@@ -261,6 +261,32 @@ html[data-theme="dark"] .growth-path .growth-portrait:not(.lit,.lit *){border:1p
 html[data-theme="dark"] .growth-path > li:last-child .growth-portrait:not(.lit,.lit *){border-color:var(--accent);background:var(--mint)}
 html[data-theme="dark"] .growth-strip.growth-path small:not(.lit,.lit *){color:var(--ink)}
 html[data-theme="dark"] .secret-diets a:not(.lit,.lit *){border:1px solid var(--line);background:var(--white);color:var(--accent)}
+html[data-theme="dark"] .recipe-steps:not(.lit,.lit *){background:#080a06;border-color:#1b2a18}
+html[data-theme="dark"] .recipe-steps > li.recipe-card:not(.lit,.lit *){background:#050505}
+html[data-theme="dark"] .recipe-steps > li.recipe-card + li.recipe-card:not(.lit,.lit *){border-top:0}
+html[data-theme="dark"] .recipe-stage:not(.lit,.lit *){background:#0e170b;border:1px solid #20321b;color:#8ab2a0}
+html[data-theme="dark"] .recipe-arrow:not(.lit,.lit *){color:#6b7f73}
+html[data-theme="dark"] .recipe-target:not(.lit,.lit *){color:var(--deep)}
+html[data-theme="dark"] .recipe-ava:not(.lit,.lit *),html[data-theme="dark"] .recipe-shell:not(.lit,.lit *){background:#0c1208;border:1px solid #1c291c}
+html[data-theme="dark"] .recipe-chip:not(.lit,.lit *){background:#0b0f08;border:1px solid #1a2618;color:var(--ink)}
+html[data-theme="dark"] .recipe-chip.is-accent:not(.lit,.lit *){background:#09140c;border-color:#193722;color:#8eb9a5}
+html[data-theme="dark"] .recipe-chip.is-muted:not(.lit,.lit *){background:#0e0f0c;border-color:#1d211a;color:var(--muted)}
+html[data-theme="dark"] .recipe-chip .ic:not(.lit,.lit *){color:#72a590}
+html[data-theme="dark"] .recipe-chip.is-muted .ic:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .recipe-op:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .recipe-cells:not(.lit,.lit *){background:#0a1408;border:1px solid #1a341b;color:#8db7a1}
+html[data-theme="dark"] .recipe-sub:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .recipe-care:not(.lit,.lit *){background:#0b0f09;border:1px solid #1b2719}
+html[data-theme="dark"] .recipe-care.mint:not(.lit,.lit *){background:#07120b;border-color:#12311d}
+html[data-theme="dark"] .recipe-care.blue:not(.lit,.lit *){background:#0a1117;border-color:#192d40}
+html[data-theme="dark"] .recipe-care.apricot:not(.lit,.lit *){background:#160e05;border-color:#3e280b}
+html[data-theme="dark"] .recipe-care.lilac:not(.lit,.lit *){background:#15101a;border-color:#382c49}
+html[data-theme="dark"] .recipe-tier:not(.lit,.lit *){background:#050505c8;border:1px solid #223224;color:var(--deep)}
+html[data-theme="dark"] .recipe-warn:not(.lit,.lit *){background:#1a0f05;border:1px solid #4e3405;color:#bda167}
+html[data-theme="dark"] .recipe-rule:not(.lit,.lit *){color:#90a49a}
+html[data-theme="dark"] .recipe-young:not(.lit,.lit *){border:1px solid #182b1b;background:#071009;color:#92baa5}
+html[data-theme="dark"] .recipe-young b:not(.lit,.lit *){color:#64a985}
+html[data-theme="dark"] .recipe-young.is-no:not(.lit,.lit *){background:#0e0e0c;border-color:#222420;color:var(--muted)}
 /* play.css */
 html[data-theme="dark"] .play-symbol:not(.lit,.lit *){border:1.5px solid}
 html[data-theme="dark"] .play-symbol:not(.lit,.lit *)::before,html[data-theme="dark"] .play-symbol:not(.lit,.lit *)::after{background:currentColor}
@@ -482,18 +508,27 @@ html[data-theme="dark"] .arc-status:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .match-bar:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .match-bar b:not(.lit,.lit *){color:var(--ink)}
 html[data-theme="dark"] .share-box:not(.lit,.lit *){border:1px solid var(--line);background:#050505;color:var(--ink)}
-html[data-theme="dark"] .puzzle-egg b:not(.lit,.lit *){color:#050505;text-shadow:0 2px 0 rgb(233 233 233 / 0.18)}
+html[data-theme="dark"] .puzzle-egg .egg-halo:not(.lit,.lit *){background:radial-gradient(ellipse at center, rgb(142 70 5 / 0.34), transparent 72%)}
+html[data-theme="dark"] .puzzle-egg .egg-sp:not(.lit,.lit *){color:#8f4e05}
+html[data-theme="dark"] .puzzle-egg b:not(.lit,.lit *){color:#fff;text-shadow:0 2px 0 rgb(0 0 0 / 0.18)}
 html[data-theme="dark"] .puzzle-left:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .puzzle-left b:not(.lit,.lit *){color:var(--ink)}
+html[data-theme="dark"] .guess-pip:not(.lit,.lit *){background:linear-gradient(160deg, #371b05, #8f4805);box-shadow:inset -1.5px -2px 0 rgb(233 233 233 / 0.12)}
+html[data-theme="dark"] .guess-pip.is-used:not(.lit,.lit *){background:#262d26;box-shadow:none}
+html[data-theme="dark"] .guess-pip.is-win:not(.lit,.lit *){background:linear-gradient(160deg, #054013, #3a925c);box-shadow:0 0 0 2px rgb(58 146 92 / 0.22)}
 html[data-theme="dark"] .guess-form input:not(.lit,.lit *){border:1px solid var(--line);background:#050505;color:var(--ink)}
 html[data-theme="dark"] .suggest:not(.lit,.lit *){border:1px solid var(--line);background:#050505;color:var(--ink)}
 html[data-theme="dark"] .suggest:hover:not(.lit,.lit *){border-color:var(--ink)}
 html[data-theme="dark"] .clue-head:not(.lit,.lit *){color:var(--muted)}
-html[data-theme="dark"] .guess:not(.lit,.lit *){border:1px solid var(--line);background:#050505}
-html[data-theme="dark"] .guess.is-answer:not(.lit,.lit *){border-color:#4d9067;background:#050d06}
+html[data-theme="dark"] .guess:not(.lit,.lit *){border:1px solid var(--line);background:#050505;box-shadow:0 1px 2px rgb(233 233 233 / 0.04)}
+html[data-theme="dark"] .guess.is-answer:not(.lit,.lit *){border-color:#4a9265;background:#050e06;box-shadow:0 2px 8px rgb(74 146 101 / 0.14)}
 html[data-theme="dark"] .guess-who:not(.lit,.lit *){border:0;background:none;color:var(--ink)}
-html[data-theme="dark"] .clue:not(.lit,.lit *){background:#151813;color:#99a5a3}
-html[data-theme="dark"] .clue-hit:not(.lit,.lit *){background:#0c2e11;color:#91bf9f}
-html[data-theme="dark"] .clue-near:not(.lit,.lit *){background:#311f05;color:#c2ac71}
+html[data-theme="dark"] .guess-ava:not(.lit,.lit *){background:var(--tile, #0e130b);border:1px solid rgb(233 233 233 / 0.08)}
+html[data-theme="dark"] .guess-hab:not(.lit,.lit *){background:#0e110c;color:var(--muted)}
+html[data-theme="dark"] .clue:not(.lit,.lit *){border:1px solid #222821;border-bottom-width:2px;background:#11130f;color:#9faca9}
+html[data-theme="dark"] .clue-dir:not(.lit,.lit *){background:rgb(233 233 233 / 0.08)}
+html[data-theme="dark"] .clue-hit:not(.lit,.lit *){background:#092e0f;border-color:#1c5c2a;color:#94c1a2}
+html[data-theme="dark"] .clue-near:not(.lit,.lit *){background:#321e05;border-color:#593e05;color:#c6b079}
 html[data-theme="dark"] .puzzle-reveal:not(.lit,.lit *){background:var(--tile)}
 html[data-theme="dark"] .puzzle-stats div:not(.lit,.lit *){background:#0e110b}
 html[data-theme="dark"] .puzzle-stats dt:not(.lit,.lit *){color:var(--muted)}
@@ -519,38 +554,63 @@ html[data-theme="dark"] .egg-shell:not(.lit,.lit *){background:radial-gradient(c
 html[data-theme="dark"] .egg-crack:not(.lit,.lit *){background:#050505}
 html[data-theme="dark"] .egg-count:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .egg-half:not(.lit,.lit *){background:var(--shell, #8e4605)}
-html[data-theme="dark"] .flag-stage:not(.lit,.lit *){background:radial-gradient(ellipse 23% 6% at 50% 78%, rgb(123 172 151 / 0.24), transparent 72%),
+html[data-theme="dark"] .happy-pill:not(.lit,.lit *){background:#231117;border:1px solid #59293a;color:#e991bd}
+html[data-theme="dark"] .flag-stage:not(.lit,.lit *){border:4px solid var(--shell, #175245);box-shadow:inset 0 0 0 2px #9fb7c2,
+    inset 0 4px 0 rgb(5 5 5 / 0.42);background:radial-gradient(circle at 20% 22%, #050505d9 0 11px, transparent 12px),
+    radial-gradient(circle at 26% 24%, #050505d9 0 8px, transparent 9px),
+    radial-gradient(circle at 79% 19%, #050505cc 0 10px, transparent 11px),
+    radial-gradient(circle at 84% 21%, #050505cc 0 7px, transparent 8px),
     radial-gradient(ellipse 80% 23% at 50% 83%, transparent 0 77%, #161e05 78% 80%, transparent 81%),
-    radial-gradient(ellipse 60% 21% at 7% 54%, #1a572f 0 97%, transparent 100%),
-    radial-gradient(ellipse 60% 25% at 86% 51%, #134b2b 0 97%, transparent 100%),
-    linear-gradient(to bottom, #052c29 0%, #091805 51%, #195923 51%, #1a3d05 100%)}
-html[data-theme="dark"] .flag-beats:not(.lit,.lit *){background:#120d05}
-html[data-theme="dark"] .flag-beats i:not(.lit,.lit *){border:1px solid #ac916e}
-html[data-theme="dark"] .flag-beats i.heard:not(.lit,.lit *){background:#ac916e}
-html[data-theme="dark"] .flag:not(.lit,.lit *){background:#b78c62}
-html[data-theme="dark"] .flag:not(.lit,.lit *)::after{border:3px solid #abbbcb}
-html[data-theme="dark"] .flag.white:not(.lit,.lit *)::after{background:#050505}
-html[data-theme="dark"] .flag.red:not(.lit,.lit *)::after{background:#e96969}
-html[data-theme="dark"] .flag-timer:not(.lit,.lit *){background:#151a14}
-html[data-theme="dark"] .flag-timer i:not(.lit,.lit *){background:#864d05}
-html[data-theme="dark"] .flag-key:not(.lit,.lit *){border:2px solid var(--line);background:#050505;color:var(--ink)}
-html[data-theme="dark"] .flag-key span:not(.lit,.lit *){color:var(--muted)}
-html[data-theme="dark"] .flag-key:active:not(:disabled):not(.lit,.lit *){background:#0e130b}
-html[data-theme="dark"] .ufo-sky:not(.lit,.lit *){background:radial-gradient(ellipse 85% 25% at 72% 110%, #205a2c 0 98%, transparent 100%),
-    radial-gradient(ellipse 68% 29% at 2% 84%, #1c3c09 0 98%, transparent 100%),
-    radial-gradient(ellipse 68% 21% at 88% 69%, #225130 0 97%, transparent 100%),
-    radial-gradient(ellipse 54% 14% at 10% 62%, #153b21 0 98%, transparent 100%),
-    linear-gradient(#07343a, #0b190d 66%, #264e2a 67%)}
+    radial-gradient(ellipse 60% 21% at 7% 54%, #195930 0 97%, transparent 100%),
+    radial-gradient(ellipse 60% 25% at 86% 51%, #114c2a 0 97%, transparent 100%),
+    linear-gradient(to bottom, #05383f 0%, #071908 51%, #1c6027 51%, #173b05 100%)}
+html[data-theme="dark"] .flag-podium:not(.lit,.lit *){background:radial-gradient(ellipse at 50% 42%, #151305 0 58%, #2a3505 59% 82%, rgb(126 174 152 / 0.24) 83%);border:2px solid #598662}
+html[data-theme="dark"] .flag-beats:not(.lit,.lit *){border:1.5px solid #b4a286;background:#130d05;box-shadow:0 2px 0 rgb(171 187 203 / 0.16)}
+html[data-theme="dark"] .flag-beats i:not(.lit,.lit *){border:1.5px solid #ac916e;background:#2a1f05}
+html[data-theme="dark"] .flag-beats i.heard:not(.lit,.lit *){background:#ab5205;border-color:#d1a77e;box-shadow:0 0 5px #713a05}
+html[data-theme="dark"] .flag:not(.lit,.lit *){border:1.5px solid #d1b8a1;background:linear-gradient(90deg, #9e6b37, #c09770)}
+html[data-theme="dark"] .flag:not(.lit,.lit *)::before{border:1.5px solid #d1b8a1;background:#492705}
+html[data-theme="dark"] .flag:not(.lit,.lit *)::after{border:3px solid #adbecf;box-shadow:0 3px 0 rgb(185 203 217 / 0.18)}
+html[data-theme="dark"] .flag.white:not(.lit,.lit *)::after{background:linear-gradient(165deg, #050505 0 65%, #11191e 100%)}
+html[data-theme="dark"] .flag.red:not(.lit,.lit *)::after{background:linear-gradient(165deg, #e95959 0 60%, #e97f7f 100%)}
+html[data-theme="dark"] .flag-timer:not(.lit,.lit *){background:#171c15}
+html[data-theme="dark"] .flag-timer i:not(.lit,.lit *){background:linear-gradient(90deg, #187248, #824805, #e3695a)}
+html[data-theme="dark"] .flag-key:not(.lit,.lit *){border:2px solid #2f3d31;background:linear-gradient(180deg, #050505, #0b100a);box-shadow:0 4px 0 #273329;color:var(--ink)}
+html[data-theme="dark"] .kf:not(.lit,.lit *){border:1.5px solid #abbbcb}
+html[data-theme="dark"] .kf-l:not(.lit,.lit *){background:#050505}
+html[data-theme="dark"] .kf-r:not(.lit,.lit *){background:#e96464}
+html[data-theme="dark"] .flag-key > span:last-child:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .flag-key:active:not(:disabled):not(.lit,.lit *){background:#0f160c;box-shadow:0 1px 0 #273329}
+html[data-theme="dark"] .flag-key:disabled:not(.lit,.lit *){box-shadow:0 2px 0 #1f2720}
+html[data-theme="dark"] .ufo-sky:not(.lit,.lit *){border:4px solid var(--shell, #175245);box-shadow:inset 0 0 0 2px #b3c3dc,
+    inset 0 3px 0 rgb(5 5 5 / 0.25);background:radial-gradient(circle at 14% 16%, #0d0a05 0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 31% 10%, #0d0a05 0 1.1px, transparent 1.6px),
+    radial-gradient(circle at 54% 18%, #2e1a05 0 1.5px, transparent 2px),
+    radial-gradient(circle at 73% 11%, #0d0a05 0 1.2px, transparent 1.7px),
+    radial-gradient(circle at 89% 21%, #051921 0 1.4px, transparent 1.9px),
+    radial-gradient(circle at 22% 31%, #051921 0 1px, transparent 1.5px),
+    radial-gradient(circle at 66% 29%, #0d0a05 0 1.1px, transparent 1.6px),
+    radial-gradient(ellipse 85% 25% at 72% 110%, #32754d 0 98%, transparent 100%),
+    radial-gradient(ellipse 68% 29% at 2% 86%, #205e31 0 98%, transparent 100%),
+    radial-gradient(ellipse 68% 21% at 88% 73%, #2e6c48 0 97%, transparent 100%),
+    radial-gradient(ellipse 54% 14% at 12% 69%, #18532d 0 98%, transparent 100%),
+    linear-gradient(180deg, #b8c4e9 0%, #90abd7 36%, #326a7a 63%, #0d402e 67%, #2a6a42 68%)}
+html[data-theme="dark"] .ufo-pads i:not(.lit,.lit *){border:1.5px solid rgb(5 5 5 / 0.45);background:radial-gradient(ellipse at center, rgb(5 19 5 / 0.35), rgb(135 180 160 / 0.22));color:#050a05;text-shadow:0 1px 2px rgb(233 233 233 / 0.45)}
+html[data-theme="dark"] .ufo-sky[data-phase='pick'] .ufo-pads i:not(.lit,.lit *){border-color:#201505;background:radial-gradient(ellipse at center, rgb(29 20 5 / 0.45), rgb(135 180 160 / 0.25))}
 html[data-theme="dark"] .ufo-ship:not(.lit,.lit *){border:0;background:none}
-html[data-theme="dark"] .ufo-dome:not(.lit,.lit *){border:3px solid #c1c5e9;border-bottom:0;background:radial-gradient(ellipse at 33% 25%, #150b0a 0 8%, transparent 13%),
-    radial-gradient(circle at 50% 72%, #3a1f05 0 20%, #b38d67 21% 26%, transparent 27%),
-    linear-gradient(145deg, #772e4a, #d0609c 69%, #d67eb4)}
-html[data-theme="dark"] .ufo-rim:not(.lit,.lit *){border:3px solid #c1c5e9;background:radial-gradient(ellipse 5% 11% at 22% 66%, #05211d 0 88%, transparent 100%),
-    radial-gradient(ellipse 5% 11% at 50% 76%, #05211d 0 88%, transparent 100%),
-    radial-gradient(ellipse 5% 11% at 78% 66%, #05211d 0 88%, transparent 100%),
-    linear-gradient(#05363e, #1a5c76 37%, #5e8eb8 41%, #5f8bab 68%, #76a5c8)}
+html[data-theme="dark"] .ufo-ship:hover:not(.lit,.lit *),html[data-theme="dark"] .ufo-ship:focus:not(.lit,.lit *),html[data-theme="dark"] .ufo-ship:focus-visible:not(.lit,.lit *){outline:none;box-shadow:none;background:none}
+html[data-theme="dark"] .ufo-dome:not(.lit,.lit *){border:3px solid #c4c7e9;border-bottom:0;background:radial-gradient(ellipse at 32% 24%, #050505 0 10%, transparent 15%),
+    radial-gradient(circle at 50% 74%, #331c05 0 21%, #b38d67 22% 27%, transparent 28%),
+    linear-gradient(145deg, #5a2239, #c95994 66%, #db85bb)}
+html[data-theme="dark"] .ufo-rim:not(.lit,.lit *){border:3px solid #c4c7e9;background:radial-gradient(ellipse 5.5% 13% at 20% 62%, #211605 0 88%, transparent 100%),
+    radial-gradient(ellipse 5.5% 13% at 40% 74%, #052921 0 88%, transparent 100%),
+    radial-gradient(ellipse 5.5% 13% at 60% 74%, #211605 0 88%, transparent 100%),
+    radial-gradient(ellipse 5.5% 13% at 80% 62%, #052921 0 88%, transparent 100%),
+    linear-gradient(#052a30, #155873 36%, #5d8eb9 42%, #5d8bab 68%, #7eaacb)}
+html[data-theme="dark"] .ufo-glow:not(.lit,.lit *){border:2px solid #c4c7e9;background:radial-gradient(ellipse at center, #211605 0 55%, #924f05 100%)}
 html[data-theme="dark"] .ufo-sky:focus:not(.lit,.lit *),html[data-theme="dark"] .quiz-options:focus:not(.lit,.lit *),html[data-theme="dark"] .flag-pad:focus:not(.lit,.lit *),html[data-theme="dark"] .mgrid:focus:not(.lit,.lit *){outline:none}
-html[data-theme="dark"] .ufo-beam:not(.lit,.lit *){background:linear-gradient(rgb(30 22 5 / 0.9), rgb(30 22 5 / 0.3))}
+html[data-theme="dark"] .ufo-beam:not(.lit,.lit *){background:repeating-linear-gradient(180deg, rgb(17 15 5 / 0.34) 0 8px, transparent 8px 18px),
+    linear-gradient(rgb(30 22 5 / 0.92), rgb(5 37 10 / 0.28))}
 html[data-theme="dark"] .match-stars:not(.lit,.lit *){color:#e98455}
 /* journey.css */
 html[data-theme="dark"] .stage-track:not(.lit,.lit *){background:#151a14}
@@ -700,10 +760,17 @@ html[data-theme="dark"] .coverage-model:not(.lit,.lit *){color:var(--deep)}
 html[data-theme="dark"] .branch-portrait:not(.lit,.lit *){background:var(--family-pale);border:1px solid var(--family-edge)}
 html[data-theme="dark"] .branch-cell-badge:not(.lit,.lit *){background:#050505;box-shadow:0 0 0 1px var(--family-edge)}
 /* zoom.css */
-html[data-theme="dark"] .za-stage:not(.lit,.lit *){background:#9cc0be;box-shadow:0 0 0 2px #b0cbcd,
-    0 -1px 0 4px #598687,
-    0 1px 0 4px #91b2b4,
-    0 0 0 6px #9cc0be}
+html[data-theme="dark"] .za-stage:not(.lit,.lit *){background:#9cc0be;box-shadow:0 0 0 2px var(--za-bezel-in, #b0cbcd),
+    0 -1px 0 4px var(--za-bezel-hi, #598687),
+    0 1px 0 4px var(--za-bezel-mid, #91b2b4),
+    0 0 0 6px var(--za-bezel-out, #9cc0be)}
+html[data-theme="dark"] .za-stage[data-shell='pink']:not(.lit,.lit *){background:#e996bb;--za-bezel-in:#e9b5cf;--za-bezel-hi:#9b4065;--za-bezel-mid:#de719d;--za-bezel-out:#e9a4c4}
+html[data-theme="dark"] .za-stage[data-shell='blue']:not(.lit,.lit *){background:#6ea8da;--za-bezel-in:#99c0e1;--za-bezel-hi:#0b5482;--za-bezel-mid:#448fcc;--za-bezel-out:#87b5df}
+html[data-theme="dark"] .za-stage[data-shell='purple']:not(.lit,.lit *){background:#b59ae9;--za-bezel-in:#ccb8e9;--za-bezel-hi:#604797;--za-bezel-mid:#9e7fe2;--za-bezel-out:#c2abe9}
+html[data-theme="dark"] .za-stage[data-shell='jade']:not(.lit,.lit *){background:#76b3a2;--za-bezel-in:#9fc7bb;--za-bezel-hi:#075f40;--za-bezel-mid:#459a80;--za-bezel-out:#8cbeaf}
+html[data-theme="dark"] .za-stage[data-shell='orange']:not(.lit,.lit *){background:#dc8f63;--za-bezel-in:#e5b295;--za-bezel-hi:#874005;--za-bezel-mid:#d07139;--za-bezel-out:#e2a17d}
+html[data-theme="dark"] .za-stage[data-shell='white']:not(.lit,.lit *){background:#738fa8;--za-bezel-in:#99aec1;--za-bezel-hi:#0a1c29;--za-bezel-mid:#3d5e78;--za-bezel-out:#869fb5}
+html[data-theme="dark"] .za-stage[data-shell='neon']:not(.lit,.lit *){background:#d0bbe9;--za-bezel-in:#ddcee9;--za-bezel-hi:#a257d3;--za-bezel-mid:#bf9be9;--za-bezel-out:#d8c6e9}
 html[data-theme="dark"] .za-stage:not(.lit,.lit *)::after{background:linear-gradient(155deg, #0505052e 0, #05050512 22%, #05050500 38%),
     radial-gradient(ellipse 70% 24% at 30% 0, #0505051f, #05050500 70%);box-shadow:inset 0 0 0 1px #0505051a}
 html[data-theme="dark"] .za-stage:focus:not(.lit,.lit *){outline:none}
