@@ -1,5 +1,12 @@
 # Changes to the original guide
 
+## Back and Forward on a character from Guide Search · December 11, 2026
+
+The owner asked on December 11 for everything merged that day to be checked and any failure fixed. Every merge since the history rewrite was backed up and published, and passed its live checks; tamaatlas.com serves the files `main` holds. The full test suite failed now and then in one part, the site check, for two reasons. [Details and checks](HANDOFF.md#merges-checked-and-a-steadier-site-check-december-11)
+
+- **On the site.** Back from a character opened from [Guide Search](https://tamaatlas.com/#search/all/tchi), then straight Forward, could land back on the search instead of the character when the phone was slow: the sheet that Back closed reported closing a moment later, after Forward, and the guide took that for the visitor closing the character. A sheet closed by Back, Forward or a link now only puts focus back. Closing a character by hand still returns to its search result.
+- **In the check.** Two addresses set one straight after the other could both arrive before the guide read the first, so the guide never changed shell and Mametchi opened on the previous step’s Neon route. The check now waits for each chart to show (`open_chart`).
+
 ## The ten-planet Zoom Arcade release is live (notes only) · December 11, 2026
 
 Nothing changes on the site. The handoff now records that [PR #93](https://github.com/Eran-Barak/tama-atlas/pull/93) is live: its squash merge `eb5da92`, the deployment and its 56 live checks, the site version `tama-atlas-efe43bcdfc2e`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium after the release. [The release in the handoff](HANDOFF.md#current-release)
