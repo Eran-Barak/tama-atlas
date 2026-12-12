@@ -17,7 +17,7 @@ const arcade = {
   eggs: 0,
   pets: 0,
   // Zoom Arcade: best score per game, the rocket's biofuel (0 to 100) and whether the opening has played
-  zoom: { blast: 0, scoop: 0, feed: 0, guard: 0, fuel: 0, intro: false },
+  zoom: { blast: 0, scoop: 0, feed: 0, guard: 0, fuel: 0, intro: false, gifts: 0 },
   seen: '', // the day the Fun zone was last opened, for the dot on its tab
 };
 (() => {
@@ -52,6 +52,7 @@ const arcade = {
       for (const k of ['blast', 'scoop', 'feed', 'guard']) arcade.zoom[k] = n(s.zoom[k]);
       arcade.zoom.fuel = n(s.zoom.fuel, 100);
       arcade.zoom.intro = s.zoom.intro === true;
+      arcade.zoom.gifts = n(s.zoom.gifts, 1048575);
     }
   } catch {}
 })();
@@ -334,6 +335,7 @@ const TROPHIES = [
   ['Flag ace', 'Complete all 10 rounds of Flags practice', () => [arcade.flags, 10]],
   ['Sky watcher', 'Win 3 perfect UFO shuffles', () => [arcade.ufo, 3]],
   ['Arcade star', 'Earn 6 stars in the Zoom Arcade', () => [zoomArcade.stars(), 6]],
+  ['Space traveller', 'Collect 14 planet souvenirs in the Zoom Arcade', () => [zoomArcade.gifts(), 14]],
   ['Caretaker', 'Raise an adult in a shell simulator', () => [simHub.adults(), 1]],
   ['Egg hatcher', 'Hatch 5 mystery eggs', () => [arcade.eggs, 5]],
   ['Best friend', 'Pet a Tama 25 times (tap its portrait)', () => [arcade.pets, 25]],
@@ -524,6 +526,7 @@ function refreshFunTiles() {
   if (sim) sim.textContent = tileStat('sim');
   const shelf = document.querySelector('main .trophies');
   if (shelf) shelf.outerHTML = trophyShelf();
+  if (typeof zoomArcade !== 'undefined' && zoomArcade.refreshPics) zoomArcade.refreshPics();
 }
 document.getElementById('sheet').addEventListener('close', refreshFunDaily);
 // The dot on the Fun tab shows until the Fun zone has been opened today.
@@ -542,6 +545,7 @@ function paintFunDot() {
 const TIER_CHIP = ['Perfect', '0–1', '2–5', '6'];
 const PUZZLE_TRIES = 6;
 let practice = null; // { answer, guesses, done, won } during a practice round
+let freshPuzzleGuess = '';
 const adultRoute = (id) => groups.get(id).find((r) => r.kind === 'Adult');
 const puzzlePool = () => allIds.filter((id) => adultRoute(id));
 const puzzleNumber = (d = new Date()) => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 5)) / 864e5) + 1;
@@ -573,31 +577,61 @@ function compareGuess(guess, answer) {
 }
 function clueChips(guess, answer) {
   const g = adultRoute(guess),
-    c = compareGuess(guess, answer);
-  const chip = (cls, label, sr) => {
+    c = compareGuess(guess, answer),
+    hab = HABITATS[g.field];
+  const chip = (cls, label, sr, idx) => {
     const marker = cls === 'hit' ? '✓' : cls === 'near' ? '≈' : '';
-    return '<span class="clue clue-' + cls + '"><span>' + (marker ? '<b aria-hidden="true">' + marker + ' </b>' : '') +
-      label + '</span><span class="sr-only"> ' + sr + '.</span></span>';
+    return (
+      '<span class="clue clue-' +
+      cls +
+      '" style="--flip:' +
+      idx +
+      '"><span class="clue-face">' +
+      (marker ? '<b class="clue-mark" aria-hidden="true">' + marker + '</b> ' : '') +
+      label +
+      '</span><span class="sr-only"> ' +
+      sr +
+      '.</span></span>'
+    );
   };
-  const arrow = (s) => '<b aria-hidden="true">' + s + '</b>';
+  const arrow = (s) => '<b class="clue-dir" aria-hidden="true">' + s + '</b>';
   return (
-    chip(c.field, esc(HABITATS[g.field].short), c.field === 'hit' ? 'Right field' : c.field === 'near' ? 'Wrong field, but one shell has both' : 'Wrong field') +
+    chip(
+      c.field,
+      '<i class="clue-sym" aria-hidden="true">' + hab.symbol + '︎</i>' + esc(hab.short),
+      c.field === 'hit' ? 'Right field' : c.field === 'near' ? 'Wrong field, but one shell has both' : 'Wrong field',
+      0,
+    ) +
     chip(
       c.young,
       esc(nm(ATLAS.fields[g.field].branches[g.branch].id).replace(/ Young$/, '')),
       c.young === 'hit' ? 'Right Young' : c.young === 'near' ? 'Same kind of Young, in another field' : 'Wrong Young',
+      1,
     ) +
-    (c.care === 'uncertain' ? chip('miss', 'Varies', 'Sources disagree on a care tier in this comparison') : chip(
-      c.care === 'hit' ? 'hit' : 'miss',
-      TIER_CHIP[g.tier] + (c.care === 'up' ? ' ' + arrow('▲') : c.care === 'down' ? ' ' + arrow('▼') : ''),
-      c.care === 'hit' ? 'Right care level' : c.care === 'up' ? 'The mystery Tama allows more care mistakes' : 'The mystery Tama allows fewer care mistakes',
-    )) +
+    (c.care === 'uncertain'
+      ? chip('miss', 'Varies', 'Sources disagree on a care tier in this comparison', 2)
+      : chip(
+          c.care === 'hit' ? 'hit' : 'miss',
+          TIER_CHIP[g.tier] + (c.care === 'up' ? ' ' + arrow('▲') : c.care === 'down' ? ' ' + arrow('▼') : ''),
+          c.care === 'hit' ? 'Right care level' : c.care === 'up' ? 'The mystery Tama allows more care mistakes' : 'The mystery Tama allows fewer care mistakes',
+          2,
+        )) +
     chip(
       c.name === 'hit' ? 'hit' : 'miss',
       c.name === 'later' ? 'A–Z ' + arrow('▶') : c.name === 'earlier' ? arrow('◀') + ' A–Z' : 'A–Z',
       c.name === 'hit' ? 'Right name' : c.name === 'later' ? 'Its name comes later in the alphabet' : 'Its name comes earlier in the alphabet',
+      3,
     )
   );
+}
+function puzzlePips(st, answer) {
+  let out = '';
+  for (let i = 0; i < PUZZLE_TRIES; i++) {
+    const gId = st.guesses[i];
+    const cls = !gId ? 'is-left' : gId === answer ? 'is-win' : 'is-used';
+    out += '<i class="guess-pip ' + cls + '"></i>';
+  }
+  return '<span class="guess-pips lit" aria-hidden="true">' + out + '</span>';
 }
 function puzzleBody() {
   const st = puzzleState(),
@@ -606,13 +640,30 @@ function puzzleBody() {
     left = PUZZLE_TRIES - st.guesses.length;
   const title = practice ? 'Practice round' : 'Puzzle #' + puzzleNumber() + ' · ' + new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
   const rows = st.guesses
-    .map((id) => {
+    .map((id, idx) => {
       const gr = adultRoute(id);
+      const fresh = id === freshPuzzleGuess && idx === st.guesses.length - 1;
       return (
         '<li class="guess' +
         (id === answer ? ' is-answer' : '') +
+        (fresh ? ' is-fresh' : '') +
         '">' +
-        imgButton(id, gr.field, gr.branch, gr.tier, nimg(id) + '<span>' + esc(nm(id)) + '</span>', 'guess-who') +
+        imgButton(
+          id,
+          gr.field,
+          gr.branch,
+          gr.tier,
+          '<span class="guess-ava" style="' +
+            toneVars('tile', HABITATS[gr.field].tone) +
+            '">' +
+            nimg(id) +
+            '</span><span class="guess-name">' +
+            esc(nm(id)) +
+            '</span><small class="guess-hab">' +
+            esc(HABITATS[gr.field].short) +
+            '</small>',
+          'guess-who',
+        ) +
         '<span class="clues">' +
         clueChips(id, answer) +
         '</span></li>'
@@ -620,7 +671,17 @@ function puzzleBody() {
     })
     .join('');
   const table = st.guesses.length
-    ? '<div class="clue-head" aria-hidden="true"><span>Field</span><span>Young</span><span>Care</span><span>Name</span></div><ol class="guesses">' + rows + '</ol>'
+    ? '<div class="clue-head" aria-hidden="true"><span>' +
+      ic('planet') +
+      'Field</span><span>' +
+      ic('growth') +
+      'Young</span><span>' +
+      ic('heart') +
+      'Care</span><span>' +
+      ic('tag') +
+      'Name</span></div><ol class="guesses">' +
+      rows +
+      '</ol>'
     : '';
   let main;
   if (st.done) {
@@ -657,10 +718,13 @@ function puzzleBody() {
       '</div>';
   } else {
     main =
-      '<div class="puzzle-egg" aria-hidden="true"><i class="mini-egg big lit"></i><b>?</b></div><p class="quiz-prompt">Which adult is it?</p><p class="puzzle-left">' +
+      '<div class="puzzle-egg" aria-hidden="true"><span class="egg-halo lit"></span><span class="egg-sp s1">✦</span><span class="egg-sp s2">✧</span><span class="egg-sp s3">✦</span><i class="mini-egg big lit"></i><b>?</b></div><p class="quiz-prompt">Which adult is it?</p><p class="puzzle-left">' +
+      puzzlePips(st, answer) +
+      '<span><b>' +
       left +
+      '</b>' +
       (left === 1 ? ' guess' : ' guesses') +
-      ' left</p><form class="guess-form" data-arc-guess-form><label for="arc-guess">Guess a Tama</label><input id="arc-guess" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type a name, like Mametchi" data-arc-guess><div class="guess-suggest" id="arc-suggest"></div></form>';
+      ' left</span></p><form class="guess-form" data-arc-guess-form><label for="arc-guess">Guess a Tama</label><input id="arc-guess" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type a name, like Mametchi" data-arc-guess><div class="guess-suggest" id="arc-suggest"></div></form>';
   }
   return (
     '<div class="arc puzzle" data-game="mystery"><p class="overline">' +
@@ -732,7 +796,9 @@ function guessPuzzle(id) {
     if (won) celebrate();
   } else sfx('tap');
   if (!practice) saveArcade();
+  freshPuzzleGuess = id;
   redrawGame(puzzleBody(), st.done ? '.puzzle .tama-row button' : matchMedia('(pointer: coarse)').matches ? '.guess:last-child .guess-who' : '#arc-guess');
+  freshPuzzleGuess = '';
   broadcast(
     won ? 'Solved. It was ' + nm(answer) : st.done ? 'Out of guesses. It was ' + nm(answer) : nm(id) + ' is not it. ' + (PUZZLE_TRIES - st.guesses.length) + ' guesses left',
   );

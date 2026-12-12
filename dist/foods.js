@@ -189,7 +189,9 @@ function quickMeal(fid, index) {
     (family.otherSource ? 'Illustrated chart example' : 'One serving of each') +
     '</small></div><div class="meal-sum">' +
     servings.join('<span aria-hidden="true">+</span>') +
-    '<strong class="meal-total">= 5 points · 1 cell</strong></div></div>' +
+    '<strong class="meal-total"><span aria-hidden="true">=</span>' +
+    foodImage(family.icon, 'meal-cell-icon') +
+    '<span>5 pts · 1 cell</span></strong></div></div>' +
     (family.fivePointTip ? '<p class="point-tip">' + esc(family.fivePointTip) + '</p>' : '')
   );
 }
