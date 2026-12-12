@@ -2439,10 +2439,11 @@ sheet.addEventListener('click', (e) => {
 let sheetClosedByAddress = false;
 sheet.addEventListener('close', () => {
   const byAddress = sheetClosedByAddress;
-  const ownEntry = sheetDetailOpen;
   sheetClosedByAddress = false;
-  sheetDetailOpen = false;
+  // A close event that arrives after Forward has opened the sheet again belongs to the sheet Back closed: leave it.
   if (sheet.open) return;
+  const ownEntry = sheetDetailOpen;
+  sheetDetailOpen = false;
   if (!byAddress) {
     if (closePlayDestination()) return;
     // Closed by hand: take its history entry away again, so the next Back leaves the page as before.
