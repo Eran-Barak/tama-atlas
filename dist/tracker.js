@@ -949,8 +949,11 @@ function trackerClick(a) {
     case 'my-www-move':
       wwwMove();
       return;
+    case 'my-www-backup':
+      downloadBackup(wwwMessage);
+      return;
     case 'my-www-go':
-      location.replace(MAIN_SITE + location.pathname + location.hash);
+      goToMainSite();
       return;
     case 'my-restore-no':
       startBackupAction();
@@ -1620,14 +1623,15 @@ function backupMessage(html, actionId = backupAction) {
   const box = document.getElementById('backup-message');
   if (box) box.innerHTML = html;
 }
-function downloadBackup() {
-  startBackupAction();
-  const backup = currentBackup();
+async function downloadBackup(report = backupMessage) {
+  const actionId = startBackupAction();
+  const backup = await currentBackup(report);
+  if (actionId !== backupAction) return;
   if (!backup) return;
-  if (!Object.keys(backup.data).length) return backupMessage('<p class="note">There is no saved progress to back up yet.</p>');
+  if (!Object.keys(backup.data).length) return report('<p class="note">There is no saved progress to back up yet.</p>');
   const day = backup.exported.slice(0, 10);
   const file = new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' });
-  if (file.size > BACKUP_FILE_BYTES) return backupMessage('<p class="note">This backup exceeds the 64 MB file limit.</p>');
+  if (file.size > BACKUP_FILE_BYTES) return report('<p class="note">This backup exceeds the 64 MB file limit.</p>');
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
@@ -1636,7 +1640,7 @@ function downloadBackup() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-  backupMessage('<p class="note">Backup downloaded as tama-atlas-backup-' + day + '.json.</p>');
+  report('<p class="note">Backup downloaded as tama-atlas-backup-' + day + '.json.</p>');
 }
 function readBackup(file) {
   if (!file) return;
@@ -1678,7 +1682,9 @@ function restorePrompt(message, retry = false) {
     action('my-restore-no', 'Cancel', 'bookmark') + '</div></div>');
   if (retry) document.querySelector('[data-action="my-restore-yes"]')?.focus({ preventScroll: true });
 }
-function currentBackup() {
+async function currentBackup(report = backupMessage) {
+  // Closing a simulator can leave its last save waiting for another tab's turn to write.
+  if (typeof TSIM !== 'undefined' && TSIM.pendingSave) await TSIM.pendingSave;
   const data = {};
   try {
     for (const key of BACKUP_KEYS) {
@@ -1686,7 +1692,7 @@ function currentBackup() {
       if (value != null) data[key] = value;
     }
   } catch {
-    backupMessage('<p class="note">This browser could not read all of your saved data. Try again.</p>');
+    report('<p class="note">This browser could not read all of your saved data. Try again.</p>');
     return null;
   }
   return { app: 'tama-atlas', version: 1, exported: new Date().toISOString(), data };
@@ -1709,9 +1715,10 @@ function syncRequest(path, body) {
 // navigator.onLine can read false while the network works (some in-app browsers and VPNs), so a code is always tried.
 // A reply from the server (it has a status) is never an offline problem.
 const SYNC_OFFLINE = 'You seem to be offline. Moving data with a code needs an internet connection.';
-function sendSync() {
+async function sendSync() {
   const actionId = startBackupAction();
-  const backup = currentBackup();
+  const backup = await currentBackup();
+  if (actionId !== backupAction) return;
   if (!backup) return;
   if (!Object.keys(backup.data).length) {
     backupMessage('<p class="note">There is nothing saved in this browser yet.</p>');
@@ -1770,6 +1777,9 @@ function receiveSync(raw, source = 'Data from your other device, sent ') {
 // www has already been sent on by account-boot.js.
 const MAIN_SITE = 'https://tamaatlas.com';
 const OLD_HOST = 'www.tamaatlas.com';
+function goToMainSite() {
+  location.replace(MAIN_SITE + location.pathname + location.search + location.hash);
+}
 function wwwMessage(html) {
   const box = document.getElementById('www-move-message');
   if (box) box.innerHTML = html;
@@ -1785,13 +1795,14 @@ function wwwOffer() {
       '<p class="note">Moving stores a copy on the Tama Atlas server for a moment, as a code does, and deletes it when tamaatlas.com picks it up. If you use an account, sign in again on tamaatlas.com.</p>',
   );
 }
-function wwwMove() {
-  const backup = currentBackup();
-  if (!backup || !Object.keys(backup.data).length) return location.replace(MAIN_SITE + location.pathname + location.hash);
+async function wwwMove() {
+  const backup = await currentBackup(wwwMessage);
+  if (!backup) return;
+  if (!Object.keys(backup.data).length) return goToMainSite();
   if (Object.values(backup.data).some((value) => value.length > SYNC_SECTION_LIMIT) || JSON.stringify(backup).length > SYNC_BODY_LIMIT)
     return wwwMessage(
       '<p class="note">Your progress is too big to move this way. Download a backup here, then on tamaatlas.com open <b>My Tama › Back up or move my data › Restore from a file</b>.</p><div class="tama-row">' +
-        action('my-backup', 'Download backup', 'primary') +
+        action('my-www-backup', 'Download backup', 'primary') +
         action('my-www-go', 'Go to tamaatlas.com', 'bookmark') +
         '</div>',
     );

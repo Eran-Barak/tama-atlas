@@ -61,6 +61,50 @@ OPENERS = [
 ]
 
 problems = 0
+
+
+def open_chart(page, model, rest):
+    """Open a growth chart and wait until the guide has read it. Two addresses set one straight after the other can
+    both arrive before the guide reads the first: it then reads only the second and never changes shell. That made the
+    Guide Search check fail now and then on December 11 (Mametchi opened on the previous step's Neon route)."""
+    page.goto(URL + "#growth/" + model + "/" + rest)
+    page.wait_for_function("([model, field]) => state.view === 'growth' && state.model === model && state.field === field",
+                           arg=[model, rest.split("/")[0]])
+
+
+def check_sheet_close_after_address(browser):
+    """Back closes an open sheet, and the sheet's close event comes a moment later. If Forward has already landed on a
+    character opened from Guide Search by then, that close is not the visitor closing the sheet: the guide used to go
+    back to the search page (app.js, sheetClosedByAddress). It made the site check fail now and then on December 11."""
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    try:
+        open_chart(page, "pink", "land/0/guided")
+        page.goto(URL + "#search/all/mametchi")
+        page.locator('#lookup-results a[data-id="mametchi"]').click()
+        expect(page.locator("dialog[open]")).to_be_visible()
+        backs = page.evaluate("""() => new Promise((resolve) => {
+          let backs = 0;
+          const realBack = history.back.bind(history);
+          history.back = () => { backs++; };
+          const characterState = history.state, characterHash = location.hash;
+          history.replaceState({ searchResult: characterHash, searchCharacter: 'mametchi' }, '', '#search/all/mametchi');
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+          history.pushState(characterState, '', characterHash);
+          setTimeout(() => { history.back = realBack; resolve(backs); }, 300);
+        })""")
+        if backs:
+            raise AssertionError("a sheet closed by Back was taken for the visitor closing it: the guide went back again")
+        # Closing it by hand still returns to the search, with the result focused.
+        page.goto(URL + "#search/all/mametchi")
+        result = page.locator('#lookup-results a[data-id="mametchi"]')
+        result.click()
+        page.get_by_role("button", name="Close dialog").click()
+        expect(page).to_have_url(URL + "#search/all/mametchi")
+        expect(result).to_be_focused()
+    finally:
+        page.close()
+
+
 def check_play_return(browser):
     page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
     try:
@@ -304,6 +348,35 @@ def check_special_snacks(browser):
         expect(page.locator("#sheet-title")).to_have_text("Care thresholds")
         page.locator(".sheet-back").click()
         expect(page.locator("#sheet-title")).to_have_text("Special snacks")
+        # A shell that does not sell a snack shows an outline, not the highlight of a level on sale.
+        expect(page.locator("dialog .snack-list > li", has_text="Random Jelly").locator(".current.none")).to_have_count(1)
+        page.locator("dialog .close").click()
+        # Search finds a snack by its name and opens the same list.
+        page.goto(URL + "#search/all/pancake")
+        page.locator("button.lookup-result", has_text="Happy Pancakes").click()
+        expect(page.locator("#sheet-title")).to_have_text("Special snacks")
+        page.locator("dialog .close").click()
+        # Search by shell follows the three documented shop lists. Neon has separate availability notes.
+        for shell, listed in (("pink", True), ("jade", False), ("white", False), ("all", True), ("neon", True)):
+            page.goto(URL + "#search/" + shell + "/Random%20Jelly")
+            result = page.locator('button[data-action="snacks"]', has_text="Random Jelly")
+            expect(page.locator('[data-change="searchScope"]')).to_have_value(shell)
+            expect(result).to_have_count(int(listed))
+            if shell == "pink":
+                expect(result).to_contain_text("Lab shop Lv. 6")
+            if shell == "neon":
+                expect(result).to_contain_text("see the Neon Planets notes")
+                result.click()
+                expect(page.locator("dialog .snack-list")).to_be_visible()
+                expect(page.locator("dialog .sheet-p").first).to_contain_text("by item exchange")
+                expect(page.locator("dialog")).to_contain_text("other six shells")
+                expect(page.locator("dialog")).not_to_contain_text("is highlighted")
+                page.locator("dialog .close").click()
+        # Planet levels name the snacks each level puts on sale.
+        page.evaluate("showSheet('Levels', levelsBody('pink'))")
+        expect(page.locator("dialog")).to_contain_text("Special snacks: Cheerful Popcorn and Happy Pancakes")
+        page.evaluate("showSheet('Levels', levelsBody('jade'))")
+        expect(page.locator("dialog")).to_contain_text("Special snacks: Be Vivid Juice, Be Pastel Juice, Love-Love Ice Cream and Random Boba")
     finally:
         page.close()
 
@@ -446,88 +519,152 @@ def check_planets_per_shell(browser):
         context.close()
 
 
-# What the open Choose your model sheet must be, read from the page: a list of what is wrong, empty when all is well.
-MODEL_PICKER = r"""() => {
+# The owner's two simple pickers (December 11, 2026; HANDOFF.md, "Choose your model stays simple"): one plain card per
+# shell with its photo, its name and one line, and no scenery, background pictures or colours of its own. Reads the open
+# sheet. Takes the grid's selector, the attribute that names each card, the cards wanted ({id, src, text}) and the card
+# that should be highlighted ('' for none). Returns what is wrong, empty when all is well.
+SIMPLE_CARDS = r"""([grid, key, want, current]) => {
   const out = [];
-  const sheet = document.querySelector('dialog[open]');
-  const grid = sheet && sheet.querySelector('.mode-grid');
-  if (!grid) return ['the sheet has no .mode-grid of shells'];
-  const want = MODELS.map((m) => ({ id: m.id, src: 'art/models/' + m.image + '.webp', text: m.name + ' Starts on ' + labelField(m.start) }));
-  const cards = [...grid.children];
-  if (cards.length !== want.length) out.push(cards.length + ' cards instead of one for each of the ' + want.length + ' shells');
+  const box = document.querySelector('dialog[open] ' + grid);
+  if (!box) return ['the sheet has no ' + grid];
+  const cards = [...box.children];
+  if (cards.length !== want.length) out.push(cards.length + ' cards instead of ' + want.length);
   cards.forEach((card, i) => {
     const w = want[i] || {};
-    const name = card.dataset.id || card.tagName.toLowerCase();
-    if (card.tagName !== 'BUTTON' || card.dataset.id !== w.id) out.push('card ' + (i + 1) + ' is ' + name + ' instead of ' + w.id);
+    const name = card.getAttribute(key) || card.tagName.toLowerCase();
+    if (card.tagName !== 'BUTTON' || card.getAttribute(key) !== w.id) out.push('card ' + (i + 1) + ' is ' + name + ' instead of ' + w.id);
     const pictures = [...card.querySelectorAll('img')].map((img) => img.getAttribute('src'));
     if (pictures.length !== 1 || pictures[0] !== w.src) out.push(name + ' shows ' + (pictures.join(', ') || 'no picture') + ' instead of only ' + w.src);
     const text = card.innerText.replace(/\s+/g, ' ').trim();
     if (text !== w.text) out.push(name + ' reads "' + text + '" instead of only "' + w.text + '"');
   });
-  const scenery = [...grid.querySelectorAll('.habitat-preview, [class^="hp-"], [class*=" hp-"], .sim-shot, canvas, video, iframe, object, embed, picture, svg image')];
+  const scenery = [...box.querySelectorAll('.habitat-preview, [class^="hp-"], [class*=" hp-"], .sim-shot, .sim-research, canvas, video, iframe, object, embed, picture, svg image')];
   if (scenery.length) out.push('scenery in the cards: ' + scenery.map((el) => el.tagName.toLowerCase() + '.' + [...el.classList].join('.')).join(', '));
-  for (const el of [grid, ...grid.querySelectorAll('*')]) {
+  for (const el of [box, ...box.querySelectorAll('*')]) {
     for (const part of [null, '::before', '::after']) {
       const picture = getComputedStyle(el, part).backgroundImage;
-      if (picture && picture !== 'none') out.push('a background picture on ' + (el.dataset.id || el.tagName.toLowerCase()) + (part || '') + ': ' + picture.slice(0, 90));
+      if (picture && picture !== 'none') out.push('a background picture on ' + (el.getAttribute(key) || el.tagName.toLowerCase()) + (part || '') + ': ' + picture.slice(0, 90));
     }
   }
-  const lit = cards.filter((card) => card.getAttribute('aria-pressed') === 'true').map((card) => card.dataset.id);
-  if (lit.join() !== state.model) out.push('highlighted: ' + (lit.join(', ') || 'none') + ' instead of the current model, ' + state.model);
+  const lit = cards.filter((card) => card.getAttribute('aria-pressed') === 'true').map((card) => card.getAttribute(key));
+  if (lit.join() !== current) out.push('highlighted: ' + (lit.join(', ') || 'none') + ' instead of ' + (current || 'none'));
   const looks = new Set(cards.filter((card) => card.getAttribute('aria-pressed') !== 'true' && card !== document.activeElement)
     .map((card) => { const s = getComputedStyle(card); return s.backgroundColor + ' ' + s.borderTopColor; }));
   if (looks.size > 1) out.push('the cards have colours of their own: ' + [...looks].join(' | '));
   return out;
 }"""
 
+# The cards Choose your model must show, from the guide's own data, and the current model, highlighted.
+MODEL_CARDS = r"""() => [MODELS.map((m) => ({ id: m.id, src: 'art/models/' + m.image + '.webp',
+  text: m.name + ' Starts on ' + labelField(m.start) })), state.model]"""
 
-def check_model_picker_simple(browser):
-    """Choose your model stays simple, by the owner's decision of December 11, 2026 (HANDOFF.md, "Choose your model stays
-    simple"). Each of the seven shells is its product photo, its name and "Starts on ..." on a plain card, and the
-    current model is highlighted. The owner found the busier look, each shell with its field's landscape behind it as in the Shell
-    simulators' tiles, cluttered. This fails if scenery, background pictures, more pictures or more lines come back, or
-    if the cards take colours of their own. Ask the owner before changing how the sheet looks; do not loosen this check
-    to let such a change through."""
+# The cards the Shell simulators picker must show: the seven shells and My Lab, each with what its save is up to and,
+# once a shell is started, its saved field. None is highlighted.
+SIM_CARDS = r"""() => {
+  let save = null;
+  try { save = JSON.parse(localStorage.getItem('paradise-sim-v1') || 'null'); } catch {}
+  if (!save || save.v !== 1) save = null;
+  return [simHub.shells().map((m) => {
+    const game = save?.shells?.[m.id], field = m.fields?.includes(game?.field) ? game.field : m.start;
+    return { id: 'sim-' + m.id, src: 'art/models/' + m.image + '.webp',
+      text: m.name + ' ' + simHub.stat('sim-' + m.id) + (game?.boot >= 2 && field ? ' · ' + HABITATS[field].name : '') };
+  }), ''];
+}"""
+
+
+def inspect_simple_picker(page, title, grid, key, cards, where):
+    """Reports the open sheet's departures from the owner's simple look (SIMPLE_CARDS)."""
     global problems
+    expect(page.locator("#sheet-title")).to_have_text(title)
+    page.mouse.move(1, 1)
+    want, current = page.evaluate(cards)
+    found = page.evaluate(SIMPLE_CARDS, [grid, key, want, current])
+    if found:  # Look again once anything still opening has settled.
+        page.wait_for_timeout(600)
+        found = page.evaluate(SIMPLE_CARDS, [grid, key, want, current])
+    if found:
+        problems += 1
+        print(where, title, "must stay simple (the owner's decision; HANDOFF.md, Choose your model stays simple):",
+              found[:6])
+
+
+def picker_contexts(browser):
+    """A fresh profile for each of the folding phone's screens, in both themes."""
     for theme in ("light", "dark"):
         for width, height in ((382, 580), (669, 867), (951, 585)):
             context = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce",
                                           service_workers="block")
             context.add_init_script("try{localStorage.setItem('paradise-theme','%s')}catch(e){}" % theme)
-            page = context.new_page()
-            change = page.locator('[data-action="models"]')
+            yield theme, width, height, context
 
-            def inspect(label):
-                global problems
-                if change.is_visible():
-                    change.click()  # Phone screens: "Your model ... Change", as the visitor opens it.
-                else:
-                    page.evaluate("showModelPicker()")  # Wider screens show the row of models instead.
-                expect(page.locator("#sheet-title")).to_have_text("Choose your model")
-                page.mouse.move(1, 1)
-                found = page.evaluate(MODEL_PICKER)
-                if found:  # Look again once anything still opening has settled.
-                    page.wait_for_timeout(600)
-                    found = page.evaluate(MODEL_PICKER)
-                if found:
-                    problems += 1
-                    print(theme, "%dx%d" % (width, height), label,
-                          "Choose your model must stay simple (the owner's decision; HANDOFF.md, Choose your model "
-                          "stays simple):", found[:6])
 
-            try:
-                page.goto(URL)
-                change.wait_for(state="attached")
-                inspect("first visit")
-                if (theme, width) == ("light", 382):
-                    # Picking White Glacier closes the sheet and makes it the model, highlighted when the sheet reopens.
-                    page.locator('dialog .mode-grid [data-id="white"]').click()
-                    expect(page.locator("dialog[open]")).to_have_count(0)
-                    expect(change).to_have_attribute("aria-label", "Change model, currently White Glacier")
-                    inspect("after picking White Glacier")
-            finally:
-                context.close()
+def check_model_picker_simple(browser):
+    """Choose your model stays simple, by the owner's decision of December 11, 2026 (HANDOFF.md, "Choose your model stays
+    simple"). Each of the seven shells is its product photo, its name and "Starts on ..." on a plain card, and the
+    current model is highlighted. The owner found the busier look, each shell with its field's landscape behind it,
+    cluttered. This fails if scenery, background pictures, more pictures or more lines come back, or if the cards take
+    colours of their own. Ask the owner before changing how the sheet looks; do not loosen this check to let such a
+    change through."""
+    for theme, width, height, context in picker_contexts(browser):
+        page = context.new_page()
+        change = page.locator('[data-action="models"]')
+        where = "%s %dx%d" % (theme, width, height)
 
+        def open_picker():
+            if change.is_visible():
+                change.click()  # Phone screens: "Your model ... Change", as the visitor opens it.
+            else:
+                page.evaluate("showModelPicker()")  # Wider screens show the row of models instead.
+
+        try:
+            page.goto(URL)
+            change.wait_for(state="attached")
+            open_picker()
+            inspect_simple_picker(page, "Choose your model", ".mode-grid", "data-id", MODEL_CARDS, where + " first visit")
+            if (theme, width) == ("light", 382):
+                # Picking White Glacier closes the sheet and makes it the model, highlighted when the sheet reopens.
+                page.locator('dialog .mode-grid [data-id="white"]').click()
+                expect(page.locator("dialog[open]")).to_have_count(0)
+                expect(change).to_have_attribute("aria-label", "Change model, currently White Glacier")
+                open_picker()
+                inspect_simple_picker(page, "Choose your model", ".mode-grid", "data-id", MODEL_CARDS,
+                                      where + " after picking White Glacier")
+        finally:
+            context.close()
+
+
+def check_sim_picker_simple(browser):
+    """The Shell simulators picker is as simple as Choose your model, as the owner asked on December 11, 2026: each shell
+    and My Lab is its photo, its name and one line (what its save is up to, and a started shell's saved field) on a
+    plain card. Until then each card put the field's landscape behind the shell, which the owner found cluttered. This
+    fails if scenery, background pictures, more pictures or more lines come back, or if the cards take colours of their
+    own. Ask the owner before changing how the picker looks; do not loosen this check to let such a change through."""
+    for theme, width, height, context in picker_contexts(browser):
+        page = context.new_page()
+        where = "%s %dx%d" % (theme, width, height)
+        try:
+            page.goto(URL + "#fun")
+            page.locator(".sim-card").click()  # The Fun page's Shell simulators card, as the visitor opens it.
+            inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS, where + " first visit")
+            if (theme, width) == ("light", 382):
+                # A started Purple Sky at Level 4 with an egg in Water: its one line says so, with no picture of Water.
+                page.evaluate("""async () => {
+                  await simHub.load();
+                  const purple = TSIM.start('purple');
+                  purple.boot = 2;
+                  purple.fields.push('water');
+                  purple.field = 'water';
+                  purple.planet.level = 4;
+                  TSIM.newEgg(purple);
+                  TSIM.save();
+                }""")
+                page.goto(URL + "#growth")
+                page.goto(URL + "#fun/sim")
+                inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS,
+                                      where + " with a started Purple Sky")
+                expect(page.locator('.sim-tile[data-game="sim-purple"]')).to_contain_text("Lv. 4 · Egg · Water")
+        finally:
+            context.close()
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -656,14 +793,14 @@ with sync_playwright() as p:
         page.wait_for_timeout(400)
         expect_text("#" + route + " " + typed, page.inner_text("main"), want)
     # A mistyped or outdated address opens the home page rather than staying on "Opening your field guide…" (it did,
-    # December 11, 2026), and the skip link's #content still leaves the page as it is.
-    for odd in ("#nonsense-route", "#growthh/pink", "#Fun"):
+    # December 11, 2026). A fresh visit to the skip link's original #content address also opens the guide.
+    for odd in ("#nonsense-route", "#growthh/pink", "#Fun", "#content"):
         page.goto(URL + odd)
         page.reload()
         page.wait_for_timeout(600)
         if page.locator("#guide .loading").count() or not page.locator("#guide .hero").count():
             problems += 1
-            print("an unknown address", odd, "did not open the home page")
+            print("a fresh visit to", odd, "did not open the home page")
     # Moving from www.tamaatlas.com (December 11, 2026): www sends its saved data with a one-time code, and
     # tamaatlas.com/?move=<code> opens My Tama with it ready to restore, asking first.
     page.evaluate("localStorage.removeItem('paradise-start-dismissed')")
@@ -695,6 +832,32 @@ with sync_playwright() as p:
     if page.locator('dialog[open] [data-action="my-www-go"]').count() != 1:
         problems += 1
         print("moving from www: the offer lacks Go without it")
+    # A read failure must leave the visitor in the dialog with their originals. Retry the same button.
+    page.evaluate("""() => {
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(key) {
+        if (key === 'paradise-raised-v1') {
+          Storage.prototype.getItem = get;
+          throw new DOMException('Storage unavailable', 'SecurityError');
+        }
+        return get.call(this, key);
+      };
+    }""")
+    page.click('dialog[open] [data-action="my-www-move"]')
+    expect(page.locator('dialog[open] #www-move-message')).to_contain_text("could not read all of your saved data")
+    if gone or page.evaluate("localStorage.getItem('paradise-start-dismissed')") != '1':
+        problems += 1
+        print("moving from www: a failed read left the original page or changed its progress")
+    # A save above the transfer limit can still be downloaded from this dialog.
+    page.evaluate("localStorage.setItem('paradise-sim-v1', 'x'.repeat(100001))")
+    page.click('dialog[open] [data-action="my-www-move"]')
+    with page.expect_download() as download:
+        page.get_by_role('button', name='Download backup').click()
+    with open(download.value.path(), encoding='utf-8') as saved_file:
+        saved_data = json.load(saved_file)['data']
+    assert saved_data['paradise-sim-v1'] == 'x' * 100001
+    expect(page.locator('dialog[open] #www-move-message')).to_contain_text("Backup downloaded")
+    page.evaluate("localStorage.removeItem('paradise-sim-v1')")
     page.click('dialog[open] [data-action="my-www-move"]')
     page.wait_for_timeout(1500)
     # A request carries no #fragment, so #tama is not part of what is read here.
@@ -706,12 +869,15 @@ with sync_playwright() as p:
     page.evaluate("localStorage.removeItem('paradise-start-dismissed')")
     page.goto(URL + "#characters")
     page.wait_for_timeout(300)
-    page.evaluate("location.hash = 'content'")
-    page.wait_for_timeout(300)
-    if not page.locator(".character-card").count():
-        problems += 1
-        print("the skip link's #content left the Characters page")
-    page.goto(URL + "#characters")
+    # The keyboard shortcut focuses the guide without discarding the current section or filter.
+    page.fill('[data-input="query"]', "Meowtchi")
+    index_url = page.url
+    page.locator(".skip-link").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("main")).to_be_focused()
+    expect(page).to_have_url(index_url)
+    page.reload()
+    expect(page.locator('[data-input="query"]')).to_have_value("Meowtchi")
     page.fill('[data-input="query"]', "Mametchi")
     if page.locator(".character-card").first.get_attribute("data-id") != "mametchi":
         problems += 1
@@ -722,7 +888,7 @@ with sync_playwright() as p:
         problems += 1
         print("A character unavailable on White Glacier did not point to its Pink Land raising route")
     # Bandai's two names for the Neon planets (HABITATS aka in meta.js): Neon's Model details shows both.
-    page.goto(URL + "#growth/neon/cosmic/0/guided")
+    open_chart(page, "neon", "cosmic/0/guided")
     page.wait_for_timeout(350)
     page.evaluate("showModelInfo()")
     page.locator("dialog[open]").wait_for()
@@ -752,7 +918,7 @@ with sync_playwright() as p:
     expect(page).to_have_url(URL + "#search/all/tchi")
 
     # An all-model search keeps both of Mametchi's routes available on return visits.
-    page.goto(URL + "#growth/pink/land/0/guided")
+    open_chart(page, "pink", "land/0/guided")
     page.goto(URL + "#search/all/mametchi")
     mametchi = page.locator('#lookup-results a[data-id="mametchi"]')
     mametchi.click()
@@ -780,7 +946,7 @@ with sync_playwright() as p:
     expect(mametchi).to_be_focused()
 
     # A refresh keeps a compatible shell chosen before the all-model search.
-    page.goto(URL + "#growth/blue/land/0/guided")
+    open_chart(page, "blue", "land/0/guided")
     page.goto(URL + "#search/all/mametchi")
     mametchi.click()
     page.reload()
@@ -916,7 +1082,7 @@ with sync_playwright() as p:
         portraits: s.branches.map(id => ATLAS.names[id].img)
     }))""")
     for secret in secrets:
-        page.goto(URL + "#growth/" + secret["model"] + "/" + secret["field"] + "/0/guided")
+        open_chart(page, secret["model"], secret["field"] + "/0/guided")
         page.click(".shell-secret .secret-name")
         portraits = page.locator("dialog .growth-strip > li:nth-child(3) img").evaluate_all(
             "imgs => imgs.map(img => img.getAttribute('src'))")
@@ -925,7 +1091,7 @@ with sync_playwright() as p:
             print("Shell-secret route has the wrong Young portraits:", secret["model"], portraits)
         page.click("dialog .close")
     # Neon's device tracker must not borrow the practice simulator's later adult goals.
-    page.goto(URL + "#growth/neon/cosmic/0/guided")
+    open_chart(page, "neon", "cosmic/0/guided")
     page.goto(URL + "#tama")
     for _ in range(5):
         page.get_by_role("button", name="Galaxy level up").click()
@@ -1165,7 +1331,7 @@ with sync_playwright() as p:
         print("Collector card did not download a full-size PNG")
     planner.close()
     # Track a Blue Water goal from a browser that last viewed Pink Land.
-    page.goto(URL + "#growth/pink/land/0/guided")
+    open_chart(page, "pink", "land/0/guided")
     page.goto(URL + "#tama")
     page.select_option('[data-my-change="model"]', 'blue')
     page.select_option('[data-my-change="target"]', 'irukatchi')
@@ -1244,11 +1410,13 @@ with sync_playwright() as p:
     check_sticker_album(browser)
     check_special_snacks(browser)
     check_planets_per_shell(browser)
+    check_sheet_close_after_address(browser)
     check_model_picker_simple(browser)
+    check_sim_picker_simple(browser)
     check_play_return(browser)
     check_tama_card(browser)
 
-    # The illustrated picker uses the saved field for each shell. Just visiting a title screen doesn't start a save.
+    # The picker names the saved field for each started shell. Just visiting a title screen doesn't start a save.
     page.evaluate("""async () => {
       await simHub.load();
       const purple = TSIM.start('purple');
@@ -1264,8 +1432,7 @@ with sync_playwright() as p:
     page.goto(URL + "#fun/sim")
     picker = page.locator(".sim-grid")
     purple = picker.locator('[data-game="sim-purple"]')
-    if (picker.locator(".sim-tile").count() != 8 or not purple.locator(".hp-water").count()
-            or "Lv. 4 · Egg · Water" not in purple.inner_text()
+    if (picker.locator(".sim-tile").count() != 8 or "Lv. 4 · Egg · Water" not in purple.inner_text()
             or "Continue Egg Bang" not in picker.locator('[data-game="sim-white"]').inner_text()
             or page.evaluate("simHub.stat('sim')") != "2 of 8 started"):
         problems += 1
@@ -1285,6 +1452,9 @@ with sync_playwright() as p:
     page = offline.new_page()
     script_errors = []
     page.on("pageerror", lambda e: script_errors.append(str(e)[:200]))
+    page.route("**/cache-seed", lambda route: route.fulfill(content_type="text/html", body="test"))
+    page.goto(URL + "cache-seed")
+    page.evaluate("Promise.all([caches.open('other-application'), caches.open('tama-atlas-000000000000')])")
     page.goto(URL)
     saved = page.evaluate("""async () => {
       if (!('serviceWorker' in navigator)) return 'this browser has no service workers';
@@ -1301,11 +1471,15 @@ with sync_playwright() as p:
       }
       return 'the offline copy was not complete after 30 seconds';
     }""")
-    if not isinstance(saved, dict) or len(saved["names"]) != 1:
+    if not isinstance(saved, dict) or len(saved["names"]) != 2 or "other-application" not in saved["names"] or "tama-atlas-000000000000" in saved["names"]:
         problems += 1
         print("offline: the service worker did not save the guide:", saved)
     else:
         offline.set_offline(True)
+        missing_failed = page.evaluate("""() => fetch('unavailable-script.js').then(() => false, () => true)""")
+        if not missing_failed:
+            problems += 1
+            print("offline: missing script received a substitute response")
         page.reload()
         page.wait_for_timeout(700)
         seen = page.evaluate("""() => ({ hero: document.querySelectorAll('.hero').length, cards: document.querySelectorAll('.home-shortcuts > *').length,

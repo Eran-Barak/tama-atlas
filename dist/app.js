@@ -1162,7 +1162,7 @@ function renderPage() {
   });
   document.title = 'Tama Atlas · Tamagotchi Paradise ' + slugView[state.view];
 }
-function applyHash() {
+function applyHash(firstLoad = false) {
   const fragment = location.hash.slice(1);
   const queryStart = /^(?:characters|play|codes)(?:\/|\?|$)/.test(fragment) ? fragment.indexOf('?') : -1;
   const path = queryStart < 0 ? fragment : fragment.slice(0, queryStart);
@@ -1174,9 +1174,9 @@ function applyHash() {
   }
   if (Object.hasOwn(slugView, view)) state.view = view;
   else if (!view) state.view = 'growth';
-  // An address that names a place on the page, such as the skip link's #content, leaves the page as it is.
-  else if (document.getElementById(view)) return;
-  // Any other address (a mistyped or outdated link) opens the home page, never an endless "Opening…".
+  // An in-page anchor leaves the rendered page in place. On first load, it still needs a page to land on.
+  else if (!firstLoad && document.getElementById(view)) return;
+  // An anchor on first load, a typo or an outdated link opens the home page.
   else state.view = 'growth';
   if ((view === 'growth' || view === 'foods') && Object.hasOwn(modelsById, model)) {
     state.model = model;
@@ -1922,9 +1922,10 @@ function showGenes(fid = null) {
 }
 // Choose your model stays simple, by the owner's decision of December 11, 2026: each shell is its product photo, its
 // name and "Starts on …" on a plain card, with the current model highlighted. The owner found the busier look, with each
-// shell's field landscape behind it as in the Shell simulators' tiles, cluttered. Add no field landscapes (habitatPreview),
-// scenery, background pictures, colours per shell or extra lines, and ask the owner before changing how this sheet looks
-// (HANDOFF.md, "Choose your model stays simple"). check_model_picker_simple in tools/check-site.py enforces it.
+// shell's field landscape behind it, cluttered; the Shell simulators picker (sim-hub.js) follows the same rule. Add no
+// field landscapes (habitatPreview), scenery, background pictures, colours per shell or extra lines, and ask the owner
+// before changing how this sheet looks (HANDOFF.md, "Choose your model stays simple"). check_model_picker_simple in
+// tools/check-site.py enforces it.
 function showModelPicker() {
   showSheet(
     'Choose your model',
@@ -1967,6 +1968,13 @@ function focusAfterRender(el) {
     candidates.find((c) => ['id', 'index', 'n'].every((a) => !el.dataset[a] || c.dataset[a] === el.dataset[a])) || candidates[0];
   if (replacement) replacement.focus({ preventScroll: true });
 }
+document.querySelector('.skip-link').addEventListener('click', (e) => {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const main = document.getElementById('content');
+  main.focus({ preventScroll: true });
+  main.scrollIntoView({ block: 'start' });
+});
 document.addEventListener('click', (e) => {
   if (sheet.open && e.target.closest('a[data-dismiss-sheet]')) closeSheet();
   const result = e.target.closest('#lookup-results a.lookup-result');
@@ -2394,22 +2402,31 @@ document.addEventListener(
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet();
 });
+// A new address (Back, Forward or a link) closes the sheet, and the sheet's close event comes a moment later, when the
+// address may have moved on again: Back then Forward onto a character opened from Guide Search was taken for the
+// visitor closing that sheet, and the guide went back to the search page. Such a close only puts focus back.
+let sheetClosedByAddress = false;
 sheet.addEventListener('close', () => {
+  const byAddress = sheetClosedByAddress;
+  sheetClosedByAddress = false;
   if (sheet.open) return;
-  if (closePlayDestination()) return;
-  if (atCharacterSheet() && (state.view === 'characters' || history.state?.fromGuideSearch)) {
-    if (history.state?.fromCharacterIndex || history.state?.fromDiary || history.state?.fromGuideSearch) {
-      returnFocus = null;
-      history.back();
-      return;
+  if (!byAddress) {
+    if (closePlayDestination()) return;
+    if (atCharacterSheet() && (state.view === 'characters' || history.state?.fromGuideSearch)) {
+      if (history.state?.fromCharacterIndex || history.state?.fromDiary || history.state?.fromGuideSearch) {
+        returnFocus = null;
+        history.back();
+        return;
+      }
+      rememberHash();
     }
-    rememberHash();
   }
   if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
   returnFocus = null;
 });
 window.addEventListener('hashchange', () => {
   const fromFeedingTab = document.activeElement?.closest('.guide-tabs');
+  if (sheet.open) sheetClosedByAddress = true;
   closeSheet();
   applyHash();
   if (state.view === 'search' && history.state?.searchResult) {
@@ -2434,7 +2451,7 @@ window.addEventListener('hashchange', () => {
   if (fromFeedingTab) guide.querySelector('.guide-tabs [aria-current="page"]')?.focus({ preventScroll: true });
   if (location.hash !== '#content') window.scrollTo(0, 0);
 });
-applyHash();
+applyHash(true);
 if (state.view === 'card') cardJump();
 
 (() => {

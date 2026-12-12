@@ -19,7 +19,8 @@ let src = ['meta.js', 'data.js', 'food-data.js', 'play-data.js', 'sim-data.js'].
 src += ';const modelsById=Object.fromEntries(MODELS.map(m=>[m.id,m]));';
 src += read('app.js').match(/function predictedTier[\s\S]*?\n}/)[0] + ';';
 src += read('journey.js').match(/const MISSIONS = \[[\s\S]*?\n\];/)[0] + ';' + read('journey.js').match(/const PLANET_STEPS = \[[\s\S]*?\n\];/)[0];
-globalThis.localStorage = { getItem: () => null, setItem() {} };
+const savedItems = new Map();
+globalThis.localStorage = { getItem: (key) => savedItems.get(key) ?? null, setItem: (key, value) => savedItems.set(key, value) };
 src += ';' + read('sim-core.js') + ';globalThis.T=TSIM;globalThis.pack=SIM_DATA;';
 (0, eval)(src);
 

@@ -2430,7 +2430,8 @@ const tamaSim = (() => {
         footLines: 2,
         foot: (r) => charName(r.o.tama.id) + '\n' + known(r.o),
         onPick(r) {
-          const o = r.o;
+          const o = T.game(r.key);
+          if (S !== T.store.shells[shell]) return simHub.changedElsewhere('sim-' + shell, root.dataset.edition);
           if (!T.awake(S)) {
             snd.no();
             return tell(S.tama && S.tama.asleep ? 'Your Tama is asleep.' : 'There is no Tama here to go on a playdate yet.');
@@ -2496,7 +2497,10 @@ const tamaSim = (() => {
           ask(
             'On ' + their + ', ' + you + ' moves out too and that shell also gets an egg. Go ahead?',
             () => {
-              const genes = T.breedTogether(S, o);
+              const partner = T.game(o.shell);
+              if (S !== T.store.shells[shell]) return simHub.changedElsewhere('sim-' + shell, root.dataset.edition);
+              if (partner?.tama?.uid !== o.tama.uid) return message(their + ' has a different Tama now. Open Playdate again.');
+              const genes = T.breedTogether(S, partner);
               if (!genes) return stay();
               T.save();
               clearScenes();
@@ -3284,6 +3288,7 @@ const tamaSim = (() => {
   function tick(now) {
     if (!root) return;
     if (!root.isConnected) return unmount();
+    if (S !== T.store.shells[shell]) return simHub.changedElsewhere('sim-' + shell, root.dataset.edition);
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     raf = requestAnimationFrame(tick);
@@ -3772,10 +3777,11 @@ const tamaSim = (() => {
     raf = requestAnimationFrame(tick);
   }
   // Keep the game as it stands (the page is being hidden or closed).
-  function keep() {
+  function keep(event) {
     if (!S) return;
     S.seen = Date.now();
-    T.save();
+    if (event?.type === 'pagehide') T.saveNow();
+    else T.save();
   }
   function unmount() {
     if (!root) return;

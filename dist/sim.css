@@ -659,23 +659,27 @@ dialog:has(.ts-wait) .sheet-top h2 {
 }
 
 /* ---------- The shell picker ---------- */
+/* Plain matching cards, as in Choose your model: each shell's photo, its name and one line. The owner asked on
+   December 11, 2026 for this list to be simple too: no field landscapes, background pictures or colours per shell here
+   (HANDOFF.md, "Choose your model stays simple"). */
 .sim-pick {
   gap: 12px;
 }
+/* Two columns, as in Choose your model; the wide landscape sheet takes four (fold.css). */
 .sim-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
 }
 .sim-tile {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  align-items: start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  padding: 4px;
+  padding: 7px 9px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 10px;
   background: #ffffff;
   color: var(--ink);
   text-align: left;
@@ -684,61 +688,31 @@ dialog:has(.ts-wait) .sheet-top h2 {
 .sim-tile:hover {
   border-color: #9fb8ad;
 }
-.sim-shot {
-  display: flex;
-  align-items: center;
-  position: relative;
-  width: 100%;
-  height: clamp(52px, 8vh, 70px);
-  border-radius: 10px;
-  background: var(--tile);
-  overflow: hidden;
-}
-html[data-theme='dark'] .sim-shot {
-  background: var(--tile-dark);
-}
-.sim-shot .habitat-preview, .sim-research {
-  position: absolute;
-  right: 0;
-  width: 76%;
-  height: 100%;
-  border-radius: 0;
-  box-shadow: none;
-}
-.sim-research {
-  display: grid;
-  place-items: center end;
-  padding-right: 10%;
-  color: #3a6485;
-  background: repeating-linear-gradient(0deg, transparent 0 7px, #8bb6bc55 7px 8px),
-              repeating-linear-gradient(90deg, #def0f0 0 7px, #bddbdc 7px 8px);
-}
-.sim-research .ic { width: 26px; height: 26px; }
 .sim-product {
-  position: relative;
-  height: 100%;
-  max-width: 62%;
-  aspect-ratio: 1;
+  flex: none;
+  width: 42px;
+  height: 47px;
   object-fit: contain;
-  background: white;
-  border-radius: 0 48% 48% 0;
-  box-shadow: 3px 0 0 var(--tile);
+  mix-blend-mode: multiply;
+}
+/* Photos on white cannot blend into a dark card */
+html[data-theme='dark'] .sim-product {
+  mix-blend-mode: normal;
+  border-radius: 9px;
 }
 .sim-caption {
-  display: grid;
-  gap: 3px;
-  padding: 6px 4px 4px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.sim-tile strong {
-  font: 800 0.86rem/1.15 var(--title);
-  letter-spacing: -0.01em;
+.sim-tile strong,
+.sim-tile em {
+  display: block;
 }
 .sim-tile em {
+  margin-top: 4px;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.77rem;
   font-style: normal;
-  line-height: 1.2;
 }
 .sim-edition {
   display: flex;
@@ -756,14 +730,6 @@ html[data-theme='dark'] .sim-shot {
 .sim-edition span { flex: 1; }
 .sim-edition strong, .sim-edition small { display: block; }
 .sim-edition small { color: var(--muted); }
-@media (max-width: 600px) {
-  .sim-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 420px) {
-  .sim-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
 /* ---------- Cards and tile pictures on the Fun page and the home banner ---------- */
 .sim-card {

@@ -382,7 +382,7 @@ window.__sim = {
   // food makes a named food cell; a sleeping Tama can be fed and its field cleaned; a Kid keeps its character when
   // it changes field, while a grown Tama cannot move; a playdate keeps hearts and ends in a family for both shells.
   // Returns what went wrong, one line each, and leaves this shell's game and the other shell's as they were.
-  deviceRules() {
+  async deviceRules() {
     const D = tamaSim.debug, S = D.S, T = TSIM, out = [], shell = S.shell, fields = modelsById[shell].fields, [home, away] = fields;
     const say = () => (D.top && D.top.describe ? D.top.describe() : '');
     const line = () => document.querySelector('.ts-say').textContent;
@@ -526,6 +526,8 @@ window.__sim = {
       this.run(0.3);
       const egg = read();
       if (!grown || !/They dance! 4 of 4 hearts\./.test(grown) || !/Start a family\?/.test(asked) || !/ moves out too /.test(again) || !/^A new egg! /.test(egg)) out.push('playdate: two adults at four hearts: "' + grown + '", "' + asked + '", "' + again + '", "' + egg + '"');
+      // Wait for the write requested by the family confirmation itself before checking both saved eggs.
+      await T.pendingSave;
       const kept = JSON.parse(localStorage.getItem('paradise-sim-v1')).shells;
       if (S.tama.stage !== 'egg' || o.tama.stage !== 'egg' || S.planet.gens !== gens[0] + 1 || o.planet.gens !== gens[1] + 1 || kept[partner].tama.stage !== 'egg' || kept[shell].tama.stage !== 'egg')
         out.push('playdate: a family should leave an egg on both shells, and keep it: ' + S.tama.stage + ' and ' + o.tama.stage);
@@ -536,8 +538,8 @@ window.__sim = {
       this.clear();
       Object.assign(S, JSON.parse(mine));
       if (theirs) T.store.shells[partner] = JSON.parse(theirs); else delete T.store.shells[partner];
-      T.save();
       D.goZoom(2); this.run(1.2); this.clear();
+      await T.save();
     }
     return out;
   },
@@ -661,6 +663,63 @@ def check_rescue_on_return(browser):
         context.close()
 
 
+def check_simulator_tabs(browser):
+    context = browser.new_context(service_workers="block")
+    pink, blue, lab = (context.new_page() for _ in range(3))
+    try:
+        pink.goto(URL)
+        pink.evaluate("localStorage.setItem('paradise-sim-v1', '{bad json')")
+        for page in (pink, blue, lab):
+            page.goto(URL + "#fun/sim")
+            page.evaluate("simHub.load()")
+        for page, shell in ((pink, "pink"), (blue, "blue"), (lab, "lab")):
+            page.locator('.sim-tile[data-game="sim-' + shell + '"]').click()
+            page.wait_for_function("tamaLab.debug.open" if shell == "lab" else "tamaSim.debug.open")
+        # Hold the key while both renderers queue a save. Both writes must reach the old shared backup key.
+        lab.evaluate("""() => { navigator.locks.request('paradise-sim-v1', () =>
+          new Promise(done => { window.releaseSimTestLock = done; })); }""")
+        lab.wait_for_function("typeof window.releaseSimTestLock === 'function'")
+        pink.evaluate("() => { tamaSim.debug.S.gp = 701; window.simWrite = TSIM.save(); }")
+        blue.evaluate("() => { tamaSim.debug.S.gp = 802; window.simWrite = TSIM.save(); }")
+        pink.evaluate("() => { window.queuedBackup = currentBackup(); }")
+        lab.evaluate("window.releaseSimTestLock()")
+        pink.evaluate("window.simWrite"); blue.evaluate("window.simWrite")
+        backup = pink.evaluate("queuedBackup.then(b => JSON.parse(b.data['paradise-sim-v1']))")
+        if backup.get("shells", {}).get("pink", {}).get("gp") != 701:
+            bad("a backup requested during a queued simulator write missed the edit")
+        lab.evaluate("""() => {
+          tamaLab.debug.L.gp = 903;
+          TSIM.sendGift('pink', {key: 'lab:1:2:0:Practice toy', name: 'Practice toy'});
+        }""")
+        blue.get_by_role("button", name="Back", exact=True).click()
+        pink.get_by_role("button", name="Back", exact=True).click()
+        stored = blue.evaluate("JSON.parse(localStorage.getItem('paradise-sim-v1'))")
+        if ([stored["shells"].get(k, {}).get("gp") for k in ("pink", "blue")] != [701, 802]
+                or (stored.get("lab") or {}).get("gp") != 903 or len(stored.get("gifts", {}).get("pink", [])) != 1):
+            bad("switching tabs erased a different shell, My Lab or its delivery")
+        # Reopen Pink in the other tab. Its delivery is collected once, into the latest game.
+        blue.locator('.sim-tile[data-game="sim-pink"]').click()
+        blue.wait_for_function("tamaSim.debug.open")
+        if not blue.evaluate("tamaSim.debug.S.gp === 701 && !!tamaSim.debug.S.labShop['lab:1:2']"):
+            bad("the second tab resumed an old shell or missed its delivery")
+        # A restored or replaced active game yields the controls to the latest save.
+        blue.evaluate("TSIM.save()")
+        pink.evaluate("""() => {
+          const key = 'paradise-sim-v1', restored = JSON.parse(localStorage.getItem(key));
+          restored.shells.pink.gp = 1701;
+          localStorage.setItem(key, JSON.stringify(restored));
+        }""")
+        blue.wait_for_function("!tamaSim.debug.open")
+        if "Pink Land changed in another tab" not in blue.locator("dialog").inner_text():
+            bad("a replaced shell did not identify why it paused")
+        blue.locator('.sim-tile[data-game="sim-pink"]').click()
+        blue.wait_for_function("tamaSim.debug.open")
+        if not blue.evaluate("tamaSim.debug.S.gp === 1701"):
+            bad("reopening a replaced shell did not recover its latest game")
+    finally:
+        context.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     # A dropped script during the first visit must not require a page reload.
@@ -677,6 +736,7 @@ with sync_playwright() as p:
             bad('retry loaded a simulator script twice', cold_errors)
         retry.close()
         check_rescue_on_return(browser)
+        check_simulator_tabs(browser)
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
     ctx.add_init_script("try{localStorage.setItem('paradise-theme','%s')}catch(e){}" % THEME)
     ctx.add_init_script(HELP)
