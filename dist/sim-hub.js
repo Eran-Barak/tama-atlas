@@ -9,6 +9,7 @@ const simHub = (() => {
   const shells = () => [...MODELS, LAB];
   const shellOf = (id) => shells().find((m) => 'sim-' + m.id === id);
   const scripts = new Map();
+  let preloaded = false;
 
   // Rows for the Fun zone's list of games, so search and links such as #fun/sim-pink work.
   GAMES.push(['sim', 'Shell simulators', 'Raise a Tama on a simulated shell, with the dial and three buttons.', ['simulator', 'virtual pet', 'device', 'raise', 'shell']]);
@@ -21,13 +22,15 @@ const simHub = (() => {
     ]);
 
   function loadScript(file) {
-    if (!scripts.has(file)) {
+    if (!scripts.get(file)) {
+      // WebKit can reuse a failed preload for this URL, even after Try again.
+      const src = scripts.has(file) ? file + '?retry' : file;
       scripts.set(file, new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = file;
+        script.src = src;
         script.onload = resolve;
         script.onerror = () => {
-          scripts.delete(file);
+          scripts.set(file, null);
           script.remove();
           reject(new Error(file));
         };
@@ -44,7 +47,21 @@ const simHub = (() => {
     await simArt.init();
   }
   async function load() {
-    await loadArt();
+    const art = loadArt();
+    // Start the downloads together. The scripts below still run in dependency order,
+    // and a failed script still stops execution until the visitor retries.
+    if (!preloaded) {
+      preloaded = true;
+      for (const file of FILES.slice(1)) {
+        if (scripts.has(file)) continue;
+        const link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'script';
+        link.href = file;
+        document.head.appendChild(link);
+      }
+    }
+    await art;
     for (const file of FILES.slice(2)) await loadScript(file);
   }
 
