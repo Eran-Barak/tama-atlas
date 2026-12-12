@@ -1,5 +1,14 @@
 # Changes to the original guide
 
+## Zoom Arcade: the rocket keeps its shape · December 11, 2026
+
+The owner sent an iPhone screenshot of Biofuel Blast-off and wrote that the spaceship smears as it moves up and down, that it was not like this before, and asked for it to keep its shape, then for any other useful improvements to the arcade. [Open Blast-off](https://tamaatlas.com/#fun/blast) · [Details and checks](HANDOFF.md#zoom-arcade-the-rocket-keeps-its-shape-december-11)
+
+- **The rocket.** It is drawn whole and level whether it climbs, sinks or flies straight. Since December 8 its hull had been sheared a column at a time as it moved (“the rocket tips into turns”), which bent the porthole and fins into steps. The see-through glow and ring of dots behind its tail are gone too; the flame is solid pixels, a little longer once the rocket is fast or has a rainbow boost (which still colours it), and the exhaust puffs show where it has been. The pilot in the porthole stays in the porthole, and the Fun zone tile’s rocket matches.
+- **Even pixels in all four games.** The game screen is drawn a whole number of times larger than its 150 × 220 pixels and shrunk smoothly to fit, so every pixel of the art is the same size. Enlarged straight to the phone’s 5.6 to 10.8 screen pixels per art pixel, rows came out one screen pixel taller or shorter depending on where a sprite stood, so moving rockets, food, germs and Tamas flickered in their outlines.
+- **A screen that keeps its size.** The line under the screen keeps room for the longest thing the arcade writes there. On the outer screen the game screen used to shrink when a round ended and grow back on Again; now it stays at its largest from the dial to every game, pause and score card. The four games’ hints, the score line and the passport’s line were shortened to fit two lines on a phone with room to spare (the score and stars stay on the score card and the souvenir counts on the passport; screen readers still hear them).
+- **Also:** closing the arcade gives back the memory its screen used, which Safari limits per page.
+
 ## The privacy page names what Cloudflare adds for every visitor · December 11, 2026
 
 While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script can leave a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. Since [PR #100](https://github.com/Eran-Barak/tama-atlas/pull/100) the privacy page calls the sign-in cookie the guide’s one cookie and has a short part, **Cloudflare security and analytics**. [Sources and settings](HANDOFF.md#operations-and-recovery)
