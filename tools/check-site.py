@@ -446,88 +446,152 @@ def check_planets_per_shell(browser):
         context.close()
 
 
-# What the open Choose your model sheet must be, read from the page: a list of what is wrong, empty when all is well.
-MODEL_PICKER = r"""() => {
+# The owner's two simple pickers (December 11, 2026; HANDOFF.md, "Choose your model stays simple"): one plain card per
+# shell with its photo, its name and one line, and no scenery, background pictures or colours of its own. Reads the open
+# sheet. Takes the grid's selector, the attribute that names each card, the cards wanted ({id, src, text}) and the card
+# that should be highlighted ('' for none). Returns what is wrong, empty when all is well.
+SIMPLE_CARDS = r"""([grid, key, want, current]) => {
   const out = [];
-  const sheet = document.querySelector('dialog[open]');
-  const grid = sheet && sheet.querySelector('.mode-grid');
-  if (!grid) return ['the sheet has no .mode-grid of shells'];
-  const want = MODELS.map((m) => ({ id: m.id, src: 'art/models/' + m.image + '.webp', text: m.name + ' Starts on ' + labelField(m.start) }));
-  const cards = [...grid.children];
-  if (cards.length !== want.length) out.push(cards.length + ' cards instead of one for each of the ' + want.length + ' shells');
+  const box = document.querySelector('dialog[open] ' + grid);
+  if (!box) return ['the sheet has no ' + grid];
+  const cards = [...box.children];
+  if (cards.length !== want.length) out.push(cards.length + ' cards instead of ' + want.length);
   cards.forEach((card, i) => {
     const w = want[i] || {};
-    const name = card.dataset.id || card.tagName.toLowerCase();
-    if (card.tagName !== 'BUTTON' || card.dataset.id !== w.id) out.push('card ' + (i + 1) + ' is ' + name + ' instead of ' + w.id);
+    const name = card.getAttribute(key) || card.tagName.toLowerCase();
+    if (card.tagName !== 'BUTTON' || card.getAttribute(key) !== w.id) out.push('card ' + (i + 1) + ' is ' + name + ' instead of ' + w.id);
     const pictures = [...card.querySelectorAll('img')].map((img) => img.getAttribute('src'));
     if (pictures.length !== 1 || pictures[0] !== w.src) out.push(name + ' shows ' + (pictures.join(', ') || 'no picture') + ' instead of only ' + w.src);
     const text = card.innerText.replace(/\s+/g, ' ').trim();
     if (text !== w.text) out.push(name + ' reads "' + text + '" instead of only "' + w.text + '"');
   });
-  const scenery = [...grid.querySelectorAll('.habitat-preview, [class^="hp-"], [class*=" hp-"], .sim-shot, canvas, video, iframe, object, embed, picture, svg image')];
+  const scenery = [...box.querySelectorAll('.habitat-preview, [class^="hp-"], [class*=" hp-"], .sim-shot, .sim-research, canvas, video, iframe, object, embed, picture, svg image')];
   if (scenery.length) out.push('scenery in the cards: ' + scenery.map((el) => el.tagName.toLowerCase() + '.' + [...el.classList].join('.')).join(', '));
-  for (const el of [grid, ...grid.querySelectorAll('*')]) {
+  for (const el of [box, ...box.querySelectorAll('*')]) {
     for (const part of [null, '::before', '::after']) {
       const picture = getComputedStyle(el, part).backgroundImage;
-      if (picture && picture !== 'none') out.push('a background picture on ' + (el.dataset.id || el.tagName.toLowerCase()) + (part || '') + ': ' + picture.slice(0, 90));
+      if (picture && picture !== 'none') out.push('a background picture on ' + (el.getAttribute(key) || el.tagName.toLowerCase()) + (part || '') + ': ' + picture.slice(0, 90));
     }
   }
-  const lit = cards.filter((card) => card.getAttribute('aria-pressed') === 'true').map((card) => card.dataset.id);
-  if (lit.join() !== state.model) out.push('highlighted: ' + (lit.join(', ') || 'none') + ' instead of the current model, ' + state.model);
+  const lit = cards.filter((card) => card.getAttribute('aria-pressed') === 'true').map((card) => card.getAttribute(key));
+  if (lit.join() !== current) out.push('highlighted: ' + (lit.join(', ') || 'none') + ' instead of ' + (current || 'none'));
   const looks = new Set(cards.filter((card) => card.getAttribute('aria-pressed') !== 'true' && card !== document.activeElement)
     .map((card) => { const s = getComputedStyle(card); return s.backgroundColor + ' ' + s.borderTopColor; }));
   if (looks.size > 1) out.push('the cards have colours of their own: ' + [...looks].join(' | '));
   return out;
 }"""
 
+# The cards Choose your model must show, from the guide's own data, and the current model, highlighted.
+MODEL_CARDS = r"""() => [MODELS.map((m) => ({ id: m.id, src: 'art/models/' + m.image + '.webp',
+  text: m.name + ' Starts on ' + labelField(m.start) })), state.model]"""
 
-def check_model_picker_simple(browser):
-    """Choose your model stays simple, by the owner's decision of December 11, 2026 (HANDOFF.md, "Choose your model stays
-    simple"). Each of the seven shells is its product photo, its name and "Starts on ..." on a plain card, and the
-    current model is highlighted. The owner found the busier look, each shell with its field's landscape behind it as in the Shell
-    simulators' tiles, cluttered. This fails if scenery, background pictures, more pictures or more lines come back, or
-    if the cards take colours of their own. Ask the owner before changing how the sheet looks; do not loosen this check
-    to let such a change through."""
+# The cards the Shell simulators picker must show: the seven shells and My Lab, each with what its save is up to and,
+# once a shell is started, its saved field. None is highlighted.
+SIM_CARDS = r"""() => {
+  let save = null;
+  try { save = JSON.parse(localStorage.getItem('paradise-sim-v1') || 'null'); } catch {}
+  if (!save || save.v !== 1) save = null;
+  return [simHub.shells().map((m) => {
+    const game = save?.shells?.[m.id], field = m.fields?.includes(game?.field) ? game.field : m.start;
+    return { id: 'sim-' + m.id, src: 'art/models/' + m.image + '.webp',
+      text: m.name + ' ' + simHub.stat('sim-' + m.id) + (game?.boot >= 2 && field ? ' · ' + HABITATS[field].name : '') };
+  }), ''];
+}"""
+
+
+def inspect_simple_picker(page, title, grid, key, cards, where):
+    """Reports the open sheet's departures from the owner's simple look (SIMPLE_CARDS)."""
     global problems
+    expect(page.locator("#sheet-title")).to_have_text(title)
+    page.mouse.move(1, 1)
+    want, current = page.evaluate(cards)
+    found = page.evaluate(SIMPLE_CARDS, [grid, key, want, current])
+    if found:  # Look again once anything still opening has settled.
+        page.wait_for_timeout(600)
+        found = page.evaluate(SIMPLE_CARDS, [grid, key, want, current])
+    if found:
+        problems += 1
+        print(where, title, "must stay simple (the owner's decision; HANDOFF.md, Choose your model stays simple):",
+              found[:6])
+
+
+def picker_contexts(browser):
+    """A fresh profile for each of the folding phone's screens, in both themes."""
     for theme in ("light", "dark"):
         for width, height in ((382, 580), (669, 867), (951, 585)):
             context = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce",
                                           service_workers="block")
             context.add_init_script("try{localStorage.setItem('paradise-theme','%s')}catch(e){}" % theme)
-            page = context.new_page()
-            change = page.locator('[data-action="models"]')
+            yield theme, width, height, context
 
-            def inspect(label):
-                global problems
-                if change.is_visible():
-                    change.click()  # Phone screens: "Your model ... Change", as the visitor opens it.
-                else:
-                    page.evaluate("showModelPicker()")  # Wider screens show the row of models instead.
-                expect(page.locator("#sheet-title")).to_have_text("Choose your model")
-                page.mouse.move(1, 1)
-                found = page.evaluate(MODEL_PICKER)
-                if found:  # Look again once anything still opening has settled.
-                    page.wait_for_timeout(600)
-                    found = page.evaluate(MODEL_PICKER)
-                if found:
-                    problems += 1
-                    print(theme, "%dx%d" % (width, height), label,
-                          "Choose your model must stay simple (the owner's decision; HANDOFF.md, Choose your model "
-                          "stays simple):", found[:6])
 
-            try:
-                page.goto(URL)
-                change.wait_for(state="attached")
-                inspect("first visit")
-                if (theme, width) == ("light", 382):
-                    # Picking White Glacier closes the sheet and makes it the model, highlighted when the sheet reopens.
-                    page.locator('dialog .mode-grid [data-id="white"]').click()
-                    expect(page.locator("dialog[open]")).to_have_count(0)
-                    expect(change).to_have_attribute("aria-label", "Change model, currently White Glacier")
-                    inspect("after picking White Glacier")
-            finally:
-                context.close()
+def check_model_picker_simple(browser):
+    """Choose your model stays simple, by the owner's decision of December 11, 2026 (HANDOFF.md, "Choose your model stays
+    simple"). Each of the seven shells is its product photo, its name and "Starts on ..." on a plain card, and the
+    current model is highlighted. The owner found the busier look, each shell with its field's landscape behind it,
+    cluttered. This fails if scenery, background pictures, more pictures or more lines come back, or if the cards take
+    colours of their own. Ask the owner before changing how the sheet looks; do not loosen this check to let such a
+    change through."""
+    for theme, width, height, context in picker_contexts(browser):
+        page = context.new_page()
+        change = page.locator('[data-action="models"]')
+        where = "%s %dx%d" % (theme, width, height)
 
+        def open_picker():
+            if change.is_visible():
+                change.click()  # Phone screens: "Your model ... Change", as the visitor opens it.
+            else:
+                page.evaluate("showModelPicker()")  # Wider screens show the row of models instead.
+
+        try:
+            page.goto(URL)
+            change.wait_for(state="attached")
+            open_picker()
+            inspect_simple_picker(page, "Choose your model", ".mode-grid", "data-id", MODEL_CARDS, where + " first visit")
+            if (theme, width) == ("light", 382):
+                # Picking White Glacier closes the sheet and makes it the model, highlighted when the sheet reopens.
+                page.locator('dialog .mode-grid [data-id="white"]').click()
+                expect(page.locator("dialog[open]")).to_have_count(0)
+                expect(change).to_have_attribute("aria-label", "Change model, currently White Glacier")
+                open_picker()
+                inspect_simple_picker(page, "Choose your model", ".mode-grid", "data-id", MODEL_CARDS,
+                                      where + " after picking White Glacier")
+        finally:
+            context.close()
+
+
+def check_sim_picker_simple(browser):
+    """The Shell simulators picker is as simple as Choose your model, as the owner asked on December 11, 2026: each shell
+    and My Lab is its photo, its name and one line (what its save is up to, and a started shell's saved field) on a
+    plain card. Until then each card put the field's landscape behind the shell, which the owner found cluttered. This
+    fails if scenery, background pictures, more pictures or more lines come back, or if the cards take colours of their
+    own. Ask the owner before changing how the picker looks; do not loosen this check to let such a change through."""
+    for theme, width, height, context in picker_contexts(browser):
+        page = context.new_page()
+        where = "%s %dx%d" % (theme, width, height)
+        try:
+            page.goto(URL + "#fun")
+            page.locator(".sim-card").click()  # The Fun page's Shell simulators card, as the visitor opens it.
+            inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS, where + " first visit")
+            if (theme, width) == ("light", 382):
+                # A started Purple Sky at Level 4 with an egg in Water: its one line says so, with no picture of Water.
+                page.evaluate("""async () => {
+                  await simHub.load();
+                  const purple = TSIM.start('purple');
+                  purple.boot = 2;
+                  purple.fields.push('water');
+                  purple.field = 'water';
+                  purple.planet.level = 4;
+                  TSIM.newEgg(purple);
+                  TSIM.save();
+                }""")
+                page.goto(URL + "#growth")
+                page.goto(URL + "#fun/sim")
+                inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS,
+                                      where + " with a started Purple Sky")
+                expect(page.locator('.sim-tile[data-game="sim-purple"]')).to_contain_text("Lv. 4 · Egg · Water")
+        finally:
+            context.close()
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -1245,10 +1309,11 @@ with sync_playwright() as p:
     check_special_snacks(browser)
     check_planets_per_shell(browser)
     check_model_picker_simple(browser)
+    check_sim_picker_simple(browser)
     check_play_return(browser)
     check_tama_card(browser)
 
-    # The illustrated picker uses the saved field for each shell. Just visiting a title screen doesn't start a save.
+    # The picker names the saved field for each started shell. Just visiting a title screen doesn't start a save.
     page.evaluate("""async () => {
       await simHub.load();
       const purple = TSIM.start('purple');
@@ -1264,8 +1329,7 @@ with sync_playwright() as p:
     page.goto(URL + "#fun/sim")
     picker = page.locator(".sim-grid")
     purple = picker.locator('[data-game="sim-purple"]')
-    if (picker.locator(".sim-tile").count() != 8 or not purple.locator(".hp-water").count()
-            or "Lv. 4 · Egg · Water" not in purple.inner_text()
+    if (picker.locator(".sim-tile").count() != 8 or "Lv. 4 · Egg · Water" not in purple.inner_text()
             or "Continue Egg Bang" not in picker.locator('[data-game="sim-white"]').inner_text()
             or page.evaluate("simHub.stat('sim')") != "2 of 8 started"):
         problems += 1
