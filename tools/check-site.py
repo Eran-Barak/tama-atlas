@@ -136,26 +136,44 @@ def check_growth_back(browser):
 
 
 def check_growth_close_then_address(browser):
-    """Closing a character on Growth by hand takes its history entry away with a Back that arrives a moment later. If
-    the address changed first, that Back used to undo it: the next chart stayed on the old one, and the shell-secret
-    loop in this check timed out on a Claude Code cloud machine (December 12, 2026). Here the address changes inside
-    the close event, so it always comes before that Back."""
-    page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
-    try:
-        open_chart(page, "jade", "forest/0/guided")
-        page.click(".shell-secret .secret-name")
-        expect(page.locator("dialog[open]")).to_be_visible()
-        page.evaluate("""() => sheet.addEventListener('close', () => { location.hash = '#growth/orange/tropical/0/guided'; },
-                                                      { once: true })""")
-        page.click("dialog .close")
-        page.wait_for_function("state.view === 'growth' && state.model === 'orange' && state.field === 'tropical'")
-        page.wait_for_timeout(500)
-        expect(page).to_have_url(URL + "#growth/orange/tropical/0/guided")
-        if page.evaluate("state.model") != "orange":
-            raise AssertionError("Closing a character on Growth undid the next address")
-        expect(page.locator("dialog[open]")).to_have_count(0)
-    finally:
-        page.close()
+    """Changing charts while a hand-closed detail's Back is pending preserves the full visit history."""
+    jade = "#growth/jade/forest/0/guided"
+    orange = "#growth/orange/tropical/0/guided"
+    white = "#growth/white/ice/0/guided"
+    for targets in ([orange], [orange, white], [orange, jade]):
+        page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+        try:
+            page.goto(URL + "#compare")
+            open_chart(page, "jade", "forest/0/guided")
+            page.click(".shell-secret .secret-name")
+            expect(page.locator("dialog[open]")).to_be_visible()
+            # Each fragment is an ordinary new visit. Make them during close, before history.back() lands.
+            page.evaluate("""targets => sheet.addEventListener('close', () => {
+              for (const hash of targets) location.hash = hash;
+              addEventListener('popstate', () => { window.closedDetailTraversed = true; }, { once: true });
+            }, { once: true })""", targets)
+            page.click("dialog .close")
+            page.wait_for_function("window.closedDetailTraversed && !sheet.open && !history.state?.sheetDetail")
+
+            def at(address):
+                expect(page).to_have_url(URL + address)
+                expect(page.locator("dialog[open]")).to_have_count(0)
+                if address == "#compare":
+                    page.wait_for_function("state.view === 'compare'")
+                else:
+                    page.wait_for_function("([model, field]) => state.view === 'growth' && state.model === model && state.field === field",
+                                           arg=address.split("/")[1:3])
+
+            visits = ["#compare", jade, *targets]
+            at(visits[-1])
+            for address in reversed(visits[:-1]):
+                page.go_back()
+                at(address)
+            for address in visits[1:]:
+                page.go_forward()
+                at(address)
+        finally:
+            page.close()
 
 
 def check_play_return(browser):

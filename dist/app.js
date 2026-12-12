@@ -1744,8 +1744,13 @@ function openDetail(data, indexCard = false) {
     // A character opened from Growth, Food or another page has no address of its own, so Back used to leave the page
     // instead of closing it. It gets a history entry at the same address: Back closes it, and Forward opens it again.
     const entry = { sheetDetail: { id: data.id, route: index } };
-    if (history.state?.sheetDetail) history.replaceState(entry, '');
-    else history.pushState(entry, '');
+    if (history.state?.sheetDetail) history.replaceState({ ...history.state, ...entry }, '');
+    else {
+      // A later fragment visit can have this very same address. Mark the original entry and its detail so closing
+      // can distinguish a return to the old chart from a fresh visit to it.
+      history.replaceState({ ...history.state, sheetParent: true }, '');
+      history.pushState({ ...entry, sheetParent: true }, '');
+    }
   }
   routeDetail(data.id, index);
   if (history.state?.sheetDetail) sheetDetailOpen = true;
@@ -2236,7 +2241,7 @@ document.addEventListener('click', (e) => {
     }
     case 'detail-route': {
       routeDetail(state.detail, Number(d.index));
-      if (sheetDetailOpen && history.state?.sheetDetail) history.replaceState({ sheetDetail: { id: state.detail, route: state.detailRoute } }, '');
+      if (sheetDetailOpen && history.state?.sheetDetail) history.replaceState({ ...history.state, sheetDetail: { id: state.detail, route: state.detailRoute } }, '');
       if (!sheetHistory.length && atCharacterSheet()) {
         const path = sheetBody.querySelector('[data-action="copy-route"]').dataset.path;
         history.replaceState(history.state, '', path);
@@ -2478,26 +2483,25 @@ sheet.addEventListener('close', () => {
 });
 // history.back() arrives later. If the visitor (or a link) changes the address first, that late Back used to undo the new
 // address: closing a character on Growth and going straight to another chart stayed on the old chart (December 12).
-// sheetBack remembers where the Back should land, so a Back that lands somewhere else returns to the address the
-// visitor chose. It expires in case the browser drops the Back.
+// The detail shares the chart's address. Keep intervening fragment visits in order and put them back on top of
+// the chart when its original entry is reached, so Back and Forward still visit every chart.
 let sheetBack = null;
 function takeSheetEntryBack() {
   clearTimeout(sheetBack?.timer);
-  sheetBack = { from: location.href, overtaken: null, timer: setTimeout(() => { sheetBack = null; }, 2000) };
+  sheetBack = { from: location.href, marked: history.state?.sheetParent, visits: [], timer: setTimeout(() => { sheetBack = null; }, 2000) };
   history.back();
 }
 window.addEventListener('popstate', () => {
   if (sheetBack) {
-    if (!sheetBack.overtaken && location.href !== sheetBack.from) {
-      // The address changed before the Back arrived: remember the visitor's address.
-      sheetBack.overtaken = location.href;
+    if (location.href !== sheetBack.from || (sheetBack.marked && !history.state?.sheetParent)) {
+      sheetBack.visits.push(location.href);
       return;
     }
-    const to = sheetBack.overtaken;
+    const visits = sheetBack.visits;
     clearTimeout(sheetBack.timer);
     sheetBack = null;
-    if (to) {
-      if (location.href !== to) location.replace(to);
+    if (visits.length) {
+      for (const url of visits) location.assign(url);
       return;
     }
   }
