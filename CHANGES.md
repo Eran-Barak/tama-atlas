@@ -1,5 +1,12 @@
 # Changes to the original guide
 
+## Care marks drawn like the device’s · December 12, 2026
+
+- **The three care marks look like the toy’s own**, wherever they appear: a blue tornado for a care mistake, a white rice ball with a pale blue band for a full Hunger refill, and a yellow sun with eight round rays for a full Happiness refill (it was a heart). They were a warning sign, a bowl and a heart. See them on the [Growth](https://tamaatlas.com/#growth/neon/cosmic/0/guided) and [Food](https://tamaatlas.com/#foods/pink/land/0) pages, the Care thresholds sheet and My Tama.
+- **The same marks in the games.** The shell simulators’ Cell view, status page and Care history, and Germ Guard’s suns and rice balls, use the same drawings. A visitor’s sprite pack still shows its own.
+- **Every visitor sees the same marks.** They are drawn into the page, so a phone can no longer keep an old copy of one of them (the owner’s phone showed a tornado and a rice ball beside the new heart).
+- Drawn by hand for the guide on the device’s 16 × 16 grid; no Bandai sprites are used. [Details](HANDOFF.md#care-marks-drawn-like-the-devices-december-12)
+
 ## Zoom Arcade: the rocket keeps its shape · December 11, 2026
 
 The owner sent an iPhone screenshot of Biofuel Blast-off and wrote that the spaceship smears as it moves up and down, that it was not like this before, and asked for it to keep its shape, then for any other useful improvements to the arcade. [Open Blast-off](https://tamaatlas.com/#fun/blast) · [Details and checks](HANDOFF.md#zoom-arcade-the-rocket-keeps-its-shape-december-11)
