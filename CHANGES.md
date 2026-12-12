@@ -73,7 +73,7 @@ Opening a character from Guide Search gives the sheet its own shareable address.
 
 ## History rewritten to take out a personal address · December 11, 2026
 
-Nothing changes on the site. The owner’s personal email address was recorded on 34 commits from December 3 to 9. Every branch, tag and saved version was rewritten so that those commits carry the owner’s private GitHub address instead. Every commit got a new ID; files, messages, dates and names are the same. Each saved version keeps its recovery point, restore accepts its earlier or its new ID, and the backups never save an earlier ID again. The recovery tags made before still carry the earlier IDs, because Claude’s cloud sessions cannot push tags. Every agent needs a fresh copy. [What changed](HANDOFF.md#history-rewrite-december-11)
+Nothing changes on the site. The owner’s personal email address was recorded on 34 commits from December 3 to 9. Every branch, tag and saved version was rewritten so that those commits carry the owner’s private GitHub address instead. Every commit got a new ID; files, messages, dates and names are the same. Each saved version keeps its recovery point, restore accepts its earlier or its new ID, and the backups never save an earlier ID again. The recovery tags made before still carry the earlier IDs, because Claude’s cloud sessions cannot push tags; `tools/move-recovery-tags.sh` lets the owner move them in one step. Every agent needs a fresh copy. [What changed](HANDOFF.md#history-rewrite-december-11)
 
 ## My planets: each shell keeps its own level · December 11, 2026
 
