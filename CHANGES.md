@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The My Tama card’s glow in the dark theme · December 12, 2026
+
+In the dark theme, the box that **Planet level** opens the [My Tama card](https://tamaatlas.com/#card) at now glows in the dark theme’s green, as its ring already did with reduced motion, instead of the light theme’s. The build no longer notes a fixed colour in an animation. [Details](HANDOFF.md#the-my-tama-card-has-its-own-page-december-11)
+
 ## The full suite runs in agent sandboxes · December 12, 2026
 
 Nothing changes on the site. In Copilot’s cloud sandbox, where Git will not find a bare repository from `-C` (`safe.bareRepository=explicit`), the full suite stopped at `pr-revisions`. The check now names its bare test repository with `--git-dir` and passes with and without that setting. The regular review the owner asked for is not scheduled: Copilot Automations cannot run on a public repository. [Details](HANDOFF.md#the-full-suite-in-an-agent-sandbox-december-12)
