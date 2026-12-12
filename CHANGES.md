@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The full suite runs in agent sandboxes · December 11, 2026
+
+Nothing changes on the site. In Copilot’s cloud sandbox, where Git will not find a bare repository from `-C` (`safe.bareRepository=explicit`), the full suite stopped at `pr-revisions`. The check now names its bare test repository with `--git-dir` and passes with and without that setting. The regular review the owner asked for is not scheduled: Copilot Automations cannot run on a public repository. [Details](HANDOFF.md#the-full-suite-in-an-agent-sandbox-december-11)
+
 ## Back and Forward on a character from Guide Search · December 11, 2026
 
 The owner asked on December 11 for everything merged that day to be checked and any failure fixed. Every merge since the history rewrite was backed up and published, and passed its live checks; tamaatlas.com serves the files `main` holds. The full test suite failed now and then in one part, the site check, for two reasons. [Details and checks](HANDOFF.md#merges-checked-and-a-steadier-site-check-december-11)

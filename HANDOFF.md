@@ -79,6 +79,16 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4) completed the old “First task.” [PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) introduced the Arcade and simulator improvements, including Neon Galaxy. [PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) and [PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) fixed folding and replay. [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) added device controls, My Lab activities and phone layout improvements. Use the [gameplay handoff](HANDOFF-gameplay.md) for supporting sources and repeatable visitor journeys.
 
+### The full suite in an agent sandbox, December 11
+
+Late on December 11 the owner asked for a regular review of every file that fixes failures and makes improvements without asking for approval.
+
+**What was checked, about 10 PM Eastern.** Since the [history rewrite](#history-rewrite-december-11) one GitHub run had failed, [Copilot setup](https://github.com/Eran-Barak/tama-atlas/actions/runs/48886832726), and PR #85 had already fixed it. [The newest deployment](https://github.com/Eran-Barak/tama-atlas/actions/runs/48921509897) passed 56 live checks for `tama-atlas-6d6449c02a86`, the version `main` builds. Copilot’s cloud sandbox reaches GitHub’s hosts only, so tamaatlas.com could not be opened there; that live check is the evidence for the public site.
+
+**What failed.** In that sandbox the full suite on `main` stopped at `pr-revisions`. The sandbox sets Git’s `safe.bareRepository=explicit`, and the check named its bare test repository with `git -C`, which Git then refuses (“not in a git directory”). GitHub’s runners do not set it, so **Safe to merge?** never saw the failure. `tools/check-pr-revisions.py` now names that repository with `--git-dir`; it passes with and without the setting.
+
+**Not scheduled.** Copilot Automations cannot run on a public repository, and no computer with a Copilot Agent Host was connected to the session, so the regular review is not scheduled. It needs a computer that runs the Copilot app’s Agent Host and holds a clone of this repository.
+
 ### Merges checked and a steadier site check, December 11
 
 After the My planets release the owner asked to “verify all was integrated properly and fix any fail”: everything several chats merged on December 11, from PR #75 and the [history rewrite](#history-rewrite-december-11) to PR #89.
