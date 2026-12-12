@@ -298,14 +298,16 @@
   outline: 3px solid #2f8a6a;
   outline-offset: 2px;
 }
-/* The box that #card/level and the like open the page at glows for a moment. */
+/* The box that #card/level and the like open the page at glows for a moment. The ring's colour is a
+   variable so that the dark theme's twin of this rule reaches the keyframes too. */
 .card-row.jumped {
+  --card-jump-ring: #2f8a6a;
   animation: card-jump 1.8s ease-out;
 }
 @keyframes card-jump {
   0%,
   45% {
-    box-shadow: 0 0 0 4px #2f8a6a;
+    box-shadow: 0 0 0 4px var(--card-jump-ring);
   }
   100% {
     box-shadow: 0 0 0 4px transparent;

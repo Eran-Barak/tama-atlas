@@ -1004,6 +1004,7 @@ html[data-theme="dark"] .card-raise-lead:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .card-row:not(.lit,.lit *){border:1px solid var(--line);background:#050505}
 html[data-theme="dark"] .card-row:focus:not(.lit,.lit *){outline:none}
 html[data-theme="dark"] .card-row:focus-visible:not(.lit,.lit *){outline:3px solid #439478;outline-offset:2px}
+html[data-theme="dark"] .card-row.jumped:not(.lit,.lit *){--card-jump-ring:#439478}
 @media (prefers-reduced-motion: reduce){
 html[data-theme="dark"] .card-row.jumped:not(.lit,.lit *){box-shadow:0 0 0 4px #439478}
 }

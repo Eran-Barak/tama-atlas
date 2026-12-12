@@ -216,6 +216,20 @@ def check_tama_card(browser):
         moving.close()
         if box["y"] < 0 or box["y"] + box["height"] > 580:
             raise AssertionError("with motion allowed, the level box is not in view when the card page opens at it: " + str(box))
+        # In the dark theme the box glows in the theme's ring colour, the one it keeps with reduced motion.
+        rings = {}
+        for motion in ("no-preference", "reduce"):
+            context = browser.new_context(viewport={"width": 382, "height": 580}, reduced_motion=motion,
+                                          service_workers="block")
+            context.add_init_script("try{localStorage.setItem('paradise-theme','dark')}catch(e){}")
+            dark = context.new_page()
+            dark.goto(URL + "#card/level")
+            rings[motion] = dark.locator(".card-row.jumped").evaluate("""el => {
+              for (const a of el.getAnimations()) { a.pause(); a.currentTime = 0; }
+              return getComputedStyle(el).boxShadow; }""")
+            context.close()
+        if rings["no-preference"] != rings["reduce"]:
+            raise AssertionError("in the dark theme the card's glow is not the theme's ring colour: " + str(rings))
         if page.evaluate("planetProgress(cardLevelModel()).level") != 1:
             raise AssertionError("the card's level box did not save the level")
         # Every box on the page matches the picture (drawn again a moment after a change), and each one has a way to raise it.
