@@ -8,6 +8,17 @@ In the dark theme, the box that **Planet level** opens the [My Tama card](https:
 
 Nothing changes on the site. In Copilot’s cloud sandbox, where Git will not find a bare repository from `-C` (`safe.bareRepository=explicit`), the full suite stopped at `pr-revisions`. The check now names its bare test repository with `--git-dir` and passes with and without that setting; the fix reached `main` inside PR #100. The regular review the owner asked for is not scheduled: Copilot Automations cannot run on a public repository. [Details](HANDOFF.md#the-full-suite-in-an-agent-sandbox-december-12)
 
+## Simulators closer to the device’s screens · December 12, 2026
+
+The owner asked for the simulators and Zoom Arcade to be reviewed and made as close as possible to the real Tamagotchi Paradise. Each change below was compared with the pictures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/). All drawings are the guide’s own code; no Bandai picture or firmware sprite was added. [Sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)
+
+- **Tama Space** in every [shell simulator](https://tamaatlas.com/#fun/sim) (guide graphics): a deep navy sky crossed by a dotted Milky Way band, yellow five-pointed stars that twinkle, and a New Tamagotchi Planet with a face. It blinks, smiles while the dial turns or news shows, and frowns when a Tama has died. The title screen’s planet blinks too.
+- **Sleep and blinks.** A sleeping Tama shuts its eyes, and an idle Tama blinks now and then, on 108 of the 198 character pictures. Pictures with large or shining eyes stay as they were.
+- **Clean Poop.** The wall of water pushes any Tama in its way along in front of it, surprised, as in Bandai’s picture. Not with reduced motion.
+- **Tama Cell.** The Tama’s own little cell in the middle is pink, as on the device, and paler while it is sick.
+
+The Zoom Arcade was left alone in this round: another pull request was changing it at the time, and its space, planet face and stars already follow the same pictures.
+
 ## The Shell simulators list is simple too · December 11, 2026
 
 In the [Shell simulators](https://tamaatlas.com/#fun/sim) list, each shell and My Lab is now its photo, its name and one line on a plain card, the same as **Choose your model**, at the owner’s request. The field pictures behind the shells, the colour behind each photo and My Lab’s grid are gone. The line still says where a new shell starts or, for a started one, its level, its Tama and its saved field. Two cards across on phones and the inner screen held upright, four on the open inner screen. The site check now guards both lists. [The owner’s rule and the checks](HANDOFF.md#choose-your-model-stays-simple-december-11)

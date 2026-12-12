@@ -91,6 +91,10 @@ Late on December 11 the owner asked for a regular review of every file that fixe
 
 **Not scheduled.** Copilot Automations cannot run on a public repository, and no computer with a Copilot Agent Host was connected to the session, so the regular review is not scheduled. It needs a computer that runs the Copilot app’s Agent Host and holds a clone of this repository.
 
+### Simulators closer to the device’s screens, December 12
+
+In every shell simulator with guide graphics, Tama Space now has Bandai’s navy sky with a dotted Milky Way band and yellow twinkling stars, and the planet has a face that blinks, smiles while the dial turns and frowns when a Tama has died. Sleeping Tamas shut their eyes and idle ones blink (108 of the 198 character pictures; the rest stay as they were), Clean Poop’s water pushes Tamas along in front of it, and the Tama’s own cell in Cell view is pink. The owner’s Sprite Browser zip was too large for the Drive connector, so Bandai’s how-to pictures were the reference; no sprite is on the site. Zoom Arcade was not changed in this round (PR #102 was changing it). [What changed, sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)
+
 ### Merges checked and a steadier site check, December 11
 
 After the My planets release the owner asked to “verify all was integrated properly and fix any fail”: everything several chats merged on December 11, from PR #75 and the [history rewrite](#history-rewrite-december-11) to PR #89.
