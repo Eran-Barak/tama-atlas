@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The steady rocket release is live (notes only) · December 11, 2026
+
+Nothing changes on the site. The handoff now says that [PR #102](https://github.com/Eran-Barak/tama-atlas/pull/102) is live: its merge commit, the deployment and its 56 live checks, the site version `tama-atlas-63786370d280`, the two recovery IDs, and what was tried on tamaatlas.com in WebKit and Chromium after the release. [The release in the handoff](HANDOFF.md#current-release)
+
 ## Zoom Arcade: the rocket keeps its shape · December 11, 2026
 
 The owner sent an iPhone screenshot of Biofuel Blast-off and wrote that the spaceship smears as it moves up and down, that it was not like this before, and asked for it to keep its shape, then for any other useful improvements to the arcade. [Open Blast-off](https://tamaatlas.com/#fun/blast) · [Details and checks](HANDOFF.md#zoom-arcade-the-rocket-keeps-its-shape-december-11)
