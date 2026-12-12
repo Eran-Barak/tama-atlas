@@ -8,6 +8,10 @@
 
 The site check covers all three.
 
+## The ten-planet Zoom Arcade release is live (notes only) · December 11, 2026
+
+Nothing changes on the site. The handoff now records that [PR #93](https://github.com/Eran-Barak/tama-atlas/pull/93) is live: its squash merge `eb5da92`, the deployment and its 56 live checks, the site version `tama-atlas-efe43bcdfc2e`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium after the release. [The release in the handoff](HANDOFF.md#current-release)
+
 ## Zoom Arcade across all ten travel planets and nine habitats, plus visual raising recipes · December 11, 2026
 
 Building on the device-screen arcade release ([PR #84](https://github.com/Eran-Barak/tama-atlas/pull/84)), [Zoom Arcade](https://tamaatlas.com/#fun/zoom) now follows the active shell across all ten travel planets and all nine habitats, and character growth sheets replace prose instructions with visual icon recipe strips. [Details and checks](HANDOFF-gameplay.md#zoom-arcade-ten-travel-planets-nine-habitats-and-souvenir-passport-december-11)
