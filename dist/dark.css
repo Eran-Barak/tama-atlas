@@ -975,21 +975,13 @@ html[data-theme="dark"] .art-card:not(.lit,.lit *){background:#061a28}
 html[data-theme="dark"] .mini-card:not(.lit,.lit *){background:#050505;box-shadow:0 2px 5px rgb(233 233 233 / 0.18)}
 html[data-theme="dark"] .mini-card b:not(.lit,.lit *){background:#8abab6}
 html[data-theme="dark"] .mini-card u:not(.lit,.lit *){background:#242e27}
-html[data-theme="dark"] .card-strip:not(.lit,.lit *){border:1px solid #18380f;background:#050505}
-html[data-theme="dark"] .card-strip-head:not(.lit,.lit *){background:linear-gradient(110deg, #8abab6, #60aea3)}
-html[data-theme="dark"] .card-strip-head h2:not(.lit,.lit *){color:#050505}
-html[data-theme="dark"] .card-strip-head .mini-card:not(.lit,.lit *){box-shadow:0 2px 4px rgb(233 233 233 / 0.3)}
-html[data-theme="dark"] .card-strip-all:not(.lit,.lit *){color:#0b2005;text-decoration:none}
-html[data-theme="dark"] .card-strip-all:hover:not(.lit,.lit *){color:#050505;text-decoration:underline}
-html[data-theme="dark"] .card-strip-lead:not(.lit,.lit *){color:var(--muted)}
-html[data-theme="dark"] .card-stat:not(.lit,.lit *){border:1px solid #141b12;background:#0c1009;color:var(--ink);text-decoration:none}
-html[data-theme="dark"] .card-stat:hover:not(.lit,.lit *){border-color:#254b26}
-html[data-theme="dark"] .card-stat b .ic:not(.lit,.lit *){color:#559a82}
-html[data-theme="dark"] .card-stat b small:not(.lit,.lit *){color:var(--muted)}
-html[data-theme="dark"] .card-stat-label:not(.lit,.lit *){color:var(--muted)}
-html[data-theme="dark"] .card-stat em:not(.lit,.lit *){color:#66ab93}
+html[data-theme="dark"] .card-strip:not(.lit,.lit *){border:1px solid #18380f;background:#050505;color:var(--ink);text-decoration:none}
+html[data-theme="dark"] .card-strip:hover:not(.lit,.lit *){border-color:#2c6036}
+html[data-theme="dark"] .card-strip .mini-card:not(.lit,.lit *){box-shadow:0 2px 4px rgb(233 233 233 / 0.3)}
+html[data-theme="dark"] .card-strip-line:not(.lit,.lit *){color:var(--muted)}
+html[data-theme="dark"] .card-strip > .ic:not(.lit,.lit *){color:#66ab93}
 @media (hover: none){
-html[data-theme="dark"] .card-stat:hover:not(.lit,.lit *){border-color:#141b12}
+html[data-theme="dark"] .card-strip:hover:not(.lit,.lit *){border-color:#18380f}
 }
 html[data-theme="dark"] .card-img:not(.lit,.lit *){box-shadow:0 6px 22px rgb(233 233 233 / 0.16)}
 html[data-theme="dark"] .card-wait:not(.lit,.lit *){color:var(--muted)}

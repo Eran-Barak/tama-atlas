@@ -144,8 +144,7 @@ HOME = r"""() => {
     swipe: row.scrollWidth - row.clientWidth,
     dots: !dots || getComputedStyle(dots).display === 'none' ? null : [...dots.children].map((d) => d.classList.contains('on')),
     games: box(row.querySelector('.fun-minis')), gameCount: row.querySelectorAll('.fun-mini').length,
-    strip: document.querySelector('.card-strip') && { ...box(document.querySelector('.card-strip')),
-      tiles: [...document.querySelectorAll('.card-strip .card-stat')].map(box) },
+    strip: document.querySelector('.card-strip') && box(document.querySelector('.card-strip')),
     start: start && { open: start.open, ...box(start), head: box(start.querySelector('summary')),
       label: [...start.querySelectorAll('.start-toggle span')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.textContent).join('|'),
       steps: [...start.querySelectorAll('.steps li')].filter((li) => li.checkVisibility()).length } };
@@ -203,18 +202,14 @@ with sync_playwright() as p:
             bad(label, "the New here? card should start " + ("open" if roomy else "as one line"), start)
         if start["t"] < max(fun["b"], tama["b"]) - 1 or start["l"] < 0 or start["r"] > at["vw"] + 1: bad(label, "the New here? card belongs under the two cards, inside the screen", start)
         if not roomy and start["head"]["h"] < 43.9: bad(label, "the New here? title line should be fingertip-sized", start["head"]["h"])
-        # The My Tama card's six numbers: under the two cards, above New here?, inside the screen, each a fingertip target,
-        # in two columns on a narrow phone, three on the inner screen (like the card) and one row on a computer.
+        # The My Tama card: one short line under the two cards, above New here?, inside the screen and fingertip-sized.
         strip = at["strip"]
-        if not strip or len(strip["tiles"]) != 6:
-            bad(label, "the My Tama card's six numbers should follow the two cards", strip)
+        if not strip:
+            bad(label, "the My Tama card's line should follow the two cards", strip)
         else:
-            columns = len({round(t["l"]) for t in strip["tiles"]})
-            want = 6 if shape == "stack" else 3 if width >= 560 else 2
-            if strip["t"] < max(fun["b"], tama["b"]) - 1 or strip["b"] > start["t"] + 1: bad(label, "the card's numbers belong between the two cards and New here?", strip)
-            if strip["l"] < 0 or strip["r"] > at["vw"] + 1: bad(label, "the card's numbers are wider than the screen", strip)
-            if columns != want: bad(label, "the card's numbers should be in %d columns, are in" % want, columns)
-            if min(t["h"] for t in strip["tiles"]) < 43.9: bad(label, "each of the card's numbers should be fingertip-sized", [round(t["h"]) for t in strip["tiles"]])
+            if strip["t"] < max(fun["b"], tama["b"]) - 1 or strip["b"] > start["t"] + 1: bad(label, "the card's line belongs between the two cards and New here?", strip)
+            if strip["l"] < 0 or strip["r"] > at["vw"] + 1: bad(label, "the card's line is wider than the screen", strip)
+            if strip["h"] < 43.9 or strip["h"] > 80: bad(label, "the card's line should be one fingertip-sized row", round(strip["h"]))
         page.locator(".start-card > summary").click()
         page.wait_for_timeout(250)
         now = page.evaluate(HOME)["start"]
