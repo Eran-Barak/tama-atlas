@@ -924,6 +924,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     # The keyboard shortcut focuses the guide without discarding the current section or filter.
     page.fill('[data-input="query"]', "Meowtchi")
+    # The filter reaches the address a moment after typing; read the address once it has.
+    expect(page).to_have_url(re.compile(r"q=Meowtchi"))
     index_url = page.url
     page.locator(".skip-link").focus()
     page.keyboard.press("Enter")
