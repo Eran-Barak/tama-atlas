@@ -4691,32 +4691,36 @@ const simArt = (() => {
   // happy eyes while the dial turns or news shows (face 3); eyes shut and a frown when a Tama has died (face 4).
   function planetFace(c, cx, cy, r, face, t) {
     const ink = '#1a1f5c',
-      ex = [cx - Math.round(r * 0.5), cx + Math.round(r * 0.05)],
-      ey = cy - 1;
+      ew = r >= 22 ? 4 : 3, // eyes grow with the planet
+      ex = [cx - Math.round(r * 0.52), cx + Math.round(r * 0.08)],
+      ey = cy - Math.round(r * 0.3); // above the front of the ring
     c.fillStyle = ink;
     for (const x of ex) {
       if (face === 4) {
-        c.fillRect(x, ey + 2, 3, 1);
-        c.fillRect(x - 1, ey + 3, 1, 1);
-        c.fillRect(x + 3, ey + 3, 1, 1);
-      } else if (face === 1) c.fillRect(x, ey + 2, 3, 1);
-      else if (face === 3) {
-        c.fillRect(x, ey + 1, 1, 1);
-        c.fillRect(x + 1, ey, 1, 1);
-        c.fillRect(x + 2, ey + 1, 1, 1);
+        c.fillRect(x, ey + 3, ew, 1);
+        c.fillRect(x - 1, ey + 4, 1, 1);
+        c.fillRect(x + ew, ey + 4, 1, 1);
+      } else if (face === 1) {
+        c.fillRect(x, ey + 3, ew, 1);
+        c.fillRect(x - 1, ey + 2, 1, 1);
+        c.fillRect(x + ew, ey + 2, 1, 1);
+      } else if (face === 3) {
+        c.fillRect(x, ey + 2, 1, 2);
+        c.fillRect(x + 1, ey + 1, ew - 2, 1);
+        c.fillRect(x + ew - 1, ey + 2, 1, 2);
       } else {
-        c.fillRect(x, ey, 3, 4);
+        c.fillRect(x, ey, ew, ew + 2);
         c.fillStyle = '#ffffff';
-        c.fillRect(x + 1, ey, 1, 1);
+        c.fillRect(x + 1, ey + 1, ew - 2 > 1 ? 2 : 1, 2);
         c.fillStyle = ink;
       }
     }
     if (face !== 4) {
-      c.fillStyle = 'rgba(255,128,176,.8)';
-      for (const x of ex) c.fillRect(x - 1, ey + 5, 4, 2);
+      c.fillStyle = 'rgba(255,120,172,.85)';
+      for (const x of ex) c.fillRect(x - 2 + (x === ex[0] ? 0 : 1), ey + ew + 3, ew + 1, 2);
     }
-    const mx = Math.round((ex[0] + ex[1]) / 2) + 1,
-      my = ey + 6;
+    const mx = Math.round((ex[0] + ex[1] + ew) / 2),
+      my = ey + ew + 3;
     c.fillStyle = ink;
     if (face === 4) {
       c.fillRect(mx - 1, my + 1, 3, 1);
@@ -4724,6 +4728,9 @@ const simArt = (() => {
       c.fillRect(mx + 2, my + 2, 1, 1);
     } else if (face === 3) {
       c.fillRect(mx - 2, my, 5, 1);
+      c.fillRect(mx - 2, my + 1, 1, 1);
+      c.fillRect(mx + 2, my + 1, 1, 1);
+      c.fillRect(mx - 1, my + 2, 3, 1);
       c.fillStyle = '#e8456b';
       c.fillRect(mx - 1, my + 1, 3, 1);
     } else {
@@ -4732,6 +4739,7 @@ const simArt = (() => {
       c.fillRect(mx + 2, my, 1, 1);
     }
   }
+
 
   // Neon Galaxy looks out over the three worlds from a fixed place. Their positions stay put
   // as the visitor switches. The parent draws the current world's name below the constellation.
@@ -5415,7 +5423,12 @@ const simArt = (() => {
           if (px.length < 2 || px.length > most || x1 - x0 > 8 || y1 - y0 > 9) continue;
           let inside = true;
           for (let yy = y0 - 2; yy <= y1 + 2 && inside; yy++) for (let xx = x0 - 2; xx <= x1 + 2; xx++) if (!opaque(xx, yy)) ((inside = false), 0);
-          if (inside) marks.push({ px, x0, x1, y0, y1, cy: (y0 + y1) / 2, cx: (x0 + x1) / 2 });
+          // An eye on the body stands clear of other dark ink; a pupil inside an outlined eye does not.
+          let near = 0;
+          if (inside)
+            for (let yy = y0 - 2; yy <= y1 + 2; yy++)
+              for (let xx = x0 - 2; xx <= x1 + 2; xx++) if (dark(xx, yy) && !px.some((p) => p[0] === xx && p[1] === yy)) near++;
+          if (inside && near <= 1) marks.push({ px, x0, x1, y0, y1, cy: (y0 + y1) / 2, cx: (x0 + x1) / 2 });
         }
       let pair = null;
       for (let i = 0; i < marks.length; i++)
