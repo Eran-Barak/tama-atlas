@@ -4,6 +4,10 @@
 
 In the [Shell simulators](https://tamaatlas.com/#fun/sim) list, each shell and My Lab is now its photo, its name and one line on a plain card, the same as **Choose your model**, at the owner’s request. The field pictures behind the shells, the colour behind each photo and My Lab’s grid are gone. The line still says where a new shell starts or, for a started one, its level, its Tama and its saved field. Two cards across on phones and the inner screen held upright, four on the open inner screen. The site check now guards both lists. [The owner’s rule and the checks](HANDOFF.md#choose-your-model-stays-simple-december-11)
 
+## The ten-planet Zoom Arcade release is live (notes only) · December 11, 2026
+
+Nothing changes on the site. The handoff now records that [PR #93](https://github.com/Eran-Barak/tama-atlas/pull/93) is live: its squash merge `eb5da92`, the deployment and its 56 live checks, the site version `tama-atlas-efe43bcdfc2e`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium after the release. [The release in the handoff](HANDOFF.md#current-release)
+
 ## Zoom Arcade across all ten travel planets and nine habitats, plus visual raising recipes · December 11, 2026
 
 Building on the device-screen arcade release ([PR #84](https://github.com/Eran-Barak/tama-atlas/pull/84)), [Zoom Arcade](https://tamaatlas.com/#fun/zoom) now follows the active shell across all ten travel planets and all nine habitats, and character growth sheets replace prose instructions with visual icon recipe strips. [Details and checks](HANDOFF-gameplay.md#zoom-arcade-ten-travel-planets-nine-habitats-and-souvenir-passport-december-11)
