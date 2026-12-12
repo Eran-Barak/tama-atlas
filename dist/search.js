@@ -163,17 +163,22 @@ function searchSections(query, scope) {
     sections.Foods.push({
       rank: snackRank,
       title: 'Special snacks',
-      detail: 'All 20 · price, Happy, effect and level on each shell',
+      detail: '20 snacks · prices, effects and known shop levels',
       image: snackMark('cone'),
       attr: 'data-action="snacks"',
     });
+  const snackColumn = SNACK_SHELLS.findIndex(([book]) => book === bookForModel(model));
   for (const row of SPECIAL_SNACKS) {
+    const level = snackColumn < 0 ? undefined : row[5 + snackColumn];
+    if (!globalSearch && level === null) continue;
     const rank = matchRank(query, [row[0]]);
     if (rank < 3)
       sections.Foods.push({
         rank,
         title: row[0],
-        detail: 'Special snack · ' + row[1].toLocaleString('en-US') + ' G · +' + row[2] + ' Happy',
+        detail: !globalSearch && snackColumn < 0
+          ? 'Special snack · see the Neon Planets notes for availability'
+          : (globalSearch ? 'Special snack' : 'Lab shop Lv. ' + level) + ' · ' + row[1].toLocaleString('en-US') + ' G · +' + row[2] + ' Happy',
         image: snackMark(row[3]),
         attr: 'data-action="snacks"',
       });

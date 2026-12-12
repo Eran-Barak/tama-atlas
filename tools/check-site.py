@@ -312,6 +312,22 @@ def check_special_snacks(browser):
         page.locator("button.lookup-result", has_text="Happy Pancakes").click()
         expect(page.locator("#sheet-title")).to_have_text("Special snacks")
         page.locator("dialog .close").click()
+        # Search by shell follows the three documented shop lists. Neon has separate availability notes.
+        for shell, listed in (("pink", True), ("jade", False), ("white", False), ("all", True), ("neon", True)):
+            page.goto(URL + "#search/" + shell + "/Random%20Jelly")
+            result = page.locator('button[data-action="snacks"]', has_text="Random Jelly")
+            expect(page.locator('[data-change="searchScope"]')).to_have_value(shell)
+            expect(result).to_have_count(int(listed))
+            if shell == "pink":
+                expect(result).to_contain_text("Lab shop Lv. 6")
+            if shell == "neon":
+                expect(result).to_contain_text("see the Neon Planets notes")
+                result.click()
+                expect(page.locator("dialog .snack-list")).to_be_visible()
+                expect(page.locator("dialog .sheet-p").first).to_contain_text("by item exchange")
+                expect(page.locator("dialog")).to_contain_text("other six shells")
+                expect(page.locator("dialog")).not_to_contain_text("is highlighted")
+                page.locator("dialog .close").click()
         # Planet levels name the snacks each level puts on sale.
         page.evaluate("showSheet('Levels', levelsBody('pink'))")
         expect(page.locator("dialog")).to_contain_text("Special snacks: Cheerful Popcorn and Happy Pancakes")
