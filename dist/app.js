@@ -2395,22 +2395,31 @@ document.addEventListener(
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet();
 });
+// A new address (Back, Forward or a link) closes the sheet, and the sheet's close event comes a moment later, when the
+// address may have moved on again: Back then Forward onto a character opened from Guide Search was taken for the
+// visitor closing that sheet, and the guide went back to the search page. Such a close only puts focus back.
+let sheetClosedByAddress = false;
 sheet.addEventListener('close', () => {
+  const byAddress = sheetClosedByAddress;
+  sheetClosedByAddress = false;
   if (sheet.open) return;
-  if (closePlayDestination()) return;
-  if (atCharacterSheet() && (state.view === 'characters' || history.state?.fromGuideSearch)) {
-    if (history.state?.fromCharacterIndex || history.state?.fromDiary || history.state?.fromGuideSearch) {
-      returnFocus = null;
-      history.back();
-      return;
+  if (!byAddress) {
+    if (closePlayDestination()) return;
+    if (atCharacterSheet() && (state.view === 'characters' || history.state?.fromGuideSearch)) {
+      if (history.state?.fromCharacterIndex || history.state?.fromDiary || history.state?.fromGuideSearch) {
+        returnFocus = null;
+        history.back();
+        return;
+      }
+      rememberHash();
     }
-    rememberHash();
   }
   if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
   returnFocus = null;
 });
 window.addEventListener('hashchange', () => {
   const fromFeedingTab = document.activeElement?.closest('.guide-tabs');
+  if (sheet.open) sheetClosedByAddress = true;
   closeSheet();
   applyHash();
   if (state.view === 'search' && history.state?.searchResult) {
