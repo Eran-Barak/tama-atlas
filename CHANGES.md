@@ -8,6 +8,21 @@ While the day’s merges were checked on tamaatlas.com, every fresh browser rece
 
 [PR #94](https://github.com/Eran-Barak/tama-atlas/pull/94) is live as `tama-atlas-6d6449c02a86`, and its deployment passed 56 live checks. On tamaatlas.com, Back then Forward on a character opened from Guide Search landed on the search 2 times in 10 before the release and 0 times in 15 after it. [The release in the handoff](HANDOFF.md#merges-checked-and-a-steadier-site-check-december-11)
 
+## A shorter home page · December 12, 2026
+
+The owner asked for a simpler guide and chose a shorter home page first. The My Tama card's six-number box on the [home page](https://tamaatlas.com/) is now one line: the card's name, a short line (“Six numbers to raise and share”, then the adults raised and badges once one is started) and an arrow to the [card's page](https://tamaatlas.com/#card), which still lists all six numbers with a button to raise each. On the outer iPhone screen the home page is about 320 pixels shorter, so the growth chart starts sooner.
+
+## Simulators closer to the device’s screens · December 12, 2026
+
+The owner asked for the simulators and Zoom Arcade to be reviewed and made as close as possible to the real Tamagotchi Paradise. Each change below was compared with the pictures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/). All drawings are the guide’s own code; no Bandai picture or firmware sprite was added. [Sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)
+
+- **Tama Space** in every [shell simulator](https://tamaatlas.com/#fun/sim) (guide graphics): a deep navy sky crossed by a dotted Milky Way band, yellow five-pointed stars that twinkle, and a New Tamagotchi Planet with a face. It blinks, smiles while the dial turns or news shows, and frowns when a Tama has died. The title screen’s planet blinks too.
+- **Sleep and blinks.** A sleeping Tama shuts its eyes, and an idle Tama blinks now and then, on 108 of the 198 character pictures. Pictures with large or shining eyes stay as they were.
+- **Clean Poop.** The wall of water pushes any Tama in its way along in front of it, surprised, as in Bandai’s picture. Not with reduced motion.
+- **Tama Cell.** The Tama’s own little cell in the middle is pink, as on the device, and paler while it is sick.
+
+The Zoom Arcade was left alone in this round: another pull request was changing it at the time, and its space, planet face and stars already follow the same pictures.
+
 ## The Shell simulators list is simple too · December 11, 2026
 
 In the [Shell simulators](https://tamaatlas.com/#fun/sim) list, each shell and My Lab is now its photo, its name and one line on a plain card, the same as **Choose your model**, at the owner’s request. The field pictures behind the shells, the colour behind each photo and My Lab’s grid are gone. The line still says where a new shell starts or, for a started one, its level, its Tama and its saved field. Two cards across on phones and the inner screen held upright, four on the open inner screen. The site check now guards both lists. [The owner’s rule and the checks](HANDOFF.md#choose-your-model-stays-simple-december-11)
