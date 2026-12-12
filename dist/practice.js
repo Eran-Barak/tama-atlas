@@ -55,27 +55,32 @@ function flagsBody() {
       arcade.flags +
       '.</div>'
     : '';
+  const shell = modelsById[state.model] || MODELS[0];
   return (
-    '<div class="arc flags" data-game="flags"><div class="route-tabs" role="group" aria-label="Pattern set">' +
+    '<div class="arc flags" data-game="flags" style="--shell:' +
+    shell.color +
+    '"><div class="route-tabs" role="group" aria-label="Pattern set">' +
     sets +
     '</div><div class="match-bar"><span>Round <b id="flag-round">' +
     (idle ? '–' : Math.min(g.round + 1, 10)) +
-    '</b> of 10</span><span>Completed <b id="flag-score">' +
+    '</b>/10</span><span>Done <b id="flag-score">' +
     g.score +
     '</b></span><span>Best <b>' +
     arcade.flags +
-    '</b></span></div><div class="flag-stage lit pose-' +
+    '</b></span><span class="happy-pill" id="flag-happy" title="Device Happy reward">♥ +' +
+    flagHappy(g.score) +
+    '</span></div><div class="flag-stage lit pose-' +
     (over ? g.final : 'N') +
-    '"><span class="flag-beats" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><i class="flag white" aria-hidden="true"></i>' +
+    '"><span class="flag-podium" aria-hidden="true"></span><span class="flag-beats" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><i class="flag white" aria-hidden="true"></i>' +
     nimg(flagSprite(), 'flag-tama') +
     '<i class="flag red" aria-hidden="true"></i></div><p class="flag-status" id="flag-status" role="status">' +
     (idle ? 'Watch the quick feints, then copy the flags once they settle.' : over ? 'Game over.' : '') +
     '</p><div class="flag-timer" aria-hidden="true"><i></i></div>' +
     result +
     '<div class="flag-pad" tabindex="-1" role="group" aria-label="Flag buttons">' +
-    packed('arc-flag-press', 'key', 'L', '<b>A</b><span>Left</span>', 'flag-key key-a', idle || over ? 'disabled' : '') +
-    packed('arc-flag-press', 'key', 'T', '<b>A + B</b><span>Both</span>', 'flag-key key-both', idle || over ? 'disabled' : '') +
-    packed('arc-flag-press', 'key', 'R', '<b>B</b><span>Right</span>', 'flag-key key-b', idle || over ? 'disabled' : '') +
+    packed('arc-flag-press', 'key', 'L', '<span class="key-top"><i class="kf kf-l lit" aria-hidden="true"></i><b>A</b></span><span>Left</span>', 'flag-key key-a', idle || over ? 'disabled' : '') +
+    packed('arc-flag-press', 'key', 'T', '<span class="key-top"><i class="kf kf-l lit" aria-hidden="true"></i><b>A+B</b><i class="kf kf-r lit" aria-hidden="true"></i></span><span>Both</span>', 'flag-key key-both', idle || over ? 'disabled' : '') +
+    packed('arc-flag-press', 'key', 'R', '<span class="key-top"><b>B</b><i class="kf kf-r lit" aria-hidden="true"></i></span><span>Right</span>', 'flag-key key-b', idle || over ? 'disabled' : '') +
     '</div><p class="muted flag-tip">When both flags stay down, press nothing. Keyboard: A, B, or Space for both.</p><div class="tama-row">' +
     (idle || over ? action('arc-flag-start', over ? 'Play again' : 'Start', 'primary') : action('arc-flag-stop', 'Stop', 'bookmark')) +
     solutionLink('flags') +
@@ -89,9 +94,9 @@ function showFlags(set) {
   Object.assign(flagGame, { round: 0, phase: 'idle', score: 0, final: 'N', said: '' });
   showSheet('Flags practice', flagsBody());
 }
-function flagPose(p) {
+function flagPose(p, mood = '') {
   const el = sheetBody.querySelector('.flag-stage');
-  if (el) el.className = 'flag-stage lit pose-' + p;
+  if (el) el.className = 'flag-stage lit pose-' + p + (mood ? ' mood-' + mood : '');
 }
 function flagSay(text) {
   const el = sheetBody.querySelector('#flag-status');
@@ -147,8 +152,11 @@ function flagAnswer(key) {
   if (!early && key === g.final) {
     g.score++;
     sfx('good');
+    flagPose(g.final, 'good');
     const scoreEl = sheetBody.querySelector('#flag-score');
     if (scoreEl) scoreEl.textContent = g.score;
+    const happyEl = sheetBody.querySelector('#flag-happy');
+    if (happyEl) happyEl.textContent = '♥ +' + flagHappy(g.score);
     if (g.round === 9) return flagOver('');
     flagSay('Correct: ' + FLAG_WORD[g.final] + '.');
     g.round++;
@@ -205,7 +213,7 @@ function ufoBody() {
         g.slots[u] +
         '" aria-label="UFO on the ' +
         UFO_NAME[g.slots[u]] +
-        '" disabled><span class="ufo-flight" aria-hidden="true"><i class="ufo-dome"></i><i class="ufo-rim"></i><i class="ufo-beam"></i></span></button>',
+        '" disabled><span class="ufo-flight" aria-hidden="true"><i class="ufo-dome"></i><i class="ufo-rim"></i><i class="ufo-glow"></i><i class="ufo-beam"></i></span></button>',
     )
     .join('');
   const result = over
@@ -219,14 +227,19 @@ function ufoBody() {
       [...pattern].map((c) => PLAY_POSITIONS[c]).join(', ') +
       '.</div>'
     : '';
+  const shell = modelsById[state.model] || MODELS[0];
   return (
-    '<div class="arc ufos" data-game="ufo"><div class="match-bar"><span>Round <b id="ufo-round">' +
+    '<div class="arc ufos" data-game="ufo" style="--shell:' +
+    shell.color +
+    '"><div class="match-bar"><span>Round <b id="ufo-round">' +
     (idle ? '–' : Math.min(g.round + 1, 3)) +
-    '</b> of 3</span><span>Found <b id="ufo-score">' +
+    '</b>/3</span><span>Found <b id="ufo-score">' +
     g.score +
-    '</b></span><span>Perfect runs <b>' +
+    '</b></span><span>Perfect <b>' +
     arcade.ufo +
-    '</b></span></div><div class="ufo-sky lit" tabindex="-1" role="group" aria-label="Three UFOs">' +
+    '</b></span><span class="happy-pill" id="ufo-happy" title="Device Happy reward">♥ +' +
+    ufoHappy(g.score) +
+    '</span></div><div class="ufo-sky lit" tabindex="-1" role="group" aria-label="Three UFOs"><span class="ufo-pads" aria-hidden="true"><i>1</i><i>2</i><i>3</i></span>' +
     ships +
     nimg(flagSprite(), 'ufo-tama') +
     '</div><p class="flag-status" id="ufo-status" role="status">' +
@@ -266,6 +279,7 @@ function ufoPaint() {
     el.setAttribute('aria-label', 'UFO on the ' + UFO_NAME[g.slots[u]]);
     el.disabled = g.phase !== 'pick';
     el.classList.toggle('beam', (g.phase === 'intro' || g.phase === 'reveal') && u === g.carrier);
+    el.classList.toggle('found', g.phase === 'reveal' && u === g.carrier && g.picked === g.carrier);
     el.classList.toggle('wrong', g.phase === 'reveal' && u === g.picked && u !== g.carrier);
   });
   const tama = sheetBody.querySelector('.ufo-tama');
@@ -356,6 +370,8 @@ function ufoPick(u) {
   ufoPaint();
   const scoreEl = sheetBody.querySelector('#ufo-score');
   if (scoreEl) scoreEl.textContent = g.score;
+  const happyEl = sheetBody.querySelector('#ufo-happy');
+  if (happyEl) happyEl.textContent = '♥ +' + ufoHappy(g.score);
   ufoSay(right ? 'Found it!' : 'It was the ' + UFO_NAME[g.slots[g.carrier]] + ' UFO.');
   broadcast(right ? 'Found it' : 'Not that one. It was the ' + UFO_NAME[g.slots[g.carrier]] + ' UFO');
   later(() => {

@@ -30,15 +30,64 @@ dialog:has(.za) .sheet-top h2 {
   border-radius: 12px;
   background: #173f3d;
   box-shadow:
-    0 0 0 2px #102e30,
-    0 -1px 0 4px #528485,
-    0 1px 0 4px #284d50,
-    0 0 0 6px #173f3d;
+    0 0 0 2px var(--za-bezel-in, #102e30),
+    0 -1px 0 4px var(--za-bezel-hi, #528485),
+    0 1px 0 4px var(--za-bezel-mid, #284d50),
+    0 0 0 6px var(--za-bezel-out, #173f3d);
   overflow: hidden;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+.za-stage[data-shell='pink'] {
+  background: #8f2d56;
+  --za-bezel-in: #5c1936;
+  --za-bezel-hi: #f28cb6;
+  --za-bezel-mid: #c44b7c;
+  --za-bezel-out: #7a2347;
+}
+.za-stage[data-shell='blue'] {
+  background: #1b5c94;
+  --za-bezel-in: #103b61;
+  --za-bezel-hi: #70c2f5;
+  --za-bezel-mid: #2a7ec2;
+  --za-bezel-out: #154978;
+}
+.za-stage[data-shell='purple'] {
+  background: #5b3d9e;
+  --za-bezel-in: #392369;
+  --za-bezel-hi: #b89cf5;
+  --za-bezel-mid: #7b58c7;
+  --za-bezel-out: #482e82;
+}
+.za-stage[data-shell='jade'] {
+  background: #175c48;
+  --za-bezel-in: #0e3b2e;
+  --za-bezel-hi: #66c9a6;
+  --za-bezel-mid: #258568;
+  --za-bezel-out: #124a39;
+}
+.za-stage[data-shell='orange'] {
+  background: #9e4716;
+  --za-bezel-in: #632a0a;
+  --za-bezel-hi: #f5a65b;
+  --za-bezel-mid: #cc6223;
+  --za-bezel-out: #80370f;
+}
+.za-stage[data-shell='white'] {
+  background: #4e6e8a;
+  --za-bezel-in: #31495e;
+  --za-bezel-hi: #d7ecfa;
+  --za-bezel-mid: #82a7c4;
+  --za-bezel-out: #3f5b73;
+}
+.za-stage[data-shell='neon'] {
+  background: #351d73;
+  --za-bezel-in: #1f0e4a;
+  --za-bezel-hi: #c06cf7;
+  --za-bezel-mid: #5b33b8;
+  --za-bezel-out: #29145c;
 }
 /* A sheet of glass over the screen: a soft glare at the top corner. It never takes a touch. */
 .za-stage::after {

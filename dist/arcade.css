@@ -348,18 +348,91 @@ html[data-theme='dark'] img.art-shadow {
   place-items: center;
   height: 124px;
 }
+.puzzle-egg .egg-halo {
+  position: absolute;
+  bottom: 4px;
+  width: 96px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgb(240 160 75 / 0.34), transparent 72%);
+}
+.puzzle-egg .egg-sp {
+  position: absolute;
+  color: #e69d38;
+  font-size: 0.95rem;
+  animation: egg-twinkle 2.4s ease-in-out infinite;
+}
+.puzzle-egg .egg-sp.s1 {
+  top: 12px;
+  left: calc(50% - 62px);
+}
+.puzzle-egg .egg-sp.s2 {
+  top: 24px;
+  left: calc(50% + 48px);
+  animation-delay: 0.7s;
+}
+.puzzle-egg .egg-sp.s3 {
+  bottom: 18px;
+  left: calc(50% - 54px);
+  font-size: 0.76rem;
+  animation-delay: 1.4s;
+}
+@keyframes egg-twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
 .puzzle-egg b {
+  /* dark: keep */
   position: absolute;
   font: 800 2.6rem var(--title);
   color: #fff;
   text-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
 }
 .puzzle-egg .mini-egg {
+  position: relative;
   animation: tama-bob 2.6s ease-in-out infinite;
 }
 .puzzle-left {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
   text-align: center;
   color: var(--muted);
+  font-size: 0.88rem;
+}
+.puzzle-left b {
+  color: var(--ink);
+}
+.guess-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.guess-pip {
+  display: block;
+  width: 11px;
+  height: 14px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: linear-gradient(160deg, #ffe0b2, #ee9f46);
+  box-shadow: inset -1.5px -2px 0 rgb(0 0 0 / 0.12);
+}
+.guess-pip.is-used {
+  background: #cfd7cf;
+  box-shadow: none;
+  opacity: 0.55;
+  transform: scale(0.88);
+}
+.guess-pip.is-win {
+  background: linear-gradient(160deg, #98e5b2, #319457);
+  box-shadow: 0 0 0 2px rgb(49 148 87 / 0.22);
 }
 .guess-form {
   display: grid;
@@ -424,11 +497,22 @@ html[data-theme='dark'] img.art-shadow {
 .clue-head {
   padding: 0 7px;
   font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 750;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   text-align: center;
   color: var(--muted);
+}
+.clue-head > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.clue-head .ic {
+  width: 12px;
+  height: 12px;
+  opacity: 0.8;
 }
 .guesses {
   display: grid;
@@ -438,15 +522,19 @@ html[data-theme='dark'] img.art-shadow {
   list-style: none;
 }
 .guess {
-  padding: 6px;
+  padding: 7px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 13px;
   background: #fff;
-  animation: guess-in 0.3s ease-out;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.guess.is-fresh {
+  animation: guess-in 0.26s ease-out;
 }
 .guess.is-answer {
-  border-color: #3f8a5c;
-  background: #f3fbf4;
+  border-color: #3a8b59;
+  background: #f1fbf3;
+  box-shadow: 0 2px 8px rgb(58 139 89 / 0.14);
 }
 @keyframes guess-in {
   from {
@@ -454,40 +542,111 @@ html[data-theme='dark'] img.art-shadow {
     transform: translateY(6px);
   }
 }
+@keyframes clue-flip {
+  0% {
+    opacity: 0;
+    transform: perspective(380px) rotateX(-86deg) scale(0.94);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(380px) rotateX(10deg) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(380px) rotateX(0deg) scale(1);
+  }
+}
 .guess-who {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   padding: 1px 2px 6px;
   border: 0;
   background: none;
   color: var(--ink);
-  font: 700 0.95rem var(--body);
+  font: 700 0.94rem var(--body);
+  text-align: left;
   cursor: pointer;
+}
+.guess-ava {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--tile, #eef3ea);
+  border: 1px solid rgb(0 0 0 / 0.08);
+  flex: none;
+}
+.guess-who .guess-ava img {
+  width: 26px;
+  height: 26px;
+}
+.guess-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guess-hab {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #f0f4ee;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 650;
 }
 .clue {
   display: grid;
   place-items: center;
-  min-height: 34px;
+  min-height: 36px;
   padding: 4px 3px;
-  border-radius: 8px;
-  background: #e9ece7;
-  color: #44524f;
-  font-size: 0.8rem;
-  font-weight: 650;
-  line-height: 1.1;
+  border-radius: 9px;
+  border: 1px solid #d5dcd4;
+  border-bottom-width: 2px;
+  background: #eef1ec;
+  color: #3d4b48;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.12;
   text-align: center;
 }
-.clue b {
+.guess.is-fresh .clue {
+  animation: clue-flip 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--flip, 0) * 85ms);
+}
+.clue-face {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 3px;
+}
+.clue-sym {
+  font-style: normal;
+  font-size: 0.76rem;
+  opacity: 0.85;
+}
+.clue-mark {
   font-size: 0.72rem;
 }
+.clue-dir {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.08);
+  font-size: 0.68rem;
+  line-height: 1.1;
+}
 .clue-hit {
-  background: #bfe6c5;
-  color: #174a27;
+  background: #bfe8c6;
+  border-color: #7cc48c;
+  color: #144724;
 }
 .clue-near {
-  background: #f7e3a1;
-  color: #5b4300;
+  background: #fae49c;
+  border-color: #dec061;
+  color: #563e00;
 }
 .clue-help .clue {
   display: inline-grid;
@@ -910,20 +1069,51 @@ html[data-theme='dark'] .mcard-back::after {
   animation: quiz-pop 0.6s 0.15s both cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
+/* Shared device reward badge */
+.happy-pill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fde8ef;
+  border: 1px solid #f2bdd0;
+  color: #9e2a5b;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
 /* Flags practice */
 .flag-stage {
   position: relative;
   display: grid;
   place-items: center;
   height: 190px;
-  border-radius: 18px;
+  border: 4px solid var(--shell, #85c7b8);
+  border-radius: 20px;
   overflow: hidden;
+  box-shadow:
+    inset 0 0 0 2px #26414d,
+    inset 0 4px 0 rgb(255 255 255 / 0.42);
   background:
-    radial-gradient(ellipse 23% 6% at 50% 78%, rgb(40 95 71 / 0.24), transparent 72%),
+    radial-gradient(circle at 20% 22%, #ffffffd9 0 11px, transparent 12px),
+    radial-gradient(circle at 26% 24%, #ffffffd9 0 8px, transparent 9px),
+    radial-gradient(circle at 79% 19%, #ffffffcc 0 10px, transparent 11px),
+    radial-gradient(circle at 84% 21%, #ffffffcc 0 7px, transparent 8px),
     radial-gradient(ellipse 80% 23% at 50% 83%, transparent 0 77%, #e6efb9 78% 80%, transparent 81%),
-    radial-gradient(ellipse 60% 21% at 7% 54%, #82c79a 0 97%, transparent 100%),
-    radial-gradient(ellipse 60% 25% at 86% 51%, #92d1ad 0 97%, transparent 100%),
-    linear-gradient(to bottom, #b8e9e6 0%, #e3f4df 51%, #80c88b 51%, #b5dc93 100%);
+    radial-gradient(ellipse 60% 21% at 7% 54%, #7ec698 0 97%, transparent 100%),
+    radial-gradient(ellipse 60% 25% at 86% 51%, #8fd1ab 0 97%, transparent 100%),
+    linear-gradient(to bottom, #9ee2ea 0%, #dff4e0 51%, #77c384 51%, #b7df94 100%);
+}
+.flag-podium {
+  position: absolute;
+  top: calc(50% + 28px);
+  left: calc(50% - 54px);
+  width: 108px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 42%, #f7f4cf 0 58%, #cbd896 59% 82%, rgb(38 92 67 / 0.24) 83%);
+  border: 2px solid #588a62;
 }
 .flag-tama {
   position: relative;
@@ -933,44 +1123,72 @@ html[data-theme='dark'] .mcard-back::after {
   object-fit: contain;
   image-rendering: pixelated;
 }
+.flag-stage.mood-good .flag-tama {
+  animation: flag-cheer 0.34s ease-out;
+}
+@keyframes flag-cheer {
+  45% {
+    transform: translateY(-8px) scale(1.05);
+  }
+}
 .flag-beats {
   position: absolute;
   left: 50%;
-  bottom: 6px;
+  bottom: 7px;
   display: flex;
-  gap: 5px;
-  padding: 4px 7px;
-  border-radius: 12px;
-  background: #fff9d6;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #5f4b2b;
+  background: #fff8d9;
+  box-shadow: 0 2px 0 rgb(38 56 74 / 0.16);
   transform: translateX(-50%);
 }
 .flag-beats i {
-  width: 7px;
-  height: 7px;
-  border: 1px solid #795b33;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid #795b33;
   border-radius: 50%;
+  background: #efe3ba;
+  transition: transform 0.12s, background-color 0.12s;
 }
 .flag-beats i.heard {
-  background: #795b33;
+  background: #f08c2b;
+  border-color: #6b3c0e;
+  box-shadow: 0 0 5px #f6b94d;
+  transform: scale(1.16);
 }
 .flag {
   position: absolute;
   top: calc(50% - 72px);
-  width: 6px;
+  width: 7px;
   height: 78px;
-  border-radius: 3px;
-  background: #8a5a2b;
+  border-radius: 4px;
+  border: 1.5px solid #4a2e14;
+  background: linear-gradient(90deg, #b67d43, #7c4e22);
   transform-origin: 50% 100%;
-  transition: transform 0.12s ease-out;
+  transition: transform 0.13s cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+.flag::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: -2.5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #4a2e14;
+  background: #ffd966;
 }
 .flag::after {
   content: '';
   position: absolute;
-  top: 1px;
-  width: 44px;
-  height: 30px;
-  border: 3px solid #26384a;
-  border-radius: 3px;
+  top: 2px;
+  width: 46px;
+  height: 31px;
+  border: 3px solid #223548;
+  border-radius: 4px;
+  box-shadow: 0 3px 0 rgb(20 40 56 / 0.18);
 }
 .flag.white {
   left: calc(50% - 52px);
@@ -978,7 +1196,7 @@ html[data-theme='dark'] .mcard-back::after {
 }
 .flag.white::after {
   right: 6px;
-  background: #fff;
+  background: linear-gradient(165deg, #ffffff 0 65%, #e3ecf2 100%);
 }
 .flag.red {
   left: calc(50% + 46px);
@@ -986,15 +1204,15 @@ html[data-theme='dark'] .mcard-back::after {
 }
 .flag.red::after {
   left: 6px;
-  background: #ff3d3d;
+  background: linear-gradient(165deg, #ff5b5b 0 60%, #e02828 100%);
 }
 .pose-L .flag.white,
 .pose-T .flag.white {
-  transform: rotate(-38deg);
+  transform: rotate(-36deg);
 }
 .pose-R .flag.red,
 .pose-T .flag.red {
-  transform: rotate(38deg);
+  transform: rotate(36deg);
 }
 .flag-status {
   min-height: 1.5em;
@@ -1002,16 +1220,16 @@ html[data-theme='dark'] .mcard-back::after {
   font-weight: 650;
 }
 .flag-timer {
-  height: 6px;
-  border-radius: 6px;
-  background: #e6ebe4;
+  height: 7px;
+  border-radius: 7px;
+  background: #e3e9e1;
   overflow: hidden;
 }
 .flag-timer i {
   display: block;
   width: 100%;
   height: 100%;
-  background: #e2a23a;
+  background: linear-gradient(90deg, #52b788, #e9a838, #e05746);
   transform: scaleX(0);
   transform-origin: left;
 }
@@ -1034,29 +1252,55 @@ html[data-theme='dark'] .mcard-back::after {
 .flag-key {
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 2px;
   min-height: 66px;
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  background: #fff;
+  padding: 4px 6px;
+  border: 2px solid #b9c9bc;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff, #f1f6ef);
+  box-shadow: 0 4px 0 #c5d3c7;
   color: var(--ink);
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.key-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.kf {
+  display: inline-block;
+  width: 12px;
+  height: 10px;
+  border: 1.5px solid #26384a;
+  border-radius: 2px;
+}
+.kf-l {
+  background: #fff;
+}
+.kf-r {
+  background: #ff4545;
 }
 .flag-key b {
-  font: 800 1.15rem/1.1 var(--title);
+  font: 800 1.12rem/1.05 var(--title);
 }
-.flag-key span {
-  font-size: 0.8rem;
+.flag-key > span:last-child {
+  font-size: 0.78rem;
+  font-weight: 650;
   color: var(--muted);
 }
 .flag-key:active:not(:disabled) {
-  background: #eef3ea;
-  transform: translateY(2px);
+  background: #eaf1e6;
+  box-shadow: 0 1px 0 #c5d3c7;
+  transform: translateY(3px);
 }
 .flag-key:disabled {
   opacity: 0.5;
+  box-shadow: 0 2px 0 #d5ded6;
   cursor: default;
 }
 .flag-tip {
@@ -1068,14 +1312,58 @@ html[data-theme='dark'] .mcard-back::after {
 .ufo-sky {
   position: relative;
   height: 236px;
-  border-radius: 18px;
+  border: 4px solid var(--shell, #85c7b8);
+  border-radius: 20px;
   overflow: hidden;
+  box-shadow:
+    inset 0 0 0 2px #1c2e4a,
+    inset 0 3px 0 rgb(255 255 255 / 0.25);
   background:
-    radial-gradient(ellipse 85% 25% at 72% 110%, #83c390 0 98%, transparent 100%),
-    radial-gradient(ellipse 68% 29% at 2% 84%, #b6d9a0 0 98%, transparent 100%),
-    radial-gradient(ellipse 68% 21% at 88% 69%, #91c6a1 0 97%, transparent 100%),
-    radial-gradient(ellipse 54% 14% at 10% 62%, #afd9bc 0 98%, transparent 100%),
-    linear-gradient(#acdfe6, #e1f1e3 66%, #99c69d 67%);
+    radial-gradient(circle at 14% 16%, #fffbe8 0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 31% 10%, #fffbe8 0 1.1px, transparent 1.6px),
+    radial-gradient(circle at 54% 18%, #ffe8a3 0 1.5px, transparent 2px),
+    radial-gradient(circle at 73% 11%, #fffbe8 0 1.2px, transparent 1.7px),
+    radial-gradient(circle at 89% 21%, #d6f5ff 0 1.4px, transparent 1.9px),
+    radial-gradient(circle at 22% 31%, #d6f5ff 0 1px, transparent 1.5px),
+    radial-gradient(circle at 66% 29%, #fffbe8 0 1.1px, transparent 1.6px),
+    radial-gradient(ellipse 85% 25% at 72% 110%, #5da87b 0 98%, transparent 100%),
+    radial-gradient(ellipse 68% 29% at 2% 86%, #7bc08e 0 98%, transparent 100%),
+    radial-gradient(ellipse 68% 21% at 88% 73%, #69af86 0 97%, transparent 100%),
+    radial-gradient(ellipse 54% 14% at 12% 69%, #88caa0 0 98%, transparent 100%),
+    linear-gradient(180deg, #1b2856 0%, #2d4b7c 36%, #68a6b8 63%, #9fd8c4 67%, #6cb386 68%);
+}
+.ufo-pads {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ufo-pads i {
+  position: absolute;
+  bottom: 7px;
+  width: 24%;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid rgb(255 255 255 / 0.45);
+  background: radial-gradient(ellipse at center, rgb(225 255 235 / 0.35), rgb(34 84 62 / 0.22));
+  color: #f4fff7;
+  font: 800 0.66rem/1 var(--title);
+  font-style: normal;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+}
+.ufo-pads i:nth-child(1) {
+  left: 7%;
+}
+.ufo-pads i:nth-child(2) {
+  left: 38%;
+}
+.ufo-pads i:nth-child(3) {
+  left: 69%;
+}
+.ufo-sky[data-phase='pick'] .ufo-pads i {
+  border-color: #fff3a8;
+  background: radial-gradient(ellipse at center, rgb(255 245 168 / 0.45), rgb(34 84 62 / 0.25));
 }
 .ufo-ship {
   position: absolute;
@@ -1095,6 +1383,15 @@ html[data-theme='dark'] .mcard-back::after {
   cursor: default;
   opacity: 1;
 }
+/* Zero-giveaway lock: every ship keeps identical computed styles before the player picks. */
+.ufo-ship:hover,
+.ufo-ship:focus,
+.ufo-ship:focus-visible {
+  outline: none;
+  box-shadow: none;
+  filter: none;
+  background: none;
+}
 .ufo-flight {
   position: absolute;
   inset: 0;
@@ -1104,29 +1401,40 @@ html[data-theme='dark'] .mcard-back::after {
   position: absolute;
   left: 24%;
   right: 24%;
-  top: 8px;
+  top: 7px;
   height: 28px;
-  border: 3px solid #1b1f6b;
+  border: 3px solid #191d63;
   border-bottom: 0;
   border-radius: 50% 50% 0 0 / 100% 100% 0 0;
   background:
-    radial-gradient(ellipse at 33% 25%, #fff4f3 0 8%, transparent 13%),
-    radial-gradient(circle at 50% 72%, #ffe095 0 20%, #855b30 21% 26%, transparent 27%),
-    linear-gradient(145deg, #fbaac9, #d85a9d 69%, #a74581);
+    radial-gradient(ellipse at 32% 24%, #ffffff 0 10%, transparent 15%),
+    radial-gradient(circle at 50% 74%, #ffe59e 0 21%, #855b30 22% 27%, transparent 28%),
+    linear-gradient(145deg, #ffc0da, #df62a4 66%, #9f3e7b);
 }
 .ufo-rim {
   position: absolute;
   left: 2%;
   right: 2%;
-  top: 30px;
+  top: 29px;
   height: 24px;
-  border: 3px solid #1b1f6b;
+  border: 3px solid #191d63;
   border-radius: 50%;
   background:
-    radial-gradient(ellipse 5% 11% at 22% 66%, #c8f2ed 0 88%, transparent 100%),
-    radial-gradient(ellipse 5% 11% at 50% 76%, #c8f2ed 0 88%, transparent 100%),
-    radial-gradient(ellipse 5% 11% at 78% 66%, #c8f2ed 0 88%, transparent 100%),
-    linear-gradient(#a6dfe8, #70b9d7 37%, #4076a5 41%, #47799c 68%, #285d84);
+    radial-gradient(ellipse 5.5% 13% at 20% 62%, #fff3a1 0 88%, transparent 100%),
+    radial-gradient(ellipse 5.5% 13% at 40% 74%, #aef7ee 0 88%, transparent 100%),
+    radial-gradient(ellipse 5.5% 13% at 60% 74%, #fff3a1 0 88%, transparent 100%),
+    radial-gradient(ellipse 5.5% 13% at 80% 62%, #aef7ee 0 88%, transparent 100%),
+    linear-gradient(#b6ebf2, #73bedc 36%, #3f76a6 42%, #477a9e 68%, #25567b);
+}
+.ufo-glow {
+  position: absolute;
+  left: 28%;
+  right: 28%;
+  top: 49px;
+  height: 7px;
+  border-radius: 50%;
+  border: 2px solid #191d63;
+  background: radial-gradient(ellipse at center, #fff39e 0 55%, #e59a3c 100%);
 }
 /* No hover or focus colours on the ships: a ship that looks different before the pick reads as a giveaway. */
 .ufo-sky:focus,
@@ -1137,11 +1445,13 @@ html[data-theme='dark'] .mcard-back::after {
 }
 .ufo-beam {
   position: absolute;
-  left: 18%;
-  right: 18%;
-  top: 48px;
-  height: 160px;
-  background: linear-gradient(rgb(255 246 150 / 0.9), rgb(255 246 150 / 0.3));
+  left: 16%;
+  right: 16%;
+  top: 50px;
+  height: 162px;
+  background:
+    repeating-linear-gradient(180deg, rgb(255 252 190 / 0.34) 0 8px, transparent 8px 18px),
+    linear-gradient(rgb(255 246 150 / 0.92), rgb(188 250 220 / 0.28));
   clip-path: polygon(32% 0, 68% 0, 100% 100%, 0 100%);
   opacity: 0;
   transition: opacity 0.2s;
@@ -1149,6 +1459,14 @@ html[data-theme='dark'] .mcard-back::after {
 }
 .ufo-ship.beam .ufo-beam {
   opacity: 1;
+}
+.ufo-ship.found {
+  animation: ufo-found 0.42s ease-out;
+}
+@keyframes ufo-found {
+  45% {
+    transform: translateY(-7px);
+  }
 }
 .ufo-ship.wrong {
   animation: ufo-shake 0.3s 2;
@@ -1162,7 +1480,8 @@ html[data-theme='dark'] .mcard-back::after {
   }
 }
 .ufo-sky[data-phase='pick'] .ufo-dome,
-.ufo-sky[data-phase='pick'] .ufo-rim {
+.ufo-sky[data-phase='pick'] .ufo-rim,
+.ufo-sky[data-phase='pick'] .ufo-glow {
   animation: ufo-hover 1.2s ease-in-out infinite;
 }
 @keyframes ufo-hover {
@@ -1221,13 +1540,18 @@ html[data-theme='dark'] .mcard-back::after {
   }
   .arc-tile,
   .puzzle-egg .mini-egg,
+  .puzzle-egg .egg-sp,
   .guess,
+  .guess.is-fresh .clue,
   .puzzle-art,
   .egg-shell,
   .egg-baby,
+  .flag-stage.mood-good .flag-tama,
   .mcard.done .mcard-face,
+  .ufo-ship.found,
   .ufo-sky[data-phase='pick'] .ufo-dome,
-  .ufo-sky[data-phase='pick'] .ufo-rim {
+  .ufo-sky[data-phase='pick'] .ufo-rim,
+  .ufo-sky[data-phase='pick'] .ufo-glow {
     animation: none !important;
     transition: none;
   }
