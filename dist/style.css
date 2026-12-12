@@ -1911,6 +1911,71 @@ body:has(dialog[open]) {
   color: var(--muted);
   font-size: 0.94rem;
 }
+/* Special snacks sheet: one card per snack, its picture mark, price and Happy, effect and the level on each shell. */
+.snack-list {
+  list-style: none;
+  margin: 12px 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.snack-list li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+}
+.snack-list li > div {
+  min-width: 0;
+}
+.snack-list p {
+  margin: 2px 0 6px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.snack-mark {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #eef4ea;
+  color: var(--accent);
+}
+.snack-mark .ic {
+  width: 20px;
+  height: 20px;
+}
+.snack-swatch {
+  border: 2px solid #1c2a4a;
+}
+.snack-meta {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.snack-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 0.8rem;
+}
+.snack-levels span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f2f6ed;
+  color: var(--muted);
+}
+.snack-levels .current {
+  background: var(--mint);
+  color: var(--deep);
+}
 .food-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);

@@ -340,6 +340,21 @@ const SOURCES = {
     'The セラピーチ row lists ごきげんup 20 beside one care mistake fewer: the +20 Happy reading the simulators do not follow.',
     'https://tamapara-wiki.com/おやつリスト/',
   ],
+  gmItems: [
+    'GMMan · Tamagotchi Paradise item list',
+    'Every item read from the device’s own data, with its English name and price: the snack prices in Special snacks.',
+    'https://github.com/GMMan/tama-paradise-items-list',
+  ],
+  snackList: [
+    'Paradise Complete Guide · Snacks (Japanese)',
+    'Price, ごきげんup (Happy) and special effect for each snack, with the shells that sell it, including Neon Planets.',
+    'https://tamapara-wiki.com/おやつリスト/',
+  ],
+  snackTools: [
+    'Paradise Tools · Special Snacks',
+    'Happy, effect and the Lab shop level for each special snack, per shell, and the Planet Level Unlocks tables.',
+    'https://tools.bbamorachi.us/guide',
+  ],
   peachTools: [
     'Paradise Tools · Special Snacks',
     'Lists the Golden Peach as “+20 HAPPY · reduces the care-mistake count by one”: the same +20 reading.',
