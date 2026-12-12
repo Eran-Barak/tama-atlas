@@ -287,7 +287,13 @@ function cardJump() {
   if (!row) return false;
   history.replaceState(history.state, '', '#card');
   row.focus({ preventScroll: true });
+  // A jump, not the page's smooth scrolling: in Safari's engine a smooth scroll here stopped short and left the
+  // level box's buttons below the outer screen. The box glows instead, so the jump is easy to follow.
+  const root = document.documentElement,
+    smooth = root.style.scrollBehavior;
+  root.style.scrollBehavior = 'auto';
   row.scrollIntoView({ block: 'center' });
+  root.style.scrollBehavior = smooth;
   row.classList.add('jumped');
   setTimeout(() => row.classList.remove('jumped'), 2000);
   return true;

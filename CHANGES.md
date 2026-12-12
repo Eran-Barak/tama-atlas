@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The My Tama card release is live; its level box opens in full · December 11, 2026
+
+The [My Tama card](https://tamaatlas.com/#card) page and the home page band are live through [PR #88](https://github.com/Eran-Barak/tama-atlas/pull/88), and the handoff records the release. One fix from the check on tamaatlas.com: **Planet level › Update** on the home page now jumps straight to the level box with its **−** and **+** in view. In Safari’s engine on the outer screen, the smooth scroll had stopped short with the buttons below the screen. [Release and checks](HANDOFF.md#current-release)
+
 ## The My Tama card has its own page, and its numbers are on the home page · December 11, 2026
 
 The owner asked on December 11 for the card to leave the Fun zone’s games (it is neither the arcade nor the simulators), for every number on it to be easy to follow and raise before sharing, and for the games and steps that raise them to be reachable from the home page, so that new visitors work on those numbers early. [Details and checks](HANDOFF.md#the-my-tama-card-has-its-own-page-december-11)
