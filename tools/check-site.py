@@ -162,6 +162,16 @@ def check_tama_card(browser):
             raise AssertionError("the level box is not in view when the card page opens at it: " + str(box))
         page.locator('#card-level [data-action="card-level"][data-step="1"]').click()
         expect(page.locator("#card-level .card-num b")).to_have_text("1")
+        # With motion allowed too (the page scrolls smoothly elsewhere), the jump leaves the whole box in view.
+        moving = browser.new_page(viewport={"width": 382, "height": 580}, has_touch=True)
+        moving.goto(URL)
+        moving.locator('.card-stat[data-stat="level"]').click()
+        expect(moving.locator("#card-level")).to_be_focused()
+        moving.wait_for_timeout(600)
+        box = moving.locator("#card-level").bounding_box()
+        moving.close()
+        if box["y"] < 0 or box["y"] + box["height"] > 580:
+            raise AssertionError("with motion allowed, the level box is not in view when the card page opens at it: " + str(box))
         if page.evaluate("planetProgress(cardLevelModel()).level") != 1:
             raise AssertionError("the card's level box did not save the level")
         # Every box on the page matches the picture (drawn again a moment after a change), and each one has a way to raise it.
