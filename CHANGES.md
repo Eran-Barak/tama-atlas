@@ -4,6 +4,10 @@
 
 While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script leaves a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. The privacy page said that a signed-in browser keeps one cookie, used only to keep you signed in. It now calls that the guide’s one cookie and has a short part, **Cloudflare, for every visitor**. Nothing else changes for visitors. [Sources and settings](HANDOFF.md#operations-and-recovery)
 
+## The ten-planet Zoom Arcade release is live (notes only) · December 11, 2026
+
+Nothing changes on the site. The handoff now records that [PR #93](https://github.com/Eran-Barak/tama-atlas/pull/93) is live: its squash merge `eb5da92`, the deployment and its 56 live checks, the site version `tama-atlas-efe43bcdfc2e`, the two recovery IDs, and what was tried on tamaatlas.com in Chromium after the release. [The release in the handoff](HANDOFF.md#current-release)
+
 ## Zoom Arcade across all ten travel planets and nine habitats, plus visual raising recipes · December 11, 2026
 
 Building on the device-screen arcade release ([PR #84](https://github.com/Eran-Barak/tama-atlas/pull/84)), [Zoom Arcade](https://tamaatlas.com/#fun/zoom) now follows the active shell across all ten travel planets and all nine habitats, and character growth sheets replace prose instructions with visual icon recipe strips. [Details and checks](HANDOFF-gameplay.md#zoom-arcade-ten-travel-planets-nine-habitats-and-souvenir-passport-december-11)
