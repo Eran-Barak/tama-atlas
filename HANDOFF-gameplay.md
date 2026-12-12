@@ -2,6 +2,14 @@
 
 Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
 
+## Care marks like the device’s, December 12
+
+The rice ball, sun and tangle of the status and Cell screens (guide graphics) are now the guide’s new care marks, the same drawings as on its pages: a white rice ball with a pale blue band, a yellow sun with round rays and a blue tornado for a care mistake, after the owner’s photos of their device. They live in `CARE_ART` in `meta.js`; Germ Guard draws its suns and rice balls from it too. [What changed and why](HANDOFF.md#care-marks-drawn-like-the-devices-december-12)
+
+## Zoom Arcade: the rocket keeps its shape, December 11
+
+The owner reported from an iPhone that Blast-off’s rocket smeared as it moved up and down. The rocket is now drawn whole at every speed (no column shear, no see-through glow), the screen draws every art pixel the same size in all four games (`sharpen`), and the screen keeps one size through hints, pauses and results (`roomForCaptions`), with the four touch hints, the visible score line and the passport’s line shortened to fit two lines on a phone with room to spare. Nothing about the device is claimed or changed: rules, physics, scores and hit boxes are as they were. To recheck: open [Blast-off](https://tamaatlas.com/#fun/blast), hold and let go; the rocket and its porthole keep their shape; finish a round on the outer screen and the screen does not change size. [Measurements and checks](HANDOFF.md#zoom-arcade-the-rocket-keeps-its-shape-december-11)
+
 ## Simulators closer to the device’s screens, December 12
 
 The owner asked on December 12 for the simulators and Zoom Arcade to be reviewed and made “as similar as possible to the real Tamagotchi Paradise device experience”, referring to the Sprite Browser zip in their Google Drive. The zip (86 MB) is in their Drive, but the Drive connector cannot fetch a file that large and the cloud machine cannot reach Drive, so no sprite from it was looked at. The channel’s shared folder holds only the browser’s `catalog.js` and its code, which record sizes and hashes and no pictures. The reference was [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/), looked at in a browser on December 12, 2026. Every drawing is code in `dist/sim-art.js` and `dist/sim.js`.

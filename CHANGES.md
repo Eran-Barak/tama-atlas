@@ -8,6 +8,23 @@ The rest of the owner’s simpler-guide request (“Execute all”):
 - **Fun page:** **Trophies** is one line with the count (“0 of 12 earned”) that opens the list, and **Did you know?** follows it. The page is about 380 pixels shorter on the outer iPhone screen.
 - **Wording:** the Codes and growth-chart pages were read for wording to cut. Their length comes from content (39 codes, the routes), and their lines are already short, so no wording changed.
 
+## Care marks drawn like the device’s · December 12, 2026
+
+- **The three care marks look like the toy’s own**, wherever they appear: a blue tornado for a care mistake, a white rice ball with a pale blue band for a full Hunger refill, and a yellow sun with eight round rays for a full Happiness refill (it was a heart). They were a warning sign, a bowl and a heart. See them on the [Growth](https://tamaatlas.com/#growth/neon/cosmic/0/guided) and [Food](https://tamaatlas.com/#foods/pink/land/0) pages, the Care thresholds sheet and My Tama.
+- **The same marks in the games.** The shell simulators’ Cell view, status page and Care history, and Germ Guard’s suns and rice balls, use the same drawings. A visitor’s sprite pack still shows its own.
+- **Every visitor sees the same marks.** They are drawn into the page, so a phone can no longer keep an old copy of one of them (the owner’s phone showed a tornado and a rice ball beside the new heart).
+- Live since December 11, 11:41 PM Eastern ([PR #108](https://github.com/Eran-Barak/tama-atlas/pull/108), `tama-atlas-b99a16168ff8`, 56 live checks).
+- Drawn by hand for the guide on the device’s 16 × 16 grid; no Bandai sprites are used. [Details](HANDOFF.md#care-marks-drawn-like-the-devices-december-12)
+
+## Zoom Arcade: the rocket keeps its shape · December 11, 2026
+
+The owner sent an iPhone screenshot of Biofuel Blast-off and wrote that the spaceship smears as it moves up and down, that it was not like this before, and asked for it to keep its shape, then for any other useful improvements to the arcade. [Open Blast-off](https://tamaatlas.com/#fun/blast) · [Details and checks](HANDOFF.md#zoom-arcade-the-rocket-keeps-its-shape-december-11)
+
+- **The rocket.** It is drawn whole and level whether it climbs, sinks or flies straight. Since December 8 its hull had been sheared a column at a time as it moved (“the rocket tips into turns”), which bent the porthole and fins into steps. The see-through glow and ring of dots behind its tail are gone too; the flame is solid pixels, a little longer once the rocket is fast or has a rainbow boost (which still colours it), and the exhaust puffs show where it has been. The pilot in the porthole stays in the porthole, and the Fun zone tile’s rocket matches.
+- **Even pixels in all four games.** The game screen is drawn a whole number of times larger than its 150 × 220 pixels and shrunk smoothly to fit, so every pixel of the art is the same size. Enlarged straight to the phone’s 5.6 to 10.8 screen pixels per art pixel, rows came out one screen pixel taller or shorter depending on where a sprite stood, so moving rockets, food, germs and Tamas flickered in their outlines.
+- **A screen that keeps its size.** The line under the screen keeps room for the longest thing the arcade writes there. On the outer screen the game screen used to shrink when a round ended and grow back on Again; now it stays at its largest from the dial to every game, pause and score card. The four games’ hints, the score line and the passport’s line were shortened to fit two lines on a phone with room to spare (the score and stars stay on the score card and the souvenir counts on the passport; screen readers still hear them).
+- **Also:** closing the arcade gives back the memory its screen used, which Safari limits per page.
+
 ## The privacy page names what Cloudflare adds for every visitor · December 11, 2026
 
 While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script can leave a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. Since [PR #100](https://github.com/Eran-Barak/tama-atlas/pull/100) the privacy page calls the sign-in cookie the guide’s one cookie and has a short part, **Cloudflare security and analytics**. [Sources and settings](HANDOFF.md#operations-and-recovery)

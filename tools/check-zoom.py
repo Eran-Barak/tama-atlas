@@ -529,6 +529,51 @@ with sync_playwright() as p:
     expect(next_level_check == "", "next-level Zoom Arcade checks failed: " + str(next_level_check))
     page.wait_for_function("!zoomArcade.debug.open")
 
+    # The rocket keeps its shape (the owner's request, December 11): climbing, level and sinking draw the same pixels.
+    # The screen is drawn a whole number of times larger than 150 x 220 (the nearest above its size on the page) and
+    # shrunk smoothly to fit, so every art pixel is the same size wherever a sprite stands; within a twentieth of a
+    # whole number it keeps hard edges. The rocket was sheared as it moved from December 8, and rows of every sprite
+    # came out a screen pixel taller or shorter depending on where they stood.
+    steady = page.evaluate("""() => {
+      openGame('blast');
+      const D = zoomArcade.debug, g = D.game, cv = document.querySelector('dialog[open] .za-screen');
+      D.begin();
+      const n = cv.width / 150, k = cv.getBoundingClientRect().width * Math.min(devicePixelRatio, 3) / 150,
+        exact = Math.abs(k - Math.round(k)) < 0.05, edges = getComputedStyle(cv).imageRendering;
+      if (n !== Math.round(n) || cv.height !== 220 * n) return 'the screen is ' + cv.width + ' x ' + cv.height + ', not a whole multiple of 150 x 220';
+      if (n !== (exact ? Math.round(k) : Math.ceil(k))) return 'the screen is shown ' + k.toFixed(2) + ' times larger and drawn ' + n + ' times';
+      if (edges !== (exact ? 'pixelated' : 'auto')) return 'shown ' + k.toFixed(2) + ' times larger with image-rendering ' + edges;
+      // Every line under the screen fits two lines on the outer screen (232 to 234 pixels for the line) with a tenth to
+      // spare, measured here at 212, since browsers set the same words a little wider or narrower. The screen keeps
+      // room for the longest, so one line a hair too long makes the screen smaller everywhere (pull request #102).
+      const st = document.querySelector('dialog[open] .za .arc-status'), probe = st.cloneNode(false), long = [];
+      probe.removeAttribute('role');
+      probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;min-height:0;width:212px';
+      st.after(probe);
+      probe.textContent = 'Tap';
+      const one = probe.getBoundingClientRect().height;
+      for (const [line, guide] of D.captionLines(true)) {
+        const span = document.createElement('span');
+        span.textContent = line + ' ';
+        if (guide) span.append(Object.assign(document.createElement('b'), { className: 'za-guide', textContent: guide }));
+        probe.replaceChildren(span);
+        if (probe.getBoundingClientRect().height > one * 2 + 2) long.push(line);
+      }
+      probe.remove();
+      if (long.length) return 'longer than two lines on the outer screen, with a tenth to spare: ' + long.join(' | ');
+      const pictures = [-80, -40, 0, 40, 84].map((vy) => {
+        Object.assign(g, { y: 110, vy, hold: false, rocks: [], drops: [], powers: [], puffs: [], inv: 0, magnet: 0, shield: false });
+        D.step(0);
+        return Array.from(cv.getContext('2d').getImageData(18 * n, 102 * n, 30 * n, 17 * n).data).join();
+      });
+      return pictures.every((p) => p === pictures[0]) ? '' : 'the rocket changes shape as it climbs or sinks';
+    }""")
+    expect(steady == "", "Blast-off: " + steady)
+    page.tap("[data-action=close]")
+    page.wait_for_function("!zoomArcade.debug.open")
+    # Safari limits the memory all canvases on a page may use: the enlarged screen is let go when the sheet closes.
+    expect(page.evaluate("[...document.querySelectorAll('.za-screen')].every((cv) => cv.width === 0)"), "the arcade's enlarged screen should be let go when the sheet closes")
+
     # --- A robot plays every game: once doing nothing, once with care ---
     for game in GAMES:
         page.evaluate("localStorage.removeItem('paradise-arcade-v1'); Object.assign(arcade.zoom, { blast: 0, scoop: 0, feed: 0, guard: 0, fuel: 0, gifts: 0 })")
