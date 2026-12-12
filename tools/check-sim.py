@@ -184,12 +184,42 @@ window.__sim = {
   // released into the field. Call petPrep first and give a sprite pack's pictures a moment to arrive.
   petPrep(lv) {
     const D = tamaSim.debug, S = D.S;
-    this.clear(); this.noon(); S.released = {};
+    this.clear(); this.noon(); S.released = {}; S.placed = {}; S.poops = []; D.toys.clear();
     Object.assign(S.tama, { hunger: 20, happy: 20, ill: 0, squat: 0, poopAt: S.clock + 864e5, call: { hunger: 0, happy: 0 } });
     // Arriving at Field view is what sends the released Tamas home, so arrive afresh. A Kid keeps its character from
     // field to field now, so a visitor left over from groundPrep would be counted as the Tama itself.
     if (D.zoom === lv) { D.goZoom(lv === 2 ? 1 : 2); this.run(1.2); this.clear(); }
     D.goZoom(lv); this.run(1.2); this.clear();
+  },
+  // Wide Outside Toys (crossing toy_bridge from -34 to +34 px, or chasing toy_bigball across the field) must keep the
+  // active Tama inside the 128-px Field screen even when approached from the camera's right margin.
+  wideToysStayOnScreen() {
+    const D = tamaSim.debug, S = D.S, p = D.pet, ctl = D.toys, old = S.placed[S.field];
+    ctl.clear();
+    try {
+      S.placed[S.field] = ['toy_bridge', null, null, null];
+      const bridge = ctl.sync()[0];
+      D.focus = [0, 0];
+      for (let i = 0; i < 40; i++) D.camera();
+      D.focus = null;
+      [p.x, p.y] = ctl.offer(p, 1); p.tx = p.x; p.ty = p.y; ctl.arrive(p);
+      p.play.dur = 10; p.play.t = 4.95;
+      const crossBox = this.petBox(0.1);
+      ctl.clear();
+      S.placed[S.field] = [null, 'toy_bigball', null, null];
+      const ball = ctl.sync()[0];
+      D.focus = [0, 0];
+      for (let i = 0; i < 40; i++) D.camera();
+      D.focus = null;
+      [p.x, p.y] = ctl.offer(p, 1); p.tx = p.x; p.ty = p.y; ctl.arrive(p);
+      p.x = Math.min(480, ball.x + 48); p.y = ball.y; ball.ball.x = p.x; ball.ball.y = p.y;
+      const kickBox = this.petBox(0.1);
+      return [crossBox, kickBox];
+    } finally {
+      D.focus = null;
+      ctl.clear();
+      S.placed[S.field] = old;
+    }
   },
   petBox(secs) {
     const S = tamaSim.debug.S, A = simArt, real = A.drawChar, box = [999, 999, -999, -999];
@@ -1087,6 +1117,9 @@ with sync_playwright() as p:
                         if not (0 <= box[0] < box[2] <= 128 and 0 <= box[1] < box[3] <= 128):
                             bad(label, motion, "the Balance Ball dismount cut off the active Tama", box)
                     dpage.emulate_media(reduced_motion="no-preference")
+                    for kind, wbox in zip(("bridge", "ball"), dv("__sim.wideToysStayOnScreen()")):
+                        if not (0 <= wbox[0] < wbox[2] <= 128 and 0 <= wbox[1] < wbox[3] <= 128):
+                            bad(label, kind, "wide Outside Toy let the active Tama leave the screen", wbox)
             # Clean Tama keeps the Tama in sight on its own Tama view, as Bandai's manual pictures it (p. 17): dust,
             # foam, a sponge and sparkles, and no tub. On December 10 a pack picture taken for a tub was laid over the
             # Tama, and on December 11 the owner, with their own pack, saw only that.

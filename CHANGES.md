@@ -1,5 +1,10 @@
 # Changes to the original guide
 
+## Wide Outside Toy camera tracking, PR-revision check enforcement and contributor rules · December 12, 2026
+
+- **Shell simulators:** Field view now keeps an active Tama in sight across every wide Outside Toy (`toy_bigball`, `toy_bridge`, `toy_junglegym`, `toy_cones` and `toy_skate`, alongside [PR #100](https://github.com/Eran-Barak/tama-atlas/pull/100)’s Balance Ball dismount), where approaching from the camera margin previously let the Tama walk off the 128-px screen (`x = 144..178`). `petPrep` clears placed toys before strolling checks and `wideToysStayOnScreen` in `tools/check-sim.py` exercises `toy_bridge` and `toy_bigball` from the camera margin. [Details](HANDOFF-gameplay.md#wide-outside-toys-and-balance-ball-camera-tracking-december-12)
+- **Checks and contributor rules:** `tools/check-pr-revisions.py` now enforces `safe.bareRepository=explicit` and `commit.gpgsign=false` in both CI and hardened sandboxes; [AGENTS.md](AGENTS.md) lists the simple shell-pickers rule in Section 3 and Code Review Rules.
+
 ## Simulators closer to the device’s screens · December 12, 2026
 
 The owner asked for the simulators and Zoom Arcade to be reviewed and made as close as possible to the real Tamagotchi Paradise. Each change below was compared with the pictures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/). All drawings are the guide’s own code; no Bandai picture or firmware sprite was added. [Sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)

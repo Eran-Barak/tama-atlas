@@ -2,6 +2,10 @@
 
 Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
 
+## Wide Outside Toys and Balance Ball camera tracking, December 12
+
+On [PR #87](https://github.com/Eran-Barak/tama-atlas/pull/87) and again on [PR #97](https://github.com/Eran-Barak/tama-atlas/pull/97), `tools/check-sim.py` reported `the Tama left the screen at zoom 1` with `box[2] == 131`. `groundPrep` left four Outside Toys placed on the last field (`sky` on Pink and Jade), and when the Tama approached `toy_ball` from the left (`it.x - cam.x = 92`) and fell off to `side = [o.s[0] + 23, 0]`, `where(a)` in `dist/sim-toys.js` stayed at `it.x`, placing the 32-px sprite's right edge at `92 + 23 + 16 = 131`. [PR #100](https://github.com/Eran-Barak/tama-atlas/pull/100) followed the Balance Ball dismount; `where(a)` now follows `kick` (`toy_bigball`, up to `±60 px`) and every toy whose rider moves away from `seats[seat]` (`toy_bridge` `±34 px`, `toy_junglegym` `±26 px`, `toy_cones` `±22 px`, `toy_skate` `±18 px`) while `camera()`'s 56-px `[36, 92]` deadzone keeps stationary toys steady. `petPrep` clears leftover toys and `wideToysStayOnScreen` in `tools/check-sim.py` exercises `toy_bridge` and `toy_bigball` from the camera margin alongside `balanceBallDismount`.
+
 ## Simulators closer to the device’s screens, December 12
 
 The owner asked on December 12 for the simulators and Zoom Arcade to be reviewed and made “as similar as possible to the real Tamagotchi Paradise device experience”, referring to the Sprite Browser zip in their Google Drive. The zip (86 MB) is in their Drive, but the Drive connector cannot fetch a file that large and the cloud machine cannot reach Drive, so no sprite from it was looked at. The channel’s shared folder holds only the browser’s `catalog.js` and its code, which record sizes and hashes and no pictures. The reference was [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/), looked at in a browser on December 12, 2026. Every drawing is code in `dist/sim-art.js` and `dist/sim.js`.
@@ -14,10 +18,6 @@ The owner asked on December 12 for the simulators and Zoom Arcade to be reviewed
 **Checks.** No browser could be installed on the cloud machine (its downloads are switched off), and the pull request’s Vercel preview needs a Vercel sign-in, so the drawings were looked at by running `sim-art.js` in Node against a small software canvas (`fillRect`, `drawImage`, `getImageData`) and saving PNGs: the eight field skies and planets at stages 0 to 8 with each face, the three cell states, and `shutEyes` on all 198 portraits side by side with the originals. The pull request’s browser checks ran the simulators in Chromium. Nothing was set beside the owner’s toy or sprite pack.
 
 **Open.** Whether the device’s sleeping Tama lies down; how the device draws a Tama pushed by the water once it leaves the screen; the colour of the device’s sick cell.
-
-## An intermittent simulator check, December 11
-
-On [PR #87](https://github.com/Eran-Barak/tama-atlas/pull/87), a notes-only change, `tools/check-sim.py` reported once: `jade with a sprite pack the Tama left the screen at zoom 1 [50.8, 30, 131, 106.5]`. Re-running the failed job passed, and it was the only failure among the 30 latest pull request check runs. The box is where `petBox(40)` saw the Tama during a 40-second stroll in Field view. Reading the code: the Tama is drawn 32 wide at `pet.x - 16 - cam.x` (`drawPet` in `dist/sim.js`), and `camera()` keeps its feet between 36 and 92 px from the left of the screen until the picture reaches the end of the 512-px field (`cam.x` at most 384). A right edge of 131 means the picture had stopped and the Tama had walked to about x = 499 on that field's ground, which `stroll` allows wherever the traced ground reaches. Open: whether the device lets a Tama walk off the side of the picture; if not, keep stroll targets within reach of the screen once the picture has stopped.
 
 ## Zoom Arcade: ten travel planets, nine habitats and souvenir passport, December 11
 
