@@ -624,6 +624,7 @@ with sync_playwright() as p:
     check("the privacy page says what is kept and how to delete it", "scrambled form of your password" in privacy and "Delete account" in privacy)
     check("…and which emails are sent", "confirm your address" in privacy and "whether and when you confirmed it" in privacy)
     check("…and that tries are counted with the internet address for a while", "internet address" in privacy and "erased the next time someone signs in" in privacy)
+    check("…and what Cloudflare, the host, adds for every visitor", "cf_clearance" in privacy and "without cookies" in privacy and "one cookie from the guide itself" in privacy)
 
     # ---- a welcome email confirms the address; a near miss of a well-known address is caught; the address can change
     KIKI = "kiki%d@tamaatlas.com" % int(time.time())

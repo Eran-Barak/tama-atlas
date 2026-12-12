@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The privacy page names what Cloudflare adds for every visitor · December 11, 2026
+
+While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script leaves a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. The privacy page said that a signed-in browser keeps one cookie, used only to keep you signed in. It now calls that the guide’s one cookie and has a short part, **Cloudflare, for every visitor**. Nothing else changes for visitors. [Sources and settings](HANDOFF.md#operations-and-recovery)
+
 ## Choose your model stays simple · December 11, 2026
 
 Nothing changes for visitors. The owner chose the simple **Choose your model** sheet, each shell’s photo, name and starting field on a plain card, over a look with each field’s landscape behind the shell, which they found cluttered, and asked that no AI agent bring that look back. The rule is now written in the handoff, in the Copilot, ChatGPT, Gemini and Cowork instructions and beside the sheet’s code, and the site check fails if field landscapes, background pictures, colours per shell or extra lines are added to the sheet. [The owner’s rule and the check](HANDOFF.md#choose-your-model-stays-simple-december-11)
