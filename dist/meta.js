@@ -131,6 +131,11 @@ const HABITATS = {
 const PLANET_CELL_NAMES = { cosmic: 'Neon Planet', newtama: 'New Tama Planet', tama: 'Tama Planet' };
 const CHARACTER_ALIASES = { furawatchi: 'Violetchi' };
 const OVERVIEW_CHARTS = { pink: 'original', blue: 'original', purple: 'original', jade: 'jade' };
+function chartImageUrl(key) {
+  const filename =
+    key === 'original' ? 'paradise_growthchart' : key === 'jade' ? 'paradise_jade_growthchart' : key + 'paradise_growthchart';
+  return 'https://www.fuzzy-n-chic.com/images/' + filename + '.jpeg';
+}
 // Branch numbers are used in shared links. The Ice chart places Glide before Toddle.
 function chartBranches(fid) {
   return fid === 'ice' ? [0, 2, 1, 3] : [0, 1, 2, 3];

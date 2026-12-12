@@ -268,6 +268,20 @@ def check_tama_card(browser):
         moving.close()
         if box["y"] < 0 or box["y"] + box["height"] > 580:
             raise AssertionError("with motion allowed, the level box is not in view when the card page opens at it: " + str(box))
+        # In the dark theme the box glows in the theme's ring colour, the one it keeps with reduced motion.
+        rings = {}
+        for motion in ("no-preference", "reduce"):
+            context = browser.new_context(viewport={"width": 382, "height": 580}, reduced_motion=motion,
+                                          service_workers="block")
+            context.add_init_script("try{localStorage.setItem('paradise-theme','dark')}catch(e){}")
+            dark = context.new_page()
+            dark.goto(URL + "#card/level")
+            rings[motion] = dark.locator(".card-row.jumped").evaluate("""el => {
+              for (const a of el.getAnimations()) { a.pause(); a.currentTime = 0; }
+              return getComputedStyle(el).boxShadow; }""")
+            context.close()
+        if rings["no-preference"] != rings["reduce"]:
+            raise AssertionError("in the dark theme the card's glow is not the theme's ring colour: " + str(rings))
         if page.evaluate("planetProgress(cardLevelModel()).level") != 1:
             raise AssertionError("the card's level box did not save the level")
         # Every box on the page matches the picture (drawn again a moment after a change), and each one has a way to raise it.
@@ -657,6 +671,55 @@ def picker_contexts(browser):
             yield theme, width, height, context
 
 
+def check_simpler_guide(browser):
+    """The owner's simpler guide (December 12): five sections and More in the top bar, More lists Play & care,
+    Compare and Codes and is marked on their pages, and the Fun page's Trophies are one line that opens."""
+    for width, height in ((382, 580), (951, 585), (1280, 900)):
+        page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce", has_touch=width < 1000)
+        try:
+            page.goto(URL)
+            names = [n.strip() for n in page.locator(".navigation [data-nav]").evaluate_all("(a) => a.map((e) => e.dataset.nav)")]
+            if names != ["growth", "foods", "tama", "characters", "fun", "more"]:
+                raise AssertionError("the top bar should be five sections and More at %d wide: %s" % (width, names))
+            page.locator(".navigation .nav-more").click()
+            expect(page.locator("#sheet-title")).to_have_text("More")
+            links = page.locator("dialog .more-links a")
+            expect(links).to_have_count(3)
+            if links.evaluate_all("(a) => a.map((e) => e.getAttribute('href'))") != ["#play", "#compare", "#codes"]:
+                raise AssertionError("More should list Play & care, Compare and Codes")
+            links.nth(2).click()
+            expect(page.locator("dialog[open]")).to_have_count(0)
+            expect(page).to_have_url(URL + "#codes")
+            expect(page.locator('.navigation [data-nav="more"]')).to_have_attribute("aria-current", "page")
+            more = page.get_by_role("button", name="More", exact=True)
+            for key in ("Enter", "Space"):
+                more.focus()
+                page.keyboard.press(key)
+                expect(page.locator('dialog .more-links a[href="#codes"]')).to_have_attribute("aria-current", "page")
+                page.keyboard.press("Escape")
+                expect(more).to_be_focused()
+            more.press("Space")
+            page.locator('dialog .more-links a[href="#compare"]').press("Enter")
+            expect(page).to_have_url(URL + "#compare")
+            page.go_back()
+            expect(page).to_have_url(URL + "#codes")
+            expect(more).to_have_attribute("aria-current", "page")
+            # The Fun page: Trophies are one closed line with the count; a tap opens the shelf.
+            page.goto(URL + "#fun")
+            shelf = page.locator("details.arc-shelf")
+            expect(shelf).to_have_count(1)
+            expect(shelf).not_to_have_attribute("open", "")
+            expect(shelf.locator("summary")).to_have_text(re.compile(r"Trophies\s*0 of \d+ earned"))
+            if shelf.locator("summary").bounding_box()["height"] > 80:
+                raise AssertionError("the Trophies line should stay one short row")
+            shelf.locator("summary").click()
+            expect(shelf.locator(".trophies .badge").first).to_be_visible()
+            if page.locator(".arc-shelf ~ .arc-fact").count() != 1:
+                raise AssertionError("Did you know? belongs under the Trophies line")
+        finally:
+            page.close()
+
+
 def check_model_picker_simple(browser):
     """Choose your model stays simple, by the owner's decision of December 11, 2026 (HANDOFF.md, "Choose your model stays
     simple"). Each of the seven shells is its product photo, its name and "Starts on ..." on a plain card, and the
@@ -693,20 +756,60 @@ def check_model_picker_simple(browser):
 
 
 def check_sim_picker_simple(browser):
-    """The Shell simulators picker is as simple as Choose your model, as the owner asked on December 11, 2026: each shell
-    and My Lab is its photo, its name and one line (what its save is up to, and a started shell's saved field) on a
-    plain card. Until then each card put the field's landscape behind the shell, which the owner found cluttered. This
-    fails if scenery, background pictures, more pictures or more lines come back, or if the cards take colours of their
-    own. Ask the owner before changing how the picker looks; do not loosen this check to let such a change through."""
+    """The Shell simulators picker opens simple, like Choose your model, as the owner asked on December 11, 2026: each
+    shell and My Lab is its photo, its name and one line (what its save is up to, and a started shell's saved field) on a
+    plain card. The owner then asked for the old look, each shell in front of its field's landscape, as a layout a visitor
+    can choose: Layout offers Simple (the default) and Field pictures, remembered in this browser (ta-sim-layout). This
+    fails if Simple stops being the default, if scenery, background pictures, more pictures or more lines come back to
+    Simple, or if the cards there take colours of their own; and if Field pictures stops showing the landscapes, forgets
+    the choice or does not give Simple back. Ask the owner before changing how either layout looks; do not loosen this
+    check to let such a change through."""
+    global problems
     for theme, width, height, context in picker_contexts(browser):
         page = context.new_page()
         where = "%s %dx%d" % (theme, width, height)
+        grid = page.locator("dialog[open] .sim-grid")
+        simple = page.get_by_role("button", name="Simple", exact=True)
+        fields = page.get_by_role("button", name="Field pictures", exact=True)
+
+        def fields_shown(label):
+            # Each shell in front of its field's landscape, My Lab in front of its research grid.
+            global problems
+            expect(fields).to_have_attribute("aria-pressed", "true")
+            expect(simple).to_have_attribute("aria-pressed", "false")
+            expect(grid).to_have_class("sim-grid is-fields")
+            seen = page.evaluate("""() => [...document.querySelectorAll('dialog[open] .sim-grid > .sim-tile')].map((t) =>
+              [t.dataset.game, t.querySelectorAll('.sim-shot .habitat-preview').length, t.querySelectorAll('.sim-shot .sim-research').length])""")
+            wrong = [s for s in seen if (s[1], s[2]) != ((0, 1) if s[0] == "sim-lab" else (1, 0))]
+            if len(seen) != 8 or wrong:
+                problems += 1
+                print(where, label, "Field pictures lost a shell's landscape or My Lab's grid:", seen)
+
         try:
             page.goto(URL + "#fun")
             page.locator(".sim-card").click()  # The Fun page's Shell simulators card, as the visitor opens it.
+            expect(simple).to_have_attribute("aria-pressed", "true")
+            expect(fields).to_have_attribute("aria-pressed", "false")
             inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS, where + " first visit")
+            # Field pictures redraws the cards in place, keeping focus on the button; Simple gives the plain cards back.
+            fields.click()
+            expect(fields).to_be_focused()
+            fields_shown("after choosing Field pictures")
+            if page.evaluate("localStorage.getItem('ta-sim-layout')") != "fields":
+                problems += 1
+                print(where, "Field pictures was not remembered")
+            page.goto(URL + "#growth")
+            page.goto(URL + "#fun/sim")
+            fields_shown("reopened after choosing Field pictures")
+            simple.click()
+            expect(simple).to_be_focused()
+            inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS, where + " back to Simple")
+            if page.evaluate("localStorage.getItem('ta-sim-layout')") is not None:
+                problems += 1
+                print(where, "Simple left a layout setting behind")
             if (theme, width) == ("light", 382):
-                # A started Purple Sky at Level 4 with an egg in Water: its one line says so, with no picture of Water.
+                # A started Purple Sky at Level 4 with an egg in Water: its one line says so, with no picture of Water in
+                # Simple, and Water's landscape behind it in Field pictures.
                 page.evaluate("""async () => {
                   await simHub.load();
                   const purple = TSIM.start('purple');
@@ -721,9 +824,33 @@ def check_sim_picker_simple(browser):
                 page.goto(URL + "#fun/sim")
                 inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS,
                                       where + " with a started Purple Sky")
-                expect(page.locator('.sim-tile[data-game="sim-purple"]')).to_contain_text("Lv. 4 · Egg · Water")
+                purple = page.locator('.sim-tile[data-game="sim-purple"]')
+                expect(purple).to_contain_text("Lv. 4 · Egg · Water")
+                fields.click()
+                expect(purple.locator(".sim-shot .hp-water")).to_have_count(1)
+                expect(purple).to_contain_text("Lv. 4 · Egg · Water")
+                # Storage-denied visitors can still choose either layout for the page and go Back to it.
+                page.evaluate("""() => {
+                  for (const method of ['getItem', 'setItem', 'removeItem']) {
+                    const original = Storage.prototype[method];
+                    Storage.prototype[method] = function(key, ...rest) {
+                      if (key === 'ta-sim-layout') throw new DOMException('Storage blocked', 'SecurityError');
+                      return original.call(this, key, ...rest);
+                    };
+                  }
+                }""")
+                simple.click()
+                expect(grid).to_have_class("sim-grid")
+                fields.click()
+                fields_shown("with storage blocked")
+                purple.click()
+                expect(page.locator("dialog .ts-screen")).to_be_visible()
+                page.get_by_role("button", name="Back", exact=True).click()
+                fields_shown("Back with storage blocked")
+                expect(purple).to_be_focused()
         finally:
             context.close()
+
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -935,6 +1062,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     # The keyboard shortcut focuses the guide without discarding the current section or filter.
     page.fill('[data-input="query"]', "Meowtchi")
+    # Wait for the filter in this route before checking that the skip link preserves it.
+    expect(page).to_have_url(re.compile(r"#characters/[^?]*\?q=Meowtchi$"))
     index_url = page.url
     page.locator(".skip-link").focus()
     page.keyboard.press("Enter")
@@ -1154,6 +1283,10 @@ with sync_playwright() as p:
             problems += 1
             print("Shell-secret route has the wrong Young portraits:", secret["model"], portraits)
         page.click("dialog .close")
+        # Closing a character opened on Growth takes its history entry away with history.back() (PR #109), which lands
+        # a moment later. Opening the next chart before it lands sent the guide back to this chart, and the wait for the
+        # next shell timed out (every local run on December 12, 2026). Wait for it first.
+        page.wait_for_function("!history.state || !history.state.sheetDetail")
     # Neon's device tracker must not borrow the practice simulator's later adult goals.
     open_chart(page, "neon", "cosmic/0/guided")
     page.goto(URL + "#tama")
@@ -1485,6 +1618,7 @@ with sync_playwright() as p:
     check_growth_back(browser)
     check_growth_close_then_address(browser)
     check_model_picker_simple(browser)
+    check_simpler_guide(browser)
     check_sim_picker_simple(browser)
     check_play_return(browser)
     check_tama_card(browser)

@@ -24,6 +24,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { currentRelease, tokenState, waitForServiceWorker } from './deploy-checks.mjs';
+import { checkLink } from './link-response.mjs';
 import { conflictLines, generatedCounts, isText, scriptFault, settleGenerated } from './build-guard.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -401,6 +402,35 @@ const arrived = await waitForServiceWorker(expectedWorker, () => new Response(++
 check('live verification waits for the full worker even when the older one has the same version', !arrived.problem && reads === 2 && delays === 1);
 const stale = await waitForServiceWorker(expectedWorker, () => new Response(olderWorker), () => {});
 check('a persistently different worker with the same version fails live verification', Boolean(stale.problem) && stale.bytes.equals(olderWorker));
+
+// Exercise link-audit responses offline, including method fallback and disposal of unread bodies.
+const linkCases = [
+  { head: 200, expected: 'ok' },
+  { head: 403, get: 200, expected: 'ok' },
+  { head: 403, get: 403, expected: 'refused 403' },
+  { head: 403, challengeOn: 'HEAD', expected: 'challenge 403' },
+  { head: 405, get: 200, challengeOn: 'GET', expected: 'challenge 200' },
+  { head: 429, expected: 'rate limited 429' },
+  { head: 405, get: 404, expected: 'missing 404' },
+  { head: 405, get: 410, expected: 'missing 410' },
+  { head: 405, get: 503, expected: 'server error 503' },
+  { head: 405, get: 400, expected: 'HTTP error 400' },
+];
+for (const { head, get, challengeOn, expected } of linkCases) {
+  const methods = [];
+  let cancelled = false;
+  const result = await checkLink('https://example.invalid/', (_url, { method }) => {
+    methods.push(method);
+    const body = method === 'GET' ? new ReadableStream({ cancel() { cancelled = true; } }) : null;
+    const headers = method === challengeOn ? { 'cf-mitigated': 'challenge' } : {};
+    return new Response(body, { status: method === 'HEAD' ? head : get, headers });
+  });
+  const attempted = methods.join(',') === (get ? 'HEAD,GET' : 'HEAD');
+  check('link audit reports ' + expected + ' after ' + (get ? 'HEAD and GET' : 'HEAD'),
+    result === expected && attempted && cancelled === Boolean(get), result + ' via ' + methods.join(','));
+}
+const timedOutLink = await checkLink('https://example.invalid/', () => { throw new DOMException('timed out', 'AbortError'); });
+check('a timed-out link still needs attention', timedOutLink === 'no answer (timed out)', timedOutLink);
 
 // Even the readiness probe must stay away from a different instance on an explicitly chosen port.
 let requests = 0, occupiedRun;

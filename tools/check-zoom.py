@@ -624,7 +624,7 @@ with sync_playwright() as p:
     # --- Stars reach the Fun page, and each game opens from its link ---
     stars = page.evaluate("zoomArcade.stars()")
     expect(str(stars) + " of 12 stars" == page.locator(".zoom-card:not(.sim-card) small").inner_text(), "the Zoom Arcade card should show the stars earned")
-    expect("Arcade star" in page.locator("main .trophies").inner_text(), "the trophy shelf should list the Arcade star trophy")
+    expect("Arcade star" in page.locator("main .trophies").text_content(), "the trophy shelf should list the Arcade star trophy")
     for game in ["zoom"] + GAMES:
         page.goto(URL + "#fun/" + game)
         page.wait_for_timeout(600)

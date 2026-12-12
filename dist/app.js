@@ -426,11 +426,6 @@ function fieldStart(fid) {
     '</p></div></section>'
   );
 }
-function chartImageUrl(key) {
-  const filename =
-    key === 'original' ? 'paradise_growthchart' : key === 'jade' ? 'paradise_jade_growthchart' : key + 'paradise_growthchart';
-  return 'https://www.fuzzy-n-chic.com/images/' + filename + '.jpeg';
-}
 // The illustrated charts are Neo_Mametchi's work, published with credit by Fuzzy N Chic. The guide shows the same facts
 // in its own pages and links to the charts there instead of keeping copies of them.
 const chartLink = (key, label, cls = 'reference-button') =>
@@ -1179,8 +1174,8 @@ function renderPage() {
   watchHomeCards();
   paintFunDot();
   document.querySelectorAll('[data-nav]').forEach((a) => {
-    // Find food belongs to Food, and the My Tama card to My Tama.
-    if (a.dataset.nav === ({ 'find-food': 'foods', card: 'tama' }[state.view] || state.view)) a.setAttribute('aria-current', 'page');
+    // Find food belongs to Food, the My Tama card to My Tama, and the pages in More to More.
+    if (a.dataset.nav === ({ 'find-food': 'foods', card: 'tama', play: 'more', compare: 'more', codes: 'more' }[state.view] || state.view)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   document.title = 'Tama Atlas · Tamagotchi Paradise ' + slugView[state.view];
@@ -1322,6 +1317,22 @@ function showSheet(title, body) {
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
   sheetBody.querySelector('.close').focus({ preventScroll: true });
+}
+// The top bar keeps five sections and More (the owner's simpler guide, December 12); More lists the other three.
+const MORE_PAGES = [
+  ['play', 'play', 'Play & care', 'Games and care on each shell'],
+  ['compare', 'compare', 'Compare the models', 'The shells side by side'],
+  ['codes', 'key', 'Codes', 'Lab codes for each shell'],
+];
+function showMore() {
+  showSheet(
+    'More',
+    '<ul class="more-links">' +
+      MORE_PAGES.map(([view, icon, name, line]) =>
+        '<li><a href="#' + view + '" data-dismiss-sheet' + (state.view === view ? ' aria-current="page"' : '') + '>' + ic(icon) +
+        '<span><b>' + name + '</b><span>' + line + '</span></span></a></li>').join('') +
+      '</ul>'
+  );
 }
 function closeSheet() {
   if (sheet.open) sheet.close();
@@ -1952,10 +1963,11 @@ function showGenes(fid = null) {
 }
 // Choose your model stays simple, by the owner's decision of December 11, 2026: each shell is its product photo, its
 // name and "Starts on …" on a plain card, with the current model highlighted. The owner found the busier look, with each
-// shell's field landscape behind it, cluttered; the Shell simulators picker (sim-hub.js) follows the same rule. Add no
-// field landscapes (habitatPreview), scenery, background pictures, colours per shell or extra lines, and ask the owner
-// before changing how this sheet looks (HANDOFF.md, "Choose your model stays simple"). check_model_picker_simple in
-// tools/check-site.py enforces it.
+// shell's field landscape behind it, cluttered. The Shell simulators picker (sim-hub.js) opens the same way and offers
+// the landscapes only as a layout a visitor chooses; this sheet has no such choice. Add no field landscapes
+// (habitatPreview), scenery, background pictures, colours per shell or extra lines, and ask the owner before changing how
+// this sheet looks (HANDOFF.md, "Choose your model stays simple"). check_model_picker_simple in tools/check-site.py
+// enforces it.
 function showModelPicker() {
   showSheet(
     'Choose your model',
@@ -2063,6 +2075,10 @@ document.addEventListener('click', (e) => {
   switch (d.action) {
     case 'close':
       closeSheet();
+      return;
+    case 'nav-more':
+      e.preventDefault();
+      showMore();
       return;
     case 'sheet-back': {
       const previous = sheetHistory.pop();

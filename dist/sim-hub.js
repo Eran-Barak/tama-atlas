@@ -102,20 +102,37 @@ const simHub = (() => {
       'zoom-card sim-card',
     );
   }
-  // Each shell is its photo, its name and one line on a plain card, as in Choose your model. The owner found the field
-  // landscapes behind the shells cluttered and asked on December 11, 2026 for this list to be simple too. Add no field
-  // landscapes (habitatPreview), scenery, background pictures, colours per shell or extra lines, and ask the owner before
-  // changing how it looks (HANDOFF.md, "Choose your model stays simple"). check_sim_picker_simple in tools/check-site.py
-  // enforces it. A started shell's line names its saved field.
-  function tile(m, save) {
+  // Two layouts, chosen by the visitor under Layout and remembered in this browser (ta-sim-layout, a display setting:
+  // not progress, so not backed up or synced). Simple is the default and stays simple: each shell is its photo, its name
+  // and one line on a plain card, as in Choose your model. The owner found the field landscapes behind the shells
+  // cluttered, asked on December 11, 2026 for this list to be simple, then for the landscapes as a choice for visitors who
+  // like them. In Simple add no field landscapes (habitatPreview), scenery, background pictures, colours per shell or extra
+  // lines; keep Simple the default; ask the owner before changing how either layout looks (HANDOFF.md, "Choose your model
+  // stays simple"). check_sim_picker_simple in tools/check-site.py enforces it. A started shell's line names its saved field.
+  const LAYOUT_KEY = 'ta-sim-layout';
+  let showFields = false;
+  try { showFields = localStorage.getItem(LAYOUT_KEY) === 'fields'; } catch {}
+  window.addEventListener('storage', (event) => {
+    if (event.key === LAYOUT_KEY || event.key === null) showFields = event.newValue === 'fields';
+  });
+  function tile(m, save, fields = false) {
     const game = save?.shells?.[m.id];
     const field = m.fields?.includes(game?.field) ? game.field : m.start;
     const caption = game?.boot >= 2 && field ? HABITATS[field].name : '';
+    // Field pictures: the shell in front of its starting or saved field's landscape (My Lab: its research grid).
+    const picture = fields
+      ? '<span class="sim-shot" style="' +
+        toneVars('tile', m.tint || '#e9f6ff') +
+        '" aria-hidden="true">' +
+        (field ? habitatPreview(field) : '<span class="sim-research">' + ic('search') + '</span>') +
+        shot(m, 'sim-product lit') +
+        '</span>'
+      : shot(m, 'sim-product');
     return packed(
       'sim-choose',
       'game',
       'sim-' + m.id,
-      shot(m, 'sim-product') +
+      picture +
         '<span class="sim-caption"><strong>' +
         esc(m.name) +
         '</strong><em>' +
@@ -125,17 +142,47 @@ const simHub = (() => {
       'sim-tile',
     );
   }
+  function grid(save, fields) {
+    return (
+      '<div class="sim-grid' + (fields ? ' is-fields' : '') + '">' + shells().map((m) => tile(m, save, fields)).join('') + '</div>'
+    );
+  }
+  function layoutChoice(fields) {
+    const pick = (value, label) =>
+      packed('sim-layout', 'layout', value, label, 'choice' + ((value === 'fields') === fields ? ' active' : ''), selected((value === 'fields') === fields));
+    return (
+      '<div class="route-tabs sim-layout" role="group" aria-label="Layout"><span class="sim-layout-label" aria-hidden="true">Layout</span>' +
+      pick('simple', 'Simple') +
+      pick('fields', 'Field pictures') +
+      '</div>'
+    );
+  }
+  // A new layout redraws the cards in place, so the pressed button keeps focus and the sheet keeps its scroll.
+  function setLayout(value) {
+    showFields = value === 'fields';
+    try {
+      if (showFields) localStorage.setItem(LAYOUT_KEY, 'fields');
+      else localStorage.removeItem(LAYOUT_KEY);
+    } catch {}
+    const box = sheetBody.querySelector('.sim-pick');
+    if (!box) return;
+    box.querySelector('.sim-grid').outerHTML = grid(saved(), showFields);
+    for (const b of box.querySelectorAll('.sim-layout [data-layout]')) {
+      const on = (b.dataset.layout === 'fields') === showFields;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+  }
   function picker() {
     // Flush the device before reading its card. Back replaces the sheet without firing dialog.close.
     if (typeof tamaSim !== 'undefined') tamaSim.unmount();
     if (typeof tamaLab !== 'undefined') tamaLab.unmount();
-    const save = saved();
+    const save = saved(), fields = showFields;
     showSheet(
       'Shell simulators',
       '<div class="arc sim-pick" data-game="sim">' +
-        '<div class="sim-grid">' +
-        shells().map((m) => tile(m, save)).join('') +
-        '</div>' +
+        layoutChoice(fields) +
+        grid(save, fields) +
         packed('sim-choose', 'game', 'sim-purple',
           '<img src="art/models/purple-sky-takepara-shinako.webp" alt="" width="40" height="40">' +
           '<span><strong>TAKEPARA &amp; SHINAKO</strong><small>Play with your Purple Sky save</small></span>' + ic('play'), 'sim-edition', 'data-edition="shinako"') +
@@ -295,6 +342,7 @@ const simHub = (() => {
       } });
       return openGame(id, a.dataset.edition);
     }
+    if (a.dataset.action === 'sim-layout') return setLayout(a.dataset.layout);
     if (a.dataset.action === 'sim-pack-use')
       return load()
         .then(() => {

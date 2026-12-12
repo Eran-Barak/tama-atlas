@@ -703,7 +703,7 @@
   .navigation {
     gap: 2px;
   }
-  .navigation a {
+  .navigation :is(a, button) {
     padding: 7px;
   }
   .topbar {
@@ -812,7 +812,7 @@
   .navigation {
     justify-content: space-between;
   }
-  .navigation a {
+  .navigation :is(a, button) {
     flex: 0 1 auto;
     font-size: 0.78rem;
     gap: 0;
