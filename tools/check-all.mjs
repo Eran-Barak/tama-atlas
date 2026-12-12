@@ -30,6 +30,7 @@ const onGitHub = Boolean(process.env.GITHUB_ACTIONS);
 // [name, group, program, script, arguments]. "PORT" becomes the test copy's port. Keep this order: quick ones first.
 const CHECKS = [
   ['files', 'quick', 'node', 'check-build.mjs'],
+  ['shared-names', 'quick', 'node', 'check-globals.mjs'],
   ['codes', 'quick', 'node', 'check-codes.mjs'],
   ['pr-revisions', 'quick', 'python', 'check-pr-revisions.py'],
   ['version-backups', 'quick', 'node', 'check-version-backups.mjs'],

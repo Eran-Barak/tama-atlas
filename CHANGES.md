@@ -8,6 +8,14 @@ In the dark theme, the box that an address such as `#card/level` opens the [My T
 
 Nothing changes on the site. In Copilot’s cloud sandbox, where Git will not find a bare repository from `-C` (`safe.bareRepository=explicit`), the full suite stopped at `pr-revisions`. The check now names its bare test repository with `--git-dir` and passes with and without that setting; the fix reached `main` inside PR #100. The regular review the owner asked for is not scheduled: Copilot Automations cannot run on a public repository. [Details](HANDOFF.md#the-full-suite-in-an-agent-sandbox-december-12)
 
+## The privacy page names what Cloudflare adds for every visitor · December 11, 2026
+
+While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script can leave a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. Since [PR #100](https://github.com/Eran-Barak/tama-atlas/pull/100) the privacy page calls the sign-in cookie the guide’s one cookie and has a short part, **Cloudflare security and analytics**. [Sources and settings](HANDOFF.md#operations-and-recovery)
+
+## The Guide Search release is live · December 11, 2026
+
+[PR #94](https://github.com/Eran-Barak/tama-atlas/pull/94) is live as `tama-atlas-6d6449c02a86`, and its deployment passed 56 live checks. On tamaatlas.com, Back then Forward on a character opened from Guide Search landed on the search 2 times in 10 before the release and 0 times in 15 after it. [The release in the handoff](HANDOFF.md#merges-checked-and-a-steadier-site-check-december-11)
+
 ## A shorter home page · December 12, 2026
 
 The owner asked for a simpler guide and chose a shorter home page first. The My Tama card's six-number box on the [home page](https://tamaatlas.com/) is now one line: the card's name, a short line (“Six numbers to raise and share”, then the adults raised and badges once one is started) and an arrow to the [card's page](https://tamaatlas.com/#card), which still lists all six numbers with a button to raise each. On the outer iPhone screen the home page is about 320 pixels shorter, so the growth chart starts sooner.
@@ -22,6 +30,13 @@ The owner asked for the simulators and Zoom Arcade to be reviewed and made as cl
 - **Tama Cell.** The Tama’s own little cell in the middle is pink, as on the device, and paler while it is sick.
 
 The Zoom Arcade was left alone in this round: another pull request was changing it at the time, and its space, planet face and stars already follow the same pictures.
+
+## Memory match turns its cards over again, and Reset tracker asks first · December 11, 2026
+
+- **[Memory match](https://tamaatlas.com/#fun/match)** works again. Since the My Tama card got its own page, a tapped card showed its name above the board but kept its back, so no pair could be found. A new quick check stops two scripts from using the same name.
+- **[My Tama](https://tamaatlas.com/#tama)**: **Reset tracker** now asks before it forgets the tracked Tama.
+
+[Details and what is still open](HANDOFF.md#second-health-check-december-11)
 
 ## The Shell simulators list is simple too · December 11, 2026
 
