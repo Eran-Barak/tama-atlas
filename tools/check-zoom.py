@@ -80,7 +80,7 @@ ROBOT = r"""([id, careful, limit]) => {
   }
   const r = D.result;
   return { mode: D.mode, seconds: Math.round(n / 60), score: g ? g.score : -1, stars: r ? r.stars : -1, best: arcade.zoom[id], fuel: arcade.zoom.fuel,
-    stamps: g && g.stamps ? g.stamps.length : 0, saved: JSON.parse(localStorage.getItem('paradise-arcade-v1') || '{}').zoom || null };
+    liveStars: g ? g._starsEarned || 0 : 0, gifts: zoomArcade.gifts(), stamps: g && g.stamps ? g.stamps.length : 0, saved: JSON.parse(localStorage.getItem('paradise-arcade-v1') || '{}').zoom || null };
 }"""
 
 PAINTED = r"""() => [...document.querySelectorAll('main zoom-pic')].map((el) => {
@@ -283,6 +283,7 @@ with sync_playwright() as p:
     page.tap(".zoom-card:not(.sim-card)")
     page.wait_for_timeout(500)
     expect(mode() == "intro", "the first visit should start with the egg")
+    expect(page.locator(".za-stage").get_attribute("data-shell") == "pink", "the arcade bezel should match the active shell")
     expect(page.evaluate(FITS) == "", "dial: " + page.evaluate(FITS))
     page.tap("[data-za=dial]")
     page.wait_for_timeout(2600)
@@ -390,9 +391,147 @@ with sync_playwright() as p:
     page.tap("[data-action=close]")
     page.wait_for_function("!zoomArcade.debug.open")
 
+    # --- Active shell habitats, foods and persistent Travel Souvenir Passport ---
+    hab_check = page.evaluate("""(() => {
+      const fields = Object.keys(ATLAS.fields);
+      for (const fid of fields) {
+        const lines = zoomArcade.debug.linesFor(fid);
+        if (lines.length !== 3) return fid + ": wrong line count";
+        for (let i = 0; i < 3; i++) {
+          const pts = lines[i].ingredients.map((x) => x.points).join(",");
+          const wantYoung = ATLAS.names[ATLAS.fields[fid].branches[i].id].name;
+          if (pts !== "1,2" || lines[i].young !== wantYoung) return fid + ":" + i + ":" + pts + ":" + lines[i].young;
+        }
+      }
+      const prevModel = state.model, prevField = state.field;
+      state.model = "neon"; state.field = "cosmic";
+      openGame("feed");
+      const D = zoomArcade.debug, g = D.game;
+      const shellAttr = document.querySelector(".za-stage")?.dataset.shell;
+      const fField = g.field, youngs = D.LINES.map((l) => l.young).join(",");
+      D.begin(); g.lives = 1; g.line = 0;
+      g.items = [{ food: D.LINES[1].food, portion: 0, x: g.x, y: 187, v: 0, ph: 0 }];
+      for (let i = 0; i < 120 && D.mode === "play"; i++) D.step(1 / 60, false);
+      const href = document.querySelector(".za-guide")?.getAttribute("href") || "";
+      closeSheet();
+      state.model = prevModel; state.field = prevField;
+      return shellAttr === "neon" && fField === "cosmic" && youngs === "Piko Young,Slithr Young,Orbit Young" && href === "#foods/neon/cosmic/0"
+        ? ""
+        : [shellAttr, fField, youngs, href].join(" | ");
+    })()""")
+    expect(hab_check == "", "shell habitat & food lines failed: " + str(hab_check))
+    page.wait_for_function("!zoomArcade.debug.open")
+
+    passport_check = page.evaluate("""(() => {
+      arcade.zoom.gifts = 0; arcade.zoom.intro = true; saveArcade();
+      openGame("blast");
+      const D = zoomArcade.debug, S0 = D.game;
+      D.begin();
+      S0.planet = { k: 2, x: 33, y: S0.y, got: false };
+      D.step(1 / 60, false);
+      const firstGift = S0.card && S0.card.gift, firstFresh = S0.card && S0.card.fresh, c1 = zoomArcade.gifts();
+      closeSheet();
+      openGame("blast");
+      D.begin();
+      D.game.planet = { k: 2, x: 33, y: D.game.y, got: false };
+      D.step(1 / 60, false);
+      const secondGift = D.game.card && D.game.card.gift, secondFresh = D.game.card && D.game.card.fresh, c2 = zoomArcade.gifts();
+      const savedGifts = (JSON.parse(localStorage.getItem("paradise-arcade-v1") || "{}").zoom || {}).gifts || 0;
+      closeSheet();
+      return firstGift === "Bento Beret" && firstFresh && c1 === 1 && secondGift === "Big Rice Scoop" && secondFresh && c2 === 2 && savedGifts === (1 << 4 | 1 << 5)
+        ? ""
+        : [firstGift, firstFresh, c1, secondGift, secondFresh, c2, savedGifts].join(" | ");
+    })()""")
+    expect(passport_check == "", "persistent travel souvenirs failed: " + str(passport_check))
+    page.wait_for_function("!zoomArcade.debug.open")
+    page.evaluate("openGame('zoom')")
+    page.wait_for_timeout(300)
+    expect(not page.locator("[data-za=passport]").is_hidden(), "Space menu should show the Travel Souvenir Passport button")
+    page.tap("[data-za=passport]")
+    page.wait_for_timeout(200)
+    expect(mode() == "passport" and page.evaluate("zoomArcade.debug.passIdx") == 2, "Passport should open on the first collected planet")
+    expect(page.evaluate(FITS) == "", "passport: " + page.evaluate(FITS))
+    page.tap("[data-za=p5]")
+    page.wait_for_timeout(150)
+    expect(page.evaluate("zoomArcade.debug.passIdx") == 5, "Tapping a planet tab in Passport should select that planet")
+    page.tap("[data-za=passRoute]")
+    page.wait_for_timeout(120)
+    expect(page.evaluate("zoomArcade.debug.passRoute") == "jade", "Passport route pill should cycle to Jade route")
+    page.tap("[data-za=passRoute]")
+    page.wait_for_timeout(120)
+    expect(page.evaluate("zoomArcade.debug.passRoute") == "late", "Passport route pill should cycle to Tropical/Island route")
+    page.tap("[data-za=passBack]")
+    page.wait_for_timeout(200)
+    expect(mode() == "menu", "Back in Passport should return to the Space menu")
+    # Zoom into Field level and test on-screen Habitat Switcher button
+    page.tap("[data-za=l1]")
+    page.wait_for_timeout(900)
+    expect(not page.locator("[data-za=hab]").is_hidden(), "Field menu should show the on-screen Habitat Switcher button")
+    expect(page.evaluate(FITS) == "", "field hab button: " + page.evaluate(FITS))
+    f_before = page.evaluate("zoomArcade.debug.field")
+    page.tap("[data-za=hab]")
+    page.wait_for_timeout(150)
+    f_after = page.evaluate("zoomArcade.debug.field")
+    expect(f_before != f_after, "Tapping Habitat Switcher should cycle the active shell's habitat")
+    page.evaluate("state.field = modelsById[state.model].start")
+    page.tap("[data-action=close]")
+    page.wait_for_function("!zoomArcade.debug.open")
+
+    # --- Shell-specific 10-planet routes, Full-Tank Launch Shield, Wish Rings, Shirotama & Chef Dish ---
+    next_level_check = page.evaluate("""(() => {
+      const prevM = state.model, prevF = state.field;
+      state.model = 'orange'; state.field = 'tropical';
+      arcade.zoom.gifts = 0; arcade.zoom.fuel = 100; saveArcade();
+      openGame('blast');
+      const D = zoomArcade.debug, S0 = D.game;
+      const routeStr = S0.route.join(',');
+      const startShield = S0.shield;
+      D.begin();
+      D.step(1 / 60, false);
+      const maxToast = S0.note && S0.note.str;
+      // Land on Monster Planet (k=8) and Angel Planet (k=9), plus fly through a Shooting Star Wish Ring
+      S0.planet = { k: 8, slot: 3, x: 33, y: S0.y, got: false };
+      S0.wishes = [{ x: 33, y: S0.y, ph: 0 }];
+      D.step(1 / 60, false);
+      const monsterGift = S0.card && S0.card.gift;
+      const wishCount = S0.wished, rainbowOn = S0.rainbowT > 0;
+      S0.planet = { k: 9, slot: 5, x: 33, y: S0.y, got: false };
+      D.step(1 / 60, false);
+      const angelGift = S0.card && S0.card.gift;
+      const saved20 = (JSON.parse(localStorage.getItem('paradise-arcade-v1') || '{}').zoom || {}).gifts || 0;
+      closeSheet();
+
+      // Chef's Cooked Meal cloche bonus (+2 cell points, +25 score bonus)
+      openGame('feed');
+      const F0 = D.game, L0 = F0.lines[F0.line];
+      D.begin();
+      F0.items = [{ food: L0.food, portion: 1, gold: false, cooked: true, x: F0.x, y: 187, v: 0, ph: 0 }];
+      D.step(1 / 60, false);
+      const cookedMeals = F0.meals, cookedGrow = Math.round(F0.grow * 5);
+      closeSheet();
+
+      // Shirotama helper cameo on 4+ scoop streak
+      openGame('scoop');
+      const P0 = D.game;
+      D.begin();
+      P0.poops = [0, 1, 2, 3].map((i) => ({ x: 50, y: 130, age: 0 }));
+      P0.scoop(50, 126);
+      const shiroOn = P0.shiroT > 0;
+      closeSheet();
+
+      state.model = prevM; state.field = prevF;
+      const ok = routeStr === '0,1,2,8,7,9,6' && startShield && maxToast === 'MAX FUEL! SHIELD!' &&
+        monsterGift === 'Devil Horn Headband' && angelGift === 'Angel’s welcome hat' &&
+        wishCount === 1 && rainbowOn && saved20 === ((1 << 16) | (1 << 18)) &&
+        cookedMeals === 1 && cookedGrow === 2 && shiroOn;
+      return ok ? '' : JSON.stringify({ routeStr, startShield, maxToast, monsterGift, angelGift, wishCount, rainbowOn, saved20, cookedMeals, cookedGrow, shiroOn });
+    })()""")
+    expect(next_level_check == "", "next-level Zoom Arcade checks failed: " + str(next_level_check))
+    page.wait_for_function("!zoomArcade.debug.open")
+
     # --- A robot plays every game: once doing nothing, once with care ---
     for game in GAMES:
-        page.evaluate("localStorage.removeItem('paradise-arcade-v1'); Object.assign(arcade.zoom, { blast: 0, scoop: 0, feed: 0, guard: 0, fuel: 0 })")
+        page.evaluate("localStorage.removeItem('paradise-arcade-v1'); Object.assign(arcade.zoom, { blast: 0, scoop: 0, feed: 0, guard: 0, fuel: 0, gifts: 0 })")
         page.evaluate("openGame('%s')" % game)
         page.wait_for_timeout(400)
         expect(page.evaluate(FITS) == "", game + ": " + page.evaluate(FITS))
@@ -421,13 +560,14 @@ with sync_playwright() as p:
             played = page.evaluate(ROBOT, [game, True, 900])
         expect(played["mode"] == "result", "%s: a round should end, but it ran %s seconds" % (game, played["seconds"]))
         expect(played["score"] >= ONE_STAR[game], "%s: a careful player scored only %s" % (game, played["score"]))
+        expect(played["liveStars"] >= 1, "%s: mid-round live star HUD did not count earned stars" % game)
         expect(played["saved"] and played["saved"][game] == played["best"] and played["best"] >= played["score"], "%s: the best score was not saved" % game)
         guide = page.locator(".za-guide")
         expect(guide.is_visible(), game + ": the score card should lead to the related device guide")
         if game == "scoop":
             expect(played["fuel"] > 0, "scoop: scooped poop should fill the rocket's tank")
         if game == "blast":
-            expect(played["stamps"] >= 1, "blast: a careful player should reach a planet")
+            expect(played["stamps"] >= 1 and played["gifts"] >= 1, "blast: reaching a planet should save a souvenir in the passport")
         print("%-6s idle %4s points in %3ss · careful %5s points, %s stars, in %3ss" % (game, idle["score"], idle["seconds"], played["score"], played["stars"], played["seconds"]))
         page.wait_for_timeout(900)
         page.tap("[data-za=back]")
