@@ -98,6 +98,11 @@ const simHub = (() => {
       'zoom-card sim-card',
     );
   }
+  // Each shell is its photo, its name and one line on a plain card, as in Choose your model. The owner found the field
+  // landscapes behind the shells cluttered and asked on December 11, 2026 for this list to be simple too. Add no field
+  // landscapes (habitatPreview), scenery, background pictures, colours per shell or extra lines, and ask the owner before
+  // changing how it looks (HANDOFF.md, "Choose your model stays simple"). check_sim_picker_simple in tools/check-site.py
+  // enforces it. A started shell's line names its saved field.
   function tile(m, save) {
     const game = save?.shells?.[m.id];
     const field = m.fields?.includes(game?.field) ? game.field : m.start;
@@ -106,12 +111,8 @@ const simHub = (() => {
       'sim-choose',
       'game',
       'sim-' + m.id,
-      '<span class="sim-shot" style="' +
-        toneVars('tile', m.tint || '#e9f6ff') +
-      '" aria-hidden="true">' +
-        (field ? habitatPreview(field) : '<span class="sim-research">' + ic('search') + '</span>') +
-        shot(m, 'sim-product lit') +
-        '</span><span class="sim-caption"><strong>' +
+      shot(m, 'sim-product') +
+        '<span class="sim-caption"><strong>' +
         esc(m.name) +
         '</strong><em>' +
         esc(stat('sim-' + m.id, save)) +
