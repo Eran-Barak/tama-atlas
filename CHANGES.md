@@ -4,6 +4,10 @@
 
 While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script leaves a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. The privacy page said that a signed-in browser keeps one cookie, used only to keep you signed in. It now calls that the guide’s one cookie and has a short part, **Cloudflare, for every visitor**. Nothing else changes for visitors. [Sources and settings](HANDOFF.md#operations-and-recovery)
 
+## The Guide Search release is live · December 11, 2026
+
+[PR #94](https://github.com/Eran-Barak/tama-atlas/pull/94) is live as `tama-atlas-6d6449c02a86`, and its deployment passed 56 live checks. On tamaatlas.com, Back then Forward on a character opened from Guide Search landed on the search 2 times in 10 before the release and 0 times in 15 after it. [The release in the handoff](HANDOFF.md#merges-checked-and-a-steadier-site-check-december-11)
+
 ## Back and Forward on a character from Guide Search · December 11, 2026
 
 The owner asked on December 11 for everything merged that day to be checked and any failure fixed. Every merge since the history rewrite was backed up and published, and passed its live checks; tamaatlas.com serves the files `main` holds. The full test suite failed now and then in one part, the site check, for two reasons. [Details and checks](HANDOFF.md#merges-checked-and-a-steadier-site-check-december-11)
