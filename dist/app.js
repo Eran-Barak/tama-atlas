@@ -40,6 +40,8 @@ const state = {
 };
 let returnFocus = null;
 let sheetHistory = [];
+// True while a character sheet with its own same-address history entry is open (see openDetail).
+let sheetDetailOpen = false;
 const careCounts = { mistakes: 0, hunger: 0, happy: 0 };
 let saved = new Set();
 try {
@@ -1706,8 +1708,15 @@ function openDetail(data, indexCard = false) {
   if (indexCard) {
     history.replaceState({ indexCard: data.id }, '', indexAddress());
     history.pushState({ fromCharacterIndex: true }, '', characterAddress(data.id, routes[index], state.indexModel));
+  } else if (!sheet.open && !atCharacterSheet() && !history.state?.fromGuideSearch && !history.state?.fromDiary) {
+    // A character opened from Growth, Food or another page has no address of its own, so Back used to leave the page
+    // instead of closing it. It gets a history entry at the same address: Back closes it, and Forward opens it again.
+    const entry = { sheetDetail: { id: data.id, route: index } };
+    if (history.state?.sheetDetail) history.replaceState(entry, '');
+    else history.pushState(entry, '');
   }
   routeDetail(data.id, index);
+  if (history.state?.sheetDetail) sheetDetailOpen = true;
 }
 function listSources(keys) {
   return (
@@ -2190,6 +2199,7 @@ document.addEventListener('click', (e) => {
     }
     case 'detail-route': {
       routeDetail(state.detail, Number(d.index));
+      if (sheetDetailOpen && history.state?.sheetDetail) history.replaceState({ sheetDetail: { id: state.detail, route: state.detailRoute } }, '');
       if (!sheetHistory.length && atCharacterSheet()) {
         const path = sheetBody.querySelector('[data-action="copy-route"]').dataset.path;
         history.replaceState(history.state, '', path);
@@ -2408,10 +2418,14 @@ sheet.addEventListener('click', (e) => {
 let sheetClosedByAddress = false;
 sheet.addEventListener('close', () => {
   const byAddress = sheetClosedByAddress;
+  const ownEntry = sheetDetailOpen;
   sheetClosedByAddress = false;
+  sheetDetailOpen = false;
   if (sheet.open) return;
   if (!byAddress) {
     if (closePlayDestination()) return;
+    // Closed by hand: take its history entry away again, so the next Back leaves the page as before.
+    if (ownEntry && history.state?.sheetDetail) history.back();
     if (atCharacterSheet() && (state.view === 'characters' || history.state?.fromGuideSearch)) {
       if (history.state?.fromCharacterIndex || history.state?.fromDiary || history.state?.fromGuideSearch) {
         returnFocus = null;
@@ -2423,6 +2437,22 @@ sheet.addEventListener('close', () => {
   }
   if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
   returnFocus = null;
+});
+window.addEventListener('popstate', () => {
+  const entry = history.state?.sheetDetail;
+  if (sheetDetailOpen && !entry && sheet.open) {
+    // Back from a character opened on a page: close it and stay on the page.
+    sheetClosedByAddress = true;
+    closeSheet();
+  } else if (entry && !sheet.open) {
+    // Forward (or Back from a page a link inside it opened): open it again, once the page for the address is drawn.
+    const hash = location.hash;
+    setTimeout(() => {
+      if (sheet.open || location.hash !== hash || history.state?.sheetDetail?.id !== entry.id || !groups.get(entry.id)) return;
+      routeDetail(entry.id, Math.min(entry.route || 0, groups.get(entry.id).length - 1));
+      sheetDetailOpen = true;
+    }, 0);
+  }
 });
 window.addEventListener('hashchange', () => {
   const fromFeedingTab = document.activeElement?.closest('.guide-tabs');

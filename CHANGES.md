@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Back closes a character opened on Growth · December 11, 2026
+
+On [Growth](https://tamaatlas.com/#growth) and other pages, Back with a character open used to leave the page. Now Back closes the character and you stay where you were; Forward opens it again. [Details](HANDOFF.md#second-health-check-december-11)
+
 ## The privacy page names what Cloudflare adds for every visitor · December 11, 2026
 
 While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script can leave a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. Since [PR #100](https://github.com/Eran-Barak/tama-atlas/pull/100) the privacy page calls the sign-in cookie the guide’s one cookie and has a short part, **Cloudflare security and analytics**. [Sources and settings](HANDOFF.md#operations-and-recovery)
