@@ -149,6 +149,8 @@ On December 11 the owner sent an iPhone screenshot of **Choose your model** on t
 
 ### Snacks the simulators were missing, December 11
 
+For Guide Search, the three shop-level columns in `SPECIAL_SNACKS` cover the six field shells. A null entry means that shell’s shop does not sell the snack. Neon’s per-item levels remain unverified. Show its separate acquisition notes before the six-shell table when Neon is selected. The Japanese snack list marks Be Green Juice and Random Jelly as item exchanges on Neon and gives their earlier shells’ shop prices. [Paradise Complete Guide, snack table and footnote 3](https://tamapara-wiki.com/おやつリスト/)
+
 Happy Pancakes (all shells; 3,000 G, +20 Happy, Lv. 7, or Lv. 4 on Orange and White), Sunsun Orange and White Slushy (Orange and White only; 3,000 G, +1 Happy, Lv. 5, dye orange or white) joined the simulators’ snack shop. Prices: GMMan’s item list. Levels and effects: Paradise Tools’ guide page (read in a browser, December 11) and the Paradise Complete Guide’s snack list. Sources quoted in [the changelog](CHANGES.md).
 
 - **Code.** `SNACKS` gains `s_pancake`; `lateOnlySnacks` adds `j_orange` (`hue:30`) and `j_white` (`hue:360`, the white dye in `dyeSource`, `WHITE_DYE`). The late list is sorted by level so the two drinks sit with the other Level 5 snacks. `check-sim-rules.mjs` tests prices, levels, shells and both dyes.

@@ -135,6 +135,7 @@ html[data-theme="dark"] .snack-swatch:not(.lit,.lit *){border:2px solid #b8c4e1}
 html[data-theme="dark"] .snack-meta:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .snack-levels span:not(.lit,.lit *){background:#0c1008;color:var(--muted)}
 html[data-theme="dark"] .snack-levels .current:not(.lit,.lit *){background:var(--mint);color:var(--deep)}
+html[data-theme="dark"] .snack-levels .none:not(.lit,.lit *){background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 html[data-theme="dark"] .food-catalog:not(.lit,.lit *),html[data-theme="dark"] .food-example:not(.lit,.lit *),html[data-theme="dark"] .food-planner:not(.lit,.lit *),html[data-theme="dark"] .neutral-diet:not(.lit,.lit *){border:1px solid var(--line)}
 html[data-theme="dark"] .food-catalog-head p:not(.lit,.lit *),html[data-theme="dark"] .neutral-title p:not(.lit,.lit *){color:var(--muted)}
 html[data-theme="dark"] .food-row:not(.lit,.lit *){border-top:1px solid #171c15}
