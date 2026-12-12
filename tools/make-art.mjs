@@ -5,8 +5,8 @@
 //   dist/art/icons/apple-touch-icon.png  home-screen icons (180, 192, 512, and 512 with room to crop)
 //   dist/art/icons/icon-192.png, icon-512.png, icon-maskable-512.png
 //   dist/art/social-card.png             the picture shown when a link to the site is shared
-//   dist/art/care/happy.png, hunger.png, mistake.png   the three care marks
 //   dist/art/guide/habitats.png          nine stills from the simulator (use --habitats for this file alone)
+// The three care marks are not files: CARE_ART in dist/meta.js holds their pixels and the pages draw them.
 // None of these may show Bandai's characters, the Tamagotchi device, or anyone else's artwork: they are what the
 // site uses as its own face. The mark is a ringed planet (the guide is an atlas of fields and planets).
 // Needs the pre-installed Playwright (Chromium).
@@ -37,13 +37,6 @@ const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width=
 <path d="M47.5 8.5 l1.9 4.6 4.6 1.9 -4.6 1.9 -1.9 4.6 -1.9 -4.6 -4.6 -1.9 4.6 -1.9z" fill="${GOLD}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>
 </svg>
 `;
-
-// The three care marks, 96 × 96 on a clear background: a heart (Happiness), a bowl (Hunger), a warning sign (mistakes).
-const care = {
-  happy: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path d="M48 82 C20 62 10 47 10 32 C10 19 20 11 31 11 C39 11 45 16 48 23 C51 16 57 11 65 11 C76 11 86 19 86 32 C86 47 76 62 48 82 Z" fill="#f58aa5" stroke="#8e2f4a" stroke-width="6" stroke-linejoin="round"/><path d="M26 27 C27 22 31 20 35 20" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/></svg>`,
-  hunger: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path d="M30 30 C26 24 34 20 30 13 M48 28 C44 22 52 18 48 11 M66 30 C62 24 70 20 66 13" fill="none" stroke="#7f8f8a" stroke-width="5" stroke-linecap="round"/><path d="M12 46 H84 C84 66 68 82 48 82 C28 82 12 66 12 46 Z" fill="#f3a24f" stroke="#7a3f12" stroke-width="6" stroke-linejoin="round"/><path d="M22 55 C26 64 34 70 44 72" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/><rect x="8" y="41" width="80" height="9" rx="4.5" fill="#ffd28f" stroke="#7a3f12" stroke-width="5"/></svg>`,
-  mistake: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path d="M48 10 L88 80 H8 Z" fill="#ef6b55" stroke="#7d2116" stroke-width="7" stroke-linejoin="round"/><path d="M48 34 V56" stroke="#fff" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="69" r="5.5" fill="#fff"/></svg>`,
-};
 
 const font = (name, file) => `@font-face{font-family:'${name}';src:url(data:font/woff2;base64,${readFileSync(join(dist, 'fonts', file)).toString('base64')}) format('woff2');font-weight:100 900;}`;
 const fonts = font('Bricolage Grotesque', 'bricolage-grotesque.woff2') + font('DM Sans', 'dm-sans.woff2');
@@ -124,7 +117,6 @@ await shoot(icon(180, 0.8), 180, 180, 'art/icons/apple-touch-icon.png');
 await shoot(icon(192, 0.8), 192, 192, 'art/icons/icon-192.png');
 await shoot(icon(512, 0.8), 512, 512, 'art/icons/icon-512.png');
 await shoot(icon(512, 0.64), 512, 512, 'art/icons/icon-maskable-512.png'); // inside the safe circle when cropped
-for (const [name, svg] of Object.entries(care)) await shoot(bare(svg, 96), 96, 96, 'art/care/' + name + '.png', true);
 await shoot(card, 1200, 630, 'art/social-card.png');
 await browser.close();
-console.log('drew the mark, 5 icons, the social card, 3 care marks and 9 habitat stills');
+console.log('drew the mark, 5 icons, the social card and 9 habitat stills');

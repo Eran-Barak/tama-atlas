@@ -175,9 +175,98 @@ const TIERS = [
 // Cloudflare Email Routing, so their personal address never appears here.
 const CONTACT_EMAIL = 'contact@tamaatlas.com';
 const CARE_MARKS = {
-  mistakes: { file: 'mistake', label: 'Care mistakes' },
-  hunger: { file: 'hunger', label: 'Full Hunger refills' },
-  happy: { file: 'happy', label: 'Full Happiness refills' },
+  mistakes: { label: 'Care mistakes' },
+  hunger: { label: 'Full Hunger refills' },
+  happy: { label: 'Full Happiness refills' },
+};
+// The three care marks, after the device's own: a blue tornado for each care mistake, a white rice ball with a pale
+// blue band for each full Hunger refill, and a yellow sun with eight round rays for each full Happy refill. They are
+// drawn here for the guide on the device's 16 × 16 grid ('.' is clear; ink gives the other letters' colours), not
+// taken from its sprites. The guide's pages (careImage in app.js), the shell simulators' status and Cell screens
+// (sim-art.js) and Germ Guard (zoom.js) all draw these rows, so the marks look the same everywhere. `twinkle` is the
+// sun's second frame, when it shines over a happy Tama in a simulator.
+const CARE_ART = {
+  mistakes: {
+    ink: { k: '#3138b8' },
+    rows: [
+      '....kkkkkkkk....',
+      '..kk........kk..',
+      '.k............k.',
+      'k....kkkkkk...k.',
+      'k...k......k..k.',
+      '.k..k......k.k..',
+      '..k..kkkkkk..k..',
+      '.............k..',
+      '.......kkkk..k..',
+      '......k....k.k..',
+      '......k.kk..k...',
+      '.......kkkkk....',
+      '..........k.....',
+      '.........k......',
+      '.........k......',
+      '........k.......',
+    ],
+  },
+  hunger: {
+    ink: { g: '#7c7c7c', w: '#ffffff', b: '#9acdf2' },
+    rows: [
+      '................',
+      '......gggg......',
+      '.....gwwwwg.....',
+      '....gwwwwwwg....',
+      '....gwwwwwwg....',
+      '...gwwwwwwwwg...',
+      '...gwwwwwwwwg...',
+      '..gwwwwwwwwwwg..',
+      '..gwwwwwwwwwwg..',
+      '.gwwwwbbbbwwwwg.',
+      '.gwwwwbbbbwwwwg.',
+      '.gwwwwbbbbwwwwg.',
+      '.gwwwwbbbbwwwwg.',
+      '..gwwwwwwwwwwg..',
+      '...gggggggggg...',
+      '................',
+    ],
+  },
+  happy: {
+    ink: { Y: '#f2d93f', o: '#7f7230' },
+    rows: [
+      '.......oo.......',
+      '......oYYo......',
+      '...oo.oYYo.oo...',
+      '..oYYo.oo.oYYo..',
+      '..oYYoYYYYoYYo..',
+      '...oooYYYYooo...',
+      '.oo.YYYYYYYY.oo.',
+      'oYYoYYYYYYYYoYYo',
+      'oYYoYYYYYYYYoYYo',
+      '.oo.YYYYYYYY.oo.',
+      '...oooYYYYooo...',
+      '..oYYoYYYYoYYo..',
+      '..oYYo.oo.oYYo..',
+      '...oo.oYYo.oo...',
+      '......oYYo......',
+      '.......oo.......',
+    ],
+    twinkle: [
+      '.......oo.......',
+      '..oo..oYYo..oo..',
+      '.oYYo.oYYo.oYYo.',
+      '.oYYo..oo..oYYo.',
+      '..oo.YYYYYY.oo..',
+      '....YYYYYYYY....',
+      '.oo.YYYYYYYY.oo.',
+      'oYYoYYYYYYYYoYYo',
+      'oYYoYYYYYYYYoYYo',
+      '.oo.YYYYYYYY.oo.',
+      '....YYYYYYYY....',
+      '..oo.YYYYYY.oo..',
+      '.oYYo..oo..oYYo.',
+      '.oYYo.oYYo.oYYo.',
+      '..oo..oYYo..oo..',
+      '.......oo.......',
+    ],
+  },
 };
 const SOURCES = {
   huntManual: [

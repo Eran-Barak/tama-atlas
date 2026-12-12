@@ -483,10 +483,31 @@ function disputeNote(b) {
         '</div></div>'
     : '';
 }
+// A care mark as a picture: CARE_ART's rows (meta.js) as a 16 × 16 SVG, one path per colour, kept sharp at any size.
+// It goes in the page itself, so every visitor sees the current drawing, never a saved copy of an older one.
+const careArtUrls = {};
+function careArtUrl(key) {
+  if (careArtUrls[key]) return careArtUrls[key];
+  const art = CARE_ART[key],
+    paths = {};
+  art.rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; ) {
+      let end = x + 1;
+      while (row[end] === row[x]) end++;
+      if (row[x] !== '.') paths[row[x]] = (paths[row[x]] || '') + 'M' + x + ' ' + y + 'h' + (end - x) + 'v1h-' + (end - x) + 'z';
+      x = end;
+    }
+  });
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">' +
+    Object.entries(paths)
+      .map(([ch, d]) => '<path fill="' + art.ink[ch] + '" d="' + d + '"/>')
+      .join('') +
+    '</svg>';
+  return (careArtUrls[key] = 'data:image/svg+xml,' + encodeURIComponent(svg));
+}
 function careImage(key) {
-  return (
-    '<img class="care-mark" src="art/care/' + CARE_MARKS[key].file + '.png" alt="" width="24" height="24" loading="lazy" decoding="async">'
-  );
+  return '<img class="care-mark care-mark-' + key + '" src="' + careArtUrl(key) + '" alt="" width="24" height="24" decoding="async">';
 }
 function careBadges(tier) {
   const spec = TIERS[tier];
