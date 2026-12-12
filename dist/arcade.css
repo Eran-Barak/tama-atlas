@@ -274,6 +274,50 @@ html[data-theme='dark'] img.art-shadow {
   margin: 0 0 6px;
   font-size: 1.2rem;
 }
+/* Trophies: one line that opens the shelf. */
+.arc-shelf {
+  border: 1px solid #dfe8dc;
+  border-radius: 16px;
+  background: #fff;
+}
+.arc-shelf > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.arc-shelf > summary::-webkit-details-marker {
+  display: none;
+}
+.arc-shelf > summary h2 {
+  flex: 1;
+  margin: 0;
+}
+.arc-shelf-count {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.arc-shelf > summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: -4px 2px 0 0;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.arc-shelf[open] > summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+.arc-shelf > .trophies {
+  padding: 0 12px 12px;
+}
 .arc-fact p {
   margin: 0 0 8px;
   font-size: 1.02rem;

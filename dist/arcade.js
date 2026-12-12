@@ -340,6 +340,8 @@ const TROPHIES = [
   ['Egg hatcher', 'Hatch 5 mystery eggs', () => [arcade.eggs, 5]],
   ['Best friend', 'Pet a Tama 25 times (tap its portrait)', () => [arcade.pets, 25]],
 ];
+// How many trophies are earned, for the Trophies line on the Fun page.
+const trophyCount = () => TROPHIES.filter(([, , f]) => { const [v, goal] = f(); return v >= goal; }).length + ' of ' + TROPHIES.length + ' earned';
 function trophyShelf() {
   return (
     '<ul class="badges trophies">' +
@@ -408,12 +410,16 @@ function funPage() {
       .map(gameTile)
       .join('') +
     '</div>' +
-    factCard() +
-    '<section class="arc-shelf"><h2>' +
+    // Trophies fold into one line (the owner's simpler guide, December 12); the fact follows them.
+    '<details class="arc-shelf"><summary><h2>' +
     ic('trophy') +
-    ' Trophies</h2>' +
+    ' Trophies</h2><span class="arc-shelf-count">' +
+    trophyCount() +
+    '</span></summary>' +
     trophyShelf() +
-    '</section><div class="arc-page-foot">' +
+    '</details>' +
+    factCard() +
+    '<div class="arc-page-foot">' +
     soundButton() +
     '<a class="text-link" href="#card">My Tama card</a><a class="text-link" href="#tama">My Tama</a><a class="text-link" href="#characters">Characters</a></div></div>'
   );
@@ -526,6 +532,8 @@ function refreshFunTiles() {
   if (sim) sim.textContent = tileStat('sim');
   const shelf = document.querySelector('main .trophies');
   if (shelf) shelf.outerHTML = trophyShelf();
+  const count = document.querySelector('main .arc-shelf-count');
+  if (count) count.textContent = trophyCount();
   if (typeof zoomArcade !== 'undefined' && zoomArcade.refreshPics) zoomArcade.refreshPics();
 }
 document.getElementById('sheet').addEventListener('close', refreshFunDaily);

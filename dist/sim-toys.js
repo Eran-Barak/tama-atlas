@@ -2429,22 +2429,25 @@ const tamaToys = (() => {
       }
     }
     // Where Field view should keep a playing Tama in sight. On a Ferris Wheel gondola it follows the Tama round, as
-    // the device does (gif_other03.gif). The Balance Ball rider jumps down and sits beside the ball. Use its actual
-    // feet there too so the camera can follow the dismount. Other toys keep the camera on the seat.
+    // the device does (gif_other03.gif); on the Ball it follows the runner; and on toys whose rider moves away from
+    // the starting seat (Balance Ball dismount, Log Bridge, Slalom Cones, Jungle Gym, Skateboard) it follows look.x
+    // and look.y so the Tama cannot walk past the 128-px screen.
     function where(a) {
       if (!busy(a)) return null;
       const it = a.play.it,
         seat = a.play.seat,
         look = (it.looks || [])[seat],
         art = it.art;
+      if (it.play.kind === 'kick') return [Math.round(a.x), Math.round(a.y)];
       if (look && look.gondola !== undefined && art.ferris) {
         const t = (it.angle || 0) + (look.gondola / 4) * TAU,
           [ax, ay] = anchorOf(art);
         return [Math.round(it.x - ax + art.cx + Math.cos(t) * art.R), Math.round(it.y - ay + art.cy + Math.sin(t) * art.R + art.seatY)];
       }
-      if (look && it.play.kind === 'balance') return [it.x + look.x, it.y + look.y];
-      const [sx, sy] = it.play.seats[seat] || [0, 0];
-      return [it.x + sx, it.y + Math.min(0, sy)];
+      const [sx, sy] = it.play.seats[seat] || [0, 0],
+        lx = look && look.x !== undefined ? look.x : sx,
+        ly = look && look.y !== undefined ? look.y : Math.min(0, sy);
+      return [it.x + lx, it.y + ly];
     }
     return { sync, offer, arrive, update, stop, busy, clear, drawables, where, get toys() { return sync(); } };
   }
