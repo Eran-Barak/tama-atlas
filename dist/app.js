@@ -1151,7 +1151,7 @@ function renderPage() {
     if (h) h.insertAdjacentHTML('afterend', homeShortcuts());
     decorateHero();
   } else if (state.view === 'fun') markFunSeen();
-  else if (state.view === 'card') paintCard();
+  else if (state.view === 'card') paintTamaCard();
   else if (state.view !== 'search') guide.insertAdjacentHTML('beforeend', funPromo());
   watchHomeCards();
   paintFunDot();
