@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Special snacks list on the Food page · December 11, 2026
+
+The [Food page](https://tamaatlas.com/#foods) has a **Special snacks** button. It opens a list of the 20 special snacks sold in the Lab shop, each with its price, Happy, effect and the planet level it goes on sale on Pink, Blue and Purple, on Jade, and on Orange and White, with the visitor's shell highlighted. Where the Japanese Paradise Complete Guide and Paradise Tools describe an effect differently (Love-Love Ice Cream, Random Jelly, Happy Pancakes, Large Soft Serve), the line gives both. The Golden Peach and Neon Planets each get a note, and shop-code snacks are left out. Sources: [GMMan’s item list](https://github.com/GMMan/tama-paradise-items-list) for prices, the [Paradise Complete Guide’s snack list](https://tamapara-wiki.com/おやつリスト/) for Happy and effects, and [Paradise Tools](https://tools.bbamorachi.us/guide) for levels, all read December 11. The site check opens the list for Orange Tropics and follows it to Care thresholds and back.
+
 ## The My Tama card has its own page, and its numbers are on the home page · December 11, 2026
 
 The owner asked on December 11 for the card to leave the Fun zone’s games (it is neither the arcade nor the simulators), for every number on it to be easy to follow and raise before sharing, and for the games and steps that raise them to be reachable from the home page, so that new visitors work on those numbers early. [Details and checks](HANDOFF.md#the-my-tama-card-has-its-own-page-december-11)

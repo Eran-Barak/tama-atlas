@@ -130,6 +130,7 @@ const packed = (a, k, v, label, classes = '', extra = '') =>
 // Buttons get an icon by what they do, so every "Quick answers" or "Share" looks the same everywhere.
 const ACTION_ICONS = {
   care: 'info',
+  snacks: 'cone',
   'show-route': 'growth',
   'copy-route': 'share',
   predict: 'target',
@@ -1867,7 +1868,7 @@ document.addEventListener('click', (e) => {
   if (
     sheet.open &&
     sheet.contains(a) &&
-    ['detail', 'editions', 'care', 'gene-list', 'model-info', 'source-item', 'lab-search', 'jr-levels', 'jr-missions'].includes(d.action) &&
+    ['detail', 'editions', 'care', 'snacks', 'gene-list', 'model-info', 'source-item', 'lab-search', 'jr-levels', 'jr-missions'].includes(d.action) &&
     !(d.action === 'gene-list' && d.field) &&
     !(d.action === 'lab-search' && sheetBody.querySelector('.lab-tabs'))
   ) {
@@ -2103,6 +2104,9 @@ document.addEventListener('click', (e) => {
       return;
     case 'care':
       showCare();
+      return;
+    case 'snacks':
+      showSnacks();
       return;
     case 'predict':
       showPredictor();
