@@ -75,6 +75,21 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4) completed the old “First task.” [PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) introduced the Arcade and simulator improvements, including Neon Galaxy. [PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) and [PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) fixed folding and replay. [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) added device controls, My Lab activities and phone layout improvements. Use the [gameplay handoff](HANDOFF-gameplay.md) for supporting sources and repeatable visitor journeys.
 
+### Merges checked and a steadier site check, December 11
+
+After the My planets release the owner asked to “verify all was integrated properly and fix any fail”: everything several chats merged on December 11, from PR #75 and the [history rewrite](#history-rewrite-december-11) to PR #89.
+
+**What was checked, about 7:45 PM Eastern.**
+
+- **GitHub.** The rule on `main` is on again. Every `main` commit since the rewrite has a successful **Back up versions** and **Deploy to Cloudflare** run, and the backups saved them under their new IDs. No branch holds an earlier ID. A fresh build of `main` changes nothing.
+- **tamaatlas.com.** It serves `tama-atlas-504fb26a0608`, the version `main` builds at PR #89, and [that deployment](https://github.com/Eran-Barak/tama-atlas/actions/runs/48904174843) passed 56 live checks. All 53 files at the top of `dist/` were fetched and compared byte for byte: 50 match, and the other three are expected (`index.html` and `404.html` answer with a redirect, `_headers` is not served). The home page at `/` matches `index.html` except for a script Cloudflare adds (see [Work still open](#work-still-open)). The three fonts and 25 random pictures match. The `/*` header rules in `dist/_headers` are applied.
+- **The full suite on `main`** passed every part but the site check, which failed now and then for the two reasons below.
+
+**Why the site check failed now and then.**
+
+- **The check.** `page.goto` returns as soon as the address changes, before the guide reads it. Two addresses set one straight after the other could both arrive before the guide read the first: it read only the second and stayed on the previous shell, so Mametchi opened on the previous step’s Neon route. With the browser’s processor slowed six times, 3 of 6 replays failed. `open_chart` now waits until the guide shows the chart’s shell and field, and the check opens with it each chart that a later step depends on, the shell-secret routes included. 0 of 10 slowed replays failed.
+- **The site.** A new address closes an open sheet in the `hashchange` handler, and the dialog’s `close` event follows as a separate task. If the address moved on before that event ran (Back from a character opened from Guide Search, then Forward), the `close` listener found itself on a character opened from search and called `history.back()`, as if the visitor had closed it. The visitor landed on the search again. `sheetClosedByAddress` in `app.js` now marks a sheet closed by a new address, and such a close only puts focus back; `closePlayDestination()` is skipped for it too. `check_sheet_close_after_address` replays the timing (it fails on the old `app.js` and passes on the new) and checks that closing a character by hand still returns to its search result with the result focused.
+
 ### The My Tama card has its own page, December 11
 
 The owner sent two screenshots of the card on December 11 and asked: take it out of the Fun zone, where it sat among the games, into a category of its own, since it is neither the arcade nor the simulators; make every accomplishment on it easy to follow on the site, so players see how to raise it before they share; and put the games and the steps that raise those numbers within reach of the home page, so that new visitors work on them early.

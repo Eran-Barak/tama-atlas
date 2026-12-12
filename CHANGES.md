@@ -1,5 +1,12 @@
 # Changes to the original guide
 
+## Back and Forward on a character from Guide Search · December 11, 2026
+
+The owner asked on December 11 for everything merged that day to be checked and any failure fixed. Every merge since the history rewrite was backed up and published, and passed its live checks; tamaatlas.com serves the files `main` holds. The full test suite failed now and then in one part, the site check, for two reasons. [Details and checks](HANDOFF.md#merges-checked-and-a-steadier-site-check-december-11)
+
+- **On the site.** Back from a character opened from [Guide Search](https://tamaatlas.com/#search/all/tchi), then straight Forward, could land back on the search instead of the character when the phone was slow: the sheet that Back closed reported closing a moment later, after Forward, and the guide took that for the visitor closing the character. A sheet closed by Back, Forward or a link now only puts focus back. Closing a character by hand still returns to its search result.
+- **In the check.** Two addresses set one straight after the other could both arrive before the guide read the first, so the guide never changed shell and Mametchi opened on the previous step’s Neon route. The check now waits for each chart to show (`open_chart`).
+
 ## Special snacks list on the Food page · December 11, 2026
 
 The [Food page](https://tamaatlas.com/#foods) has a **Special snacks** button. It opens a list of the 20 special snacks sold in the Lab shop, each with its price, Happy, effect and the planet level it goes on sale on Pink, Blue and Purple, on Jade, and on Orange and White, with the visitor's shell highlighted. Where the Japanese Paradise Complete Guide and Paradise Tools describe an effect differently (Love-Love Ice Cream, Random Jelly, Happy Pancakes, Large Soft Serve), the line gives both. The Golden Peach and Neon Planets each get a note, and shop-code snacks are left out. Sources: [GMMan’s item list](https://github.com/GMMan/tama-paradise-items-list) for prices, the [Paradise Complete Guide’s snack list](https://tamapara-wiki.com/おやつリスト/) for Happy and effects, and [Paradise Tools](https://tools.bbamorachi.us/guide) for levels, all read December 11. The site check opens the list for Orange Tropics and follows it to Care thresholds and back.
