@@ -8,6 +8,14 @@ While the day’s merges were checked on tamaatlas.com, every fresh browser rece
 
 [PR #94](https://github.com/Eran-Barak/tama-atlas/pull/94) is live as `tama-atlas-6d6449c02a86`, and its deployment passed 56 live checks. On tamaatlas.com, Back then Forward on a character opened from Guide Search landed on the search 2 times in 10 before the release and 0 times in 15 after it. [The release in the handoff](HANDOFF.md#merges-checked-and-a-steadier-site-check-december-11)
 
+## Snacks named on each planet level, found by search · December 12, 2026
+
+- **Planet levels** (My planets › All levels) now name the special snacks each level puts on sale on Pink, Blue, Purple and Jade, in place of “More special snacks”: for example Level 7 lists Cheerful Popcorn and Happy Pancakes. The names come from the Food page’s Special snacks list (Paradise Tools’ levels); Orange Tropics and White Glacier already named theirs.
+- **Guide search** finds special snacks by name (try “pancake” or “juice”). Results for the six field shells show the selected shell’s shop stock and level. All-model search includes the full list. Neon results open its separate availability notes, including the two snacks obtained by item exchange.
+- **Special snacks list:** a shell that doesn’t sell a snack now shows an outlined “not sold” tag, so it no longer looks like a level on sale when it is the visitor’s own shell.
+
+The site check covers all three.
+
 ## Back and Forward on a character from Guide Search · December 11, 2026
 
 The owner asked on December 11 for everything merged that day to be checked and any failure fixed. Every merge since the history rewrite was backed up and published, and passed its live checks; tamaatlas.com serves the files `main` holds. The full test suite failed now and then in one part, the site check, for two reasons. [Details and checks](HANDOFF.md#merges-checked-and-a-steadier-site-check-december-11)
