@@ -5397,8 +5397,9 @@ const simArt = (() => {
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++)
           if (opaque(x, y)) ((bx0 = Math.min(bx0, x)), (bx1 = Math.max(bx1, x)), (by0 = Math.min(by0, y)), (by1 = Math.max(by1, y)));
+      // The dark marks, each a connected patch of ink.
       const seen = new Uint8Array(w * h),
-        marks = [],
+        base = [],
         most = (bx1 - bx0 + 1) * (by1 - by0 + 1) * 0.06;
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
@@ -5418,31 +5419,71 @@ const simArt = (() => {
             }
           }
           const xs = px.map((p) => p[0]),
-            ys = px.map((p) => p[1]),
-            x0 = Math.min(...xs),
-            x1 = Math.max(...xs),
-            y0 = Math.min(...ys),
-            y1 = Math.max(...ys);
-          if (px.length < 2 || px.length > most || x1 - x0 > 8 || y1 - y0 > 9) continue;
+            ys = px.map((p) => p[1]);
+          base.push({ px, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+        }
+      // An eye can be drawn in more than one patch (an outline round a white eye, a pupil apart from it, an edge
+      // beyond its shine). Each try joins patches up to gap pixels apart, while the eye they make stays small; the
+      // first try that finds a pair of eyes is used.
+      const MAXW = 13,
+        MAXH = 12;
+      let pair = null;
+      for (const gap of [0, 2, 3]) {
+        const parts = base.map((p) => ({ ...p })),
+          marks = [];
+        let joined = true;
+        while (joined) {
+          joined = false;
+          for (let i = 0; i < parts.length && !joined; i++)
+            for (let j = i + 1; j < parts.length; j++) {
+              const p = parts[i],
+                q = parts[j];
+              if (p.x0 - q.x1 > gap || q.x0 - p.x1 > gap || p.y0 - q.y1 > gap || q.y0 - p.y1 > gap) continue;
+              const x0 = Math.min(p.x0, q.x0), x1 = Math.max(p.x1, q.x1), y0 = Math.min(p.y0, q.y0), y1 = Math.max(p.y1, q.y1); // prettier-ignore
+              if (x1 - x0 >= MAXW || y1 - y0 >= MAXH) continue;
+              parts[i] = { px: p.px.concat(q.px), x0, x1, y0, y1 };
+              parts.splice(j, 1);
+              joined = true;
+              break;
+            }
+        }
+        for (const part of parts) {
+          const { px, x0, x1, y0, y1 } = part;
+          if (x1 - x0 >= MAXW || y1 - y0 >= MAXH) continue;
+          // The white of the eye and its shine (light pixels with the eye's ink on all four sides) belong to it.
+          const mine = new Set(px.map(([a, b]) => b * w + a));
+          for (let yy = y0 + 1; yy < y1; yy++)
+            for (let xx = x0 + 1; xx < x1; xx++) {
+              if (mine.has(yy * w + xx) || !opaque(xx, yy)) continue;
+              let l = false, r = false, u = false, dn = false; // prettier-ignore
+              for (let k = x0; k < xx; k++) l = l || mine.has(yy * w + k);
+              for (let k = xx + 1; k <= x1; k++) r = r || mine.has(yy * w + k);
+              for (let k = y0; k < yy; k++) u = u || mine.has(k * w + xx);
+              for (let k = yy + 1; k <= y1; k++) dn = dn || mine.has(k * w + xx);
+              if (l && r && u && dn) px.push([xx, yy]);
+            }
+          if (px.length < 2 || px.length > most) continue;
           let inside = true;
           for (let yy = y0 - 2; yy <= y1 + 2 && inside; yy++) for (let xx = x0 - 2; xx <= x1 + 2; xx++) if (!opaque(xx, yy)) ((inside = false), 0);
-          // An eye on the body stands clear of other dark ink; a pupil inside an outlined eye does not.
+          if (!inside) continue;
+          // An eye on the body stands clear of other dark ink.
           let near = 0;
-          if (inside)
-            for (let yy = y0 - 2; yy <= y1 + 2; yy++)
-              for (let xx = x0 - 2; xx <= x1 + 2; xx++) if (dark(xx, yy) && !px.some((p) => p[0] === xx && p[1] === yy)) near++;
-          if (inside && near <= 1) marks.push({ px, x0, x1, y0, y1, cy: (y0 + y1) / 2, cx: (x0 + x1) / 2 });
+          for (let yy = y0 - 2; yy <= y1 + 2; yy++) for (let xx = x0 - 2; xx <= x1 + 2; xx++) if (dark(xx, yy) && !mine.has(yy * w + xx)) near++;
+          if (near <= 1) marks.push({ px, x0, x1, y0, y1, cy: (y0 + y1) / 2, cx: (x0 + x1) / 2 });
         }
-      let pair = null;
-      for (let i = 0; i < marks.length; i++)
-        for (let j = i + 1; j < marks.length; j++) {
-          const a = marks[i],
-            b = marks[j];
-          if (Math.abs(a.cy - b.cy) > 2 || Math.abs(a.cx - b.cx) < 4) continue;
-          if (Math.abs(a.px.length - b.px.length) > Math.max(a.px.length, b.px.length) * 0.6) continue;
-          if ((a.cy + b.cy) / 2 > by0 + (by1 - by0) * 0.7) continue;
-          if (!pair || a.cy + b.cy < pair[0].cy + pair[1].cy) pair = [a, b];
-        }
+        for (let i = 0; i < marks.length; i++)
+          for (let j = i + 1; j < marks.length; j++) {
+            const a = marks[i],
+              b = marks[j];
+            if (Math.abs(a.cy - b.cy) > 2 || Math.abs(a.cx - b.cx) < 4) continue;
+            if (Math.abs(a.px.length - b.px.length) > Math.max(a.px.length, b.px.length) * 0.6) continue;
+            if ((a.cy + b.cy) / 2 > by0 + (by1 - by0) * (gap ? 0.62 : 0.7)) continue;
+            // Eyes found by joining patches must also match in shape.
+            if (gap && (Math.abs(a.x1 - a.x0 - (b.x1 - b.x0)) > 2 || Math.abs(a.y1 - a.y0 - (b.y1 - b.y0)) > 2)) continue;
+            if (!pair || a.cy + b.cy < pair[0].cy + pair[1].cy) pair = [a, b];
+          }
+        if (pair) break;
+      }
       if (pair) {
         for (const e of pair) {
           const own = new Set(e.px.map(([x, y]) => y * w + x)),
@@ -5459,13 +5500,17 @@ const simArt = (() => {
             const i = at(x, y);
             ((d[i] = fill[0]), (d[i + 1] = fill[1]), (d[i + 2] = fill[2]), (d[i + 3] = 255));
           }
-          // A shut eye: a line across, its ends turned up a pixel.
           const my = Math.round(e.cy) + 1,
             wide = e.x1 - e.x0 + 1;
+          // A shut eye: a line across, its ends turned up (a gentle curve on a large eye).
+          const mid = (e.x0 + e.x1) / 2,
+            half = Math.max(1, wide / 2);
           for (let x = e.x0; x <= e.x1; x++) {
-            const y = wide >= 3 && (x === e.x0 || x === e.x1) ? my - 1 : my,
-              i = at(x, y);
-            ((d[i] = 28), (d[i + 1] = 42), (d[i + 2] = 106), (d[i + 3] = 255));
+            const lift = wide >= 7 ? Math.round(2 * ((x - mid) / half) ** 2) : wide >= 3 && (x === e.x0 || x === e.x1) ? 1 : 0;
+            for (let t = 0; t < (wide >= 7 ? 2 : 1); t++) {
+              const i = at(x, my - lift + t);
+              ((d[i] = 28), (d[i + 1] = 42), (d[i + 2] = 106), (d[i + 3] = 255));
+            }
           }
         }
         m.c.putImageData(data, 0, 0);
