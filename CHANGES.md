@@ -1,5 +1,14 @@
 # Changes to the original guide
 
+## Zoom Arcade: the rocket keeps its shape · December 11, 2026
+
+The owner sent an iPhone screenshot of Biofuel Blast-off and wrote that the spaceship smears as it moves up and down, that it was not like this before, and asked for it to keep its shape, then for any other useful improvements to the arcade. [Open Blast-off](https://tamaatlas.com/#fun/blast) · [Details and checks](HANDOFF.md#zoom-arcade-the-rocket-keeps-its-shape-december-11)
+
+- **The rocket.** It is drawn whole and level whether it climbs, sinks or flies straight. Since December 8 its hull had been sheared a column at a time as it moved (“the rocket tips into turns”), which bent the porthole and fins into steps. The see-through glow and ring of dots behind its tail are gone too; the flame is solid pixels, a little longer once the rocket is fast or has a rainbow boost (which still colours it), and the exhaust puffs show where it has been. The pilot in the porthole stays in the porthole, and the Fun zone tile’s rocket matches.
+- **Even pixels in all four games.** The game screen is drawn a whole number of times larger than its 150 × 220 pixels and shrunk smoothly to fit, so every pixel of the art is the same size. Enlarged straight to the phone’s 5.6 to 10.8 screen pixels per art pixel, rows came out one screen pixel taller or shorter depending on where a sprite stood, so moving rockets, food, germs and Tamas flickered in their outlines.
+- **A screen that keeps its size.** The line under the screen keeps room for the longest thing the arcade writes there. On the outer screen the game screen used to shrink when a round ended and grow back on Again; now it stays at its largest from the dial to every game, pause and score card. Two hints, the score line and the passport’s line were shortened to fit two lines on a phone (the stars stay on the score card and the souvenir counts on the passport; screen readers still hear them).
+- **Also:** closing the arcade gives back the memory its screen used, which Safari limits per page.
+
 ## The Shell simulators list is simple too · December 11, 2026
 
 In the [Shell simulators](https://tamaatlas.com/#fun/sim) list, each shell and My Lab is now its photo, its name and one line on a plain card, the same as **Choose your model**, at the owner’s request. The field pictures behind the shells, the colour behind each photo and My Lab’s grid are gone. The line still says where a new shell starts or, for a started one, its level, its Tama and its saved field. Two cards across on phones and the inner screen held upright, four on the open inner screen. The site check now guards both lists. [The owner’s rule and the checks](HANDOFF.md#choose-your-model-stays-simple-december-11)
