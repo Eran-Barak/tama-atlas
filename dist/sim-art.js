@@ -445,13 +445,7 @@ const simArt = (() => {
     sn_sushi: ['..rrrrr.......', '.rRRRRRr.oooo.', '.rrrrrrroOOOOo', '.kwwwwwkoooooo', '.kwwwwwkkwwwwk', '.kkkkkkkkwwwwk', '........kkkkkk'],
     sn_burger: ['...kkkkkkkk...', '..kOOwOOwOOk..', '.kOOOOOOOOOOk.', '.kOOOOOOOOOOk.', 'kGGGGGGGGGGGGk', 'knnnnnnnnnnnnk', 'kYYnnnnnnnYYnk', 'krrrrrrrrrrrrk', '.kOOOOOOOOOOk.', '.kOOOOOOOOOOk.',
       '..kkkkkkkkkk..'],
-    // The three care marks of the status and Cell screens: a rice ball, a sun, a tangle for a care mistake
-    m_rice: ['.....kkk.....', '....kwwwk....', '...kwwwwwk...', '...kwwwwWk...', '..kwwwwwwWk..', '..kwwwwwwWk..', '.kwwkkkkkwWk.', '.kwwkkkkkwWk.', 'kwwwkkkkkwwWk', 'kwwwkkkkkwwWk',
-      '.kwwkkkkkwWk.', '..kkkkkkkkk..'],
-    m_sun: ['......o......', '.o....o....o.', '..o.......o..', '....kkkkk....', '...kYYYYYk...', '...kYwYYYk...', 'oo.kYYYYyk.oo', '...kYYYYyk...', '...kYYyyyk...', '....kkkkk....',
-      '..o.......o..', '.o....o....o.', '......o......'],
-    m_sun2: ['.............', '...o.....o...', '.............', '.o..kkkkk..o.', '...kYYYYYk...', '...kYwYYYk...', '...kYYYYyk...', '...kYYYYyk...', '...kYYyyyk...', '.o..kkkkk..o.',
-      '.............', '...o.....o...', '.............'],
+    // The scribble over an upset Tama. The care marks (rice ball, sun, tornado) are CARE_ART in meta.js.
     m_tangle: ['..nnnnnnn..', '.n.......n.', 'n..nnnnn..n', 'n.n.....n.n', 'n.n.nnn.n.n', 'n.n.n.n.n.n', 'n.n...n.n.n', 'n.nnnnn.n.n', 'n.......n..', '.nnnnnnn...'],
     // Mood marks at the screen's own grain: a note, a heart, a drop of sweat, a vein of anger, ? and !
     m_note: ['......kkkk..', '......kpPkk.', '......kpkpPk', '......kpkkpk', '......kpk.kk', '......kpk...', '......kpk...', '......kpk...', '..kkkkkpk...', '.kpPPpppk...',
@@ -515,6 +509,11 @@ const simArt = (() => {
   };
   function stamp(c, name, x, y, sc = 1, remap) {
     stampRows(c, ICONS[name] || ICONS.dot, x, y, sc, remap);
+  }
+  // A care mark from meta.js (CARE_ART) on its 16 × 16 sprite; frame 1 of the sun is its twinkle.
+  function careMark(c, key, frame = 0) {
+    const art = typeof CARE_ART === 'undefined' ? null : CARE_ART[key];
+    if (art) stampRows(c, frame && art.twinkle ? art.twinkle : art.rows, 0, 0, 1, art.ink);
   }
   function stampRows(c, rows, x, y, sc, remap) {
     rows.forEach((row, j) => {
@@ -1644,17 +1643,18 @@ const simArt = (() => {
         }
       }
     },
+    // The care marks of the status and Cell screens, the same drawings as on the guide's pages (CARE_ART in meta.js)
     ic_rice(c) {
-      stamp(c, 'm_rice', 1, 2, 1);
+      careMark(c, 'hunger');
     },
     ic_sun(c) {
-      stamp(c, 'm_sun', 1, 1, 1);
+      careMark(c, 'happy');
     },
     e_sun(c, w, h, f) {
-      stamp(c, f % 2 ? 'm_sun2' : 'm_sun', 1, 1, 1);
+      careMark(c, 'happy', f % 2);
     },
     ic_spiral(c) {
-      stamp(c, 'm_tangle', 2, 3, 1);
+      careMark(c, 'mistakes');
     },
     e_scribble(c, w, h, f) {
       if (f % 2) {
