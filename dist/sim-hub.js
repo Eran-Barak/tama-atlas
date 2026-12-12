@@ -110,13 +110,11 @@ const simHub = (() => {
   // lines; keep Simple the default; ask the owner before changing how either layout looks (HANDOFF.md, "Choose your model
   // stays simple"). check_sim_picker_simple in tools/check-site.py enforces it. A started shell's line names its saved field.
   const LAYOUT_KEY = 'ta-sim-layout';
-  function fieldsLayout() {
-    try {
-      return localStorage.getItem(LAYOUT_KEY) === 'fields';
-    } catch {
-      return false;
-    }
-  }
+  let showFields = false;
+  try { showFields = localStorage.getItem(LAYOUT_KEY) === 'fields'; } catch {}
+  window.addEventListener('storage', (event) => {
+    if (event.key === LAYOUT_KEY || event.key === null) showFields = event.newValue === 'fields';
+  });
   function tile(m, save, fields = false) {
     const game = save?.shells?.[m.id];
     const field = m.fields?.includes(game?.field) ? game.field : m.start;
@@ -161,16 +159,16 @@ const simHub = (() => {
   }
   // A new layout redraws the cards in place, so the pressed button keeps focus and the sheet keeps its scroll.
   function setLayout(value) {
+    showFields = value === 'fields';
     try {
-      if (value === 'fields') localStorage.setItem(LAYOUT_KEY, 'fields');
+      if (showFields) localStorage.setItem(LAYOUT_KEY, 'fields');
       else localStorage.removeItem(LAYOUT_KEY);
     } catch {}
     const box = sheetBody.querySelector('.sim-pick');
     if (!box) return;
-    const fields = fieldsLayout();
-    box.querySelector('.sim-grid').outerHTML = grid(saved(), fields);
+    box.querySelector('.sim-grid').outerHTML = grid(saved(), showFields);
     for (const b of box.querySelectorAll('.sim-layout [data-layout]')) {
-      const on = (b.dataset.layout === 'fields') === fields;
+      const on = (b.dataset.layout === 'fields') === showFields;
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
     }
@@ -179,7 +177,7 @@ const simHub = (() => {
     // Flush the device before reading its card. Back replaces the sheet without firing dialog.close.
     if (typeof tamaSim !== 'undefined') tamaSim.unmount();
     if (typeof tamaLab !== 'undefined') tamaLab.unmount();
-    const save = saved(), fields = fieldsLayout();
+    const save = saved(), fields = showFields;
     showSheet(
       'Shell simulators',
       '<div class="arc sim-pick" data-game="sim">' +

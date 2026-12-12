@@ -610,7 +610,7 @@ const tamaSim = (() => {
       cam.y = clamp(Math.round(cam.y + (ty - cam.y) * k), 0, maxY);
       return { x: cam.x, y: cam.y };
     }
-    // Follow the rider around the Ferris Wheel or off the Balance Ball. Other toys keep their seat in view.
+    // Follow the playing Tama's feet, including its seat on a ride or its run after a ball.
     const [px, py] = (toyCtl && pet.play && pet.play.on && toyCtl.where(pet)) || [pet.x, pet.y];
     cam.x = clamp(Math.round(clamp(cam.x, px - 92, px - 36)), 0, 512 - 128);
     cam.y = clamp(Math.round(clamp(cam.y, py - 104, py - 60)), 0, maxY);

@@ -5,6 +5,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
+import { checkLink } from './link-response.mjs';
 
 const quick = process.argv.includes('--quick');
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -20,6 +22,14 @@ for (const name of readdirSync(dist).filter(name => /\.(js|html|css)$/.test(name
     }
   }
 }
+// The guide constructs chart links from its fields and shell overviews. Check the same
+// destinations as the chart buttons, including images whose URL never occurs as a literal.
+const chartUrls = runInNewContext(
+  readFileSync(join(dist, 'meta.js'), 'utf8') +
+  '\n[...new Set([...MODELS.flatMap(model => model.fields), ...Object.values(OVERVIEW_CHARTS)])].map(chartImageUrl)',
+);
+for (const url of chartUrls) found.set(url, 'meta.js');
+
 const isProfile = url => /\/paradise\/character\/\d+\/$/.test(url);
 const isSprite = url => url.includes('spriters-resource.com') && url.includes('/asset/');
 let urls = [...found.keys()];
@@ -28,38 +38,24 @@ if (quick) {
   urls = [...urls.filter(url => !isProfile(url) && !isSprite(url)), ...sample(urls.filter(isProfile)), ...sample(urls.filter(isSprite))];
 }
 
-async function request(url, method) {
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), 20000);
-  try {
-    const response = await fetch(url, { method, redirect: 'follow', signal: stop.signal, headers: { 'user-agent': 'Mozilla/5.0 (link check for a fan guide)' } });
-    return response.status;
-  } finally { clearTimeout(timer); }
-}
-async function check(url) {
-  try {
-    let status = await request(url, 'HEAD');
-    if (status >= 400) status = await request(url, 'GET');
-    if (status < 400) return 'ok';
-    if ([401, 403, 429].includes(status)) return 'refused ' + status; // the site blocks scripts; open it by hand
-    return 'broken ' + status;
-  } catch (error) {
-    return 'no answer (' + (error.name === 'AbortError' ? 'timed out' : error.cause?.code || error.message) + ')';
-  }
-}
-
 console.log('Checking ' + urls.length + ' links' + (quick ? ' (quick run)' : '') + '…');
 const results = [];
 let next = 0;
 async function worker() {
   while (next < urls.length) {
     const url = urls[next++];
-    const result = await check(url);
+    const result = await checkLink(url);
     results.push([result, url]);
     if (result !== 'ok') console.log(result.padEnd(24) + url + '   [' + found.get(url) + ']');
   }
 }
 await Promise.all(Array.from({ length: 6 }, worker));
 const count = word => results.filter(([result]) => result.startsWith(word)).length;
-console.log('\n' + count('ok') + ' fine, ' + count('refused') + ' refused the check (open these by hand), ' + (count('broken') + count('no answer')) + ' need attention.');
-process.exit(count('broken') + count('no answer') ? 1 : 0);
+const refused = count('refused'), challenged = count('challenge'), limited = count('rate limited');
+const missing = count('missing'), serverErrors = count('server error'), otherErrors = count('HTTP error'), noAnswer = count('no answer');
+const needsAttention = missing + serverErrors + otherErrors + noAnswer;
+console.log('\n' + count('ok') + ' fine, ' + (refused + challenged + limited) + ' require a manual check (' +
+  refused + ' access refused, ' + challenged + ' challenges, ' + limited + ' rate limited), ' +
+  needsAttention + ' need attention (' + missing + ' missing, ' + serverErrors + ' server errors, ' +
+  otherErrors + ' other HTTP errors, ' + noAnswer + ' no answer).');
+process.exitCode = needsAttention ? 1 : 0;

@@ -30,6 +30,7 @@ on the size of iPhone Duo's outer screen held upright. It checks that:
 Nothing may log a script error. Ends with "problems: 0" when all is well. Takes about a minute.
 Needs Python Playwright with Chromium.
 """
+import re
 import math
 import sys
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
@@ -578,7 +579,11 @@ with sync_playwright() as p:
         if "open" not in (card.get_attribute("class") or "").split(): bad("match: card", n + 1, "did not turn over when tapped")
         if label.endswith("face down"): bad("match: card", n + 1, "still says it is face down after a tap:", label)
         face = card.locator(".mcard-face").evaluate("el => getComputedStyle(el).transform")
-        if face not in ("none", "matrix(1, 0, 0, 1, 0, 0)"): bad("match: card", n + 1, "face is still turned away:", face)
+        # A face turned towards the player is unrotated. When the two cards happen to be a pair, the match pop
+        # (scale 1.04) can still be running: a matrix that only scales is a face turned towards the player too.
+        m = re.fullmatch(r"matrix\(([\d.]+), 0, 0, ([\d.]+), 0, 0\)", face)
+        if face != "none" and not (m and m.group(1) == m.group(2) and 0.99 <= float(m.group(1)) <= 1.05):
+            bad("match: card", n + 1, "face is still turned away:", face)
     if errors: bad("match:", errors[:4]); errors.clear()
     print("match ok")
     ctx.close()
