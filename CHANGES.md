@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Choose how the Shell simulators list looks · December 11, 2026
+
+The [Shell simulators](https://tamaatlas.com/#fun/sim) list now has **Layout** buttons over the cards. **Simple**, the default, is the plain list of photos, names and one line. **Field pictures** brings back the earlier look, each shell in front of its field’s picture, for visitors who prefer it. The guide remembers the choice in that browser. The site check still requires Simple first and plain, and now also tries Field pictures. Released with [PR #117](https://github.com/Eran-Barak/tama-atlas/pull/117). [The owner’s rule and the checks](HANDOFF.md#choose-your-model-stays-simple-december-11)
+
 ## Care marks drawn like the device’s · December 12, 2026
 
 - **The three care marks look like the toy’s own**, wherever they appear: a blue tornado for a care mistake, a white rice ball with a pale blue band for a full Hunger refill, and a yellow sun with eight round rays for a full Happiness refill (it was a heart). They were a warning sign, a bowl and a heart. See them on the [Growth](https://tamaatlas.com/#growth/neon/cosmic/0/guided) and [Food](https://tamaatlas.com/#foods/pink/land/0) pages, the Care thresholds sheet and My Tama.
