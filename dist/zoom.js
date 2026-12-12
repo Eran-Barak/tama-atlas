@@ -694,30 +694,24 @@ const zoomArcade = (() => {
     });
   }
 
-  // Pitch the rocket one pixel column at a time. Five cached poses keep the hull crisp on turns.
-  function flightRocket(c, x, y, pitch, thrust, t, rainbow = false, dead = 0) {
-    const pose = clamp(Math.round(pitch), -2, 2);
-    const hull = once('rocketPitch' + pose, () => {
-      const source = S.rocket, frame = mk(source.w, source.h + 4);
-      for (let col = 0; col < source.w; col++) {
-        const dy = Math.round((2 * col / (source.w - 1) - 1) * pose);
-        frame.c.drawImage(source, col, 0, 1, source.h, col, 2 + dy, 1, source.h);
-      }
-      return frame.cv;
-    });
-    const nozzle = x - 10, eye = y - pose;
+  // The rocket keeps its shape whichever way it moves. From December 8 to 11 the hull was sheared one pixel column at
+  // a time as it climbed or sank, which bent the porthole and fins into steps, and a see-through glow and ring of dots
+  // smudged the navy round its tail; the owner asked for the ship not to change form (December 11). It is drawn whole
+  // and level in solid pixels, the flame burns straight back from the nozzle (2 pixels longer once the rocket is fast or
+  // has a rainbow boost, which colours it), and the exhaust puffs left behind show which way it is going.
+  function flightRocket(c, x, y, thrust, t, fast = false, rainbow = false, dead = 0) {
+    const nozzle = x - 10;
     if (thrust) {
-      const pulse = reduced ? 0 : Math.sin(t * 23 + pose),
-        flame = 8 + Math.round(pulse * 2) + (rainbow ? 2 : 0);
-      glow(c, nozzle - 2, eye, 3, rainbow ? 'rgba(255,210,120,.32)' : 'rgba(255,176,75,.22)');
-      tri(c, nozzle, eye - 3, nozzle, eye + 3, nozzle - flame - 2, eye - pose, rainbow ? '#ff6fa5' : '#e95f42');
-      tri(c, nozzle, eye - 2, nozzle, eye + 2, nozzle - flame, eye - pose, rainbow ? '#7ce8ff' : '#ffc654');
-      line(c, nozzle - 1, eye, nozzle - flame + 2, eye - pose, rainbow ? '#ffe066' : '#fff6d8');
-      R(c, nozzle - 2, eye, 2, 1, '#ffffff');
+      const pulse = reduced ? 0 : Math.sin(t * 23),
+        flame = 8 + Math.round(pulse * 2) + (fast || rainbow ? 2 : 0);
+      tri(c, nozzle, y - 3, nozzle, y + 3, nozzle - flame - 2, y, rainbow ? '#ff6fa5' : '#e95f42');
+      tri(c, nozzle, y - 2, nozzle, y + 2, nozzle - flame, y, rainbow ? '#7ce8ff' : '#ffc654');
+      line(c, nozzle - 1, y, nozzle - flame + 2, y, rainbow ? '#ffe066' : '#fff6d8');
+      R(c, nozzle - 2, y, 2, 1, '#ffffff');
     }
-    spr(c, hull, x, y);
+    spr(c, S.rocket, x, y);
     // Tiny Tama pilot peeking through the rocket porthole
-    const wx = Math.round(x + 1), wy = Math.round(y + Math.round(pose * 0.15));
+    const wx = Math.round(x + 1), wy = Math.round(y);
     R(c, wx - 1, wy - 1, 3, 3, dead ? '#cfe0a6' : '#fff3d9');
     if (dead) {
       R(c, wx - 1, wy, 1, 1, P.k);
@@ -1436,13 +1430,67 @@ const zoomArcade = (() => {
     // On a sideways, short screen fold.css opens the sheet as two pages (--za-pages: 2): the screen has
     // the left page to itself, from the top of the sheet to the bottom, and the footer moves to the right page.
     const wide = pages ? (root.clientWidth - (parseFloat(look.columnGap) || 0)) / 2 - 12 : root.clientWidth - 12;
+    if (foot) roomForCaptions(foot.querySelector('.arc-status'), pages);
     const tall =
       limit - 2 - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom) - 12 - (pages ? 0 : (top ? top.offsetHeight : 0) + (foot ? foot.offsetHeight + 10 : 0));
     const s = Math.max(1, Math.min(wide / W, tall / H, 3.6));
     const cw = Math.floor(W * s);
     stage.style.width = cw + 'px';
-    // CSS enlarges the 150 × 220 art with hard pixel edges. A fold only resizes the displayed
-    // image, so it never clears the frame or allocates a Retina-sized drawing surface.
+    sharpen(cw);
+  }
+  // The line under the screen keeps room for the longest thing the arcade writes there, measured at its present width,
+  // so the screen keeps one size through the dial's line, a game's hint, a pause, a round's result, the habitat badge
+  // and the passport. On a phone some of those ran to a third line: the screen shrank when a round ended and grew again
+  // on Again (December 11).
+  // On two pages the line sits beside the screen and fold.css gives it its room.
+  function roomForCaptions(status, pages) {
+    if (!status) return;
+    status.style.minHeight = '';
+    if (pages) return;
+    const probe = status.cloneNode(false);
+    probe.removeAttribute('role');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:' + status.getBoundingClientRect().width + 'px';
+    status.after(probe);
+    let most = 0;
+    for (const [line, guide] of captionLines()) {
+      const span = document.createElement('span');
+      span.textContent = line + ' ';
+      if (guide) span.append(Object.assign(document.createElement('b'), { className: 'za-guide', textContent: guide }));
+      probe.replaceChildren(span);
+      most = Math.max(most, probe.getBoundingClientRect().height);
+    }
+    probe.remove();
+    status.style.minHeight = Math.ceil(most) + 'px';
+  }
+  // Each line the arcade can write under the screen at its longest, with the guide link after it, if any: the dial's,
+  // the pauses', each game's hint, the habitat badge's, each planet's in the passport (with and without its souvenirs)
+  // and a round's result (the top star, 1,500 at most, still to reach under an old best of five figures).
+  function captionLines(touch = touchy) {
+    const big = '99999';
+    return [MENU_LINE, PAUSE_LINES[0], PAUSE_LINES[1], 'Paused at ' + big + ' points.',
+      ...PLAYS.map((G) => HINTS[G.hint][touch ? 0 : 1]),
+      ...(typeof HABITATS !== 'undefined' ? Object.values(HABITATS).map((h) => habitatLine(h.name)) : []),
+      ...ALL_TRIPS.flatMap((id) => [passportLine(id, []), passportLine(id, TRAVEL_PAIRS[id][1])])]
+      .map((line) => [line, ''])
+      .concat([[resultLine(null, null, false, big, '1500'), 'Biofuel & travel guide']]);
+  }
+  // Every art pixel covers the same part of the screen, so a sprite keeps its shape as it moves. The 150 × 220 frame
+  // used to be enlarged by CSS alone with hard edges, at 5.6 to 10.8 screen pixels per art pixel on phones: each row
+  // came out one screen pixel taller or shorter depending on where it stood, and a climbing rocket's outline and
+  // porthole flickered between the two (owner's report, December 11). Now present() enlarges the frame a whole number
+  // of times, the nearest above the screen's size, with hard edges, and the browser shrinks that smoothly to fit.
+  // Within a twentieth of a whole number the screen keeps hard edges. Resizing a canvas clears it, so the frame is
+  // painted again at once and a fold never shows an empty screen.
+  function sharpen(cw) {
+    const k = (cw * Math.min(window.devicePixelRatio || 1, 3)) / W,
+      exact = Math.abs(k - Math.round(k)) < 0.05,
+      n = clamp(exact ? Math.round(k) : Math.ceil(k), 1, 12);
+    view.classList.toggle('za-smooth', !exact && n > 1);
+    if (view.width === W * n) return;
+    view.width = W * n;
+    view.height = H * n;
+    present();
   }
 
   // Sound follows the Fun zone's own switch (arcade.sound) and shares its audio context.
@@ -1607,7 +1655,7 @@ const zoomArcade = (() => {
     fx.shake = 0;
   }
 
-  // Copy the 150 x 220 frame to the visible canvas, enlarged with hard pixel edges.
+  // Copy the 150 x 220 frame to the visible canvas, enlarged a whole number of times with hard pixel edges (sharpen).
   function present() {
     let ox = 0,
       oy = 0;
@@ -3575,8 +3623,7 @@ const zoomArcade = (() => {
       }
       {
         const y = Math.round(this.y);
-        if (this.thrust && this.speed > 64) dots(c, 21, y, 5 + (reduced ? 0 : Math.floor(t * 12) % 2), this.rainbowT > 0 ? 'rgba(140,245,255,.65)' : 'rgba(255,210,102,.5)', 10);
-        flightRocket(c, 32, y, this.vy / 38, this.thrust, t, this.rainbowT > 0, this.dead);
+        flightRocket(c, 32, y, this.thrust, t, this.speed > 64, this.rainbowT > 0, this.dead);
         // Keep the ship visible throughout the brief post-hit grace period.
         if (this.inv > 0) dots(c, 32, y, 12, '#feb792', 12, reduced ? 0 : t);
         if (this.shield) dots(c, 32, y, 11, Math.floor(t * 6) % 2 ? '#bfe6ff' : P.s, 20, t * 2);
@@ -5310,7 +5357,7 @@ const zoomArcade = (() => {
       shadeBall(c, cx + 20, cy + 22, 12);
       spr(c, ROCKS[5][1], cx - 13, cy - 13);
       spr(c, S.drop, cx + 16, cy - 10);
-      flightRocket(c, cx - 1, cy, -1, true, 0);
+      flightRocket(c, cx - 1, cy, true, 0);
     },
     scoop(c, w, h) {
       const fid = activeField(), H0 = habOf(fid),
@@ -5417,20 +5464,31 @@ const zoomArcade = (() => {
   /* ---------- The arcade: dial menu, rounds, results and input ---------- */
   const PLAYS = [Space, Field, Feed, Guard]; // one game per zoom level, outermost first
   const IDS = PLAYS.map((G) => G.id);
-  // One line under the screen says how to play: [by touch, by mouse or keyboard].
+  // One line under the screen says how to play: [by touch, by mouse or keyboard]. The touch lines fit in two lines on a
+  // phone's outer screen (382 pixels wide) with a tenth of the width to spare, since browsers set the same words a
+  // little wider or narrower, so the screen stays as large as it can be (roomForCaptions).
   const HINTS = {
-    hold: ['Hold to fly up. Let go to sink. Gold drops, magnets and shields help.', 'Hold the mouse button or Space to fly up. Gold drops, magnets and shields help.'],
+    hold: ['Hold to fly up. Let go to sink. Grab gold, magnets and shields.', 'Hold the mouse button or Space to fly up. Gold drops, magnets and shields help.'],
     tap: [
-      'Tap or swipe the poops before they go dark. Tap a squatting Tama to stop it.',
+      'Tap or swipe fresh poops. Tap a squatting Tama to stop it.',
       'Click or drag over the poops, or steer with the arrow keys. A squatting Tama can be stopped.',
     ],
-    drag: ['Tap or drag to catch either food in the bubble. Fill the five-point cell.', 'Move the mouse or press ← → to catch either food in the bubble. Fill the five-point cell.'],
+    drag: ['Drag to catch the foods in the bubble. Fill the five-point cell.', 'Move the mouse or press ← → to catch either food in the bubble. Fill the five-point cell.'],
     spin: [
-      'Tap toward a germ or drag around the cell to block it. Let suns, rice and vitamins through.',
+      'Tap or drag to block germs. Let suns, rice and vitamins in.',
       'Move the mouse or press ← → to swing the guard into the germs. Let suns, rice and vitamins in.',
     ],
   };
   const TILE_HINTS = { hold: 'Hold to fly', tap: 'Tap to scoop', drag: 'Drag to feed', spin: 'Swing to guard' };
+  // The other lines under the screen. roomForCaptions measures these too.
+  const MENU_LINE = 'Swipe or pinch the picture to zoom. Tap Play to start.';
+  const PAUSE_LINES = ['Resume this round, or return to the dial.', 'Pause this round to return to the dial.'];
+  const habitatLine = (name) => name + ' habitat selected. Tap Play to start.';
+  const passportLine = (id, gifts) => TRAVEL_PAIRS[id][0] + ': ' + (gifts.length ? gifts.join(', ') : 'Visit in Biofuel Blast-off to collect souvenirs.');
+  // After a round. The score and the stars are drawn large on the score card, so the line under the screen leaves them
+  // to screen readers (null leaves a part out).
+  const resultLine = (score, stars, newBest, best, nextStar) =>
+    (score === null ? '' : 'Score ' + score + '. ') + (stars === null ? '' : stars + ' of 3 stars. ') + (newBest ? 'New best!' : 'Best ' + best + '.') + (nextStar ? ' Next star at ' + nextStar + '.' : '');
   const titleCase = (s) => s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
 
   // mode: intro -> menu <-> play -> result
@@ -5520,7 +5578,7 @@ const zoomArcade = (() => {
     describeLevel();
     paintSide();
     const hLabel = (typeof HABITATS !== 'undefined' && HABITATS[next]?.name) || titleCase(next);
-    caption(hLabel + ' habitat selected. Tap Play to start.');
+    caption(habitatLine(hLabel));
   }
   // The right-hand page on sideways screens (fold.css shows it; it is hidden everywhere else): the four
   // games with their best scores. Tapping one opens its ready screen.
@@ -5542,7 +5600,7 @@ const zoomArcade = (() => {
       endIntro();
     }
     // A round in progress is not thrown away by a stray tap on the other page.
-    if (mode === 'play' && started) return caption(paused ? 'Resume this round, or return to the dial.' : 'Pause this round to return to the dial.');
+    if (mode === 'play' && started) return caption(PAUSE_LINES[paused ? 0 : 1]);
     if (mode === 'result' && resultBusy()) return;
     startGame(i);
   }
@@ -5591,7 +5649,7 @@ const zoomArcade = (() => {
       G = PLAYS[lv],
       b = bestOf(G);
     // On a touch screen the line under the screen says how fingers find a game; elsewhere the dial says it all.
-    caption(touchy ? 'Swipe or pinch the picture to zoom. Tap Play to start.' : '', titleCase(LV_NAMES[lv]) + ' level. ' + titleOf(G) + '.' + (b ? ' Best ' + b + '.' : ''));
+    caption(touchy ? MENU_LINE : '', titleCase(LV_NAMES[lv]) + ' level. ' + titleOf(G) + '.' + (b ? ' Best ' + b + '.' : ''));
     paintSide();
   }
   function goLevel(n) {
@@ -5663,10 +5721,10 @@ const zoomArcade = (() => {
       got = [0, 1].filter((s) => hasGift(pk, s)).map((s) => pair[1][s]),
       rgc = routeGiftCount(passRoute),
       allGc = giftCount();
-    caption(
-      pair[0] + ': ' + (got.length ? got.join(', ') : 'Visit in Biofuel Blast-off to collect souvenirs.') +
-      ' (' + rgc + '/14 ' + titleCase(ROUTE_LABELS[passRoute]) + (allGc > rgc ? ' · ' + allGc + '/20 total' : '') + ')',
-    );
+    // The counts are on the passport page, so the line under the screen leaves them to screen readers (it keeps to
+    // two lines on a phone; roomForCaptions).
+    const line = passportLine(id, got);
+    caption(line, line + ' (' + rgc + '/14 ' + titleCase(ROUTE_LABELS[passRoute]) + (allGc > rgc ? ' · ' + allGc + '/20 total' : '') + ')');
   }
   function ready(lv) {
     z = lv;
@@ -5776,7 +5834,7 @@ const zoomArcade = (() => {
     mode = 'result';
     syncHits();
     const nextStar = G.stars[result.stars];
-    caption('Score ' + s + '. ' + result.stars + ' of 3 stars.' + (result.nb ? ' New best!' : ' Best ' + result.best + '.') + (nextStar ? ' Next star at ' + nextStar + '.' : ''));
+    caption(resultLine(null, null, result.nb, result.best, nextStar), resultLine(s, result.stars, result.nb, result.best, nextStar));
     const status = root.querySelector('.arc-status'), summary = document.createElement('span');
     summary.textContent = status.textContent + ' ';
     const guide = document.createElement(G === Guard ? 'button' : 'a');
@@ -6571,6 +6629,9 @@ const zoomArcade = (() => {
       sizeWatch.disconnect();
       sizeWatch = null;
     }
+    // The enlarged screen can hold 16 MB; give it back now rather than whenever the browser collects it,
+    // since Safari limits the memory all canvases on a page may use. The arcade is closed or replaced here.
+    view.width = view.height = 0;
     root = stage = view = vg = hit = null;
     localArt = null;
     game = null;
@@ -6657,6 +6718,7 @@ const zoomArcade = (() => {
       closePassport,
       PLAYS,
       keys,
+      captionLines,
       TRIPS,
       begin: beginRound,
       step(dt, quiet) {
