@@ -510,7 +510,14 @@ def check_planets_per_shell(browser):
         expect(page.locator('.planet-panel .shell-chip[data-model="jade"] .shell-level')).to_have_text("6")
         other.close()
         # Without a Tama, the start form's shell does not move My planets.
+        # Reset asks first: Keep tracking leaves the Tama, and only the sheet's own button resets.
         page.locator('[data-action="my-reset"]').click()
+        expect(page.locator("dialog[open]")).to_contain_text("Reset the tracker?")
+        page.locator('dialog[open] [data-action="my-reset-no"]').click()
+        expect(page.locator('[data-action="my-reset"]')).to_be_visible()
+        page.locator('[data-action="my-reset"]').click()
+        page.locator('dialog[open] [data-action="my-reset-yes"]').click()
+        expect(page.locator('[data-action="my-start"]')).to_be_visible()
         shown = page.locator(".planet-panel .planet-shell").inner_text()
         page.select_option('[data-my-change="model"]', "white")
         expect(page.locator(".planet-panel .planet-shell")).to_have_text(shown)

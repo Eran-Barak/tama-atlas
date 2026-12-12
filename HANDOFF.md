@@ -96,6 +96,14 @@ In every shell simulator with guide graphics, Tama Space now has Bandai’s navy
 
 **Release.** Live since 10:56 PM Eastern on December 11 through [PR #103](https://github.com/Eran-Barak/tama-atlas/pull/103) (merge `e5158ba`, on top of PR #100’s `2183a5c`). [Its deployment](https://github.com/Eran-Barak/tama-atlas/actions/runs/48927758566) passed 56 live checks for `tama-atlas-7f172bac8cc8`. GitHub keeps `recovery/e5158ba68dbec953777a13ad0cc500bdd63a8ac3022ef3cbfd4a08780ba800e7` and the version before it, `recovery/2183a5ccc43842b1325c0c7c4c3baddf906b617a577ce29936a65633d3820d7a`. Afterwards, on tamaatlas.com in the cloud browser (Chromium, 951 × 640): `sw.js` named that version; Pink Land’s sleeping Land Kid had its eyes shut, Space showed the navy sky, band, yellow stars and the planet smiling while the zoom gauge showed, and Cell view’s middle cell was pink. Clean Poop’s push was not walked through on the public site. Emulated screen, not a phone.
 
+### Second health check, December 11
+
+The owner asked at 10:35 PM Eastern for the site’s health to be checked again and anything found fixed. A walk of tamaatlas.com as PR #100 left it (Chromium, 500 × 600, 951 × 600 and 500 × 844, light and dark; the cloud browser goes no narrower than 500) found one game broken and a few smaller things.
+
+- **Memory match cards never turned over (fixed).** `card.js` (PR #88) declared a global `paintCard()`, and the pages share one global scope, so it replaced Memory match’s `paintCard(i)` in `arcade.js`: the readout named the card, but the card kept its back and its label said “face down”. `card.js`’s function is now `paintTamaCard()`. The new quick check `shared-names` (`tools/check-globals.mjs`) fails on any name declared at the top level of two scripts in `dist/`, and `check-touch.py` taps two Memory match cards and checks that each turns over.
+- **Reset tracker asked nothing (fixed).** One tap wiped the tracked Tama. It now opens **Reset the tracker?** with **Reset tracker** and **Keep tracking**; `check-site.py` tries both.
+- **Still open.** Back from a character sheet opened on the Growth page leaves the page instead of closing the sheet (only the Characters index gives a sheet its own address). The Neon simulator’s **Name your galaxy** row crowds “OK” at 500 wide, left to the simulator work under way. Unknown addresses fall back to home or the full list without saying so. A few text sizes differ in Growth’s link row, and Play’s **Neon growth** tab wraps at 500 wide.
+
 ### Merges checked and a steadier site check, December 11
 
 After the My planets release the owner asked to “verify all was integrated properly and fix any fail”: everything several chats merged on December 11, from PR #75 and the [history rewrite](#history-rewrite-december-11) to PR #89.

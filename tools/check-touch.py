@@ -23,7 +23,9 @@ on the size of iPhone Duo's outer screen held upright. It checks that:
   - My Lab: a tap opens the menu, a tap there opens the Garden, a swipe right goes back, two fingers
     answer the Egg Hunt's "A + B";
   - the Zoom Arcade: the line under the screen says how fingers zoom, a slow slide over the picture
-    scrubs two levels, a flick moves one, a tap zooms in, a pinch zooms.
+    scrubs two levels, a flick moves one, a tap zooms in, a pinch zooms;
+  - Memory match: a tap turns a card over, so its face shows and its label names the Tama, and a
+    second tap turns over a second card.
 
 Nothing may log a script error. Ends with "problems: 0" when all is well. Takes about a minute.
 Needs Python Playwright with Chromium.
@@ -560,6 +562,25 @@ with sync_playwright() as p:
     if ev("zoomArcade.debug.mode") != "menu": bad("arcade: zooming by touch left the zoom dial", ev("zoomArcade.debug.mode"))
     if errors: bad("arcade:", errors[:4]); errors.clear()
     print("arcade ok")
+
+    # ---------- Memory match ----------
+    # Its cards stopped turning over on December 11, 2026, when another script's paintCard replaced its own.
+    page.goto(URL + "#growth")
+    page.wait_for_timeout(200)
+    page.goto(URL + "#fun/match")
+    page.wait_for_selector("dialog[open] .mcard", timeout=15000)
+    cards = page.locator("dialog[open] .mcard")
+    for n in (0, 1):
+        cards.nth(n).tap()
+        page.wait_for_timeout(450)
+        card = cards.nth(n)
+        label = card.get_attribute("aria-label") or ""
+        if "open" not in (card.get_attribute("class") or "").split(): bad("match: card", n + 1, "did not turn over when tapped")
+        if label.endswith("face down"): bad("match: card", n + 1, "still says it is face down after a tap:", label)
+        face = card.locator(".mcard-face").evaluate("el => getComputedStyle(el).transform")
+        if face not in ("none", "matrix(1, 0, 0, 1, 0, 0)"): bad("match: card", n + 1, "face is still turned away:", face)
+    if errors: bad("match:", errors[:4]); errors.clear()
+    print("match ok")
     ctx.close()
     browser.close()
 
