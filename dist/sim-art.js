@@ -5357,6 +5357,110 @@ const simArt = (() => {
   const NAMED_DYES = { 350: 350, 220: 218, 120: 125, 320: 332, 195: 196, 270: 272, 30: 28 };
   const WHITE_DYE = 360; // White Slushy: the body turns white, with its shading kept as pale grey
   const clamp01 = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+  // Guide graphics: a copy of a character's portrait with its eyes shut, for sleep and blinks. The eyes are the
+  // highest pair of small dark marks of about the same size, side by side and wholly inside the body; each is painted
+  // over with the colour round it and a closed-eye curve drawn where it was. A portrait where no such pair is found
+  // (very large or shining eyes) stays as it is. Made once per portrait.
+  const shutWeak = new WeakMap();
+  function shutEyes(img) {
+    if (!img) return img;
+    let out = shutWeak.get(img);
+    if (out) return out;
+    const w = img.naturalWidth || img.width,
+      h = img.naturalHeight || img.height;
+    if (!w || !h) return img;
+    out = img;
+    try {
+      const m = mk(w, h);
+      m.c.drawImage(img, 0, 0);
+      const data = m.c.getImageData(0, 0, w, h),
+        d = data.data,
+        at = (x, y) => (y * w + x) * 4,
+        opaque = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[at(x, y) + 3] > 128,
+        lum = (i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2],
+        dark = (x, y) => opaque(x, y) && lum(at(x, y)) < 80;
+      let bx0 = w,
+        by0 = h,
+        bx1 = -1,
+        by1 = -1;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++)
+          if (opaque(x, y)) ((bx0 = Math.min(bx0, x)), (bx1 = Math.max(bx1, x)), (by0 = Math.min(by0, y)), (by1 = Math.max(by1, y)));
+      const seen = new Uint8Array(w * h),
+        marks = [],
+        most = (bx1 - bx0 + 1) * (by1 - by0 + 1) * 0.06;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          if (seen[y * w + x] || !dark(x, y)) continue;
+          const px = [],
+            stack = [[x, y]];
+          seen[y * w + x] = 1;
+          while (stack.length) {
+            const [a, b] = stack.pop();
+            px.push([a, b]);
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = a + dx,
+                ny = b + dy;
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h || seen[ny * w + nx] || !dark(nx, ny)) continue;
+              seen[ny * w + nx] = 1;
+              stack.push([nx, ny]);
+            }
+          }
+          const xs = px.map((p) => p[0]),
+            ys = px.map((p) => p[1]),
+            x0 = Math.min(...xs),
+            x1 = Math.max(...xs),
+            y0 = Math.min(...ys),
+            y1 = Math.max(...ys);
+          if (px.length < 2 || px.length > most || x1 - x0 > 8 || y1 - y0 > 9) continue;
+          let inside = true;
+          for (let yy = y0 - 2; yy <= y1 + 2 && inside; yy++) for (let xx = x0 - 2; xx <= x1 + 2; xx++) if (!opaque(xx, yy)) ((inside = false), 0);
+          if (inside) marks.push({ px, x0, x1, y0, y1, cy: (y0 + y1) / 2, cx: (x0 + x1) / 2 });
+        }
+      let pair = null;
+      for (let i = 0; i < marks.length; i++)
+        for (let j = i + 1; j < marks.length; j++) {
+          const a = marks[i],
+            b = marks[j];
+          if (Math.abs(a.cy - b.cy) > 2 || Math.abs(a.cx - b.cx) < 4) continue;
+          if (Math.abs(a.px.length - b.px.length) > Math.max(a.px.length, b.px.length) * 0.6) continue;
+          if ((a.cy + b.cy) / 2 > by0 + (by1 - by0) * 0.7) continue;
+          if (!pair || a.cy + b.cy < pair[0].cy + pair[1].cy) pair = [a, b];
+        }
+      if (pair) {
+        for (const e of pair) {
+          const own = new Set(e.px.map(([x, y]) => y * w + x)),
+            sum = [0, 0, 0],
+            n = [0];
+          for (let y = e.y0 - 1; y <= e.y1 + 1; y++)
+            for (let x = e.x0 - 1; x <= e.x1 + 1; x++) {
+              if (own.has(y * w + x) || !opaque(x, y) || dark(x, y)) continue;
+              const i = at(x, y);
+              ((sum[0] += d[i]), (sum[1] += d[i + 1]), (sum[2] += d[i + 2]), n[0]++);
+            }
+          const fill = n[0] ? sum.map((v) => Math.round(v / n[0])) : [255, 255, 255];
+          for (const [x, y] of e.px) {
+            const i = at(x, y);
+            ((d[i] = fill[0]), (d[i + 1] = fill[1]), (d[i + 2] = fill[2]), (d[i + 3] = 255));
+          }
+          // A shut eye: a line across, its ends turned up a pixel.
+          const my = Math.round(e.cy) + 1,
+            wide = e.x1 - e.x0 + 1;
+          for (let x = e.x0; x <= e.x1; x++) {
+            const y = wide >= 3 && (x === e.x0 || x === e.x1) ? my - 1 : my,
+              i = at(x, y);
+            ((d[i] = 28), (d[i + 1] = 42), (d[i + 2] = 106), (d[i + 3] = 255));
+          }
+        }
+        m.c.putImageData(data, 0, 0);
+        out = m.cv;
+      }
+    } catch (err) {
+      out = img;
+    }
+    shutWeak.set(img, out);
+    return out;
+  }
   function dyeSource(src, hue = 0, pastel = false) {
     if (!src || (!hue && !pastel)) return src;
     const w = src.naturalWidth || src.width,
@@ -5530,9 +5634,11 @@ const simArt = (() => {
         if (b === 2 || b === 4) sy = 0.9;
         if (b === 3 || b === 10) ((sy = 1.06), (dy = -2));
         if (b >= 18) dy = b % 2;
-        const dw = Math.round(iw * k * sx),
+        // A sleeping or blinking Tama shuts its eyes, as the device's own frames do (pose.e 7, or none while asleep).
+        const base = lie || pose.e === 7 || pose.e === -1 ? shutEyes(e.img) : e.img,
+          dw = Math.round(iw * k * sx),
           dh = Math.round(ih * k * sy),
-          pic = o.hue || o.pastel ? dyeSource(e.img, o.hue, o.pastel) : e.img;
+          pic = o.hue || o.pastel ? dyeSource(base, o.hue, o.pastel) : base;
         if (lie) {
           c.translate(x + size / 2, y + size - Math.round(iw * k * 0.5));
           c.rotate(Math.PI / 2);
