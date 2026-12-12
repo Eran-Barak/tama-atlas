@@ -115,7 +115,7 @@ def check_growth_back(browser):
         page.wait_for_function("state.view === 'compare'")
         open_chart(page, "pink", "land/0/guided")
         chart = URL + "#growth/pink/land/0/guided"
-        card = page.locator('main [data-action="detail"]').first
+        card = page.locator('main [data-action="detail"] >> visible=true').first
         card.click()
         expect(page.locator("dialog[open]")).to_be_visible()
         page.go_back()
