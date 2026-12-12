@@ -807,14 +807,14 @@ with sync_playwright() as p:
         page.wait_for_timeout(400)
         expect_text("#" + route + " " + typed, page.inner_text("main"), want)
     # A mistyped or outdated address opens the home page rather than staying on "Opening your field guide…" (it did,
-    # December 11, 2026), and the skip link's #content still leaves the page as it is.
-    for odd in ("#nonsense-route", "#growthh/pink", "#Fun"):
+    # December 11, 2026). A fresh visit to the skip link's original #content address also opens the guide.
+    for odd in ("#nonsense-route", "#growthh/pink", "#Fun", "#content"):
         page.goto(URL + odd)
         page.reload()
         page.wait_for_timeout(600)
         if page.locator("#guide .loading").count() or not page.locator("#guide .hero").count():
             problems += 1
-            print("an unknown address", odd, "did not open the home page")
+            print("a fresh visit to", odd, "did not open the home page")
     # Moving from www.tamaatlas.com (December 11, 2026): www sends its saved data with a one-time code, and
     # tamaatlas.com/?move=<code> opens My Tama with it ready to restore, asking first.
     page.evaluate("localStorage.removeItem('paradise-start-dismissed')")
@@ -846,6 +846,37 @@ with sync_playwright() as p:
     if page.locator('dialog[open] [data-action="my-www-go"]').count() != 1:
         problems += 1
         print("moving from www: the offer lacks Go without it")
+    # A read failure must leave the visitor in the dialog with their originals. Retry the same button.
+    page.evaluate("""() => {
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(key) {
+        if (key === 'paradise-raised-v1') {
+          Storage.prototype.getItem = get;
+          throw new DOMException('Storage unavailable', 'SecurityError');
+        }
+        return get.call(this, key);
+      };
+    }""")
+    page.click('dialog[open] [data-action="my-www-move"]')
+    expect(page.locator('dialog[open] #www-move-message')).to_contain_text("could not read all of your saved data")
+    if gone or page.evaluate("localStorage.getItem('paradise-start-dismissed')") != '1':
+        problems += 1
+        print("moving from www: a failed read left the original page or changed its progress")
+    # A save above the transfer limit can still be downloaded from this dialog.
+    page.evaluate("localStorage.setItem('paradise-sim-v1', 'x'.repeat(100001))")
+    page.click('dialog[open] [data-action="my-www-move"]')
+    with page.expect_download() as download:
+        page.get_by_role('button', name='Download backup').click()
+    with open(download.value.path(), encoding='utf-8') as saved_file:
+        saved_data = json.load(saved_file)['data']
+    assert saved_data['paradise-sim-v1'] == 'x' * 100001
+    expect(page.locator('dialog[open] #www-move-message')).to_contain_text("Backup downloaded")
+    page.evaluate("localStorage.removeItem('paradise-sim-v1')")
+    page.route("**/api/sync", lambda route: route.fulfill(status=200, content_type="text/html", body="<html>Preview</html>"))
+    page.click('dialog[open] [data-action="my-www-move"]')
+    expect(page.locator('dialog[open] #www-move-message')).to_contain_text("did not return a usable transfer code")
+    assert not gone and page.evaluate("localStorage.getItem('paradise-start-dismissed')") == '1'
+    page.unroute("**/api/sync")
     page.click('dialog[open] [data-action="my-www-move"]')
     page.wait_for_timeout(1500)
     # A request carries no #fragment, so #tama is not part of what is read here.
@@ -857,12 +888,15 @@ with sync_playwright() as p:
     page.evaluate("localStorage.removeItem('paradise-start-dismissed')")
     page.goto(URL + "#characters")
     page.wait_for_timeout(300)
-    page.evaluate("location.hash = 'content'")
-    page.wait_for_timeout(300)
-    if not page.locator(".character-card").count():
-        problems += 1
-        print("the skip link's #content left the Characters page")
-    page.goto(URL + "#characters")
+    # The keyboard shortcut focuses the guide without discarding the current section or filter.
+    page.fill('[data-input="query"]', "Meowtchi")
+    index_url = page.url
+    page.locator(".skip-link").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("main")).to_be_focused()
+    expect(page).to_have_url(index_url)
+    page.reload()
+    expect(page.locator('[data-input="query"]')).to_have_value("Meowtchi")
     page.fill('[data-input="query"]', "Mametchi")
     if page.locator(".character-card").first.get_attribute("data-id") != "mametchi":
         problems += 1
@@ -1181,6 +1215,13 @@ with sync_playwright() as p:
       localStorage.setItem('paradise-raised-v1', '["pochitchi"]');
       localStorage.setItem('paradise-travel-v1', '[]');
     }""")
+    for receipt in [{}, {'code': 'INVALID1', 'expires': '2099-01-01T00:00:00Z'},
+                    {'code': '4KQ7M2XP', 'expires': 'invalid'}, {'code': '4KQ7M2XP', 'expires': '2001-01-01T00:00:00Z'}]:
+        sender.route("**/api/sync", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(receipt)))
+        sender.click('[data-action="my-sync-send"]')
+        expect(sender.locator('#backup-message')).to_contain_text("did not return a usable transfer code")
+        expect(sender.locator('.sync-code')).to_have_count(0)
+        sender.unroute("**/api/sync")
     sender.click('[data-action="my-sync-send"]')
     code = sender.inner_text('.sync-code')
     receiver.evaluate("""() => {
@@ -1437,6 +1478,9 @@ with sync_playwright() as p:
     page = offline.new_page()
     script_errors = []
     page.on("pageerror", lambda e: script_errors.append(str(e)[:200]))
+    page.route("**/cache-seed", lambda route: route.fulfill(content_type="text/html", body="test"))
+    page.goto(URL + "cache-seed")
+    page.evaluate("Promise.all([caches.open('other-application'), caches.open('tama-atlas-000000000000')])")
     page.goto(URL)
     saved = page.evaluate("""async () => {
       if (!('serviceWorker' in navigator)) return 'this browser has no service workers';
@@ -1453,11 +1497,15 @@ with sync_playwright() as p:
       }
       return 'the offline copy was not complete after 30 seconds';
     }""")
-    if not isinstance(saved, dict) or len(saved["names"]) != 1:
+    if not isinstance(saved, dict) or len(saved["names"]) != 2 or "other-application" not in saved["names"] or "tama-atlas-000000000000" in saved["names"]:
         problems += 1
         print("offline: the service worker did not save the guide:", saved)
     else:
         offline.set_offline(True)
+        missing_failed = page.evaluate("""() => fetch('unavailable-script.js').then(() => false, () => true)""")
+        if not missing_failed:
+            problems += 1
+            print("offline: missing script received a substitute response")
         page.reload()
         page.wait_for_timeout(700)
         seen = page.evaluate("""() => ({ hero: document.querySelectorAll('.hero').length, cards: document.querySelectorAll('.home-shortcuts > *').length,

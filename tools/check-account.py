@@ -416,6 +416,11 @@ with sync_playwright() as p:
 
     # ---- signing out keeps the device's progress; signing in again with 'keep this device'
     open_account(C)
+    C.route("**/api/account/logout", lambda route: route.abort())
+    C.locator('[data-action="acct-out"]').click()
+    check("an interrupted sign-out explains how to retry and keeps the account controls",
+          says(C, "Sign-out could not be confirmed") and C.evaluate("account.signedIn()") and C.locator('[data-action="acct-out"]').is_visible())
+    C.unroute("**/api/account/logout")
     C.locator('[data-action="acct-out"]').click()
     C.wait_for_function("!account.signedIn()", timeout=10000)
     check("signed out, progress still on the device", get(C, "paradise-quiz-best-v1") == "9" and "Signed out" in msg(C))
@@ -624,6 +629,9 @@ with sync_playwright() as p:
     check("the privacy page says what is kept and how to delete it", "scrambled form of your password" in privacy and "Delete account" in privacy)
     check("…and which emails are sent", "confirm your address" in privacy and "whether and when you confirmed it" in privacy)
     check("…and that tries are counted with the internet address for a while", "internet address" in privacy and "erased the next time someone signs in" in privacy)
+    check("…and distinguishes the guide’s sign-in cookie from the security cookie Cloudflare can set",
+          "one cookie from the guide itself" in privacy and "can set a cookie called cf_clearance" in privacy
+          and "with or without a Tama Atlas account" in privacy and "without cookies or browser fingerprinting" in privacy)
 
     # ---- a welcome email confirms the address; a near miss of a well-known address is caught; the address can change
     KIKI = "kiki%d@tamaatlas.com" % int(time.time())
@@ -649,6 +657,14 @@ with sync_playwright() as p:
     check("the oversized progress stays on the device and queued, and was never acknowledged online", get(K, large_key) == large_history and K.evaluate("account.debug.dirty.has('paradise-history-v1')") and large_key not in held(K))
     use(K)
     put(K, large_key, "[]")
+    revision = K.evaluate("account.debug.meta.rev")
+    for content_type, payload in [("text/html", "<html>Preview</html>"), ("application/json", "{}")]:
+        K.route("**/api/account/sync", lambda route: route.fulfill(status=200, content_type=content_type, body=payload))
+        sync(K)
+        check("a 200 response without a sync receipt keeps the save queued (" + content_type + ")",
+              K.evaluate("account.debug.dirty.has('paradise-history-v1')") and K.evaluate("account.debug.meta.rev") == revision
+              and "waiting to sync" in K.locator(".tama-privacy").first.inner_text())
+        K.unroute("**/api/account/sync")
     sync(K)
     open_account(K)
     check("a smaller retry completes the save and clears the waiting notice", held(K).get(large_key) == "[]" and K.evaluate("account.debug.dirty.size") == 0 and "in your account" in K.locator(".tama-privacy").first.inner_text())

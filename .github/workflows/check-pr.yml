@@ -33,7 +33,7 @@ jobs:
   checks:
     needs: touches
     name: Checks (${{ matrix.part }})
-    # The Chromium dependency installer requires font packages absent on the Ubuntu 26.04 runner.
+    # Like Copilot setup, use the hosted image with Chromium's system libraries already installed.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -117,7 +117,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install playwright
-          python -m playwright install --with-deps chromium
+          python -m playwright install chromium
 
       - name: Run the checks
         run: node tools/check-all.mjs ${{ matrix.run }}

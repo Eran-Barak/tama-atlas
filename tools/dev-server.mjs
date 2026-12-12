@@ -68,4 +68,7 @@ http
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   })
-  .listen(port, () => console.log('Tama Atlas test copy on http://localhost:' + port));
+  .listen(port, () => {
+    console.log('Tama Atlas test copy on http://localhost:' + port);
+    process.send?.({ listening: port });
+  });
