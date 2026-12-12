@@ -10,10 +10,14 @@ const quick = process.argv.includes('--quick');
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const found = new Map();
 for (const name of readdirSync(dist).filter(name => /\.(js|html|css)$/.test(name) && name !== 'sw.js')) {
-  for (const match of readFileSync(join(dist, name), 'utf8').matchAll(/https?:\/\/[^\s'"<>)\\]+/g)) {
-    const url = match[0];
-    if (url.endsWith('/images/') || url.includes('sitemaps.org') || url.includes('w3.org')) continue; // prefixes and schema names, not pages
-    if (!found.has(url)) found.set(url, name);
+  for (const line of readFileSync(join(dist, name), 'utf8').split('\n')) {
+    const comment = /^\s*(?:\/\/|\/\*|\*)/.test(line);
+    for (const match of line.matchAll(/https?:\/\/[^\s'"<>)\\]+/g)) {
+      // Prose references can end a sentence or precede a comma. Keep literal URL characters in page data.
+      const url = comment ? match[0].replace(/[.,;:]+$/, '') : match[0];
+      if (url.endsWith('/images/') || url.includes('sitemaps.org') || url.includes('w3.org')) continue; // prefixes and schema names, not pages
+      if (!found.has(url)) found.set(url, name);
+    }
   }
 }
 const isProfile = url => /\/paradise\/character\/\d+\/$/.test(url);

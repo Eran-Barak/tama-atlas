@@ -2429,8 +2429,8 @@ const tamaToys = (() => {
       }
     }
     // Where Field view should keep a playing Tama in sight. On a Ferris Wheel gondola it follows the Tama round, as
-    // the device does (gif_other03.gif). On any other toy it is the toy's seat, which does not move, so the picture
-    // stays still while the Tama plays and still shows a Tama standing high on a toy (the Balance Ball).
+    // the device does (gif_other03.gif). The Balance Ball rider jumps down and sits beside the ball. Use its actual
+    // feet there too so the camera can follow the dismount. Other toys keep the camera on the seat.
     function where(a) {
       if (!busy(a)) return null;
       const it = a.play.it,
@@ -2442,6 +2442,7 @@ const tamaToys = (() => {
           [ax, ay] = anchorOf(art);
         return [Math.round(it.x - ax + art.cx + Math.cos(t) * art.R), Math.round(it.y - ay + art.cy + Math.sin(t) * art.R + art.seatY)];
       }
+      if (look && it.play.kind === 'balance') return [it.x + look.x, it.y + look.y];
       const [sx, sy] = it.play.seats[seat] || [0, 0];
       return [it.x + sx, it.y + Math.min(0, sy)];
     }
