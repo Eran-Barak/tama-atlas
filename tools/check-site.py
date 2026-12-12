@@ -1178,6 +1178,10 @@ with sync_playwright() as p:
             problems += 1
             print("Shell-secret route has the wrong Young portraits:", secret["model"], portraits)
         page.click("dialog .close")
+        # Closing a character opened on Growth takes its history entry away with history.back() (PR #109), which lands
+        # a moment later. Opening the next chart before it lands sent the guide back to this chart, and the wait for the
+        # next shell timed out (every local run on December 12, 2026). Wait for it first.
+        page.wait_for_function("!history.state || !history.state.sheetDetail")
     # Neon's device tracker must not borrow the practice simulator's later adult goals.
     open_chart(page, "neon", "cosmic/0/guided")
     page.goto(URL + "#tama")
