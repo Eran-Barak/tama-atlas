@@ -211,8 +211,31 @@ const zoomArcade = (() => {
     if (o && o.alpha !== undefined) c.globalAlpha = 1;
   }
 
-  // The arcade uses the original-shell collection for its Land ingredients and seven destinations.
-  // Check for a previous import when the sheet opens, keeping a first visit free of simulator downloads.
+  // Active guide shell and habitat: Poop Scoop, Feed and Grow, and the dial's Field/Tama levels follow them.
+  const FIELD_FW = {
+    land: 'water', water: 'water', sky: 'water',
+    forest: 'jade', tropical: 'tropical', ice: 'tropical',
+    cosmic: 'neon', newtama: 'neon', tama: 'neon',
+  };
+  function activeModel() {
+    return typeof state !== 'undefined' && state && typeof modelsById !== 'undefined' && modelsById[state.model] ? state.model : 'pink';
+  }
+  function shellFields() {
+    const m = typeof modelsById !== 'undefined' && modelsById[activeModel()];
+    return m && Array.isArray(m.fields) && m.fields.length ? m.fields : ['land'];
+  }
+  function activeField() {
+    const m = typeof modelsById !== 'undefined' && modelsById[activeModel()];
+    if (!m) return 'land';
+    return typeof state !== 'undefined' && state && m.fields.includes(state.field) ? state.field : m.start;
+  }
+  const HAB_CODES = {
+    land: 'LAND', water: 'WATER', sky: 'SKY',
+    forest: 'JADE', tropical: 'TROP', ice: 'ICE',
+    cosmic: 'COSM', newtama: 'NEWT', tama: 'TAMA',
+  };
+
+  // Check for a previous Sprite Browser import when the sheet opens, keeping a first visit free of simulator downloads.
   let localArt = null;
   async function useStoredArt(el) {
     try {
@@ -221,7 +244,9 @@ const zoomArcade = (() => {
           !(await indexedDB.databases()).some((db) => db.name === 'tama-atlas-sprites')) return;
       await simHub.loadArt();
       if (root !== el) return;
-      const select = () => { localArt = simArt.has('water') ? simArt : null; };
+      const select = () => {
+        localArt = ['water', 'jade', 'tropical', 'neon'].some((f) => simArt.has(f)) ? simArt : null;
+      };
       select();
       offs.push(simArt.onChange(select));
     } catch {
@@ -285,7 +310,11 @@ const zoomArcade = (() => {
     '+': '... ... .#. ### .#. ... ...',
     '/': '....# ....# ...#. ..#.. .#... #.... #....',
     "'": '# # . . . . .',
+    '·': '. . . # . . .',
   };
+  const normStr = (s) => String(s).replace(/[’‘]/g, "'").toUpperCase();
+  const GIFT_SHORT = { 'DEVIL HORN HEADBAND': 'DEVIL HORN BAND', "ANGEL'S WELCOME HAT": "ANGEL'S HAT" };
+  const fitGift = (s) => { const u = normStr(s); return GIFT_SHORT[u] || u; };
   const FONT = {};
   for (const ch in GLYPHS) {
     const rows = GLYPHS[ch].split(' ');
@@ -295,12 +324,12 @@ const zoomArcade = (() => {
   }
   function textW(str, sc = 1) {
     let w = 0;
-    for (const ch of String(str).toUpperCase()) w += ((FONT[ch] || FONT['?']).w + 1) * sc;
+    for (const ch of normStr(str)) w += ((FONT[ch] || FONT['?']).w + 1) * sc;
     return Math.max(0, w - sc);
   }
   // o: { scale, align: 'center'|'right', outline: colour, shadow: colour }
   function text(c, str, x, y, col = '#fff', o = {}) {
-    str = String(str).toUpperCase();
+    str = normStr(str);
     const sc = o.scale || 1,
       w = textW(str, sc);
     if (o.align === 'center') x -= w / 2;
@@ -549,7 +578,7 @@ const zoomArcade = (() => {
           '.kvssssk.',
           '..kkkkk..'], { s: '#8fd0ec', p: '#ff9fb5', v: '#6d76d4' })
       ],
-      // travel-planet symbols: donut, hot spring, burger, paint, throwing star, leaf, music note
+      // travel-planet symbols: donut, hot spring, burger, paint, throwing star, leaf, music note, snowflake, trident, bell
       glyph: [
         sprite(['..wwwww..', '.wywwwsw.', 'www...www', 'wsw...wyw', '.wwwwwww.', '..wwwww..']),
         sprite(['.w..w..w.', 'w..w..w..', '.w..w..w.', 'w..w..w..', '.........', 'w.......w', '.wwwwwww.']),
@@ -557,7 +586,54 @@ const zoomArcade = (() => {
         sprite(['rr...bb', 'rr...bb', '.......', '..yy...', '..yy...', '.....gg', '.....gg']),
         sprite(['...w...', '..www..', '.wwwww.', 'www.www', '.wwwww.', '..www..', '...w...']),
         sprite(['.....ww', '...wwww', '..wwww.', '.wwwww.', '.wwww..', 'ww.w...', 'w......']),
-        sprite(['..wwwww', '..w...w', '..w...w', '..w...w', '.ww..ww', 'www.www', '.w...w.'])
+        sprite(['..wwwww', '..w...w', '..w...w', '..w...w', '.ww..ww', 'www.www', '.w...w.']),
+        sprite(['...w...', 'w..w..w', '.w.w.w.', 'wwwwwww', '.w.w.w.', 'w..w..w', '...w...']),
+        sprite(['w..w..w', 'w..w..w', 'wwwwwww', '...w...', '...w...', '...w...', '..www..']),
+        sprite(['...y...', '..yyy..', '.yyyyy.', '.yyyyy.', 'yyyyyyy', '...w...', '.......'])
+      ],
+      cloche: sprite([
+        '....kk....',
+        '...kyyk...',
+        '..kkkkkk..',
+        '.kssssssk.',
+        'kswssssssk',
+        'kssssssssk',
+        'kkkkkkkkkk',
+        '.kyyyyyyk.',
+        '..kkkkkk..'
+      ], { s: '#dce7ef' }),
+      // 20 custom pixel-art travel souvenirs matching TRAVEL_PAIRS (2 per planet across all 10 planets)
+      souvenirs: [
+        // 0: Sweet — Crepe Hat, Fruit Balloon
+        sprite(['...kkk...', '..kpppk..', '.kpwwwpk.', '.kprpypk.', '..kccck..', '..kccck..', '...kkk...']),
+        sprite(['..kkkkk..', '.krrrrrk.', 'krwryrrrk', 'krrrrrrrk', '.krrrrrk.', '...kkk...', '....k....', '...k.....']),
+        // 1: Relax — Head Towel, Onsen Set
+        sprite(['.kkkkkkk.', 'kwwwwwwwk', 'kwsswsswk', 'kwwwwwwwk', '.kkkkkkk.']),
+        sprite(['..kkkkk..', '.koooook.', 'kkkkkkkkk', 'kooooooook'.slice(0, 9), 'kkkkkkkkk', '.koooook.', '..kkkkk..']),
+        // 2: Foodie — Bento Beret, Big Rice Scoop
+        sprite(['...kkk...', '.kkoookk.', 'koworowok', 'koooooook', '.kkkkkkk.']),
+        sprite(['..kkkkk..', '.kwwwwvk.', 'kwwwwwwwk', '.kccccck.', '..koook..', '...kok...', '...kkk...'], { v: '#dce7ef' }),
+        // 3: Art — Artist Beret, Palette
+        sprite(['....kk...', '.kkkrrkk.', 'krwrrrrrk', 'krrrrrrrk', '.kkkkkkk.']),
+        sprite(['..kkkkk..', '.kccccck.', 'kcrcccbck', 'kcckccyck', '.kcgcock.', '..kkkkk..']),
+        // 4: Ninja — Scroll, Shuriken
+        sprite(['.kk...kk.', 'kykwwwkyk', 'kwwwwwwwk', 'kwwrrrwwk', 'kykwwwkyk', '.kk...kk.']),
+        sprite(['...kkk...', '..ksssk..', '.ksswssk.', 'ksssksssk', '.ksswssk.', '..ksssk..', '...kkk...'], { s: '#9fb0bd' }),
+        // 5: Eco — Electric Band, Watering Can
+        sprite(['..kkkkk..', '.kgggggk.', 'kggyyyggk', 'kgggggggk', '..kkkkk..']),
+        sprite(['...kkkk..', 'kk.kggk.k', 'kggkggkgk', '.kgggggk.', '.kggggk..', '..kkkk...']),
+        // 6: Music — Keyboard Bow, Accordion
+        sprite(['.kkk.kkk.', 'kwkwkwkwk', 'kwwwywwwk', 'kwkwkwkwk', '.kkk.kkk.']),
+        sprite(['.kkkkkkk.', 'krwkwkwrk', 'krwkwkwrk', 'krwkwkwrk', '.kkkkkkk.']),
+        // 7: Ice — Snow Flake Tiara, Snow Flake Wand
+        sprite(['...kkk...', '.k.ksk.k.', 'kskswsksk', 'ksssssssk', '.kkkkkkk.']),
+        sprite(['...kkk...', '.kksysk..', 'ksyswsysk', '.kksysk..', '...kok...', '...kok...', '...kkk...']),
+        // 8: Monster — Devil Horn Headband, Trident
+        sprite(['kk.....kk', 'krk...krk', 'krrkkkrrk', '.kmmmmmk.', '..kkkkk..']),
+        sprite(['k..kkk..k', 'krkkykkrk', '.krrrrrk.', '...kyk...', '...kyk...', '...kyk...', '...kkk...']),
+        // 9: Angel — Angel's welcome hat, Holy Bell
+        sprite(['..yyyyy..', '.k.kkk.k.', 'kwkwwwkwk', 'kwwwwwwwk', '.kkkkkkk.']),
+        sprite(['...kkk...', '..kyyyk..', '.kywyyyk.', '.kyyyyyk.', 'kyyyyyyyk', '..kkrkk..'])
       ],
       // bonus things: a golden poop and fuel drop, a magnet, a shield, a water drop (the flush) and a vitamin
       poopGold: sprite(POOP, { n: '#fff27a', e: '#f2b62e', w: '#ffffff' }),
@@ -566,12 +642,60 @@ const zoomArcade = (() => {
       shield: sprite(['.kkkkkkk.', 'kssssssbk', 'kswsssbbk', 'kssssbbbk', 'ksssbbbbk', '.kssbbbk.', '..ksbbk..', '...kbk...', '....k....']),
       broom: sprite(['....kk....', '...kssk...', '..ksssk...', '..kswssk..', '.kswsssbk.', '.kssssbbk.', 'kssssbbbbk', 'ksssbbbbbk', '.ksbbbbbk.', '..kkkkkk..']),
       gift: sprite(['.ky.yk.', 'kkkykkk', 'kppyppk', 'kyyyyyk', 'kppyppk', 'kppyppk', 'kkkkkkk']),
-      vitamin: sprite(['..kkkkkk..', '.krrrwwwk.', 'krwrrwwwwk', 'krrrrwwwwk', 'krrrrwwwwk', '.krrrwwwk.', '..kkkkkk..'])
+      vitamin: sprite(['..kkkkkk..', '.krrrwwwk.', 'krwrrwwwwk', 'krrrrwwwwk', 'krrrrwwwwk', '.krrrwwwk.', '..kkkkkk..']),
+      note: sprite(['...kkkkk', '..kyyyyk', '..ky..yk', '..ky..yk', '.kky.kyk', 'kyyykyyk', 'kyyy.kk.', '.kk.....']),
+      // Water ingredients: shellfish, seafood fish, red/green seaweed, plankton, shrimp
+      clam: sprite(['..kkkkkk..', '.kppppppk.', 'kpwpwwpwpk', 'kppppppppk', 'kmpkppkmkk', '.kmmmmmmk.', '..kkkkkk..']),
+      fish: sprite(['....kkkkk...', '..kkssssskk.', '.ksswssssbsk', 'kssssssssbbk', 'kssssbbbbbbk', '.kssbbbbk.kk', '..kkkkkk....']),
+      seaweedR: sprite(['..kk..kk..', '.krrk.krk.', '.krk..krrk', 'krrk.krrk.', '.krkkrrk..', '..krrrk...', '..krrrk...', '...kkk....']),
+      seaweedG: sprite(['..kk..kk..', '.kggk.klk.', '.kglk.kggk', 'kggk.kglk.', '.kgkkggk..', '..kggdk...', '..kdddk...', '...kkk....']),
+      plankton: sprite(['...kkkk...', '..kssssk..', '.kswsswsk.', '.kssssssk.', '..kttttk..', '..k.kk.k..', '.k..kk..k.']),
+      shrimp: sprite(['...kkkkk..', '..koooook.', '.kowooook.', 'koookkkk..', 'koook.....', '.koooook..', '..kkkkk...']),
+      // Sky ingredients: chicken piece, whole roast chicken, corn, cherries, honey jar, flower syrup
+      drumstick: sprite(['...kkkkk..', '..koooook.', '.kowooook.', '.kooooook.', '..kkoook..', '....knk...', '...kwwk...', '...kkkk...']),
+      chicken: sprite(['..kkkkkk..', '.kooooook.', 'kowooooook', 'kooooooook', 'koooeeoook', '.kooooook.', 'kwwkkkkwwk', '.kk....kk.']),
+      corn: sprite(['....kkk...', '...kyyyk..', '..kywyyyk.', '..kyyyyyk.', '.kgkyyykgk', '.kggyyyggk', '..kgggggk.', '...kkkkk..']),
+      cherries: sprite(['.....kkk..', '....kggk..', '...k..k...', '.kkk..kkk.', 'krwrkkrwrk', 'krrrkrrrrk', '.kkk..kkk.']),
+      honey: sprite(['..kkkkkk..', '..koooook.', '.kkkkkkkk.', 'kyyyyyyyyk', 'kywyyyyyyk', 'kyyyyyyyyk', '.kyyyyyyk.', '..kkkkkk..']),
+      syrup: sprite(['...kkkk...', '...kppk...', '..kkkkkk..', '.kppppppk.', 'kpwpyypppk', 'kppyyyyppk', '.kppppppk.', '..kkkkkk..']),
+      // Forest ingredients: Peking meat, Chashu pork, sesame leaf, bamboo grass, persimmon, pomegranate
+      peking: sprite(['..kkkkkk..', '.krrrrrrk.', 'krwwrrrrrk', 'kroooorrrk', '.kooooook.', '..kkkkkk..']),
+      chashu: sprite(['..kkkkkk..', '.kooooook.', 'kowkkkkook', 'kokcccckok', 'kokckcckok', '.kooooook.', '..kkkkkk..']),
+      sesame: sprite(['....kk....', '...kglk...', '..kgllgk..', '.kggdlgk..', 'kggddgggk.', '.kggdggk..', '..kkdkk...', '....k.....']),
+      bamboo: sprite(['..kk..g...', '.kglkgg...', '.kggkgg...', '.kkkk.kk..', '.kglkkglk.', '.kggkkggk.', '.kkkk.kkk.']),
+      persimmon: sprite(['..kggggk..', '.kkddddkk.', 'kooooooook', 'kowooooook', 'kooooooook', '.kooooook.', '..kkkkkk..']),
+      pomegranate: sprite(['...k.k....', '..krrrk...', '.krrrrrk..', 'krwwrrrrk.', 'krwrrrrrk.', 'krrrrrrrk.', '.krrrrrk..', '..kkkkk...']),
+      // Tropical ingredients: patty, tropical steak, banana, pineapple, critter, butterfly snack
+      patty: sprite(['..kkkkkk..', '.keeeeeek.', 'kenneeeeek', 'keeeeeeeek', '.keeeeeek.', '..kkkkkk..']),
+      tsteak: sprite(['..kkkkkk..', '.krrrrrrk.', 'krwwrryyrk', 'krrrrryyrk', 'keeeeeeerk', '.keeeeeek.', '..kkkkkk..']),
+      banana: sprite(['......kkk.', '.....kyyyk', '....kywyyk', '..kkyyyyyk', '.kyyyyyyk.', 'kyyyyykk..', '.kkkkk....']),
+      pineapple: sprite(['...g.g.g..', '..kgggggk.', '..kyyyyyk.', '.kyoyoyyyk', '.kyyoyoyyk', '.kyoyoyyyk', '..kyyyyyk.', '...kkkkk..']),
+      critter: sprite(['..k....k..', '..kkkkkk..', '.kttttttk.', 'ktwttttttk', 'kttttttttk', '.k.kkkk.k.']),
+      bfly: sprite(['.kkk..kkk.', 'koookkoook', 'kowokkowok', '.kookkook.', 'koookkoook', '.kkk..kkk.']),
+      // Glacier ingredients: canned meat, frozen meat, red berries, beet, salmon roe, northern seafood
+      canMeat: sprite(['..kkkkkk..', '.kaaaaaak.', 'krrrrrrrrk', 'krwwrrrrrk', 'krrrrrrrrk', '.kaaaaaak.', '..kkkkkk..']),
+      iceMeat: sprite(['..kkkkkk..', '.kssssssk.', 'kswrrrrssk', 'ksrrrrrrsk', 'ksrrrrrrsk', '.kssssssk.', '..kkkkkk..']),
+      berries: sprite(['...gggg...', '..kgddgk..', '.kkk..kkk.', 'krwrkkrwrk', '.krrkkrrk.', '..krwrrk..', '...kkkk...']),
+      beet: sprite(['...g..g...', '..kggggk..', '..kmmmmk..', '.kmwmmmmk.', '.kmmmmmmk.', '..kmmmmk..', '...kmmk...', '....kk....']),
+      roe: sprite(['..kkkkkk..', '.kooooook.', 'kowokowook', 'koookooook', 'kwwwwwwwwk', '.kwwwwwwk.', '..kkkkkk..']),
+      crab: sprite(['k.kkkkkk.k', 'kkrrrrrrkk', 'krwrrrrwrk', '.krrrrrrk.', 'k.krrrrk.k', '..k....k..']),
+      // Cosmic & Tama ingredients: sparkle berry/fruit, squiggle sausage/ham, mobius/whirly, strawberry, mushroom, tomato, donut, roll
+      sparkBerry: sprite(['....kk....', '...kyyk...', '.kkyssykk.', 'kyyswwsyyk', '.kkyssykk.', '...kyyk...', '....kk....']),
+      sparkFruit: sprite(['....kk....', '..kkyyykk.', '.kyywwyyyk', 'kyyyyyyyyk', '.kyyyyyyk.', '..kkyyykk.', '....kk....']),
+      squiggle: sprite(['.kkk..kkk.', 'kpppk.kppk', 'kpwpkkpppk', '.kpppkppk.', '..kkkkkk..']),
+      spaceHam: sprite(['..kkkkkk..', '.kmmmmmmk.', 'kmwwmmmmmk', 'kmmppppmmk', 'kmmmmmmmmk', '.kmmmmmmk.', '..kkkkkk..']),
+      mobius: sprite(['.kkkk.kkkk.', 'ksssskmmmmk', 'kswskkmwmmk', 'kssskkmmmmk', '.kkkk.kkkk.']),
+      whirly: sprite(['..kkkkkk..', '.kyyyyyyk.', 'kywppppyyk', 'kypyyypyyk', 'kyppppyyyk', '.kyyyyyyk.', '..kkkkkk..']),
+      strawberry: sprite(['..kggggk..', '.krrrrrrk.', 'krwyrrwyrk', 'krrrrrrrwk', '.kryrrryk.', '..krrrrk..', '...kkkk...']),
+      mushroom: sprite(['..kkkkkk..', '.knnnnnnk.', 'knwwnnnnnk', 'kkkkkkkkkk', '..kwwwwk..', '..kwwwwk..', '...kkkk...']),
+      tomato: sprite(['..kggggk..', '.krrrrrrk.', 'krwwrrrrrk', 'krrrrrrrrk', 'krrrrrrrrk', '.krrrrrrk.', '..kkkkkk..']),
+      donut: sprite(['..kkkkkk..', '.kppppppk.', 'kpwypppspk', 'kppkkkkppk', 'koookkoook', '.kooooook.', '..kkkkkk..']),
+      longRoll: sprite(['.kkkkkkkkk.', 'koooooooook', 'kowwwwwwook', 'koooooooook', '.kkkkkkkkk.'])
     });
   }
 
   // Pitch the rocket one pixel column at a time. Five cached poses keep the hull crisp on turns.
-  function flightRocket(c, x, y, pitch, thrust, t) {
+  function flightRocket(c, x, y, pitch, thrust, t, rainbow = false, dead = 0) {
     const pose = clamp(Math.round(pitch), -2, 2);
     const hull = once('rocketPitch' + pose, () => {
       const source = S.rocket, frame = mk(source.w, source.h + 4);
@@ -584,14 +708,26 @@ const zoomArcade = (() => {
     const nozzle = x - 10, eye = y - pose;
     if (thrust) {
       const pulse = reduced ? 0 : Math.sin(t * 23 + pose),
-        flame = 8 + Math.round(pulse * 2);
-      glow(c, nozzle - 2, eye, 3, 'rgba(255,176,75,.22)');
-      tri(c, nozzle, eye - 3, nozzle, eye + 3, nozzle - flame - 2, eye - pose, '#e95f42');
-      tri(c, nozzle, eye - 2, nozzle, eye + 2, nozzle - flame, eye - pose, '#ffc654');
-      line(c, nozzle - 1, eye, nozzle - flame + 2, eye - pose, '#fff6d8');
+        flame = 8 + Math.round(pulse * 2) + (rainbow ? 2 : 0);
+      glow(c, nozzle - 2, eye, 3, rainbow ? 'rgba(255,210,120,.32)' : 'rgba(255,176,75,.22)');
+      tri(c, nozzle, eye - 3, nozzle, eye + 3, nozzle - flame - 2, eye - pose, rainbow ? '#ff6fa5' : '#e95f42');
+      tri(c, nozzle, eye - 2, nozzle, eye + 2, nozzle - flame, eye - pose, rainbow ? '#7ce8ff' : '#ffc654');
+      line(c, nozzle - 1, eye, nozzle - flame + 2, eye - pose, rainbow ? '#ffe066' : '#fff6d8');
       R(c, nozzle - 2, eye, 2, 1, '#ffffff');
     }
     spr(c, hull, x, y);
+    // Tiny Tama pilot peeking through the rocket porthole
+    const wx = Math.round(x + 1), wy = Math.round(y + Math.round(pose * 0.15));
+    R(c, wx - 1, wy - 1, 3, 3, dead ? '#cfe0a6' : '#fff3d9');
+    if (dead) {
+      R(c, wx - 1, wy, 1, 1, P.k);
+      R(c, wx + 1, wy, 1, 1, P.k);
+    } else if (!reduced && t % 3.4 > 3.24) {
+      R(c, wx - 1, wy, 3, 1, P.k);
+    } else {
+      R(c, wx, wy - 1, 1, 1, P.k);
+      R(c, wx + 1, wy, 1, 1, thrust ? '#e5484d' : '#f58fb0');
+    }
   }
 
   /* ---------- Creatures (original designs, drawn from parts so they can grow) ---------- */
@@ -765,6 +901,10 @@ const zoomArcade = (() => {
     } else if (face === 'eat' || face === 'wow') {
       R(c, mx - hw, my, hw * 2 + 1, hw + 1, K);
       if (r >= 14) R(c, mx - hw + 1, my + 1, hw * 2 - 1, hw - 1, '#e5484d');
+      if (face === 'eat' && r >= 11) {
+        disc(c, x - ex - 2 + look, my, 2, 1.5, '#ffb3c9');
+        disc(c, x + ex + 2 + look, my, 2, 1.5, '#ffb3c9');
+      }
     } else if (face === 'sad' || face === 'sick') {
       if (mid) {
         R(c, mx - hw, my + 1, 1, 1, K);
@@ -932,7 +1072,31 @@ const zoomArcade = (() => {
     }
   }
 
-  function drawGuard(c, x, y, t, chomp, ang) {
+  function drawShirotama(c, x, y, t, o = {}) {
+    const hop = !reduced && o.cheer ? Math.abs(Math.sin(t * 10)) * 2.5 : 0,
+      yy = Math.round(y - hop);
+    x = Math.round(x);
+    disc(c, x, y + 1, 6, 1.5, 'rgba(27,42,51,.22)');
+    blob(c, x, yy - 7, 7, 6, '#ffffff', P.k);
+    disc(c, x, yy - 3, 5, 1.5, '#e3eef5');
+    // Shirotama's signature little green helper band and rosy cheeks
+    R(c, x - 6, yy - 11, 13, 2, '#5cc46a');
+    R(c, x - 2, yy - 12, 5, 1, '#9bf099');
+    const lk = o.look || 0;
+    R(c, x - 3 + lk, yy - 8, 1, 2, P.k);
+    R(c, x + 3 + lk, yy - 8, 1, 2, P.k);
+    R(c, x - 5 + lk, yy - 6, 2, 1, '#ff9cc0');
+    R(c, x + 4 + lk, yy - 6, 2, 1, '#ff9cc0');
+    R(c, x - 1 + lk, yy - 6, 3, 1, P.k);
+    const st = o.step && !reduced ? Math.floor(t * 8) % 2 : -1;
+    R(c, x - 4, yy - (st === 0 ? 1 : 0), 3, 2, P.k);
+    R(c, x + 2, yy - (st === 1 ? 1 : 0), 3, 2, P.k);
+  }
+  function drawGuard(c, x, y, t, chomp, ang, combo = 0) {
+    if (combo >= 2) {
+      const rr = 8 + (!reduced && Math.floor(t * 8) % 2 ? 1 : 0);
+      dots(c, x, y, rr, combo >= 5 ? P.y : '#8cf5ff', 16, reduced ? 0 : t * 2.4);
+    }
     blob(c, x, y, 6, 6, '#ffffff', '#2a6b9c');
     disc(c, x + 1, y + 3, 4, 2, '#dcedf9');
     x = Math.round(x);
@@ -1082,8 +1246,9 @@ const zoomArcade = (() => {
     }
   }
 
-  // The seven planets a Tama can fly to on the original shells, in the order they unlock.
-  // Colours are the guide's original artwork. Names and souvenirs come from the shared travel list.
+  // All ten travel planets across the Tamagotchi Paradise shells: original seven, plus Ice (Jade & Tropical/Glacier)
+  // and Monster & Angel (Tropical/Glacier). TRIPS keeps the original seven for debug compatibility.
+  const ALL_TRIPS = [...ORIGINAL_TRIPS, 'ice', 'monster', 'angel'];
   const TRIP_COLORS = {
     sweet: ['#f7a8b8', '#fbd0d9', '#f7a8b8'],
     relax: ['#6fd0c8', '#a9e8e2', '#6fd0c8'],
@@ -1092,10 +1257,39 @@ const zoomArcade = (() => {
     ninja: ['#5b4b8a', '#443870', '#8f7fd0'],
     eco: ['#6fc36a', '#4fa85a', '#6fc36a'],
     music: ['#4a8fe0', '#7cb6f2', '#4a8fe0'],
+    ice: ['#8fd9f8', '#d4f4ff', '#8fd9f8'],
+    monster: ['#7b3f8c', '#562768', '#d94c7a'],
+    angel: ['#fff0b8', '#ffd978', '#ffe48f'],
   };
   const TRIPS = ORIGINAL_TRIPS.map((id) => [TRAVEL_PAIRS[id][0].toUpperCase(), ...TRIP_COLORS[id]]);
-  // Each planet wears a little of its name: icing on Sweet, steam on Relax, a plate on Foodie, paint on Art, a
-  // headband on Ninja, a sprout on Eco and rings on Music. These are this guide's own pictures, not the device's.
+  const ALL_TRIP_META = ALL_TRIPS.map((id) => [TRAVEL_PAIRS[id][0].toUpperCase(), ...TRIP_COLORS[id]]);
+  const ROUTE_KEYS = ['base', 'jade', 'late'];
+  const ROUTE_LABELS = { base: 'CLASSIC', jade: 'JADE', late: 'ISLAND' };
+  const ROUTE_TRIPS = {
+    base: [0, 1, 2, 3, 4, 5, 6],
+    jade: [0, 1, 2, 3, 7, 5, 6],
+    late: [0, 1, 2, 8, 7, 9, 6],
+  };
+  function shellRouteKey(mId = activeModel()) {
+    return mId === 'jade' ? 'jade' : mId === 'orange' || mId === 'white' ? 'late' : 'base';
+  }
+  const routeTrips = (rk = shellRouteKey()) => ROUTE_TRIPS[rk] || ROUTE_TRIPS.base;
+  function planetPackSprite(k) {
+    if (!localArt) return null;
+    if (k < 7) {
+      if (localArt.has('water')) return localArt.role('water', 't' + k);
+      if (k !== 4 && localArt.has('jade')) return localArt.role('jade', 't' + k);
+      if ((k <= 2 || k === 6) && localArt.has('tropical')) return localArt.role('tropical', 't' + k);
+      if ((k <= 2 || k === 6) && localArt.has('neon')) return localArt.role('neon', 't' + k);
+      return null;
+    }
+    if (k === 7) return localArt.has('tropical') ? localArt.role('tropical', 't4') : localArt.has('jade') ? localArt.role('jade', 't4') : null;
+    if (k === 8) return localArt.has('tropical') ? localArt.role('tropical', 't3') : null;
+    if (k === 9) return localArt.has('tropical') ? localArt.role('tropical', 't5') : null;
+    return null;
+  }
+  // Each planet wears a little of its name: icing on Sweet, steam on Relax, a bite on Foodie, paint on Art, a headband
+  // on Ninja, a sprout on Eco, rings on Music, snow crystals on Ice, horns on Monster and halo wings on Angel.
   function planetDress(c, k, o, r, phase) {
     const inBall = (x, y) => (x - o) * (x - o) + (y - o) * (y - o) <= r * r;
     if (k === 0 && phase === 1) {
@@ -1129,17 +1323,41 @@ const zoomArcade = (() => {
     } else if (k === 6 && phase === 0) {
       disc(c, o, o, r + 8, 4, '#bfe6ff');
       disc(c, o, o, r + 6, 3, '#4a8fe0');
-    } else if (k === 6) {
+    } else if (k === 6 && phase === 2) {
       // the front half of the rings, over the world
       for (let x = o - r - 8; x <= o + r + 8; x++) {
         const dy = Math.round(4 * Math.sqrt(Math.max(0, 1 - ((x - o) / (r + 8)) ** 2)));
         R(c, x, o + dy, 1, 1, '#bfe6ff');
         if (Math.abs(x - o) > 2) R(c, x, o + dy - 1, 1, 1, '#7cb6f2');
       }
+    } else if (k === 7 && phase === 1) {
+      // Ice Planet: frosted snow cap and glacier crystal spires
+      for (let x = o - r; x <= o + r; x++)
+        for (let y = o - r; y <= o - 6 + (Math.abs(x - o) % 3); y++) if (inBall(x, y)) R(c, x, y, 1, 1, '#ffffff');
+      triO(c, o - 8, o - r + 2, o - 3, o - r + 2, o - 5, o - r - 4, '#bff0ff');
+      triO(c, o + 3, o - r + 2, o + 8, o - r + 2, o + 6, o - r - 3, '#e8fbff');
+    } else if (k === 8 && phase === 0) {
+      // Monster Planet: twin curved crimson devil horns behind the rim
+      triO(c, o - 11, o - r + 4, o - 5, o - r + 2, o - 13, o - r - 5, '#e5484d');
+      triO(c, o + 5, o - r + 2, o + 11, o - r + 4, o + 13, o - r - 5, '#e5484d');
+    } else if (k === 8 && phase === 1) {
+      line(c, o - 7, o - 4, o - 2, o + 1, '#ff8f4d');
+      line(c, o + 2, o + 3, o + 8, o + 7, '#ff8f4d');
+    } else if (k === 9 && phase === 0) {
+      // Angel Planet: soft feathered cloud wings flanking the sphere
+      blob(c, o - r - 3, o + 1, 4, 3, '#ffffff', '#7aa4c7');
+      blob(c, o + r + 3, o + 1, 4, 3, '#ffffff', '#7aa4c7');
+    } else if (k === 9 && phase === 2) {
+      // Golden halo hovering above the crown
+      for (let x = o - 8; x <= o + 8; x++) {
+        const dy = Math.round(2 * Math.sqrt(Math.max(0, 1 - ((x - o) / 8) ** 2)));
+        R(c, x, o - r - 4 - dy, 1, 1, '#ffd23f');
+        R(c, x, o - r - 4 + dy, 1, 1, '#fff3a8');
+      }
     }
   }
   function buildPlanets() {
-    TRIPS.forEach(([, base, band], k) => {
+    ALL_TRIP_META.forEach(([, base, band], k) => {
       const m = mk(41, 41),
         c = m.c,
         o = 20,
@@ -1273,7 +1491,18 @@ const zoomArcade = (() => {
     soft: () => tone(330, 0.12, { to: 220, type: 'triangle', vol: 0.06 }),
     bad: () => tone(170, 0.2, { type: 'sawtooth', to: 85, vol: 0.05 }),
     hit: () => tone(120, 0.17, { to: 50, vol: 0.06 }),
-    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.1, { at: i * 0.085 })),
+    win: () => {
+      [523, 659, 784, 1047].forEach((f, i) => {
+        tone(f, 0.1, { at: i * 0.085 });
+        tone(f * 0.5, 0.12, { at: i * 0.085, type: 'triangle', vol: 0.028 });
+      });
+    },
+    wish: () => {
+      [880, 1175, 1397, 1760].forEach((f, i) => {
+        tone(f, 0.075, { at: i * 0.055, vol: 0.036 });
+        tone(f * 0.667, 0.09, { at: i * 0.055, type: 'triangle', vol: 0.024 });
+      });
+    },
     over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.16, { at: i * 0.14, type: 'triangle', vol: 0.07 })),
     zoom: (up) => tone(up ? 480 : 820, 0.1, { to: up ? 900 : 430, vol: 0.03 }),
     // A zoom has settled: a soft chime as the gauge rises.
@@ -1283,11 +1512,51 @@ const zoomArcade = (() => {
     },
     // Growing up: a rising run through the rainbow (the reveal then plays win).
     grow: () => [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568].forEach((f, i) => tone(f, 0.12, { at: i * 0.16, type: 'triangle', vol: 0.05 })),
+    star: (n = 1) => [659, 880, 1175].forEach((f, i) => {
+      const f0 = f * (1 + (n - 1) * 0.12);
+      tone(f0, 0.085, { at: i * 0.065, vol: 0.045 });
+      tone(f0 * 0.75, 0.1, { at: i * 0.065, type: 'triangle', vol: 0.024 });
+    }),
     bang: () => {
       tone(95, 0.45, { type: 'sawtooth', to: 38, vol: 0.07 });
       [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.12, { at: 0.2 + i * 0.07 }));
     },
   };
+  // Live 3-star HUD target meter shown beneath each game's score.
+  function drawStarHud(c, x, y, G, score) {
+    const earned = starsOf(G, score),
+      prev = earned > 0 ? G.stars[earned - 1] : 0,
+      next = G.stars[earned],
+      frac = next ? clamp((score - prev) / Math.max(1, next - prev), 0, 1) : 1;
+    for (let i = 0; i < 3; i++) {
+      const sx = x + i * 5,
+        lit = i < earned;
+      R(c, sx, y, 3, 3, P.k);
+      R(c, sx + 1, y + 1, 1, 1, lit ? P.y : '#4a5c68');
+      if (lit) {
+        R(c, sx + 1, y, 1, 3, P.y);
+        R(c, sx, y + 1, 3, 1, P.y);
+      }
+    }
+    R(c, x + 16, y, 16, 3, P.k);
+    R(c, x + 17, y + 1, 14, 1, '#263845');
+    if (frac > 0) R(c, x + 17, y + 1, Math.max(1, Math.round(14 * frac)), 1, earned >= 3 ? P.p : P.y);
+  }
+  // Persistent Travel Souvenir Passport helpers: 10 travel planets x 2 souvenirs = 20 bits in arcade.zoom.gifts.
+  const GIFT_MASK = (1 << 20) - 1;
+  const giftBit = (k, slot) => 1 << (k * 2 + slot);
+  const hasGift = (k, slot) => !!(((zs().gifts || 0) & GIFT_MASK) & giftBit(k, slot));
+  function giftCount() {
+    let mask = (zs().gifts || 0) & GIFT_MASK, n = 0;
+    while (mask) { n += mask & 1; mask >>= 1; }
+    return n;
+  }
+  function routeGiftCount(rk = shellRouteKey()) {
+    let n = 0;
+    for (const k of routeTrips(rk)) n += (hasGift(k, 0) ? 1 : 0) + (hasGift(k, 1) ? 1 : 0);
+    return n;
+  }
+  const souvenirSprite = (k, slot) => (S.souvenirs && S.souvenirs[k * 2 + slot]) || S.gift;
   const buzz = (p) => {
     try {
       if (navigator.vibrate) navigator.vibrate(p);
@@ -1782,38 +2051,262 @@ const zoomArcade = (() => {
   const rf = seeded(11);
   const TUFTS = Array.from({ length: 44 }, () => ({ x: Math.floor(rf() * (W - 2)), y: Math.floor(rf() * 150) }));
   const PEBBLES = Array.from({ length: 12 }, () => ({ x: Math.floor(rf() * (W - 3)), y: Math.floor(rf() * 150) }));
-  // Grass: lighter far away, richer close up, with tufts, clover and a few pebbles.
-  function groundArt(h, w = W) {
-    const A = hex('#9bd975'),
-      B = hex('#7cc35c');
+  // Nine habitat palettes for Field view, Tama view, Poop Scoop and Feed and Grow.
+  const HAB_THEMES = {
+    land: {
+      sky: ['#9fd8fb', '#e2f6ff'], late: ['#ffb98c', '#ffe9c6'],
+      mt: ['#b4c9e6', '#98b0d6', '#f4f8ff', '#d2def0'],
+      hills: ['#5fb878', '#86cf8e', '#4fa86c', '#78c48a', '#2f7d4f', '#57b877'],
+      ground: ['#9bd975', '#7cc35c', '#a8e284', '#8fcf6b', '#62ad4d', '#b4e690', '#e2ddc4', '#a3a184'],
+      tama: ['#8ed46c', '#5fb24a', '#3f8f3a', '#4c9f42', '#b4e690', ['#ffffff', '#f7a8c4', '#fff1a8']],
+      mat: ['#3f5a73', '#a9c1d3', '#c6d9e6', '#e4eef5', '#93adc0'],
+      flowers: ['#ffffff', '#ffd23f', '#f58fb0'], kind: 'butterflies',
+    },
+    water: {
+      sky: ['#78cdf7', '#dff8ff'], late: ['#ffad9e', '#ffe8cf'],
+      mt: ['#86b9de', '#689cc4', '#e8f9ff', '#bde3f2'],
+      hills: ['#4db5be', '#7be0e3', '#3d9dab', '#67ccd4', '#2c8494', '#7ce8ec'],
+      ground: ['#74d9d2', '#4db5ba', '#c4f7f5', '#8ee6e2', '#37979e', '#b9f5f2', '#ffe0eb', '#d998b2'],
+      tama: ['#6cd2cf', '#46aba8', '#2d8a8a', '#399c9c', '#aef2ef', ['#ffd6e7', '#fff3b0', '#ffffff']],
+      mat: ['#2e5b73', '#8fd1e0', '#b5e5f0', '#e3f9ff', '#73b8c9'],
+      flowers: ['#ff8da8', '#ffe066', '#ffffff'], kind: 'bubbles',
+    },
+    sky: {
+      sky: ['#b8a0f7', '#f7ebff'], late: ['#f59ec4', '#ffe8d9'],
+      mt: ['#cbbcf2', '#ae9cde', '#ffffff', '#e6dcfa'],
+      hills: ['#d8cbf7', '#f5efff', '#c6b6eb', '#ebe3ff', '#9c86d9', '#d2c4f7'],
+      ground: ['#efe8ff', '#d5c6f5', '#ffffff', '#e5dafb', '#b5a2e0', '#ffffff', '#fff2b8', '#d9be78'],
+      tama: ['#e6dcff', '#c7b5f0', '#a58fd9', '#b5a1e6', '#ffffff', ['#ffd23f', '#ff9ec4', '#ffffff']],
+      mat: ['#5d4885', '#c8b8eb', '#dfd4f7', '#f5f0ff', '#ab98d4'],
+      flowers: ['#ffd23f', '#ffffff', '#ff9ec4'], kind: 'birds',
+    },
+    forest: {
+      sky: ['#95d6ba', '#e7f7ec'], late: ['#ebb07c', '#fcead2'],
+      mt: ['#8cbda8', '#6f9e8b', '#e6f5ec', '#bfd9cb'],
+      hills: ['#3f9660', '#6bc286', '#338050', '#58ad73', '#23633b', '#52ab6e'],
+      ground: ['#7dc77a', '#53a359', '#99de92', '#70ba6d', '#3a8242', '#a8eb9e', '#f0c46c', '#b8873b'],
+      tama: ['#6ebd6c', '#48964c', '#2e7535', '#3b8740', '#a3e698', ['#ffd23f', '#ff9478', '#ffffff']],
+      mat: ['#594a36', '#cbb68e', '#dfd0ae', '#f5ebd4', '#b09a72'],
+      flowers: ['#ffb347', '#fff1a8', '#ff7f6a'], kind: 'leaves',
+    },
+    tropical: {
+      sky: ['#69d2f7', '#fff3cf'], late: ['#ff8f70', '#ffe3a8'],
+      mt: ['#7ac2c9', '#5da4b0', '#e8fff9', '#bce6df'],
+      hills: ['#4ec274', '#86e39b', '#3ca862', '#6fd188', '#278548', '#66db85'],
+      ground: ['#f7dc8e', '#e3bd68', '#96f0eb', '#fff2bf', '#c99f49', '#fff6d1', '#ff9eb5', '#d4748c'],
+      tama: ['#f5d787', '#dfb65d', '#c49841', '#d1a74f', '#fff3c4', ['#ff6b8b', '#ffd23f', '#ffffff']],
+      mat: ['#6e482b', '#e6b88a', '#f5cfa8', '#ffe8cf', '#c99769'],
+      flowers: ['#ff5e84', '#ffd23f', '#ffffff'], kind: 'butterflies',
+    },
+    ice: {
+      sky: ['#85c4f2', '#eaf7ff'], late: ['#b99ef0', '#ffd9e8'],
+      mt: ['#a6cbe8', '#82acd1', '#ffffff', '#d9eefc'],
+      hills: ['#b8dcf2', '#eaf7ff', '#9ec6e3', '#d7eefc', '#6a9ec4', '#ffffff'],
+      ground: ['#ebf7ff', '#c6e0f5', '#ffffff', '#d9eefc', '#8fb8d9', '#ffffff', '#b8e8ff', '#7aaecc'],
+      tama: ['#e3f3fc', '#bdd9f0', '#8fb6d6', '#a2c6e3', '#ffffff', ['#8ce8ff', '#ffffff', '#ffc4e0']],
+      mat: ['#385673', '#99c2e0', '#bad9f0', '#e3f3ff', '#7ca7c7'],
+      flowers: ['#ffffff', '#8ce8ff', '#ffc4e0'], kind: 'snow',
+    },
+    cosmic: {
+      sky: ['#261b63', '#61389c'], late: ['#3a1c70', '#8c429e'],
+      mt: ['#4c3a94', '#372875', '#b8a8ff', '#8774d9'],
+      hills: ['#3a8c9e', '#6be0d8', '#2f7087', '#56c2c2', '#7045b8', '#c68cff'],
+      ground: ['#59c9b8', '#3c9aa6', '#8af2df', '#66d9c9', '#2b7785', '#b5fff2', '#f794e8', '#a852ad'],
+      tama: ['#4fb8ad', '#34898f', '#256b73', '#2d7a82', '#9ef7e8', ['#ffd23f', '#ff7ce8', '#8cf5ff']],
+      mat: ['#39256e', '#8c78c9', '#ab9be0', '#dcd4ff', '#6e5aad'],
+      flowers: ['#ffd23f', '#ff7ce8', '#8cf5ff'], kind: 'sparks',
+    },
+    newtama: {
+      sky: ['#91d6ff', '#edf8ff'], late: ['#ffb59e', '#ffecd1'],
+      mt: ['#a6c7e8', '#88acd4', '#f7fbff', '#d2e4f5'],
+      hills: ['#5ac488', '#8ce3ad', '#48ad75', '#76d19c', '#328a5a', '#70e09c'],
+      ground: ['#8ee087', '#63bd75', '#aef0a5', '#7ed188', '#469c59', '#c8f7be', '#ffd6e8', '#c493ad'],
+      tama: ['#84d97e', '#58b068', '#3c8f4d', '#499e5a', '#bef5b5', ['#ff8fb8', '#78d5ff', '#ffd23f']],
+      mat: ['#3b5e66', '#9fd1d6', '#bee3e6', '#e3f7f8', '#82b6bd'],
+      flowers: ['#ff8fb8', '#78d5ff', '#ffd23f'], kind: 'butterflies',
+    },
+    tama: {
+      sky: ['#9cd5fb', '#fff3df'], late: ['#ffb38a', '#ffeac4'],
+      mt: ['#c2c8e6', '#a3aad1', '#fff9f2', '#e0d9eb'],
+      hills: ['#68c266', '#96e08e', '#54ad54', '#82cf7c', '#3b8a3e', '#78db76'],
+      ground: ['#9ee070', '#79c454', '#b4ed8a', '#8fd468', '#5aa63f', '#c7f5a2', '#ffe6b8', '#bfa373'],
+      tama: ['#94d968', '#6ab548', '#4b9430', '#59a33c', '#c2f29b', ['#ffffff', '#ff859d', '#ffd23f']],
+      mat: ['#6e4658', '#e0a8bd', '#f0c2d3', '#ffe6ef', '#c489a0'],
+      flowers: ['#ffffff', '#ff859d', '#ffd23f'], kind: 'butterflies',
+    },
+  };
+  const habOf = (fid = activeField()) => HAB_THEMES[fid] || HAB_THEMES.land;
+  function groundArt(h, w = W, fid = 'land') {
+    const G = habOf(fid).ground,
+      A = hex(G[0]),
+      B = hex(G[1]),
+      glint = hex(G[5]);
     const cv = paintPix(w, h, (x, y) => {
       const col = mixRGB(A, B, steps(y / 110, 4, x, y));
-      return ihash(x + 11, y + 3) > 0.985 ? mixRGB(col, [210, 244, 170], 0.55) : col;
+      return ihash(x + 11, y + 3) > 0.985 ? mixRGB(col, glint, 0.55) : col;
     });
     const c = cv.getContext('2d');
-    R(c, 0, 0, w, 2, '#a8e284');
-    R(c, 0, 2, w, 1, '#8fcf6b');
+    R(c, 0, 0, w, 2, G[2]);
+    R(c, 0, 2, w, 1, G[3]);
     for (const tf of TUFTS) {
       const y = 5 + tf.y;
       if (y >= h) continue;
-      R(c, tf.x, y, 2, 1, '#62ad4d');
-      R(c, tf.x + 1, y - 1, 1, 1, '#62ad4d');
-      R(c, tf.x, y - 1, 1, 1, '#b4e690');
+      R(c, tf.x, y, 2, 1, G[4]);
+      R(c, tf.x + 1, y - 1, 1, 1, G[4]);
+      R(c, tf.x, y - 1, 1, 1, G[5]);
     }
     for (const p of PEBBLES) {
       const y = 9 + p.y;
       if (y >= h - 1) continue;
-      R(c, p.x, y, 2, 1, '#e2ddc4');
-      R(c, p.x, y + 1, 3, 1, '#a3a184');
+      R(c, p.x, y, 2, 1, G[6]);
+      R(c, p.x, y + 1, 3, 1, G[7]);
     }
     return cv;
   }
-  function ground(c, y0) {
+  function ground(c, y0, fid = activeField()) {
     c.drawImage(
-      once('ground' + y0, () => groundArt(H - y0)),
+      once('ground_' + fid + '_' + y0, () => groundArt(H - y0, W, fid)),
       0,
       y0,
     );
+  }
+  // Habitat-specific horizon landmarks shared by the Field dial view and Poop Scoop.
+  function drawHabitatProps(c, fid, baseY, t, gameView) {
+    if (fid === 'water') {
+      // Tidepool lagoon, coral branches, and a little coastal beacon
+      disc(c, gameView ? 122 : 118, baseY + (gameView ? 5 : 18), gameView ? 14 : 18, gameView ? 3 : 5, '#3b9be0');
+      R(c, (gameView ? 114 : 108) + (reduced ? 0 : Math.round(Math.sin(t * 2) * 2)), baseY + (gameView ? 5 : 17), 7, 1, '#d6f6ff');
+      for (const [cx, cy, col] of [[16, baseY + 12, '#ff7898'], [136, baseY + 10, '#ffa94d']]) {
+        R(c, cx, cy - 8, 2, 8, col);
+        R(c, cx - 3, cy - 6, 3, 2, col);
+        R(c, cx + 2, cy - 5, 3, 2, col);
+        R(c, cx, cy - 9, 1, 1, '#ffe8f0');
+      }
+      R(c, 42, baseY - 12, 5, 12, '#ffffff');
+      R(c, 42, baseY - 9, 5, 3, '#e5484d');
+      R(c, 41, baseY - 14, 7, 2, '#1b2a33');
+      R(c, 43, baseY - 16, 3, 2, '#ffe066');
+    } else if (fid === 'sky') {
+      // Soft rainbow arch and floating cloud-spires
+      ['rgba(255,148,184,.36)', 'rgba(255,218,110,.36)', 'rgba(134,224,166,.36)', 'rgba(140,204,255,.36)'].forEach((rc, ri) => {
+        dots(c, 75, baseY + 8, 46 - ri * 2, rc, 36);
+      });
+      for (const sx of [18, 132]) {
+        R(c, sx - 2, baseY - 10, 5, 11, '#fff6eb');
+        R(c, sx - 3, baseY - 11, 7, 2, '#ffd23f');
+        tri(c, sx - 4, baseY - 11, sx + 5, baseY - 11, sx, baseY - 17, '#9c7ae0');
+        cloud(c, sx, baseY + 2, '#ffffff', '#dfd4f7');
+      }
+    } else if (fid === 'forest') {
+      // Segmented jade bamboo stalks with nodes & leaves, plus a stone lantern
+      for (const [bx, h] of [[12, 24], [20, 19], [134, 22], [141, 17]]) {
+        R(c, bx, baseY + 12 - h, 3, h, '#3d8f49');
+        R(c, bx, baseY + 12 - h, 1, h, '#7be07e');
+        for (let ny = baseY + 8 - h; ny < baseY + 11; ny += 6) R(c, bx - 1, ny, 5, 1, '#24592c');
+        R(c, bx + 3, baseY + 14 - h, 4, 1, '#5ec468');
+        R(c, bx - 4, baseY + 17 - h, 4, 1, '#5ec468');
+      }
+      R(c, 58, baseY - 4, 5, 5, '#9aa7b0');
+      R(c, 59, baseY - 7, 3, 3, '#ffe066');
+      tri(c, 55, baseY - 7, 66, baseY - 7, 60, baseY - 11, '#7c8994');
+    } else if (fid === 'tropical') {
+      // Curved coconut palms and turquoise surf along the sand
+      R(c, 0, baseY, W, 3, '#69d8e8');
+      R(c, (reduced ? 0 : Math.round(Math.sin(t * 2) * 3)), baseY + 2, W - 4, 1, '#ffffff');
+      for (const [px, lean] of [[15, 1], [135, -1]]) {
+        for (let s = 0; s < 14; s++) R(c, px + Math.round((s * s * lean) / 36), baseY + 12 - s, 3, 2, s % 2 ? '#9e683c' : '#b87d4b');
+        const tx = px + lean * 5, ty = baseY - 2;
+        for (const [dx, dy] of [[-7, -2], [7, -2], [-5, 2], [5, 2], [0, -4]]) line(c, tx, ty, tx + dx, ty + dy, '#3ba84a');
+        R(c, tx - 1, ty + 1, 2, 2, '#6b4423');
+        R(c, tx + 2, ty + 1, 2, 2, '#6b4423');
+      }
+    } else if (fid === 'ice') {
+      // Snow-domed igloo and translucent cyan glacier crystals
+      blob(c, 42, baseY + 1, 9, 7, '#ffffff', '#7aa4c7');
+      blob(c, 47, baseY + 3, 4, 4, '#d9effc', '#7aa4c7');
+      line(c, 35, baseY - 2, 49, baseY - 2, '#b5d6ed');
+      for (const [ix, ih] of [[16, 13], [22, 9], [132, 14], [138, 10]]) {
+        tri(c, ix - 3, baseY + 10, ix + 3, baseY + 10, ix, baseY + 10 - ih, '#7ce0ff');
+        line(c, ix, baseY + 10, ix, baseY + 11 - ih, '#ffffff');
+      }
+    } else if (fid === 'cosmic') {
+      // Ringed neon sister planet in the sky and glowing crystal spires
+      disc(c, 118, gameView ? 22 : 38, 7, 7, '#7c52d9');
+      disc(c, 116, gameView ? 20 : 36, 4, 3, '#b996ff');
+      line(c, 107, gameView ? 24 : 40, 129, gameView ? 20 : 36, '#7cf7e8');
+      for (const [ix, col] of [[15, '#ff70e2'], [21, '#7cf7e8'], [134, '#ffd23f'], [140, '#ff70e2']]) {
+        tri(c, ix - 3, baseY + 10, ix + 3, baseY + 10, ix, baseY - 3, col);
+        R(c, ix, baseY - 1, 1, 8, '#ffffff');
+      }
+    } else if (fid === 'tama' || fid === 'newtama') {
+      // Hometown Tamagotchi cottages with pitched roofs and chimneys
+      for (const [hx, roof] of [[34, '#e55368'], [114, '#f0a830']]) {
+        R(c, hx - 6, baseY - 5, 13, 8, '#fff5e4');
+        R(c, hx + 3, baseY - 11, 2, 5, '#b56e52');
+        triO(c, hx - 8, baseY - 5, hx + 8, baseY - 5, hx, baseY - 12, roof);
+        R(c, hx - 1, baseY - 2, 3, 5, '#8a5a3c');
+        if (!reduced) R(c, hx + 4, baseY - 13 - (Math.floor(t * 3 + hx) % 3), 2, 2, 'rgba(255,255,255,.7)');
+      }
+      tree(c, 14, baseY + 14);
+      tree(c, 138, baseY + 12);
+    } else {
+      volcano(c, gameView ? 112 : 38, baseY - 2, t);
+      if (gameView) {
+        windPump(c, 44, baseY - 2, t);
+        R(c, 56, baseY - 3, 38, 1, '#f4efe2');
+        R(c, 56, baseY - 1, 38, 1, '#d8ceb8');
+        for (let fx = 58; fx <= 92; fx += 8) R(c, fx, baseY - 5, 2, 6, '#b89b78');
+        disc(c, 123, baseY + 4, 11, 2.5, '#58b6ef');
+        R(c, 118 + (reduced ? 0 : Math.round(Math.sin(t * 2) * 2)), baseY + 4, 5, 1, '#d9f2ff');
+        tree(c, 13, baseY + 16);
+        tree(c, 139, baseY + 12);
+      } else {
+        blob(c, 119, baseY + 20, 16, 5, '#58b6ef', '#3f8fcf');
+        R(c, 110 + Math.round(Math.sin(t) * 2), baseY + 18, 6, 1, '#c4e8ff');
+        R(c, 121 - Math.round(Math.sin(t) * 2), baseY + 22, 5, 1, '#c4e8ff');
+        tree(c, 20, baseY + 20);
+      }
+    }
+  }
+  function drawHabitatAmbient(c, fid, t) {
+    const kind = habOf(fid).kind;
+    if (kind === 'bubbles') {
+      for (let i = 0; i < 6; i++) {
+        const bx = 18 + ((i * 23) % 116) + (reduced ? 0 : Math.round(Math.sin(t * 2 + i) * 3)),
+          by = 198 - ((reduced ? i * 19 : Math.round(t * 16 + i * 29)) % 120);
+        disc(c, bx, by, 2, 2, 'rgba(210,250,255,.65)');
+        R(c, bx - 1, by - 1, 1, 1, '#ffffff');
+      }
+    } else if (kind === 'snow') {
+      for (let i = 0; i < 8; i++) {
+        const sx = 12 + ((i * 19 + (reduced ? 0 : Math.round(Math.sin(t + i) * 5))) % 126),
+          sy = 72 + ((reduced ? i * 17 : Math.round(t * 14 + i * 23)) % 134);
+        R(c, sx, sy, 2, 2, '#ffffff');
+      }
+    } else if (kind === 'sparks') {
+      for (let i = 0; i < 7; i++) {
+        const sx = 14 + ((i * 21) % 122),
+          sy = 78 + ((i * 29) % 120) + (reduced ? 0 : Math.round(Math.sin(t * 3 + i) * 3));
+        if (reduced || Math.sin(t * 4 + i * 1.7) > -0.2) R(c, sx, sy, 2, 1, i % 2 ? '#8cf5ff' : '#ffd23f');
+      }
+    } else if (kind === 'leaves') {
+      for (let i = 0; i < 5; i++) {
+        const lx = 16 + ((i * 29 + (reduced ? 0 : Math.round(t * 9))) % 120),
+          ly = 76 + ((reduced ? i * 23 : Math.round(t * 11 + i * 31)) % 124);
+        R(c, lx, ly, 3, 1, i % 2 ? '#7be07e' : '#f5c258');
+        R(c, lx + 1, ly + 1, 2, 1, '#3d8f49');
+      }
+    } else {
+      for (let i = 0; i < 2; i++) {
+        const a = t * (0.7 + i * 0.25) + i * 3,
+          bx = 75 + Math.cos(a) * (48 - i * 14) + Math.sin(a * 2.3) * 6,
+          by = 96 + i * 50 + Math.sin(a * 1.7) * 14,
+          open = Math.floor(t * 9 + i) % 2;
+        R(c, bx - (open ? 2 : 1), by - 1, open ? 2 : 1, 2, i ? '#f58fb0' : '#7cc8f2');
+        R(c, bx + 1, by - 1, open ? 2 : 1, 2, i ? '#f58fb0' : '#7cc8f2');
+        R(c, bx, by - 1, 1, 3, P.k);
+      }
+    }
   }
   const rm = seeded(23);
   const MICRO = Array.from({ length: 15 }, (_, i) => ({ kind: i % 3, x: rm() * W, y: rm() * H, vx: (rm() - 0.5) * 6, vy: (rm() - 0.5) * 5 }));
@@ -1985,13 +2478,42 @@ const zoomArcade = (() => {
   }
 
   /* ---------- The four zoom levels ---------- */
+  // Up to 12 shining Tama Stars light up across Tama Space as stars are earned in the four games
+  // (inspired by Bandai's May 20, 2026 Tama Star notice for beloved Tamas shining in Space).
+  const TAMA_STAR_SKY = [
+    [14, 44], [31, 34], [18, 66],
+    [136, 44], [119, 34], [132, 66],
+    [14, 88], [27, 101], [15, 152],
+    [136, 88], [122, 98], [135, 152],
+  ];
+  function drawTamaStars(c, t, ox = 0) {
+    const earned = clamp(totalStars(), 0, 12);
+    for (let i = 0; i < earned; i++) {
+      const [sx0, sy] = TAMA_STAR_SKY[i],
+        sx = ox ? (((sx0 - ox * 0.14) % W) + W) % W : sx0,
+        pulse = reduced ? 1 : 0.65 + 0.35 * Math.sin(t * 3.1 + i * 1.3);
+      disc(c, sx, sy, 4, 4, 'rgba(255,228,115,' + (0.22 * pulse).toFixed(2) + ')');
+      R(c, sx - 2, sy, 5, 1, '#ffe066');
+      R(c, sx, sy - 2, 1, 5, '#ffe066');
+      R(c, sx - 1, sy - 1, 3, 3, '#fff6bf');
+      R(c, sx, sy, 1, 1, '#ffffff');
+      if (pulse > 0.88) {
+        R(c, sx - 4, sy, 1, 1, '#ffffff');
+        R(c, sx + 4, sy, 1, 1, '#ffffff');
+        R(c, sx, sy - 4, 1, 1, '#ffffff');
+        R(c, sx, sy + 4, 1, 1, '#ffffff');
+      }
+    }
+  }
   function sceneSpace(c, t) {
     spaceBack(c);
     drawStars(c, t);
+    drawTamaStars(c, t);
     const ma = t * 0.45,
       mx = 75 + Math.cos(ma) * 54,
       my = 90 + Math.sin(ma) * 11,
       front = Math.sin(ma) >= 0;
+    dots(c, 75, 90, 54, 'rgba(180,215,255,.16)', 34, reduced ? 0 : t * 0.08);
     if (!front) moon(c, mx, my);
     orbitRocket(c, t, false);
     // a thin blue haze of air round the world
@@ -2042,104 +2564,189 @@ const zoomArcade = (() => {
     spr(c, S.rocket, rx, ry, { flip: near });
   }
   function sceneField(c, t) {
-    sky(c, 0, 84, '#9fd8fb', '#e2f6ff');
+    const fid = activeField(), H0 = habOf(fid);
+    sky(c, 0, 84, H0.sky[0], H0.sky[1]);
+    if (fid === 'cosmic') drawStars(c, t);
     glow(c, 127, 58, 7, 'rgba(255,244,190,.35)');
-    blob(c, 127, 58, 7, 7, '#ffe066', '#f0b33a');
+    blob(c, 127, 58, 7, 7, fid === 'cosmic' ? '#f4f1d8' : '#ffe066', fid === 'cosmic' ? '#c9c6a8' : '#f0b33a');
     R(c, 124, 54, 3, 2, '#fff6c2');
-    mountains(c, 84, 0.85, '#b4c9e6', '#98b0d6', '#f4f8ff', '#d2def0');
-    cloud(c, ((t * 3) % (W + 50)) - 25, 52);
-    cloud(c, ((t * 2 + 100) % (W + 50)) - 25, 66);
-    birds(c, t * 0.8, 40);
-    hill(c, 26, 92, 46, 20, '#5fb878', '#86cf8e', [0.5, 2.1]);
-    hill(c, 122, 94, 52, 22, '#4fa86c', '#78c48a', [1.2, 1.9, 2.5]);
-    volcano(c, 38, 82, t);
-    ground(c, 84);
-    blob(c, 119, 104, 16, 5, '#58b6ef', '#3f8fcf');
-    R(c, 110 + Math.round(Math.sin(t) * 2), 102, 6, 1, '#c4e8ff');
-    R(c, 121 - Math.round(Math.sin(t) * 2), 106, 5, 1, '#c4e8ff');
-    tree(c, 13, 104);
-    outsideToys(c, t);
+    mountains(c, 84, 0.85, H0.mt[0], H0.mt[1], H0.mt[2], H0.mt[3]);
+    if (fid !== 'cosmic') {
+      cloud(c, ((t * 3) % (W + 50)) - 25, 52);
+      cloud(c, ((t * 2 + 100) % (W + 50)) - 25, 66);
+      birds(c, t * 0.8, 40);
+    }
+    hill(c, 26, 92, 46, 20, H0.hills[0], H0.hills[1], fid === 'land' ? [0.5, 2.1] : [], H0.hills[4], H0.hills[5]);
+    hill(c, 122, 94, 52, 22, H0.hills[2], H0.hills[3], fid === 'land' ? [1.2, 1.9, 2.5] : [], H0.hills[4], H0.hills[5]);
+    ground(c, 84, fid);
+    drawHabitatProps(c, fid, 84, t, false);
+    outsideToys(c, t, fid, false);
     // The Tamas stand a little up the grass, so the zoom gauge does not cover them when it rises.
-    drawTama(c, 52 + Math.sin(t * 0.5) * 8, 115, { r: 5, type: 'rabbit', t, step: true, ph: 1 });
+    const rx = 52 + Math.sin(t * 0.5) * 8;
+    drawTama(c, rx, 115, { r: 5, type: 'rabbit', t, step: true, ph: 1 });
     spr(c, S.poop, 99, 106);
     stink(c, 99, 99, t);
     drawTama(c, 110 + Math.sin(t * 0.4 + 2) * 13, 120, { r: 5, type: 'lizard', t, step: true, ph: 2 });
     drawTama(c, 75, 112, { r: 7, t, squash: Math.sin(t * 4) * 0.04 });
+    if (t % 3.6 < 1.8) spr(c, S.note, 84, 96 - (reduced ? 0 : Math.round(Math.sin(t * 4) * 1.5)));
+    else spr(c, S.heart, rx + 6, 103);
   }
-  // Tama view, as the device draws it: the Tama up close on the bright grass of its field, behind a glass tray when it
-  // eats. Bandai's how-to captures of feeding (gif_food_01.gif, gif_food_03.gif) show a Tama large on bright green grass
-  // with small tufts, a flower and soft patches of shade, behind a glass tray; the manual (p. 16, FEED) shows the same.
-  // The grass, tufts, flowers and tray here are this site's own drawings. (This level was a pink room, then a mat.)
-  function tamaViewArt() {
-    const A = hex('#7eee68'),
-      B = hex('#60de50'),
-      shade = hex('#52cf46');
+  // Tama view, as the device draws it: the Tama up close on the bright ground of its active habitat, behind a glass tray
+  // when it eats (Bandai's how-to captures gif_food_01.gif, gif_food_03.gif, and manual p. 16, FEED).
+  function tamaViewArt(fid = 'land') {
+    const H0 = habOf(fid), T0 = H0.tama,
+      A = hex(fid === 'land' ? '#7eee68' : T0[0]),
+      B = hex(fid === 'land' ? '#60de50' : T0[1]),
+      shade = hex(fid === 'land' ? '#52cf46' : T0[3]),
+      glint = hex(T0[4]);
     const cv = paintPix(W, H, (x, y) => {
         let col = mixRGB(A, B, steps(y / (H - 1), 4, x, y));
         if (((x - 34) / 36) ** 2 + ((y - 50) / 9) ** 2 < 1 || ((x - 116) / 42) ** 2 + ((y - 172) / 11) ** 2 < 1) col = mixRGB(col, shade, 0.75);
-        return ihash(x + 5, y + 17) > 0.982 ? mixRGB(col, [214, 250, 190], 0.6) : col;
+        return ihash(x + 5, y + 17) > 0.982 ? mixRGB(col, glint, 0.6) : col;
       }),
       c = cv.getContext('2d');
-    // tufts of grass, three short blades each
     for (let i = 0; i < 28; i++) {
       const x = 3 + Math.floor(ihash(i, 3) * (W - 10)),
         y = 8 + Math.floor(ihash(i, 9) * (H - 12));
-      R(c, x, y - 2, 1, 2, '#2aaa3c');
-      R(c, x + 2, y - 3, 1, 3, '#2aaa3c');
-      R(c, x + 4, y - 2, 1, 2, '#2aaa3c');
-      R(c, x + 2, y - 4, 1, 1, '#b8f6a0');
+      R(c, x, y - 2, 1, 2, T0[2]);
+      R(c, x + 2, y - 3, 1, 3, T0[2]);
+      R(c, x + 4, y - 2, 1, 2, T0[2]);
+      R(c, x + 2, y - 4, 1, 1, T0[4]);
     }
-    const flower = (x, y, petal, mid = '#ffd23f') => {
-      R(c, x - 1, y, 3, 1, petal);
-      R(c, x, y - 1, 1, 3, petal);
-      R(c, x, y, 1, 1, mid);
-    };
-    [[14, 30, '#ffffff'], [126, 36, '#f7a8c4'], [134, 84, '#ffffff'], [12, 150, '#f7a8c4'], [138, 196, '#ffffff'], [26, 204, '#f7a8c4']].forEach(([x, y, p]) => flower(x, y, p));
+    const cols = T0[5],
+      flower = (x, y, petal, mid = '#ffd23f') => {
+        R(c, x - 1, y, 3, 1, petal);
+        R(c, x, y - 1, 1, 3, petal);
+        R(c, x, y, 1, 1, mid);
+      };
+    [[14, 30, 0], [126, 36, 1], [134, 84, 0], [12, 150, 1], [138, 196, 2], [26, 204, 1]].forEach(
+      ([x, y, ci]) => flower(x, y, cols[ci % cols.length], ci === 2 ? '#e58a3a' : '#ffd23f'),
+    );
     return cv;
   }
-  // Outside Toys stand on the field, as on the device (Bandai's manual, p. 15: "You can arrange the things you get in
-  // the field!"): a parasol by the pond, a ball in the grass and a tyre swing, drawn in this site's own style.
-  function outsideToys(c, t) {
-    const px = 136,
-      py = 116;
-    R(c, px, py - 17, 1, 17, '#8a5a3c');
-    for (let i = 0; i < 8; i++) {
-      const w = 2 + i * 1.6;
-      R(c, Math.round(px - w), py - 25 + i, Math.round(w * 2) + 1, 1, i % 2 ? '#ffffff' : '#e5484d');
+  // Habitat-authentic Tamagotchi Paradise Outside Toys (Bandai manual, p. 15; gif_care04.gif wooden A-frame tyre swing on Land).
+  function outsideToys(c, t, fid = 'land', gameView = false) {
+    const dy = gameView ? -38 : 0;
+    if (fid === 'water') {
+      const bob = reduced ? 0 : Math.round(Math.sin(t * 2.4) * 1.2),
+        rx = gameView ? 123 : 119, ry = (gameView ? 97 : 104) + dy + bob;
+      blob(c, rx, ry, 6, 3, '#ffffff', P.k);
+      R(c, rx - 6, ry - 1, 3, 2, '#e5484d');
+      R(c, rx + 4, ry - 1, 3, 2, '#e5484d');
+      disc(c, rx, ry, 2.5, 1, '#3b9be0');
+      const ax = 28, ay = 105 + dy;
+      disc(c, ax, ay + 4, 6, 1.5, 'rgba(27,42,51,.2)');
+      blob(c, ax, ay, 5, 4, '#8de4f7', '#2a6b9c');
+      R(c, ax - 4, ay - 5, 9, 2, '#d98a3c');
+      R(c, ax - 1 + (reduced ? 0 : Math.round(Math.sin(t * 2))), ay, 3, 1, '#ff785a');
+    } else if (fid === 'sky') {
+      const wx = 128, wy = 98 + dy, ang = reduced ? 0.3 : t * 0.7;
+      line(c, wx - 6, wy + 13, wx, wy, '#7d6aa8');
+      line(c, wx + 6, wy + 13, wx, wy, '#7d6aa8');
+      dots(c, wx, wy, 9, '#9c7ae0', 24);
+      for (let i = 0; i < 4; i++) {
+        const a = ang + (i * TAU) / 4, gx = Math.round(wx + Math.cos(a) * 9), gy = Math.round(wy + Math.sin(a) * 9);
+        line(c, wx, wy, gx, gy, '#dfd4f7');
+        R(c, gx - 2, gy - 1, 4, 3, ['#ff8fb8', '#ffd23f', '#7cc8f2', '#9be678'][i]);
+      }
+      const bx = 30, by = 99 + dy + (reduced ? 0 : Math.round(Math.sin(t * 2.1)));
+      for (const [ox, oy, col] of [[-4, -2, '#ff8fb8'], [3, -3, '#ffd23f'], [0, -7, '#7cc8f2']]) {
+        line(c, bx + ox, by + oy + 3, bx, by + 8, '#8a79ad');
+        blob(c, bx + ox, by + oy, 2.5, 3, col, P.k);
+      }
+    } else if (fid === 'forest') {
+      const bx = 82, by = 101 + dy;
+      for (let dx = -9; dx <= 9; dx++) {
+        const arch = Math.round((1 - (dx / 9) ** 2) * 5);
+        R(c, bx + dx, by - arch, 1, 3, '#c93b4b');
+        if (Math.abs(dx) % 4 === 0) R(c, bx + dx, by - arch - 3, 1, 3, '#e55368');
+      }
+      line(c, bx - 9, by - 2, bx + 9, by - 2, '#ffd23f');
+      const gx = 132, gy = 106 + dy, sw = reduced ? 0 : Math.round(Math.sin(t * 2.2));
+      R(c, gx - 6, gy - 12, 2, 13, '#b8323f');
+      R(c, gx + 5, gy - 12, 2, 13, '#b8323f');
+      R(c, gx - 8, gy - 13, 17, 2, '#e5484d');
+      blob(c, gx + sw, gy - 6, 4, 4, '#ffd23f', '#8a5a1c');
+      R(c, gx - 1 + sw, gy - 7, 2, 2, '#fff6bf');
+      const sx = 32, sy = 106 + dy;
+      blob(c, sx, sy, 5, 3, '#d9b578', '#6d4630');
+      line(c, sx - 4, sy - 1, sx + 4, sy - 1, '#8a5a3c');
+      if (!reduced) R(c, sx + (Math.floor(t * 4) % 2), sy - 6 - (Math.floor(t * 3) % 3), 1, 2, 'rgba(255,255,255,.75)');
+    } else if (fid === 'tropical') {
+      const fx0 = 31 + (reduced ? 0 : Math.round(Math.sin(t * 1.7) * 1.5)), fy0 = 104 + dy;
+      disc(c, fx0, fy0 + 3, 6, 1.5, 'rgba(27,42,51,.18)');
+      blob(c, fx0, fy0, 5, 2.5, '#ff78a8', P.k);
+      R(c, fx0 + 3, fy0 - 6, 2, 5, '#ff78a8');
+      R(c, fx0 + 4, fy0 - 7, 3, 2, '#ff78a8');
+      R(c, fx0 + 7, fy0 - 6, 2, 1, P.k);
+      const px = 132, py = 115 + dy;
+      R(c, px, py - 15, 1, 15, '#8a5a3c');
+      for (let i = 0; i < 7; i++) {
+        const w = 2 + i * 1.5;
+        R(c, Math.round(px - w), py - 22 + i, Math.round(w * 2) + 1, 1, i % 2 ? '#ffd23f' : '#ff5e84');
+      }
+      const ix = 70, iy = 104 + dy;
+      R(c, ix - 2, iy, 5, 3, '#ffffff');
+      blob(c, ix, iy - 2, 3, 2, '#ff6e9c', P.k);
+      R(c, ix - 1, iy - 3, 2, 1, '#7ce8ff');
+    } else if (fid === 'ice') {
+      const sx = 128, sy = 109 + dy;
+      disc(c, sx, sy + 2, 6, 1.5, 'rgba(56,86,115,.22)');
+      blob(c, sx, sy - 2, 5, 4, '#ffffff', '#5b7e9e');
+      blob(c, sx, sy - 9, 3.5, 3.5, '#ffffff', '#5b7e9e');
+      R(c, sx - 4, sy - 6, 9, 2, '#e5484d');
+      R(c, sx + 2, sy - 5, 2, 3, '#e5484d');
+      R(c, sx - 2, sy - 14, 5, 3, '#3d7dd8');
+      R(c, sx - 1, sy - 10, 1, 1, P.k);
+      R(c, sx + 2, sy - 10, 1, 1, P.k);
+      R(c, sx + 1, sy - 9, 2, 1, '#f58a3c');
+      const cx = 32 + (reduced ? 0 : Math.round(Math.sin(t * 1.3) * 3)), cy = 104 + dy;
+      dots(c, 32, cy + 1, 6, '#7aaecc', 18);
+      blob(c, cx, cy, 3.5, 2, '#8792a0', P.k);
+      R(c, cx - 1, cy - 3, 3, 2, '#e5484d');
+    } else if (fid === 'cosmic') {
+      const ux = 32 + (reduced ? 0 : Math.round(Math.sin(t * 2) * 3)),
+        uy = 96 + dy + (reduced ? 0 : Math.round(Math.cos(t * 3) * 1.5));
+      tri(c, ux - 5, uy + 10, ux + 5, uy + 10, ux, uy + 2, 'rgba(124,247,232,.22)');
+      blob(c, ux, uy, 6, 2.5, '#c496ff', P.k);
+      blob(c, ux, uy - 2, 3, 2, '#8cf5ff', P.k);
+      R(c, ux - 4, uy, 1, 1, '#ffd23f');
+      R(c, ux + 4, uy, 1, 1, '#ffd23f');
+      const sx = 126, sy = 106 + dy;
+      blob(c, sx, sy, 8, 3, '#5d3ba8', '#ff70e2');
+      R(c, sx - 2, sy - 1, 5, 1, '#ffd23f');
+    } else {
+      // Classic Land / Hometown: wooden A-frame two-rope Tyre Swing (gif_care04.gif), bouncy Trampoline & rolling Tricolor Ball
+      const px = 135, py = 113 + dy;
+      R(c, px - 6, py, 2, 4, '#5f6b75');
+      R(c, px + 5, py, 2, 4, '#5f6b75');
+      blob(c, px, py - 1, 7, 2.5, '#3d7dd8', P.k);
+      disc(c, px, py - 1, 4.5, 1.2, '#ffd23f');
+      const fx0 = 23, fx1 = 41, top = 88 + dy, foot = 108 + dy,
+        sw = reduced ? 0 : Math.sin(t * 1.6) * 2.2,
+        tx = Math.round(32 + sw), ty = 101 + dy;
+      disc(c, 32, foot + 1, 12, 1.5, 'rgba(27,42,51,.16)');
+      for (const x of [fx0, fx1]) {
+        R(c, x - 1, top, 3, foot - top + 1, '#6d4630');
+        R(c, x, top, 1, foot - top, '#b88754');
+        line(c, x, foot - 6, x + (x === fx0 ? -4 : 4), foot, '#6d4630');
+      }
+      R(c, fx0 - 3, top - 2, fx1 - fx0 + 7, 3, '#6d4630');
+      R(c, fx0 - 2, top - 2, fx1 - fx0 + 5, 1, '#c99a62');
+      line(c, 30, top + 1, tx - 2, ty - 4, '#4b3426');
+      line(c, 34, top + 1, tx + 2, ty - 4, '#4b3426');
+      disc(c, tx, ty + 7, 4, 1, 'rgba(27,42,51,.18)');
+      disc(c, tx, ty, 5, 4, P.k);
+      disc(c, tx, ty, 4, 3, '#3b4048');
+      disc(c, tx - 1, ty - 1, 2, 1.5, '#5d6470');
+      disc(c, tx, ty, 2, 1.5, '#86c96a');
+      const bx = 62 + (reduced ? 0 : Math.round(Math.sin(t * 0.8) * 3)), by = 104 + dy;
+      disc(c, bx, by + 3, 4, 1, 'rgba(27,42,51,.2)');
+      blob(c, bx, by, 3, 3, '#ffffff', P.k);
+      R(c, bx - 2, by - 1, 2, 3, '#3d7dd8');
+      R(c, bx + 1, by - 2, 2, 2, '#ffd23f');
+      R(c, bx, by + 1, 2, 2, '#e5484d');
     }
-    for (let x = -12; x <= 12; x += 6) R(c, px + x - 1, py - 17, 3, 1, '#e5484d');
-    disc(c, px, py + 1, 6, 1.5, 'rgba(27,42,51,.18)');
-    // A tyre swing: a black tyre on two ropes from a wooden frame, as in Bandai's how-to capture of Tamas playing with
-    // one (gif_care04.gif). It swings gently (still when motion is reduced).
-    const fx0 = 23,
-      fx1 = 41,
-      top = 88,
-      foot = 108,
-      sw = reduced ? 0 : Math.sin(t * 1.6) * 2.2,
-      tx = Math.round(32 + sw),
-      ty = 101;
-    disc(c, 32, foot + 1, 12, 1.5, 'rgba(27,42,51,.16)');
-    for (const x of [fx0, fx1]) {
-      R(c, x - 1, top, 3, foot - top + 1, '#6d4630');
-      R(c, x, top, 1, foot - top, '#b88754');
-      line(c, x, foot - 6, x + (x === fx0 ? -4 : 4), foot, '#6d4630');
-    }
-    R(c, fx0 - 3, top - 2, fx1 - fx0 + 7, 3, '#6d4630');
-    R(c, fx0 - 2, top - 2, fx1 - fx0 + 5, 1, '#c99a62');
-    line(c, 30, top + 1, tx - 2, ty - 4, '#4b3426');
-    line(c, 34, top + 1, tx + 2, ty - 4, '#4b3426');
-    disc(c, tx, ty + 7, 4, 1, 'rgba(27,42,51,.18)');
-    disc(c, tx, ty, 5, 4, P.k);
-    disc(c, tx, ty, 4, 3, '#3b4048');
-    disc(c, tx - 1, ty - 1, 2, 1.5, '#5d6470');
-    disc(c, tx, ty, 2, 1.5, '#86c96a');
-    const bx = 62 + Math.round(Math.sin(t * 0.8) * 3),
-      by = 104;
-    disc(c, bx, by + 3, 4, 1, 'rgba(27,42,51,.2)');
-    blob(c, bx, by, 3, 3, '#ffffff', P.k);
-    R(c, bx - 2, by - 1, 2, 3, '#3d7dd8');
-    R(c, bx + 1, by - 2, 2, 2, '#ffd23f');
-    R(c, bx, by + 1, 2, 2, '#e5484d');
   }
   // A meal on the tray, with the bites already taken out of its top (three bites finish it).
   const mealM = mk(36, 36);
@@ -2147,7 +2754,9 @@ const zoomArcade = (() => {
     if (bites >= 3) return;
     const b = mealM.c;
     b.clearRect(0, 0, 36, 36);
-    if (!packPicture(b, localArt?.food('water', L.ingredients[0].id), 0, 18, 20, 26)) spr(b, S[L.art[0]], 18, 20, { scale: L.cell === 'Meat' ? 1.6 : 2 });
+    const fw = FIELD_FW[L.field] || 'water';
+    if (!(localArt?.has(fw) && packPicture(b, localArt.food(fw, L.ingredients[0].id), 0, 18, 20, 26)))
+      spr(b, S[L.art[0]] || S.meat, 18, 20, { scale: L.art[0] === 'meat' ? 1.6 : 2 });
     if (bites) {
       const edge = 4 + bites * 9;
       b.globalCompositeOperation = 'destination-out';
@@ -2158,20 +2767,15 @@ const zoomArcade = (() => {
     c.drawImage(mealM.cv, Math.round(x) - 18, Math.round(y) - 20);
   }
   function sceneTama(c, t) {
-    c.drawImage(once('tamaview', tamaViewArt), 0, 0);
-    // a butterfly passing over the grass
-    const bx = 22 + ((t * 9) % 120),
-      by = 50 + Math.round(Math.sin(t * 2.3) * 5),
-      open = Math.floor(t * 8) % 2;
-    R(c, bx - (open ? 2 : 1), by - 1, open ? 2 : 1, 2, '#f58fb0');
-    R(c, bx + 1, by - 1, open ? 2 : 1, 2, '#f58fb0');
-    R(c, bx, by - 1, 1, 3, P.k);
-    // It eats a meal from each of Tama Land's three food lines in turn, as the device's feeding screen shows: the mouth
-    // opens wide, a bite is gone, it chews with its cheeks puffed out, three times, and the tray is left empty.
+    const fid = activeField(),
+      lines = linesFor(fid);
+    c.drawImage(once('tamaview_' + fid, () => tamaViewArt(fid)), 0, 0);
+    drawHabitatAmbient(c, fid, t);
+    // It eats a meal from each of the active habitat's three food lines in turn on a glass tray (gif_food_01.gif, gif_food_03.gif).
     const loop = 5.2,
       n = Math.floor(t / loop),
       u = reduced ? 0.4 : t - n * loop,
-      L = LINES[((n % 3) + 3) % 3],
+      L = lines[((n % 3) + 3) % 3],
       BITE = [0.9, 1.9, 2.9];
     const bites = BITE.filter((b) => u >= b).length,
       next = BITE.find((b) => u < b),
@@ -2417,10 +3021,38 @@ const zoomArcade = (() => {
       for (let i = 0; i < 3; i++) spr(c, i < st ? S.star : S.starOff, x0 + 3.5 + i * 9, 42.5);
       if (best) text(c, best, x0 + 30, 39, '#ffffff', { outline: P.k });
       if (lv === 0 && gaugeT <= 0) {
-        // the rocket's tank: poop scooped at the Field level fills it
+        // the rocket's tank on the right, and the Travel Souvenir Passport stamp book on the left
         spr(c, S.poop, 134, 108);
         tri(c, 130, 116, 138, 116, 134, 121, '#ffffff');
-        drawTank(c, 128, 125, zs().fuel / 100, 0);
+        drawTank(c, 128, 125, zs().fuel / 100, zs().fuel >= 95 ? 1 : 0);
+        if (zs().fuel >= 95) text(c, 'MAX', 134, 142, P.y, { align: 'center', outline: P.k });
+        const rgc = routeGiftCount(), allGc = giftCount(),
+          cap = allGc > rgc ? 20 : 14, shown = allGc > rgc ? allGc : rgc, full = shown >= cap;
+        R(c, 6, 115, 34, 23, 'rgba(16,32,42,.4)');
+        R(c, 5, 113, 34, 24, P.k);
+        R(c, 4, 114, 36, 22, P.k);
+        R(c, 5, 114, 34, 22, full ? '#fff3b8' : P.c);
+        R(c, 5, 114, 34, 3, full ? '#e58a2c' : '#3d7dd8');
+        spr(c, S.gift, 22, 122);
+        text(c, shown + '/' + cap, 22, 128, '#173f3d', { align: 'center' });
+      } else if ((lv === 1 || lv === 2) && typeof HABITATS !== 'undefined') {
+        const fid = activeField(), H0 = habOf(fid),
+          hName = (HABITATS[fid]?.short || fid).toUpperCase();
+        text(c, hName, 75, 51, '#fff6bf', { align: 'center', outline: P.k });
+        if (gaugeT <= 0 && shellFields().length > 1) {
+          // Tappable on-screen Habitat Switcher badge in the bottom-left slot
+          R(c, 6, 115, 34, 23, 'rgba(16,32,42,.38)');
+          R(c, 5, 113, 34, 24, P.k);
+          R(c, 4, 114, 36, 22, P.k);
+          R(c, 5, 114, 34, 10, H0.sky[0]);
+          R(c, 5, 124, 34, 12, H0.ground[0]);
+          R(c, 5, 123, 34, 2, H0.ground[2]);
+          // tiny cycle arrows in top-right of badge
+          R(c, 31, 116, 5, 1, '#ffffff');
+          R(c, 35, 117, 1, 2, '#ffffff');
+          R(c, 31, 119, 4, 1, '#ffffff');
+          text(c, HAB_CODES[fid] || hName.slice(0, 4), 22, 127, '#ffffff', { align: 'center', outline: P.k });
+        }
       }
       c.globalAlpha = 1;
     }
@@ -2615,12 +3247,19 @@ const zoomArcade = (() => {
         tanked: false,
         powers: [], // golden drops, magnets and shields drifting by
         powerT: 6,
+        wishes: [], // harmless Shooting Star Wish Rings (+25 score, +8 fuel, rainbow exhaust)
+        wishT: 10.5,
+        wished: 0,
+        rainbowT: 0,
         magnet: 0,
-        shield: false,
+        shield: zs().fuel >= 95,
+        fullLaunch: zs().fuel >= 95,
+        route: routeTrips(),
+        newGifts: 0,
         tours: 0,
         card: null, // the postcard from the last planet visited
       });
-      // A fuller tank from Poop Scoop means a longer first leg.
+      // A fuller tank from Poop Scoop means a longer first leg, and a brim-full tank (>=95) launches with a shield!
       this.fuel = clamp(55 + zs().fuel * 0.45, 55, 100);
     },
     demo(t) {
@@ -2639,6 +3278,10 @@ const zoomArcade = (() => {
       // The saved biofuel is spent at lift-off, not while the ready screen is showing.
       if (!this.tanked) {
         this.tanked = true;
+        if (this.fullLaunch) {
+          this.note = { str: 'MAX FUEL! SHIELD!', t: 1.8 };
+          burst(33, this.y, [P.s, P.y, '#ffffff'], 16, 65, 0.55);
+        }
         zs().fuel = 0;
         save();
       }
@@ -2710,11 +3353,21 @@ const zoomArcade = (() => {
           this.powers.push({ kind: roll < 0.5 ? 'gold' : roll < 0.78 || this.shield ? 'magnet' : 'shield', x: W + 10, y: rnd(48, H - 34), ph: rnd(TAU) });
           this.powerT = rnd(7, 11);
         }
-        if (!this.planet && this.dist >= this.nextPlanet) this.planet = { k: this.stamps.length % TRIPS.length, x: W + 26, y: rnd(74, H - 56), got: false };
+        // Harmless Shooting Star Wish Rings reward daring flight lines with stardust fuel and rainbow thrust.
+        this.wishT -= dt;
+        if (this.wishT <= 0) {
+          this.wishes.push({ x: W + 14, y: rnd(46, H - 34), ph: rnd(TAU) });
+          this.wishT = rnd(11, 16);
+        }
+        const route = this.route || ROUTE_TRIPS.base;
+        if (!this.planet && this.dist >= this.nextPlanet) {
+          const slot = this.stamps.length % route.length;
+          this.planet = { k: route[slot], slot, x: W + 26, y: rnd(74, H - 56), got: false };
+        }
       }
 
       if (this.planet) {
-        const p = this.planet;
+        const p = this.planet, route = this.route || ROUTE_TRIPS.base;
         p.x -= dx * 0.75;
         if (alive && !p.got && dist(X, this.y, p.x, p.y) < 21) {
           p.got = true;
@@ -2722,14 +3375,16 @@ const zoomArcade = (() => {
           this.stamps.push(p.k);
           this.bonus += 50;
           this.fuel = Math.min(100, this.fuel + 20);
+          const won = awardSouvenir(p.k, visits);
+          if (won.fresh) this.newGifts++;
           // The postcard lands on the half of the screen away from the rocket, to leave its path clear.
-          this.card = { k: p.k, gift: souvenir(p.k, visits), t: 2.4, low: this.y < 112 };
+          this.card = { k: p.k, slot: won.slot, gift: won.gift, fresh: won.fresh, t: 2.4, low: this.y < 112 };
           beeps.win();
           buzz(25);
           burst(p.x, p.y, [P.y, '#ffffff', P.p], 20, 70, 0.7);
           pop(p.x, p.y - 22, '+50', P.y);
-          // All seven planets of the guide's travel list: a grand tour, and round again.
-          if (this.stamps.length % TRIPS.length === 0) {
+          // All seven planets of the shell's travel route: a grand tour, and round again.
+          if (this.stamps.length % route.length === 0) {
             this.tours++;
             this.bonus += 150;
             this.note = { str: 'GRAND TOUR! +150', t: 2.8 };
@@ -2817,9 +3472,27 @@ const zoomArcade = (() => {
         }
       }
       this.powers = this.powers.filter((q) => q.x > -10 && !q.got);
+      for (const w of this.wishes) {
+        w.x -= dx * 0.92;
+        if (alive && !w.got && dist(X, this.y, w.x, w.y) < 14) {
+          w.got = true;
+          this.wished++;
+          this.bonus += 25;
+          this.fuel = Math.min(100, this.fuel + 8);
+          this.rainbowT = 3.6;
+          beeps.wish();
+          buzz(16);
+          pop(w.x, w.y - 12, 'WISH! +25', P.y);
+          burst(w.x, w.y, [P.y, P.p, P.s, '#ffffff'], 18, 72, 0.55);
+        }
+      }
+      this.wishes = this.wishes.filter((w) => w.x > -14 && !w.got);
+      this.rainbowT = Math.max(0, this.rainbowT - dt);
       this.magnet = Math.max(0, this.magnet - dt);
       this.comboT -= dt;
-      if (!reduced && this.thrust && Math.random() < dt * 45) this.puffs.push({ x: 22, y: this.y + rnd(-1.5, 1.5), life: 0.42, max: 0.42 });
+      if (!reduced && this.thrust && Math.random() < dt * 45)
+        this.puffs.push({ x: 22, y: this.y + rnd(-1.5, 1.5), life: 0.42, max: 0.42,
+          col: this.rainbowT > 0 ? pick(['#ff78b0', '#ffd23f', '#7ce8ff', '#9be678']) : null });
       for (const p of this.puffs) {
         p.x -= (40 + this.speed * 0.6) * dt;
         p.life -= dt;
@@ -2830,6 +3503,7 @@ const zoomArcade = (() => {
       const t = reduced ? 1 : this.t, drift = reduced ? 0 : this.dist;
       spaceBack(c, drift * 2.2);
       drawStars(c, t, drift * 2.2);
+      drawTamaStars(c, t, drift * 2.2);
       // Far-off worlds drift by slowly, a shooting star now and then, and streaks once the rocket is fast.
       const far1 = W + 24 - ((drift * 0.55) % (W + 110)),
         far2 = W + 40 - ((drift * 0.3 + 150) % (W + 170)),
@@ -2856,18 +3530,29 @@ const zoomArcade = (() => {
         worldFace(c, Math.round(home), 118, t);
       }
       if (this.planet) {
-        const p = this.planet;
+        const p = this.planet, meta = ALL_TRIP_META[p.k] || ALL_TRIP_META[0];
         if (p.x > W + 10 && !p.got) {
           const ry = clamp(Math.round(p.y), 32, H - 18);
-          blob(c, W - 7, ry, 3, 3, TRIPS[p.k][3], '#ffffff');
+          blob(c, W - 7, ry, 3, 3, meta[3], '#ffffff');
           R(c, W - 3, ry - 1, 2, 3, '#ffffff');
         } else {
-          c.drawImage(DEST[p.k], Math.round(p.x) - 20, Math.round(p.y) - 20);
+          if (!packPicture(c, planetPackSprite(p.k), 0, p.x, p.y, 34))
+            c.drawImage(DEST[p.k], Math.round(p.x) - 20, Math.round(p.y) - 20);
           if (!p.got) {
             const rr = 19 + Math.round(Math.sin(t * 6));
             dots(c, p.x, p.y, rr, '#ffffff', 26, t);
           }
         }
+      }
+      for (const w of this.wishes) {
+        const wy = w.y + (reduced ? 0 : Math.sin(t * 4.5 + w.ph) * 2);
+        if (!reduced) {
+          line(c, w.x + 8, wy - 2, w.x + 16, wy - 4, 'rgba(255,224,102,.55)');
+          line(c, w.x + 7, wy + 2, w.x + 14, wy + 4, 'rgba(140,245,255,.5)');
+        }
+        dots(c, w.x, wy, 8, '#ffe066', 18, reduced ? 0 : t * 2.5);
+        dots(c, w.x, wy, 6, '#ffffff', 12, reduced ? 0 : -t * 2);
+        spr(c, S.star, w.x, wy);
       }
       for (const d of this.drops) {
         const y = d.y + (reduced ? 0 : Math.sin(t * 5 + d.ph) * 1.5);
@@ -2886,12 +3571,12 @@ const zoomArcade = (() => {
       for (const r of this.rocks) spr(c, ROCKS[r.r][r.v], r.x, r.y);
       for (const p of this.puffs) {
         const k = p.life / p.max;
-        R(c, p.x, p.y - (k > 0.5 ? 1 : 0), k > 0.5 ? 2 : 1, k > 0.5 ? 2 : 1, k > 0.6 ? '#ffd23f' : k > 0.3 ? '#f58a3c' : '#8792a0');
+        R(c, p.x, p.y - (k > 0.5 ? 1 : 0), k > 0.5 ? 2 : 1, k > 0.5 ? 2 : 1, p.col || (k > 0.6 ? '#ffd23f' : k > 0.3 ? '#f58a3c' : '#8792a0'));
       }
       {
         const y = Math.round(this.y);
-        if (this.thrust && this.speed > 64) dots(c, 21, y, 5 + (reduced ? 0 : Math.floor(t * 12) % 2), 'rgba(255,210,102,.5)', 10);
-        flightRocket(c, 32, y, this.vy / 38, this.thrust, t);
+        if (this.thrust && this.speed > 64) dots(c, 21, y, 5 + (reduced ? 0 : Math.floor(t * 12) % 2), this.rainbowT > 0 ? 'rgba(140,245,255,.65)' : 'rgba(255,210,102,.5)', 10);
+        flightRocket(c, 32, y, this.vy / 38, this.thrust, t, this.rainbowT > 0, this.dead);
         // Keep the ship visible throughout the brief post-hit grace period.
         if (this.inv > 0) dots(c, 32, y, 12, '#feb792', 12, reduced ? 0 : t);
         if (this.shield) dots(c, 32, y, 11, Math.floor(t * 6) % 2 ? '#bfe6ff' : P.s, 20, t * 2);
@@ -2911,14 +3596,30 @@ const zoomArcade = (() => {
       R(c, 15, 5, Math.round(50 * f), 6, f > 0.5 ? '#8ee06a' : f > 0.2 ? '#ffd23f' : '#e5484d');
       R(c, 15, 5, Math.round(50 * f), 1, 'rgba(255,255,255,.45)');
       for (let i = 1; i < 5; i++) R(c, 14 + i * 10, 8, 1, 3, '#243043');
-      if (f <= 0.2 && !this.dead) text(c, 'LOW', 69, 5, '#ffc78e', { outline: P.k });
-      text(c, this.score, 129, 5, '#ffffff', { align: 'right', outline: P.k });
-      const lit = this.stamps.length ? ((this.stamps.length - 1) % TRIPS.length) + 1 : 0;
-      for (let i = 0; i < TRIPS.length; i++) {
-        const got = lit > i;
-        blob(c, 17 + i * 8, 18, 2, 2, got ? TRIPS[i][3] : '#2b3270', got ? '#ffffff' : '#4a5296');
+      if (f <= 0.2 && !this.dead) {
+        if (reduced || Math.floor(t * 7) % 2) R(c, 14, 4, 52, 1, '#e5484d');
+        text(c, 'LOW', 69, 5, '#ffc78e', { outline: P.k });
       }
-      if (this.tours) text(c, 'X' + (this.tours + 1), 75, 15, P.y, { outline: P.k });
+      text(c, this.score, 129, 5, '#ffffff', { align: 'right', outline: P.k });
+      drawStarHud(c, 96, 14, this, this.score);
+      const route = this.route || ROUTE_TRIPS.base,
+        lit = this.stamps.length ? ((this.stamps.length - 1) % route.length) + 1 : 0;
+      for (let i = 0; i < route.length; i++) {
+        const got = lit > i, pk = route[i], pCol = (ALL_TRIP_META[pk] || ALL_TRIP_META[0])[3];
+        blob(c, 17 + i * 8, 18, 2, 2, got ? pCol : '#2b3270', got ? '#ffffff' : '#4a5296');
+      }
+      // Next-planet approach radar bar right beside the 7 route stamps
+      {
+        const nextSlot = this.stamps.length % route.length,
+          nextCol = (ALL_TRIP_META[route[nextSlot]] || ALL_TRIP_META[0])[3],
+          legSpan = this.stamps.length ? 210 : 180,
+          prog = this.planet ? 1 : clamp(1 - (this.nextPlanet - this.dist) / legSpan, 0, 1);
+        R(c, 73, 17, 17, 3, P.k);
+        R(c, 74, 18, 15, 1, '#263056');
+        if (prog > 0) R(c, 74, 18, Math.max(1, Math.round(15 * prog)), 1, nextCol);
+        if (!this.planet || reduced || Math.floor(t * 8) % 2) R(c, 91, 17, 2, 3, nextCol);
+      }
+      if (this.tours) text(c, 'X' + (this.tours + 1), 75, 22, P.y, { outline: P.k });
       if (this.card) postcard(c, this.card, t);
       if (this.note) text(c, this.note.str, 75, this.card ? 64 : 28, P.y, { align: 'center', outline: P.k });
     },
@@ -2926,18 +3627,28 @@ const zoomArcade = (() => {
   // A planet visited sends a postcard: its name and the souvenir that a trip there brings home. The souvenirs are the
   // guide's travel list (TRAVEL_PAIRS in play-data.js, from Neo_Mametchi's travel chart). Each planet has two, and a
   // second visit in a round brings the second, as repeat trips complete the pair on the device.
-  function souvenir(k, visits) {
-    const gifts = TRAVEL_PAIRS[ORIGINAL_TRIPS[k]][1];
-    return gifts[visits % gifts.length];
+  function awardSouvenir(k, visits) {
+    const id = ALL_TRIPS[k] || ORIGINAL_TRIPS[0],
+      gifts = TRAVEL_PAIRS[id][1],
+      slot = !hasGift(k, 0) ? 0 : !hasGift(k, 1) ? 1 : visits % gifts.length,
+      fresh = !hasGift(k, slot);
+    if (fresh) {
+      zs().gifts = ((zs().gifts || 0) & GIFT_MASK) | giftBit(k, slot);
+      save();
+    }
+    return { gift: gifts[slot], slot, fresh };
   }
   function postcard(c, card, t) {
-    const [name, base] = TRIPS[card.k],
+    const [name, base] = ALL_TRIP_META[card.k] || ALL_TRIP_META[0],
+      id = ALL_TRIPS[card.k] || ORIGINAL_TRIPS[0],
+      slot = card.slot !== undefined ? card.slot : Math.max(0, (TRAVEL_PAIRS[id][1] || []).indexOf(card.gift)),
       life = 2.4 - card.t,
       k = reduced ? 1 : ease(clamp(Math.min(life / 0.25, card.t / 0.25), 0, 1)),
-      gift = card.gift ? card.gift.toUpperCase() : '',
-      w = Math.max(textW(name), textW(gift)) + 30,
-      x = Math.round(75 - w / 2) + 6,
-      y = card.low ? Math.round(H - 38 + (1 - k) * 46) : Math.round(25 - (1 - k) * 40);
+      gift = card.gift ? fitGift(card.gift) : '',
+      w = Math.max(textW(name) + (card.fresh ? 27 : 0), textW(gift) + 4) + 30,
+      x = clamp(Math.round(75 - w / 2) + 5, 12, Math.max(12, W - w - 4)),
+      topY = starToast ? 33 : 25,
+      y = card.low ? Math.round(H - 38 + (1 - k) * 46) : Math.round(topY - (1 - k) * 40);
     R(c, x + 2, y + 2, w, 30, 'rgba(16,32,42,.45)');
     R(c, x, y - 1, w, 32, P.k);
     R(c, x - 1, y, w + 2, 30, P.k);
@@ -2949,14 +3660,18 @@ const zoomArcade = (() => {
       R(c, x + i, y + 28, 3, 2, '#ffffff');
       R(c, x + i + 3, y + 28, 3, 2, base);
     }
-    if (!packPicture(c, localArt?.role('water', 't' + card.k), 0, x + 1, y + 14, 40))
-      c.drawImage(DEST[card.k], x - 19, y - 6);
+    if (!packPicture(c, planetPackSprite(card.k), 0, x + 1, y + 14, 40))
+      c.drawImage(DEST[card.k] || DEST[0], x - 19, y - 6);
     text(c, name, x + 20, y + 6, '#173f3d');
     if (gift) {
-      spr(c, S.gift, x + 23, y + 20);
-      text(c, gift, x + 29, y + 17, '#a64412');
+      spr(c, souvenirSprite(card.k, slot), x + 24, y + 20);
+      text(c, gift, x + 31, y + 17, '#a64412');
     }
-    if (!reduced && Math.floor(t * 8) % 2) R(c, x + w - 4, y + 4, 1, 1, P.y);
+    if (card.fresh) {
+      R(c, x + w - 23, y + 3, 20, 11, P.k);
+      R(c, x + w - 22, y + 4, 18, 9, P.y);
+      text(c, 'NEW', x + w - 13, y + 5, P.k, { align: 'center' });
+    } else if (!reduced && Math.floor(t * 8) % 2) R(c, x + w - 4, y + 4, 1, 1, P.y);
   }
 
   /* ---------- Field level: Poop Scoop ---------- */
@@ -2986,7 +3701,7 @@ const zoomArcade = (() => {
       hx = x + 26;
     line(c, x + 9, hy - 17, hx - 5, hy - 8, P.k);
     line(c, x + 9, hy - 16, hx - 5, hy - 7, '#5cc46a');
-    drawTama(c, hx, hy, { r: 8, type: 'baby', t, step: true, look: -1, face: 'happy', ph: 1 });
+    drawShirotama(c, hx, hy, t, { step: true, look: -1 });
     if (!reduced && Math.floor(t * 6) % 2) {
       R(c, x - 3, top + 18, 1, 2, '#ffffff');
       R(c, x - 5, top + 70, 1, 2, '#ffffff');
@@ -3040,8 +3755,13 @@ const zoomArcade = (() => {
         broom: null, // a water drop to tap: it flushes the whole field, as Clean Poop does on the device
         broomT: rnd(20, 28),
         sweep: null,
+        flushes: 0,
         quick: 0,
         taps: [], // rings where a tap found nothing
+        bestCombo: 0,
+        shiroT: 0,
+        field: activeField(),
+        swipeTrail: [],
       });
       this.cr = ['cat', 'rabbit', 'lizard', 'baby'].map((type, i) => ({
         type,
@@ -3126,6 +3846,10 @@ const zoomArcade = (() => {
         const start = previous || { x: this.px, y: this.py };
         const steps = Math.ceil(dist(start.x, start.y, p.x, p.y) / 8);
         for (let i = 1; i < steps; i++) this.scoop(lerp(start.x, p.x, i / steps), lerp(start.y, p.y, i / steps));
+        if (!reduced) {
+          this.swipeTrail.push({ x: p.x, y: p.y, t: 0 });
+          if (this.swipeTrail.length > 10) this.swipeTrail.shift();
+        }
         this.px = p.x;
         this.py = p.y;
         this.scoop(p.x, p.y);
@@ -3140,6 +3864,8 @@ const zoomArcade = (() => {
         if (dist(x, y, p.x, p.y - 4) >= 12) continue;
         this.collect(p);
         this.combo = this.comboT > 0 ? this.combo + 1 : 0;
+        this.bestCombo = Math.max(this.bestCombo, this.combo + 1);
+        if (this.combo >= 3) this.shiroT = 1.5;
         this.comboT = 0.8;
         beeps.pick(Math.min(this.combo, 9));
         buzz(8);
@@ -3168,6 +3894,8 @@ const zoomArcade = (() => {
       }
       if (this.broom && dist(x, y, this.broom.x, this.broom.y - 5) < 13) {
         this.sweep = { x: W + 14, t: 0 };
+        this.flushes++;
+        this.shiroT = 1.8;
         this.broom = null;
         beeps.win();
         buzz(25);
@@ -3185,11 +3913,14 @@ const zoomArcade = (() => {
     update(dt) {
       this.t += dt;
       this.tankPulse = Math.max(0, this.tankPulse - dt);
+      this.shiroT = Math.max(0, this.shiroT - dt);
       for (const f of this.fly) f.t += dt / 0.45;
       for (const s of this.splashes) s.t += dt;
       this.splashes = this.splashes.filter((s) => s.t < 0.42);
       for (const q of this.taps) q.t += dt;
       this.taps = this.taps.filter((q) => q.t < 0.35);
+      for (const tr of this.swipeTrail) tr.t += dt;
+      this.swipeTrail = this.swipeTrail.filter((tr) => tr.t < 0.22);
       for (const k of this.cr) {
         k.hop = Math.max(0, (k.hop || 0) - dt);
         k.pushed = Math.max(0, (k.pushed || 0) - dt);
@@ -3222,6 +3953,7 @@ const zoomArcade = (() => {
           d = Math.hypot(dx, dy);
         if (d < 2) {
           k.pause = rnd(0.3, 1.3);
+          if (k.y < 82 && (k.x < 40 || k.x > 112) && Math.random() < 0.45) k.hop = 0.32;
           this.retarget(k);
         } else {
           k.x += (dx / d) * k.spd * dt;
@@ -3240,6 +3972,7 @@ const zoomArcade = (() => {
         p.age += dt;
         p.dark = p.age >= fresh;
         p.warn = !p.dark && p.age > fresh * 0.7;
+        p.warnLeft = p.warn ? clamp(1 - (p.age - fresh * 0.7) / (fresh * 0.3), 0, 1) : 1;
       }
       this.eggT -= dt;
       if (!this.egg && this.eggT <= 0) {
@@ -3312,51 +4045,43 @@ const zoomArcade = (() => {
     },
     draw(c) {
       const t = reduced ? 1 : this.t,
+        fid = this.field || activeField(),
+        H0 = habOf(fid),
         late = clamp((this.t - 30) / 90, 0, 1); // the afternoon wears on as the round does
-      skyFade(c, 0, 54, ['#9fd8fb', '#e2f6ff'], ['#ffb98c', '#ffe9c6'], late);
+      skyFade(c, 0, 54, H0.sky, H0.late, late);
+      if (fid === 'cosmic') drawStars(c, t);
       const sunX = 30 + late * 64,
         sunY = 22 + late * 16;
       glow(c, sunX, sunY, 8, 'rgba(255,238,180,.32)');
-      disc(c, sunX, sunY, 8, 8, mix('#fff3b0', '#ffd08a', late));
-      disc(c, sunX, sunY, 6, 6, mix('#ffe066', '#ff9a4a', late));
+      disc(c, sunX, sunY, 8, 8, fid === 'cosmic' ? '#f4f1d8' : mix('#fff3b0', '#ffd08a', late));
+      disc(c, sunX, sunY, 6, 6, fid === 'cosmic' ? '#dcd8bd' : mix('#ffe066', '#ff9a4a', late));
       R(c, sunX - 3, sunY - 4, 3, 2, mix('#fff8d0', '#ffd9a8', late));
-      mountains(c, 54, 0.8, mixHex('#b4c9e6', '#d9b2b8', late), mixHex('#98b0d6', '#b998ad', late), mixHex('#f4f8ff', '#ffe9dc', late), mixHex('#d2def0', '#e3c6c6', late));
-      cloud(c, ((t * 3) % (W + 50)) - 25, 30);
-      cloud(c, ((t * 1.7 + 80) % (W + 60)) - 30, 16, '#f4fbff', '#dcebf5');
-      birds(c, t, 12);
-      hill(c, 24, 60, 44, 16, '#5fb878', '#86cf8e', [0.6, 2.4]);
-      hill(c, 104, 62, 50, 18, '#4fa86c', '#78c48a', [2.2, 2.7]);
-      volcano(c, 112, 52, t);
-      windPump(c, 44, 52, t);
-      ground(c, 54);
-      // Far pasture wooden rail fence and sunlit brook bend (above the playable grass)
-      R(c, 56, 51, 38, 1, '#f4efe2');
-      R(c, 56, 53, 38, 1, '#d8ceb8');
-      for (let fx = 58; fx <= 92; fx += 8) R(c, fx, 49, 2, 6, '#b89b78');
-      disc(c, 123, 58, 11, 2.5, '#58b6ef');
-      R(c, 118 + (reduced ? 0 : Math.round(Math.sin(t * 2) * 2)), 58, 5, 1, '#d9f2ff');
-      tree(c, 13, 70);
-      tree(c, 139, 66);
-      // Flowers in the grass, and two butterflies.
+      mountains(c, 54, 0.8, mixHex(H0.mt[0], '#d9b2b8', late * 0.6), mixHex(H0.mt[1], '#b998ad', late * 0.6), mixHex(H0.mt[2], '#ffe9dc', late * 0.6), mixHex(H0.mt[3], '#e3c6c6', late * 0.6));
+      if (fid !== 'cosmic') {
+        cloud(c, ((t * 3) % (W + 50)) - 25, 30);
+        cloud(c, ((t * 1.7 + 80) % (W + 60)) - 30, 16, '#f4fbff', '#dcebf5');
+        birds(c, t, 12);
+      }
+      hill(c, 24, 60, 44, 16, H0.hills[0], H0.hills[1], fid === 'land' ? [0.6, 2.4] : [], H0.hills[4], H0.hills[5]);
+      hill(c, 104, 62, 50, 18, H0.hills[2], H0.hills[3], fid === 'land' ? [2.2, 2.7] : [], H0.hills[4], H0.hills[5]);
+      ground(c, 54, fid);
+      drawHabitatProps(c, fid, 54, t, true);
+      outsideToys(c, t, fid, true);
+      if (this.shiroT > 0 && !this.sweep && !this.sick) {
+        drawShirotama(c, 92, 62, t, { cheer: true });
+        if (!reduced && Math.floor(t * 6) % 2) spr(c, S.star, 101, 50);
+      }
       for (let i = 0; i < 9; i++) {
         const fx0 = 9 + ((i * 53) % (W - 18)),
           fy = 84 + ((i * 37) % (H - 96)),
-          col = ['#ffffff', '#ffd23f', '#f58fb0'][i % 3],
+          col = H0.flowers[i % H0.flowers.length],
           sway = Math.round(Math.sin(t * 1.5 + i));
-        R(c, fx0, fy, 1, 3, '#57b85a');
+        R(c, fx0, fy, 1, 3, H0.ground[4]);
         R(c, fx0 - 1 + sway, fy - 2, 3, 1, col);
         R(c, fx0 + sway, fy - 3, 1, 3, col);
         R(c, fx0 + sway, fy - 2, 1, 1, '#f58a3c');
       }
-      for (let i = 0; i < 2; i++) {
-        const a = t * (0.7 + i * 0.25) + i * 3,
-          bx = 75 + Math.cos(a) * (48 - i * 14) + Math.sin(a * 2.3) * 6,
-          by = 96 + i * 50 + Math.sin(a * 1.7) * 14,
-          open = Math.floor(t * 9 + i) % 2;
-        R(c, bx - (open ? 2 : 1), by - 1, open ? 2 : 1, 2, i ? '#f58fb0' : '#7cc8f2');
-        R(c, bx + 1, by - 1, open ? 2 : 1, 2, i ? '#f58fb0' : '#7cc8f2');
-        R(c, bx, by - 1, 1, 3, P.k);
-      }
+      drawHabitatAmbient(c, fid, t);
       const list = [];
       for (const p of this.poops)
         list.push({
@@ -3371,9 +4096,14 @@ const zoomArcade = (() => {
               spr(c, p.dark ? S.poopDark : p.gold ? S.poopGold : S.poop, p.x + wob, py);
             if (!p.dark && !p.warn && !p.gold) stink(c, p.x, p.y - 12 - drop, t + p.x * 0.37);
             if (p.warn) {
-              // Two amber ticks remain readable when motion is reduced.
+              // Two amber ticks remain readable when motion is reduced, plus a 4-pip countdown halo.
               R(c, p.x - 8, p.y - 7, 1, 3, '#a44c19');
               R(c, p.x + 7, p.y - 7, 1, 3, '#a44c19');
+              const pips = Math.max(1, Math.ceil((p.warnLeft === undefined ? 0.5 : p.warnLeft) * 4));
+              for (let q = 0; q < pips; q++) {
+                const a = -Math.PI / 2 + (q * TAU) / 4;
+                R(c, p.x + Math.cos(a) * 8, p.y - 5 + Math.sin(a) * 7, 2, 1, '#ffd23f');
+              }
             }
             if (p.gold && !p.dark) {
               dots(c, p.x, p.y - 5, 9 + (Math.floor(t * 6) % 2), 'rgba(255,255,255,.7)', 12, t * 2);
@@ -3414,6 +4144,7 @@ const zoomArcade = (() => {
             c.restore();
             // The tell: a Tama about to poop shows it. Quick fingers can stop it.
             if (k.squat > 0 && !this.sick) text(c, '!', k.x + 7, k.y - 22, '#e5484d', { outline: '#ffffff' });
+            else if (k.hop > 0 && !this.sick) spr(c, S.note, k.x + 8, k.y - 19 - Math.round((0.35 - k.hop) * 10));
           },
         });
       if (this.broom) {
@@ -3473,6 +4204,11 @@ const zoomArcade = (() => {
         const k = q.t / 0.35;
         dots(c, q.x, q.y, reduced ? 4 : 2 + k * 6, 'rgba(255,255,255,' + (0.85 * (1 - k)).toFixed(2) + ')', 14);
       }
+      for (let i = 1; i < this.swipeTrail.length; i++) {
+        const a0 = this.swipeTrail[i - 1],
+          a1 = this.swipeTrail[i];
+        if (dist(a0.x, a0.y, a1.x, a1.y) < 34) line(c, a0.x, a0.y, a1.x, a1.y, i === this.swipeTrail.length - 1 ? '#ffffff' : '#d5f58a');
+      }
       if (this.sweep) flushWater(c, this.sweep.x, t);
       if (this.cur && !this.sick) drawHand(c, this.cur.x, this.cur.y);
       if (this.dark >= 4 && !this.sick) {
@@ -3498,26 +4234,93 @@ const zoomArcade = (() => {
         R(c, x, 8, 6, 3, col);
       }
       text(c, this.score, 75, 5, '#ffffff', { align: 'center', outline: P.k });
+      drawStarHud(c, 59, 14, this, this.score);
+      if (this.combo >= 2 && this.comboT > 0) text(c, 'X' + (this.combo + 1), 94, 5, P.y, { outline: P.k });
       drawTank(c, 112, 3, (zs().fuel + this.bank) / 100, this.tankPulse);
+      if (this.tankPulse > 0 && !reduced) {
+        R(c, 115, 1, 1, 2, P.y);
+        R(c, 121, 1, 1, 2, '#fff6bf');
+      }
     },
   };
 
   /* ---------- Tama level: Feed and Grow ---------- */
-  // What a Kid eats decides which Young it becomes. These are Tama Land's three food lines from the guide:
-  // meat (Roar), carrot (Toddle) and worms or bugs (Lick). Catch only the food shown in the bubble.
-  const LINES = [
-    { type: 'cat', food: 'meat', cell: 'Meat', art: ['meat', 'meat'] },
-    { type: 'rabbit', food: 'carrot', cell: 'Carrot', art: ['carrot', 'apple'] },
-    { type: 'lizard', food: 'bug', cell: 'Worm', art: ['worm', 'bug'] },
-  ].map((line) => {
-    const branch = ATLAS.fields.land.branches.find((b) => b.food === line.cell);
-    const family = FOOD_CELLS.land.find((f) => f.cell === line.cell);
-    const ingredients = family.items.filter((i) => i.type === 'Ingredient').sort((a, b) => a.points - b.points);
-    return { ...line, ingredients, young: ATLAS.names[branch.id].name };
-  });
-  function drawIngredient(c, L, portion, x, y) {
-    if (!packPicture(c, localArt?.food('water', L.ingredients[portion].id), 0, x, y, 14))
-      spr(c, S[L.art[portion]], x, y, { scale: L.cell === 'Meat' ? (portion ? 1.15 : 0.75) : 1 });
+  // What a Kid eats decides which Young it becomes. Each of the nine guide habitats brings its own three
+  // food-cell families, two +1/+2 ingredients per cell, and three Young evolutions from ATLAS.fields & FOOD_CELLS.
+  const HAB_LINE_SPECS = {
+    land: [
+      { type: 'cat', food: 'meat', art: ['meat', 'meat'], pip: '#ff8566' },
+      { type: 'rabbit', food: 'carrot', art: ['carrot', 'apple'], pip: '#ffb340' },
+      { type: 'lizard', food: 'bug', art: ['worm', 'bug'], pip: '#a6e85c' },
+    ],
+    water: [
+      { type: 'cat', food: 'seafood', art: ['clam', 'fish'], pip: '#63c5ff' },
+      { type: 'rabbit', food: 'seaweed', art: ['seaweedR', 'seaweedG'], pip: '#5fd98b' },
+      { type: 'lizard', food: 'plankton', art: ['plankton', 'shrimp'], pip: '#ff9678' },
+    ],
+    sky: [
+      { type: 'cat', food: 'chicken', art: ['drumstick', 'chicken'], pip: '#ffaa5c' },
+      { type: 'rabbit', food: 'corn', art: ['corn', 'cherries'], pip: '#ffe05c' },
+      { type: 'lizard', food: 'honey', art: ['honey', 'syrup'], pip: '#f593d2' },
+    ],
+    forest: [
+      { type: 'cat', food: 'peking', art: ['peking', 'chashu'], pip: '#f0785a' },
+      { type: 'rabbit', food: 'bamboo', art: ['sesame', 'bamboo'], pip: '#74db7c' },
+      { type: 'lizard', food: 'pomegranate', art: ['persimmon', 'pomegranate'], pip: '#ff6e88' },
+    ],
+    tropical: [
+      { type: 'cat', food: 'tmeat', art: ['patty', 'tsteak'], pip: '#eb7a4d' },
+      { type: 'rabbit', food: 'banana', art: ['banana', 'pineapple'], pip: '#ffd84d' },
+      { type: 'lizard', food: 'butterfly', art: ['critter', 'bfly'], pip: '#6be0d4' },
+    ],
+    ice: [
+      { type: 'cat', food: 'fmeat', art: ['canMeat', 'iceMeat'], pip: '#8acbff' },
+      { type: 'rabbit', food: 'berry', art: ['berries', 'beet'], pip: '#eb6e9c' },
+      { type: 'lizard', food: 'fseafood', art: ['roe', 'crab'], pip: '#ff9c66' },
+    ],
+    cosmic: [
+      { type: 'cat', food: 'sparkle', art: ['sparkBerry', 'sparkFruit'], pip: '#7cf5ff' },
+      { type: 'rabbit', food: 'squiggle', art: ['squiggle', 'spaceHam'], pip: '#ff85d8' },
+      { type: 'lizard', food: 'whirly', art: ['mobius', 'whirly'], pip: '#c496ff' },
+    ],
+    newtama: [
+      { type: 'cat', food: 'landfood', art: ['carrot', 'meat'], pip: '#ff9666' },
+      { type: 'rabbit', food: 'waterfood', art: ['clam', 'fish'], pip: '#6bc7ff' },
+      { type: 'lizard', food: 'skyfood', art: ['corn', 'chicken'], pip: '#ffd85c' },
+    ],
+    tama: [
+      { type: 'cat', food: 'curl', art: ['strawberry', 'mushroom'], pip: '#ff7597' },
+      { type: 'rabbit', food: 'sparkl', art: ['tomato', 'donut'], pip: '#ffb04d' },
+      { type: 'lizard', food: 'fluffy', art: ['longRoll', 'rice'], pip: '#9be678' },
+    ],
+  };
+  const LINES_CACHE = {};
+  function linesFor(fid = activeField()) {
+    if (!HAB_LINE_SPECS[fid] || !ATLAS.fields[fid] || !FOOD_CELLS[fid]) fid = 'land';
+    if (LINES_CACHE[fid]) return LINES_CACHE[fid];
+    const branches = ATLAS.fields[fid].branches.slice(0, 3),
+      cells = FOOD_CELLS[fid].slice(0, 3);
+    LINES_CACHE[fid] = HAB_LINE_SPECS[fid].map((spec, idx) => {
+      const branch = branches[idx],
+        family = cells[idx],
+        ingredients = family.items.filter((i) => i.type === 'Ingredient').sort((a, b) => a.points - b.points),
+        cooked = family.items.find((i) => i.type === 'Cooked') || null;
+      return { ...spec, field: fid, cell: family.cell, ingredients, cooked, young: ATLAS.names[branch.id].name };
+    });
+    return LINES_CACHE[fid];
+  }
+  function drawIngredient(c, L, portion, x, y, isCooked = false) {
+    if (!L) return;
+    const fw = FIELD_FW[L.field] || 'water';
+    if (isCooked) {
+      if (L.cooked && localArt?.has(fw) && packPicture(c, localArt.food(fw, L.cooked.id), 0, x, y, 15)) return;
+      spr(c, S.cloche, x, y);
+      return;
+    }
+    const ing = L.ingredients[portion] || L.ingredients[0];
+    if (localArt?.has(fw) && packPicture(c, localArt.food(fw, ing.id), 0, x, y, 14)) return;
+    const key = L.art[portion] || L.art[0];
+    spr(c, S[key] || S.meat, x, y, { scale: key === 'meat' && L.art[0] === 'meat' ? (portion ? 1.15 : 0.75) : 1 });
   }
   const PET_Y = 203;
   // Growing up takes 2.9 seconds: the cheer, the rainbow and the white shape, the new form among sparkles.
@@ -3581,10 +4384,14 @@ const zoomArcade = (() => {
         movedAt: -9, // when the player last steered: runs and fevers are for players, not for a Tama left standing
         lastTx: 75,
         fever: 0, // seconds of fever left: only the right food falls
+        fevers: 0,
+        meals: 0,
         reaction: 0,
         comboGlow: 0,
         said: null,
+        field: activeField(),
       });
+      this.lines = linesFor(this.field);
       this.newPet();
     },
     newPet() {
@@ -3643,8 +4450,9 @@ const zoomArcade = (() => {
         }
         return;
       }
-      const lvl = this.raised,
-        target = LINES[this.line].food;
+      const lines = this.lines || linesFor(this.field),
+        lvl = this.raised,
+        target = lines[this.line].food;
       this.spawnT -= dt;
       if (this.spawnT <= 0) {
         let x,
@@ -3653,11 +4461,13 @@ const zoomArcade = (() => {
           x = rnd(12, W - 12);
         } while (Math.abs(x - this.lastX) < 26 && ++n < 8);
         this.lastX = x;
-        let food = this.fever > 0 || Math.random() < Math.max(0.4, 0.56 - lvl * 0.02) ? target : pick(LINES.filter((l) => l.food !== target)).food;
+        let food = this.fever > 0 || Math.random() < Math.max(0.4, 0.56 - lvl * 0.02) ? target : pick(lines.filter((l) => l.food !== target)).food;
         // The gold outline is an arcade bonus. Cell points come from the ingredient itself.
         if (this.lives < 3 && this.fever <= 0 && this.streak >= 3 && Math.random() < 0.08) food = 'heart';
-        this.items.push({ x, y: 42, food, portion: Math.random() < 0.28 ? 1 : 0, gold: food === target && Math.random() < 0.1,
-          v: Math.min(170, 52 + lvl * 10) * rnd(0.9, 1.12), ph: rnd(TAU) });
+        const gold = food === target && Math.random() < 0.1,
+          cooked = food === target && !gold && this.t - this.movedAt < 3 && this.streak >= 4 && this.fever <= 0 && Math.random() < 0.16;
+        this.items.push({ x, y: 42, food, portion: cooked ? 1 : Math.random() < 0.28 ? 1 : 0, gold, cooked,
+          v: Math.min(170, 52 + lvl * 10) * rnd(0.9, 1.12) * (cooked ? 0.92 : 1), ph: rnd(TAU) });
         this.spawnT = Math.max(0.3, 0.78 - lvl * 0.05) * rnd(0.85, 1.2) * (this.fever > 0 ? 0.7 : 1);
       }
       this.fever = Math.max(0, this.fever - dt);
@@ -3683,18 +4493,21 @@ const zoomArcade = (() => {
             if (steering && this.fever <= 0) this.run++;
             this.reaction = 0.34;
             this.comboGlow = this.streak >= 2 ? 0.75 : 0;
-            const add = 10 + Math.min(this.streak - 1, 5) + (it.gold ? 20 : 0) + (this.fever > 0 ? 5 : 0);
-            const portion = LINES[this.line].ingredients[it.portion || 0];
-            this.grow = Math.min(1, this.grow + portion.points / 5);
+            const pts = it.cooked ? 2 : lines[this.line].ingredients[it.portion || 0].points,
+              dishName = it.cooked ? (lines[this.line].cooked ? lines[this.line].cooked.name : 'CHEF DISH') : lines[this.line].ingredients[it.portion || 0].name,
+              add = 10 + Math.min(this.streak - 1, 5) + (it.cooked ? 25 : it.gold ? 20 : 0) + (this.fever > 0 ? 5 : 0);
+            if (it.cooked) this.meals++;
+            this.grow = Math.min(1, this.grow + pts / 5);
             this.score += add;
             this.chomp = 0.42;
-            beeps.pick(Math.round(this.grow * 5));
-            buzz(10);
-            burst(it.x, it.y, it.gold ? [P.y, '#ffffff', '#fff6bf', P.o] : ['#ffffff', P.y], it.gold ? 14 : 6, it.gold ? 60 : 40, 0.35);
-            pop(this.x, top - 8, portion.name.toUpperCase() + ' +' + portion.points, it.gold ? P.y : '#ffffff');
+            it.cooked ? beeps.good() : beeps.pick(Math.round(this.grow * 5));
+            buzz(it.cooked ? 14 : 10);
+            burst(it.x, it.y, it.cooked || it.gold ? [P.y, '#ffffff', '#fff6bf', P.o] : ['#ffffff', P.y], it.cooked || it.gold ? 15 : 6, it.cooked || it.gold ? 62 : 40, 0.38);
+            pop(this.x, top - 8, dishName.toUpperCase() + ' +' + pts, it.cooked || it.gold ? P.y : '#ffffff');
             if (this.run >= 6 && this.fever <= 0) {
               this.run = 0;
               this.fever = 5;
+              this.fevers++;
               this.said = { str: 'FEVER!', t: 1.6 };
               beeps.win();
               buzz([15, 30, 15]);
@@ -3737,59 +4550,85 @@ const zoomArcade = (() => {
     },
     draw(c) {
       const t = reduced ? 1 : this.t,
-        L = LINES[this.line],
+        fid = this.field || activeField(),
+        H0 = habOf(fid),
+        lines = this.lines || linesFor(fid),
+        L = lines[this.line] || lines[0],
         r = 11 + this.grow * 5,
         top = PET_Y - r * 2;
-      // Each Tama raised moves the day on: morning, golden afternoon, dusk, then a starry night.
-      // Each row: the top of the sky, the sky by the ground, the sun (or moon) and its rim, then the far
-      // mountains lit and in shade, and their snow lit and in shade.
       const k = this.raised % 4,
         tone = [
-          ['#a2d9fb', '#e6f7ff', '#ffe066', '#f0b33a', '#b4c9e6', '#98b0d6', '#f4f8ff', '#d2def0'],
-          ['#ffc296', '#fff0d6', '#ffb84a', '#e58a2c', '#dbbab0', '#bf9ca4', '#fff1e2', '#e8d0cf'],
+          [H0.sky[0], H0.sky[1], '#ffe066', '#f0b33a', H0.mt[0], H0.mt[1], H0.mt[2], H0.mt[3]],
+          [H0.late[0], H0.late[1], '#ffb84a', '#e58a2c', mixHex(H0.mt[0], '#dbbab0', 0.5), mixHex(H0.mt[1], '#bf9ca4', 0.5), '#fff1e2', '#e8d0cf'],
           ['#9f8ae0', '#ffd3c4', '#ff9a7a', '#d9603c', '#a68cc0', '#8a72ae', '#f3dcef', '#c9b0d6'],
           ['#11184a', '#2f3a80', '#f4f1d8', '#c9c6a8', '#2c3570', '#232b5e', '#9aa3d6', '#6f78b0'],
         ][k],
-        night = k === 3,
+        night = k === 3 || fid === 'cosmic',
         sx = 22 + k * 34,
         sy = 58 - (k % 2) * 6;
       sky(c, 0, PET_Y - 3, tone[0], tone[1]);
       if (night) drawStars(c, t);
       glow(c, sx, sy, 8, night ? 'rgba(220,228,255,.14)' : 'rgba(255,240,190,.3)');
-      blob(c, sx, sy, 8, 8, tone[2], tone[3]);
-      if (night) {
+      blob(c, sx, sy, 8, 8, fid === 'cosmic' ? '#8c66ff' : tone[2], fid === 'cosmic' ? '#5836b8' : tone[3]);
+      if (fid === 'cosmic') line(c, sx - 12, sy + 3, sx + 12, sy - 3, '#7cf7e8');
+      else if (k === 3) {
         R(c, sx + 2, sy - 2, 3, 2, '#dcd8bd');
         R(c, sx - 4, sy + 2, 2, 2, '#dcd8bd');
         R(c, sx - 1, sy - 5, 2, 1, '#dcd8bd');
         R(c, sx + 1, sy + 4, 2, 1, '#dcd8bd');
       } else R(c, sx - 4, sy - 5, 3, 2, '#fff8d8');
+      if (this.raised >= 1 && !night) {
+        ['rgba(255,143,176,.26)', 'rgba(255,214,102,.26)', 'rgba(134,218,148,.26)', 'rgba(143,204,255,.26)'].forEach((rc, ri) => {
+          dots(c, 75, PET_Y - 12, 66 - ri * 2, rc, 42);
+        });
+      }
       mountains(c, PET_Y - 3, 1.1, tone[4], tone[5], tone[6], tone[7]);
-      bigCloud(c, ((t * 1.6) % (W + 70)) - 35, 34, night ? '#4a55a0' : '#ffffff', night ? '#39437f' : '#d6eaf6');
-      cloud(c, ((t * 3) % (W + 50)) - 25, 84, night ? '#4a55a0' : '#ffffff', night ? '#3a4486' : undefined);
-      cloud(c, ((t * 2 + 90) % (W + 50)) - 25, 124, night ? '#3f4a94' : '#ffffff', night ? '#333d7c' : undefined);
-      if (!night) birds(c, t * 0.9, 100, 3);
-      // No trees on these hills: anything small up there could pass for falling food.
-      hill(c, 20, PET_Y + 2, 44, 20, night ? '#3f8a62' : '#5fb878', night ? '#4f9b72' : '#86cf8e');
-      hill(c, 128, PET_Y + 4, 50, 24, night ? '#347a58' : '#4fa86c', night ? '#438a68' : '#78c48a');
-      ground(c, PET_Y - 3);
-      if (night) R(c, 0, PET_Y - 3, W, H, 'rgba(20,26,80,.35)');
-      // By day a butterfly crosses the sky; at night the fireflies come out.
-      if (night) {
+      if (fid !== 'cosmic') {
+        bigCloud(c, ((t * 1.6) % (W + 70)) - 35, 34, k === 3 ? '#4a55a0' : '#ffffff', k === 3 ? '#39437f' : '#d6eaf6');
+        cloud(c, ((t * 3) % (W + 50)) - 25, 84, k === 3 ? '#4a55a0' : '#ffffff', k === 3 ? '#3a4486' : undefined);
+        cloud(c, ((t * 2 + 90) % (W + 50)) - 25, 124, k === 3 ? '#3f4a94' : '#ffffff', k === 3 ? '#333d7c' : undefined);
+        if (k !== 3) birds(c, t * 0.9, 100, 3);
+      }
+      hill(c, 20, PET_Y + 2, 44, 20, k === 3 ? mixHex(H0.hills[0], '#1c2b59', 0.45) : H0.hills[0], k === 3 ? mixHex(H0.hills[1], '#273a6e', 0.45) : H0.hills[1]);
+      hill(c, 128, PET_Y + 4, 50, 24, k === 3 ? mixHex(H0.hills[2], '#1c2b59', 0.45) : H0.hills[2], k === 3 ? mixHex(H0.hills[3], '#273a6e', 0.45) : H0.hills[3]);
+      ground(c, PET_Y - 3, fid);
+      if (fid === 'tropical') {
+        R(c, 0, PET_Y - 5, W, 2, '#69d8e8');
+        for (const [px, lean] of [[5, 1], [143, -1]]) {
+          for (let s2 = 0; s2 < 16; s2++) R(c, px + Math.round((s2 * s2 * lean) / 36), PET_Y - 3 - s2, 2, 2, '#9e683c');
+          const tx = px + lean * 6, ty = PET_Y - 19;
+          for (const [dx, dy] of [[-6, -1], [6, -1], [-4, 3], [4, 3], [0, -4]]) line(c, tx, ty, tx + dx, ty + dy, '#3ba84a');
+        }
+      } else if (fid === 'forest') {
+        for (const bx of [5, 143]) {
+          R(c, bx, PET_Y - 26, 2, 24, '#3d8f49');
+          for (let ny = PET_Y - 22; ny < PET_Y - 4; ny += 6) R(c, bx - 1, ny, 4, 1, '#24592c');
+        }
+      } else if (fid === 'water') {
+        for (const [cx, col] of [[6, '#ff7898'], [143, '#ffa94d']]) {
+          R(c, cx, PET_Y - 11, 2, 8, col);
+          R(c, cx - 2, PET_Y - 9, 2, 2, col);
+          R(c, cx + 2, PET_Y - 8, 2, 2, col);
+        }
+      } else if (fid === 'ice') {
+        for (const ix of [6, 143]) {
+          tri(c, ix - 3, PET_Y - 3, ix + 3, PET_Y - 3, ix, PET_Y - 15, '#7ce0ff');
+          line(c, ix, PET_Y - 3, ix, PET_Y - 14, '#ffffff');
+        }
+      }
+      if (k === 3) R(c, 0, PET_Y - 3, W, H, 'rgba(20,26,80,.35)');
+      if (k === 3) {
         for (let i = 0; i < 6; i++)
           if (Math.sin(t * 2.2 + i * 1.9) > 0.1)
             R(c, 14 + ((i * 47 + Math.sin(t * 0.6 + i) * 10) % (W - 28)), 150 + ((i * 29) % 44) + Math.round(Math.sin(t + i) * 3), 1, 1, '#f4f1a8');
-      } else {
-        const a = t * 0.8,
-          bx = 75 + Math.cos(a) * 52,
-          by = 110 + Math.sin(a * 2.1) * 22,
-          open = Math.floor(t * 9) % 2;
-        R(c, bx - (open ? 2 : 1), by - 1, open ? 2 : 1, 2, '#f58fb0');
-        R(c, bx + 1, by - 1, open ? 2 : 1, 2, '#f58fb0');
-        R(c, bx, by - 1, 1, 3, P.k);
-      }
-      // The glass tray of the device's Tama view (Bandai's how-to captures of feeding), here as long as the screen is
-      // wide, so the Tama can walk along it.
+      } else drawHabitatAmbient(c, fid, t);
+      // The glass tray of the device's Tama view (Bandai's how-to captures of feeding), full screen width with a live catch-zone highlight
       tray(c, 12, W - 13, PET_Y + 3, 7, 5, night);
+      {
+        const zx = clamp(Math.round(this.x - r - 3), 18, W - 22),
+          zw = clamp(Math.round(this.x + r + 3), 20, W - 18) - zx;
+        if (zw > 2) R(c, zx, PET_Y + 1, zw, 1, this.fever > 0 ? P.y : (L.pip || '#ffffff'));
+      }
       // A flower gains one petal for each food point.
       const petals = Math.round(this.grow * 5);
       for (const x of [8, W - 9]) {
@@ -3819,9 +4658,13 @@ const zoomArcade = (() => {
           spr(c, S.heart, it.x, iy, { scale: 2 });
           continue;
         }
-        if (it.gold) dots(c, it.x, iy, 9 + (Math.floor(t * 8) % 2), P.y, 10, t * 3);
-        drawIngredient(c, LINES.find((l) => l.food === it.food), it.portion || 0, it.x, iy);
-        if (it.gold) {
+        if (it.gold || it.cooked) dots(c, it.x, iy, 9 + (Math.floor(t * 8) % 2), it.cooked ? '#fff3b0' : P.y, 12, t * 3);
+        drawIngredient(c, lines.find((l) => l.food === it.food) || L, it.portion || 0, it.x, iy, !!it.cooked);
+        if (it.cooked && !reduced) {
+          const st = Math.floor(t * 6) % 2;
+          R(c, it.x - 3 + st, iy - 9, 1, 2, 'rgba(255,255,255,.85)');
+          R(c, it.x + 2 - st, iy - 10, 1, 2, 'rgba(255,255,255,.85)');
+        } else if (it.gold) {
           R(c, it.x - 7, iy - 6, 1, 1, '#ffffff');
           R(c, it.x + 6, iy + 4, 1, 1, '#ffffff');
         }
@@ -3887,9 +4730,11 @@ const zoomArcade = (() => {
         if (evo >= 1.95 || reduced) youngBanner(c, L.young, reduced ? 1 : clamp((evo - 1.95) / 0.2, 0, 1), t);
       }
       if (this.oops > 0) spr(c, S.swirl, this.x + r + 4, top - 2 - (1 - this.oops) * 8);
+      else if (this.reaction > 0 && this.streak >= 2) spr(c, S.heart, clamp(this.x + r + 4, 8, W - 8), top - 2);
       // On-screen gauges: score, the food to catch and what it grows, hearts
       text(c, this.score, 4, 5, '#ffffff', { outline: P.k });
-      if (this.streak >= 2) text(c, 'X' + this.streak, 4, 15, this.fever > 0 ? P.y : P.l, { outline: P.k });
+      drawStarHud(c, 4, 14, this, this.score);
+      if (this.streak >= 2) text(c, 'X' + this.streak, 4, 20, this.fever > 0 ? P.y : P.l, { outline: P.k });
       if (this.said) text(c, this.said.str, 75, 44, Math.floor(t * 8) % 2 ? P.y : P.p, { align: 'center', outline: P.k, scale: 2 });
       const bx = 47,
         by = 3;
@@ -3909,8 +4754,11 @@ const zoomArcade = (() => {
       for (let i = 0; i < 5; i++) {
         const on = i < Math.round(this.grow * 5);
         R(c, bx + 4 + i * 10, by + 27, 8, 4, P.k);
-        R(c, bx + 5 + i * 10, by + 28, 6, 2, on ? P.y : '#5d7482');
+        R(c, bx + 5 + i * 10, by + 28, 6, 2, on ? (L.pip || P.y) : '#5d7482');
+        if (on) R(c, bx + 5 + i * 10, by + 28, 2, 1, '#fff6d8');
       }
+      blob(c, clamp(lerp(75, this.x, 0.25), 54, 96), by + 43, 1.5, 1.5, '#ffffff');
+      R(c, Math.round(clamp(lerp(75, this.x, 0.42), 50, 100)), by + 48, 2, 2, '#ffffff');
       text(c, L.young.toUpperCase(), 75, by + 34, '#ffffff', { align: 'center', outline: P.k });
       hearts(c, 107, 5, this.lives);
     },
@@ -3997,6 +4845,9 @@ const zoomArcade = (() => {
         rings: {},
         flung: [], // germs knocked away, tumbling off the screen
         cured: 0, // seconds of sparkles left round a cell that is well again
+        cures: 0,
+        perfects: 0,
+        bestCombo: 0,
       });
       this.place();
     },
@@ -4130,6 +4981,7 @@ const zoomArcade = (() => {
           }
           const ring = m.ring && this.rings[m.ring];
           if (ring && !ring.failed && --ring.left === 0) {
+            this.cures++;
             this.score += 10;
             this.glad = 1.2;
             this.cured = 1.4;
@@ -4142,6 +4994,7 @@ const zoomArcade = (() => {
           const worth = m.kind === 'big' ? 3 : m.kind === 'fast' ? 2 : 1;
           this.score += worth;
           this.combo = this.comboT > 0 ? this.combo + 1 : 0;
+          this.bestCombo = Math.max(this.bestCombo, this.combo + 1);
           this.comboT = 1.2;
           beeps.pick(Math.min(this.combo, 9));
           burst(m.x, m.y, ['#2e4282', '#7f95d8', '#ffe34d', '#ffffff'], m.kind === 'big' ? 14 : 8, 46, 0.4);
@@ -4216,6 +5069,7 @@ const zoomArcade = (() => {
           if (this.suns >= 5 && this.rice >= 5) {
             this.suns = 0;
             this.rice = 0;
+            this.perfects++;
             this.score += 25;
             this.hp = Math.min(3, this.hp + 1);
             this.perfect = 1.8;
@@ -4249,6 +5103,10 @@ const zoomArcade = (() => {
       const ill = this.germs.some((m) => m.ring);
       drawCore(c, CELL.x, CELL.y, 11, this.end ? 'sick' : this.hurt > 0 ? 'hurt' : this.glad > 0 ? 'glad' : ill ? 'ill' : 'calm', t);
       if (this.vitamin) spr(c, S.vitamin, CELL.x + 11, CELL.y - 10);
+      for (let s = -4; s <= 4; s++) {
+        const sa = this.a + s * 0.095;
+        R(c, CELL.x + Math.cos(sa) * CELL.ring, CELL.y + Math.sin(sa) * CELL.ring, 2, 2, Math.abs(s) <= 2 ? '#ffffff' : 'rgba(255,255,255,.55)');
+      }
       // A short notch marks where the next nearby germ approaches the guard's orbit.
       let closest = null, soonest = 0.85;
       for (const m of this.germs) {
@@ -4272,6 +5130,18 @@ const zoomArcade = (() => {
           const y = f.y + Math.round(Math.sin(t * 5 + f.ph));
           if (!packPicture(c, localArt?.role('water', 'vitamin'), 0, f.x, y, 14)) spr(c, S.vitamin, f.x, y);
         } else if (!packPicture(c, localArt?.role('water', 'ic_rice'), reduced ? 0 : Math.floor(t * 2), f.x, f.y, 12)) spr(c, S.rice, f.x, f.y);
+      }
+      // Faint dotted tether arcs connect active 5-germ Illness Rings so players spot the outbreak ring immediately
+      {
+        const ringGerms = this.germs.filter((m) => m.ring && this.rings[m.ring] && !this.rings[m.ring].failed);
+        if (ringGerms.length >= 2) {
+          ringGerms.sort((a, b) => a.a - b.a);
+          for (let i = 0; i < ringGerms.length; i++) {
+            const g0 = ringGerms[i], g1 = ringGerms[(i + 1) % ringGerms.length];
+            for (let s = 1; s <= 3; s++)
+              R(c, lerp(g0.x, g1.x, s / 4), lerp(g0.y, g1.y, s / 4), 1, 1, 'rgba(255,214,255,.55)');
+          }
+        }
       }
       for (const m of this.germs) {
         if (m.kind === 'fast') {
@@ -4302,7 +5172,7 @@ const zoomArcade = (() => {
           if (i > 1 && dist(p.x, p.y, this.gx, this.gy) > 4)
             disc(c, p.x, p.y, 3 - Math.floor(i / 2), 3 - Math.floor(i / 2), 'rgba(255,255,255,' + (0.22 - i * 0.035).toFixed(2) + ')');
         });
-      drawGuard(c, this.gx, this.gy, t, this.chomp, this.a);
+      drawGuard(c, this.gx, this.gy, t, this.chomp, this.a, this.comboT > 0 ? this.combo : 0);
       for (const s of this.shocks) {
         const k = reduced ? 0.35 : 1 - s.life / s.max,
           r = reduced ? 5 : 3 + Math.round(k * 14);
@@ -4314,17 +5184,33 @@ const zoomArcade = (() => {
         R(c, 0, 0, W, H, '#5b2a86');
         c.globalAlpha = 1;
       }
-      // On-screen gauges: score, hearts, and the five suns and five rice balls that make perfect care
+      // On-screen gauges: score, hearts, combo/illness status, and the five suns and five rice balls that make perfect care
       text(c, this.score, 4, 5, '#ffffff', { outline: P.k });
+      drawStarHud(c, 4, 15, this, this.score);
+      if (this.combo >= 2 && this.comboT > 0) text(c, 'X' + (this.combo + 1), 4, 21, '#8cf5ff', { outline: P.k });
+      {
+        const activeRing = Object.values(this.rings).find((rg) => !rg.failed && rg.left > 0);
+        if (activeRing) text(c, 'SICK ' + activeRing.left, 75, 5, '#ffd0de', { align: 'center', outline: P.k });
+      }
       hearts(c, 107, 5, this.hp);
       for (let i = 0; i < 5; i++) {
         const on = i < this.suns,
           x = 8 + i * 9;
+        if (on) {
+          R(c, x - 4, H - 9, 9, 1, 'rgba(255,224,102,.55)');
+          R(c, x, H - 13, 1, 9, 'rgba(255,224,102,.55)');
+        }
         blob(c, x, H - 9, 2, 2, on ? '#ffd23f' : '#3d82b3', on ? '#d98a1c' : '#2a6b9c');
         const on2 = i < this.rice,
           x2 = W - 8 - i * 9;
         tri(c, x2 - 4, H - 6, x2 + 4, H - 6, x2, H - 14, on2 ? P.k : '#2a6b9c');
         tri(c, x2 - 2, H - 7, x2 + 2, H - 7, x2, H - 11, on2 ? '#ffffff' : '#3d82b3');
+        if (on2) R(c, x2 - 1, H - 8, 3, 2, P.q);
+      }
+      if (this.suns + this.rice > 0) {
+        const pw = Math.round(((this.suns + this.rice) / 10) * 44);
+        R(c, 53, H - 10, 44, 3, 'rgba(27,42,51,.38)');
+        if (pw > 0) R(c, 54, H - 9, Math.min(42, pw), 1, this.suns === 5 && this.rice === 5 ? P.y : '#d6effa');
       }
       if (this.perfect > 0) text(c, '5 SUNS + 5 RICE!', 75, 62, P.y, { align: 'center', outline: P.k });
       else if (this.said) text(c, this.said.str, 75, 62, Math.floor(t * 8) % 2 ? '#ffffff' : P.y, { align: 'center', outline: P.k });
@@ -4355,9 +5241,9 @@ const zoomArcade = (() => {
     c.drawImage(art, x, y);
   }
   // and grass.
-  function tileGround(c, y, w, h) {
+  function tileGround(c, y, w, h, fid = activeField()) {
     c.drawImage(
-      once('tground' + w + 'x' + h, () => groundArt(h, w)),
+      once('tground_' + fid + '_' + w + 'x' + h, () => groundArt(h, w, fid)),
       0,
       y,
     );
@@ -4369,9 +5255,10 @@ const zoomArcade = (() => {
         cy = h >> 1,
         dx = Math.min(14, cx - 7),
         dy = Math.min(12, cy - 7);
+      const H0 = habOf(activeField());
       tileArt(c, 'spaceField', spaceField, 30, 70, 0, 0, cx, cy);
-      tileSky(c, cx, 0, w - cx, cy, '#9fd8fb', '#e2f6ff');
-      tileSky(c, 0, cy, cx, h - cy, '#a6df82', '#6fbf55');
+      tileSky(c, cx, 0, w - cx, cy, H0.sky[0], H0.sky[1]);
+      tileSky(c, 0, cy, cx, h - cy, H0.tama[0], H0.tama[1]);
       tileArt(c, 'cellField', cellField, 70, 90, cx, cy, w - cx, h - cy);
       for (const [px, py] of [
         [0.12, 0.18],
@@ -4396,7 +5283,10 @@ const zoomArcade = (() => {
     },
     blast(c, w, h) {
       const cx = w >> 1,
-        cy = h >> 1;
+        cy = h >> 1,
+        rk = shellRouteKey(),
+        featK = rk === 'jade' ? 7 : rk === 'late' ? (activeModel() === 'white' ? 9 : 8) : 0,
+        [, pBase, pBand] = ALL_TRIP_META[featK];
       tileArt(c, 'spaceField', spaceField, 70, 92 - cy, 0, 0, w, h);
       for (const [px, py] of [
         [0.08, 0.2],
@@ -4409,20 +5299,27 @@ const zoomArcade = (() => {
         [0.42, 0.93],
       ])
         R(c, Math.round(px * w), Math.round(py * h), 1, 1, '#ffffff');
-      blob(c, cx + 20, cy + 22, 12, 12, '#f7a8b8');
-      R(c, cx + 10, cy + 13, 21, 2, '#fbd0d9');
+      const earned = Math.min(3, Math.ceil(totalStars() / 4));
+      for (let i = 0; i < earned; i++) {
+        const sx = Math.round((0.18 + i * 0.31) * w), sy = 6 + (i % 2) * 5;
+        R(c, sx - 1, sy, 3, 1, '#ffe066');
+        R(c, sx, sy - 1, 1, 3, '#ffe066');
+      }
+      blob(c, cx + 20, cy + 22, 12, 12, pBase);
+      R(c, cx + 10, cy + 13, 21, 2, pBand);
       shadeBall(c, cx + 20, cy + 22, 12);
       spr(c, ROCKS[5][1], cx - 13, cy - 13);
       spr(c, S.drop, cx + 16, cy - 10);
       flightRocket(c, cx - 1, cy, -1, true, 0);
     },
     scoop(c, w, h) {
-      const cx = w >> 1,
+      const fid = activeField(), H0 = habOf(fid),
+        cx = w >> 1,
         cy = h >> 1,
         gy = cy - 9;
-      tileSky(c, 0, 0, w, gy, '#9fd8fb', '#e2f6ff');
-      tileGround(c, gy, w, h - gy);
-      cloud(c, cx + 11, gy - 6);
+      tileSky(c, 0, 0, w, gy, H0.sky[0], H0.sky[1]);
+      tileGround(c, gy, w, h - gy, fid);
+      if (fid !== 'cosmic') cloud(c, cx + 11, gy - 6);
       for (const [px, py] of [
         [0.1, 0.7],
         [0.86, 0.55],
@@ -4432,8 +5329,8 @@ const zoomArcade = (() => {
       ]) {
         const x = Math.round(px * w),
           y = Math.round(py * h);
-        R(c, x, y, 2, 1, '#74c05a');
-        R(c, x + 1, y - 1, 1, 1, '#74c05a');
+        R(c, x, y, 2, 1, H0.ground[4]);
+        R(c, x + 1, y - 1, 1, 1, H0.ground[5]);
       }
       drawTama(c, cx - 12, cy + 5, { r: 5, type: 'rabbit', t: 1 });
       spr(c, S.poop, cx + 3, cy + 6);
@@ -4443,15 +5340,16 @@ const zoomArcade = (() => {
       drawHand(c, cx + 8, cy + 8);
     },
     feed(c, w, h) {
-      const cx = w >> 1,
+      const fid = activeField(), H0 = habOf(fid), lines = linesFor(fid),
+        cx = w >> 1,
         gy = h - 5,
         fy = Math.round(h * 0.2);
-      tileSky(c, 0, 0, w, gy, '#a2d9fb', '#e6f7ff');
-      tileGround(c, gy, w, h - gy);
+      tileSky(c, 0, 0, w, gy, H0.sky[0], H0.sky[1]);
+      tileGround(c, gy, w, h - gy, fid);
       drawTama(c, cx, gy + 1, { r: 9, type: 'cat', grow: 1, t: 1, face: 'wow' });
-      spr(c, S.meat, cx - 14, fy + 2);
-      spr(c, S.carrot, cx + 14, fy + 1);
-      spr(c, S.bug, cx, fy - 4);
+      drawIngredient(c, lines[0], 0, cx - 14, fy + 2);
+      drawIngredient(c, lines[1], 0, cx + 14, fy + 1);
+      drawIngredient(c, lines[2], 0, cx, fy - 4);
     },
     guard(c, w, h) {
       const cx = w >> 1,
@@ -4475,14 +5373,16 @@ const zoomArcade = (() => {
       s = Math.max(1, Math.round((h * dpr) / 46));
     const lw = Math.ceil((w * dpr) / s),
       lh = Math.ceil((h * dpr) / s);
+    const hab = activeModel() + ':' + activeField() + ':' + totalStars();
     let cv = el.firstElementChild;
-    if (cv && cv.width === lw && cv.height === lh) return;
+    if (cv && cv.width === lw && cv.height === lh && cv.dataset.hab === hab) return;
     if (!cv) {
       cv = document.createElement('canvas');
       el.appendChild(cv);
     }
     cv.width = lw;
     cv.height = lh;
+    cv.dataset.hab = hab;
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = false;
     draw(c, lw, lh);
@@ -4549,6 +5449,9 @@ const zoomArcade = (() => {
     worldT = 0,
     last = 0,
     teach = 0,
+    starToast = null,
+    passIdx = 0,
+    passRoute = 'base',
     raf = 0;
   let hit = null,
     sizeWatch = null,
@@ -4585,6 +5488,39 @@ const zoomArcade = (() => {
     hit.out.disabled = lv === 0;
     hit.in.disabled = lv === 3;
     hit.lv.forEach((b, i) => b.setAttribute('aria-pressed', i === lv ? 'true' : 'false'));
+    if (hit.passport) {
+      hit.passport.hidden = !(mode === 'menu' && lv === 0);
+      const rgc = routeGiftCount(), allGc = giftCount();
+      hit.passport.setAttribute('aria-label', 'Travel souvenir passport, ' + (allGc > rgc ? allGc + ' of 20' : rgc + ' of 14') + ' collected');
+    }
+    if (hit.hab) {
+      const canSwitch = mode === 'menu' && (lv === 1 || lv === 2) && shellFields().length > 1;
+      hit.hab.hidden = !canSwitch;
+      if (canSwitch) {
+        const fid = activeField(), hLabel = (typeof HABITATS !== 'undefined' && HABITATS[fid]?.name) || titleCase(fid);
+        hit.hab.setAttribute('aria-label', 'Habitat: ' + hLabel + '. Activate to switch habitat');
+      }
+    }
+  }
+  function cycleHabitat() {
+    if (mode !== 'menu' || trans) return;
+    const fields = shellFields();
+    if (fields.length <= 1) return;
+    const cur = activeField(),
+      next = fields[(fields.indexOf(cur) + 1) % fields.length];
+    if (typeof state !== 'undefined' && state) {
+      state.field = next;
+      if (typeof saveState === 'function') saveState();
+    }
+    if (stage) stage.dataset.hab = next;
+    gaugeT = 0;
+    beeps.tick();
+    buzz(8);
+    refreshPics();
+    describeLevel();
+    paintSide();
+    const hLabel = (typeof HABITATS !== 'undefined' && HABITATS[next]?.name) || titleCase(next);
+    caption(hLabel + ' habitat selected. Tap Play to start.');
   }
   // The right-hand page on sideways screens (fold.css shows it; it is hidden everywhere else): the four
   // games with their best scores. Tapping one opens its ready screen.
@@ -4615,13 +5551,30 @@ const zoomArcade = (() => {
     const m = mode === 'menu',
       i = mode === 'intro',
       p = mode === 'play',
-      r = mode === 'result';
+      r = mode === 'result',
+      ps = mode === 'passport';
     hit.play.hidden = !m;
     hit.dial.hidden = !(m || i);
     hit.out.hidden = !m;
     hit.in.hidden = !m;
     hit.lv.forEach((b) => {
       b.hidden = !m;
+    });
+    hit.passport.hidden = !(m && curLevel() === 0);
+    if (hit.hab) hit.hab.hidden = !(m && (curLevel() === 1 || curLevel() === 2) && shellFields().length > 1);
+    hit.passBack.hidden = !ps;
+    if (hit.passRoute) {
+      hit.passRoute.hidden = !ps;
+      if (ps) hit.passRoute.setAttribute('aria-label', 'Travel route: ' + ROUTE_LABELS[passRoute] + '. Switch shell route');
+    }
+    const pRoute = routeTrips(passRoute);
+    hit.planets.forEach((b, idx) => {
+      b.hidden = !ps;
+      if (ps) {
+        const pk = pRoute[idx] ?? idx;
+        b.textContent = TRAVEL_PAIRS[ALL_TRIPS[pk]][0];
+        b.setAttribute('aria-pressed', idx === passIdx ? 'true' : 'false');
+      }
     });
     hit.quit.hidden = !(p && !started);
     hit.pause.hidden = !(p && started && !paused);
@@ -4660,12 +5613,69 @@ const zoomArcade = (() => {
     trans = { t: 0, dur: reduced ? 0.01 : 0.2, phase: 0, cb };
   }
   // Show a game's ready screen: a hand acts out the one gesture until the first touch.
+  function openPassport(planetIdx, routeKey) {
+    if (trans || (mode !== 'menu' && mode !== 'passport')) return;
+    passRoute = ROUTE_TRIPS[routeKey] ? routeKey : shellRouteKey();
+    const route = routeTrips(passRoute);
+    if (typeof planetIdx === 'number') passIdx = clamp(planetIdx, 0, route.length - 1);
+    else {
+      const firstOwned = route.findIndex((k) => hasGift(k, 0) || hasGift(k, 1));
+      passIdx = firstOwned >= 0 ? firstOwned : 0;
+    }
+    gaugeT = 0;
+    mode = 'passport';
+    beeps.tick();
+    syncHits();
+    describePassport();
+    focusOn(hit.passBack);
+  }
+  function cyclePassportRoute() {
+    if (mode !== 'passport') return;
+    const prevPlanet = routeTrips(passRoute)[passIdx];
+    passRoute = ROUTE_KEYS[(ROUTE_KEYS.indexOf(passRoute) + 1) % ROUTE_KEYS.length];
+    const nextRoute = routeTrips(passRoute),
+      sameSlot = nextRoute.indexOf(prevPlanet);
+    passIdx = sameSlot >= 0 ? sameSlot : Math.min(passIdx, nextRoute.length - 1);
+    beeps.tick();
+    syncHits();
+    describePassport();
+  }
+  function closePassport() {
+    if (mode !== 'passport') return;
+    mode = 'menu';
+    beeps.tick();
+    syncHits();
+    settled();
+    focusOn(hit.passport.hidden ? hit.play : hit.passport);
+  }
+  function selectPassportPlanet(idx) {
+    const n = routeTrips(passRoute).length;
+    passIdx = ((idx % n) + n) % n;
+    beeps.tick();
+    syncHits();
+    describePassport();
+  }
+  function describePassport() {
+    const route = routeTrips(passRoute),
+      pk = route[passIdx] ?? 0,
+      id = ALL_TRIPS[pk],
+      pair = TRAVEL_PAIRS[id],
+      got = [0, 1].filter((s) => hasGift(pk, s)).map((s) => pair[1][s]),
+      rgc = routeGiftCount(passRoute),
+      allGc = giftCount();
+    caption(
+      pair[0] + ': ' + (got.length ? got.join(', ') : 'Visit in Biofuel Blast-off to collect souvenirs.') +
+      ' (' + rgc + '/14 ' + titleCase(ROUTE_LABELS[passRoute]) + (allGc > rgc ? ' · ' + allGc + '/20 total' : '') + ')',
+    );
+  }
   function ready(lv) {
     z = lv;
     zAnim = null;
     game = PLAYS[lv];
     fxReset();
     game.init();
+    game._starsEarned = 0;
+    starToast = null;
     started = false;
     paused = false;
     readyT = 0;
@@ -4724,13 +5734,45 @@ const zoomArcade = (() => {
     save();
     return s.fuel - before;
   }
+  function roundStatOf(G, fuel) {
+    if (G === Space) {
+      const n = (G.stamps || []).length;
+      if (G.tours > 0) return 'GRAND TOUR X' + G.tours + (G.wished ? ' · ' + G.wished + ' WISH' : '');
+      if (n > 0) return n + (n === 1 ? ' PLANET' : ' PLANETS') + (G.newGifts ? ' · +' + G.newGifts + ' GIFT' : G.wished ? ' · ' + G.wished + ' WISH' : '');
+      return G.wished ? G.wished + (G.wished === 1 ? ' WISH RING' : ' WISH RINGS') : '';
+    }
+    if (G === Field) {
+      const parts = [];
+      if (fuel > 0) parts.push('+' + fuel + ' BIOFUEL');
+      if (G.quick > 0) parts.push(G.quick + (G.quick === 1 ? ' SAVE' : ' SAVES'));
+      else if (G.bestCombo >= 5) parts.push('CHAIN X' + G.bestCombo);
+      return parts.join(' · ');
+    }
+    if (G === Feed) {
+      const parts = [];
+      if (G.raised > 0) parts.push('RAISED ' + G.raised);
+      if (G.meals > 0) parts.push(G.meals + (G.meals === 1 ? ' DISH' : ' DISHES'));
+      else if (G.fevers > 0) parts.push(G.fevers + ' FEVER');
+      return parts.join(' · ');
+    }
+    if (G === Guard) {
+      const parts = [];
+      if (G.cures > 0) parts.push('CURED ' + G.cures);
+      if (G.perfects > 0) parts.push('CARE X' + G.perfects);
+      else if (G.bestCombo >= 4) parts.push('CHAIN X' + G.bestCombo);
+      return parts.join(' · ');
+    }
+    return '';
+  }
   function finish() {
     const G = game,
       s = G.score,
       prev = bestOf(G),
-      fuel = keep();
+      fuel = keep(),
+      feedLine = G === Feed && (G.lines || linesFor(G.field))[G.line];
     result = { score: s, best: Math.max(prev, s), nb: s > prev && s > 0, stars: starsOf(G, s), t: 0,
-      fuel, chime: 0, unlockAt: performance.now() + 700 };
+      fuel, stat: roundStatOf(G, fuel), petType: G === Feed && G.raised > 0 && feedLine ? feedLine.type : 'baby',
+      chime: 0, unlockAt: performance.now() + 700 };
     mode = 'result';
     syncHits();
     const nextStar = G.stars[result.stars];
@@ -4745,11 +5787,15 @@ const zoomArcade = (() => {
       guide.textContent = 'Guide to care cells';
     } else {
       guide.dataset.dismissSheet = '';
+      const mId = activeModel();
       if (G === Feed) {
-        guide.href = '#foods/pink/land/' + G.line;
-        guide.textContent = LINES[G.line].cell + ' food guide';
+        const fId = G.field || activeField(),
+          lines = G.lines || linesFor(fId);
+        guide.href = '#foods/' + mId + '/' + fId + '/' + G.line;
+        guide.textContent = lines[G.line].cell + ' food guide';
       } else {
-        guide.href = '#play/pink/travel/' + ORIGINAL_TRIPS[(G.stamps || []).at(-1) || 0];
+        const lastK = (G.stamps || []).at(-1);
+        guide.href = '#play/' + mId + '/travel/' + ALL_TRIPS[lastK !== undefined ? lastK : routeTrips()[0]];
         guide.textContent = 'Biofuel & travel guide';
       }
     }
@@ -4808,6 +5854,24 @@ const zoomArcade = (() => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const k = e.key,
       onButton = e.target instanceof HTMLButtonElement;
+    if (mode === 'passport') {
+      if (k === 'ArrowRight' || k === 'ArrowDown') {
+        e.preventDefault();
+        selectPassportPlanet(passIdx + 1);
+      } else if (k === 'ArrowLeft' || k === 'ArrowUp') {
+        e.preventDefault();
+        selectPassportPlanet(passIdx - 1);
+      } else if (k.toLowerCase() === 'r' || k === 'Tab' && !onButton) {
+        if (k.toLowerCase() === 'r') {
+          e.preventDefault();
+          cyclePassportRoute();
+        }
+      } else if (k === 'Escape' || k === 'Backspace' || ((k === 'Enter' || k === ' ') && !onButton)) {
+        e.preventDefault();
+        closePassport();
+      }
+      return;
+    }
     if (mode === 'intro') {
       if ((k === 'Enter' || k === ' ') && !onButton) {
         e.preventDefault();
@@ -4816,6 +5880,11 @@ const zoomArcade = (() => {
       return;
     }
     if (mode === 'menu') {
+      if (k.toLowerCase() === 'h' && (curLevel() === 1 || curLevel() === 2) && shellFields().length > 1) {
+        e.preventDefault();
+        cycleHabitat();
+        return;
+      }
       if (k === 'ArrowRight' || k === 'ArrowUp' || k === '+' || k === '=') {
         e.preventDefault();
         goLevel(curLevel() + 1);
@@ -4894,6 +5963,7 @@ const zoomArcade = (() => {
     const s = level();
     if (s !== dialDrag.step) {
       dialDrag.step = s;
+      gaugeT = GAUGE.show;
       beeps.tick();
       buzz(8);
     }
@@ -4939,6 +6009,14 @@ const zoomArcade = (() => {
     }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = local(e);
+    if (mode === 'passport') {
+      if (p.y >= 7 && p.y <= 24 && p.x >= 56 && p.x <= 104) cyclePassportRoute();
+      else if (p.y >= 26 && p.y <= 52) {
+        const idx = clamp(Math.floor((p.x - 9) / 19), 0, routeTrips(passRoute).length - 1);
+        selectPassportPlanet(idx);
+      } else if (p.y >= 186) closePassport();
+      return;
+    }
     if (mode === 'intro') {
       startBang();
       return;
@@ -4984,7 +6062,8 @@ const zoomArcade = (() => {
           z = clamp(scrub.z0 - ((e.clientX - scrub.x0) / r.width) * (W / 40), -0.12, 3.12);
           if (level() !== scrub.step) {
             scrub.step = level();
-            beeps.tick();
+            gaugeT = GAUGE.show;
+                  beeps.tick();
             buzz(8);
           }
         }
@@ -5040,10 +6119,10 @@ const zoomArcade = (() => {
     R(c, x, y - 1, w, h + 2, P.k);
     R(c, x - 1, y, w + 2, h, P.k);
     R(c, x, y, w, h, P.c);
-    // A Tama sits on the card and reacts, as the device's Tama does after a game: it cheers for a star or a new best.
+    // A Tama sits on the card and reacts, as the device's Tama does after a game: on Feed & Grow it wears the raised Young form!
     const cheer = r.nb || r.stars > 0,
       jump = cheer && !reduced && t > 0.75 ? Math.round(Math.abs(Math.sin(t * 7)) * 4) : 0;
-    drawTama(c, x + w - 14, y - jump, { r: 9, type: 'baby', t, face: cheer ? (jump > 2 ? 'cheer' : 'happy') : 'sad', ph: 0.6 });
+    drawTama(c, x + w - 14, y - jump, { r: 9, type: r.petType || 'baby', grow: r.petType && r.petType !== 'baby' ? 1 : 0, t, face: cheer ? (jump > 2 ? 'cheer' : 'happy') : 'sad', ph: 0.6 });
     if (cheer && !reduced && Math.floor(t * 4) % 2) spr(c, S.star, x + w - 2, y - 15 - jump);
     R(c, x, y, w, 15, '#173f3d');
     text(c, G.name, 75, y + 4, P.y, { align: 'center' });
@@ -5054,18 +6133,108 @@ const zoomArcade = (() => {
       spr(c, on ? S.star : S.starOff, 57 + i * 18, y + 57, { scale: on && !reduced && t < at + 0.1 ? 3 : 2 });
     }
     const nextStar = G.stars[r.stars], bestText = r.nb ? 'NEW BEST!' : 'BEST ' + r.best;
-    text(c, bestText, 75, y + 68, r.nb ? '#a64412' : '#3f6963', { align: 'center' });
-    if (nextStar) text(c, 'NEXT STAR ' + nextStar, 75, y + 77, '#3f6963', { align: 'center' });
-    G.fact.forEach((ln, i) => text(c, ln, 75, y + 88 + i * 8, '#173f3d', { align: 'center' }));
-    if (r.fuel > 0) {
-      const label = '+' + r.fuel + ' BIOFUEL',
-        lw = textW(label) + 11,
-        lx = Math.round(75 - lw / 2);
-      spr(c, S.drop, lx + 4, y + 109);
-      text(c, label, lx + 11, y + 106, '#2f7d4f');
+    text(c, bestText, 75, y + 67, r.nb ? '#a64412' : '#3f6963', { align: 'center' });
+    if (nextStar) {
+      text(c, 'NEXT STAR ' + nextStar, 75, y + 75, '#3f6963', { align: 'center' });
+      const prevCut = r.stars > 0 ? G.stars[r.stars - 1] : 0,
+        prog = clamp((r.score - prevCut) / Math.max(1, nextStar - prevCut), 0, 1);
+      R(c, 39, y + 83, 72, 3, P.k);
+      R(c, 40, y + 84, 70, 1, '#c8d6cd');
+      if (prog > 0) R(c, 40, y + 84, Math.max(1, Math.round(70 * prog)), 1, '#2f7d4f');
+    } else text(c, 'ALL 3 STARS!', 75, y + 76, '#a64412', { align: 'center' });
+    const factLines = r.stat && G.fact.length > 2 ? G.fact.slice(0, 2) : G.fact;
+    factLines.forEach((ln, i) => text(c, ln, 75, y + 88 + i * 8, '#173f3d', { align: 'center' }));
+    if (r.stat) {
+      if (r.fuel > 0) {
+        const lw = textW(r.stat) + 11, lx = Math.round(75 - lw / 2);
+        spr(c, S.drop, lx + 4, y + 109);
+        text(c, r.stat, lx + 11, y + 106, '#2f7d4f');
+      } else text(c, r.stat, 75, y + 106, '#a64412', { align: 'center' });
     }
     button(c, 19, y + 115, 52, 16, 'AGAIN', P.y);
     button(c, 79, y + 115, 52, 16, 'BACK', '#ffffff');
+  }
+
+  /* ---------- Travel Souvenir Passport (All 10 Planets across 3 Shell Routes) ---------- */
+  function drawPassport(c, t) {
+    spaceBack(c, reduced ? 0 : t * 4);
+    drawStars(c, t);
+    drawTamaStars(c, t);
+    c.globalAlpha = 0.45;
+    R(c, 0, 0, W, H, '#0a1326');
+    c.globalAlpha = 1;
+    const x = 6, y = 8, w = 138, h = 204,
+      route = routeTrips(passRoute);
+    R(c, x + 2, y + 3, w, h, 'rgba(10,19,38,.55)');
+    R(c, x, y - 1, w, h + 2, P.k);
+    R(c, x - 1, y, w + 2, h, P.k);
+    R(c, x, y, w, h, P.c);
+    R(c, x, y, w, 16, '#173f3d');
+    text(c, 'PASSPORT', x + 5, y + 5, P.y);
+    // Tappable shell-route switcher pill (CLASSIC / JADE / ISLAND)
+    const rTag = ROUTE_LABELS[passRoute],
+       pillCol = passRoute === 'jade' ? '#3d8f49' : passRoute === 'late' ? '#c44d70' : '#3d7dd8';
+    R(c, 60, y + 2, 42, 12, P.k);
+    R(c, 61, y + 3, 40, 10, pillCol);
+    text(c, rTag, 81, y + 5, '#ffffff', { align: 'center' });
+    const rgc = routeGiftCount(passRoute), allGc = giftCount(),
+      cnt = (allGc > rgc ? allGc + '/20' : rgc + '/14');
+    spr(c, S.gift, x + w - textW(cnt) - 10, y + 8);
+    text(c, cnt, x + w - 4, y + 5, '#ffffff', { align: 'right' });
+    // Seven planet stamp medallions for the selected shell route across the top
+    for (let i = 0; i < route.length; i++) {
+      const pk = route[i],
+        px = 18 + i * 19, py = 36,
+        g0 = hasGift(pk, 0), g1 = hasGift(pk, 1),
+        any = g0 || g1, sel = i === passIdx;
+      if (sel) {
+        R(c, px - 9, py - 9, 19, 24, '#173f3d');
+        R(c, px - 8, py - 8, 17, 22, '#fff8e1');
+      }
+      blob(c, px, py - 1, 6, 6, any ? ALL_TRIP_META[pk][1] : '#9aa7b0', sel ? P.k : '#5f6b75');
+      if (any) R(c, px - 3, py - 4, 2, 1, 'rgba(255,255,255,.7)');
+      R(c, px - 4, py + 9, 3, 2, g0 ? '#e58a2c' : '#b8c4c9');
+      R(c, px + 1, py + 9, 3, 2, g1 ? '#e58a2c' : '#b8c4c9');
+    }
+    // Selected planet airmail page
+    const pk = route[passIdx] ?? 0,
+      id = ALL_TRIPS[pk],
+      pair = TRAVEL_PAIRS[id],
+      [pName, pBase] = ALL_TRIP_META[pk];
+    R(c, 11, 54, 128, 128, '#e3d6bc');
+    R(c, 12, 55, 126, 126, '#fffaf0');
+    for (let i = 0; i < 126; i += 8) {
+      R(c, 12 + i, 55, 4, 2, pBase);
+      R(c, 12 + i + 4, 55, 4, 2, '#ffffff');
+      R(c, 12 + i, 179, 4, 2, '#ffffff');
+      R(c, 12 + i + 4, 179, 4, 2, pBase);
+    }
+    if (!packPicture(c, planetPackSprite(pk), 0, 31, 79, 36))
+      c.drawImage(DEST[pk], 11, 59);
+    text(c, pName, 53, 62, '#173f3d');
+    const hosts = pair[2] || [];
+    if (hosts[0]) text(c, hosts[0].split(' (')[0], 53, 73, '#5c736e');
+    if (hosts[1]) text(c, hosts[1].split(' (')[0], 53, 83, '#5c736e');
+    // Two souvenir stamp slots with bespoke pixel-art souvenir icons
+    for (let s = 0; s < 2; s++) {
+      const sy = 102 + s * 37,
+        got = hasGift(pk, s),
+        gName = fitGift(pair[1][s]);
+      R(c, 16, sy, 118, 32, got ? P.k : '#9aa7b0');
+      R(c, 17, sy + 1, 116, 30, got ? '#fff3d6' : '#eff3f5');
+      if (got) {
+        R(c, 17, sy + 1, 4, 30, pBase);
+        spr(c, souvenirSprite(pk, s), 28, sy + 12);
+        text(c, gName, 37, sy + 7, '#173f3d');
+        spr(c, S.star, 28, sy + 24);
+        text(c, 'COLLECTED', 37, sy + 20, '#a64412');
+      } else {
+        text(c, '?', 27, sy + 12, '#7d8f99', { align: 'center' });
+        text(c, 'UNDISCOVERED', 37, sy + 7, '#6b7d87');
+        text(c, 'FLY IN BLAST-OFF', 37, sy + 19, '#8b9ba3');
+      }
+    }
+    button(c, 43, 189, 64, 16, 'BACK', P.y);
   }
 
   /* ---------- Loop ---------- */
@@ -5079,6 +6248,10 @@ const zoomArcade = (() => {
         trans.phase = 1;
         trans.t = 0;
       } else if (trans.phase === 1 && trans.t >= trans.dur) trans = null;
+    }
+    if (starToast) {
+      starToast.t -= dt;
+      if (starToast.t <= 0) starToast = null;
     }
     if (teach > 0) {
       teach -= dt;
@@ -5125,6 +6298,14 @@ const zoomArcade = (() => {
         if (game.demo) game.demo(reduced ? 0.4 : readyT);
       } else if (!trans) {
         game.update(dt);
+        const nowStars = starsOf(game, game.score);
+        if (nowStars > (game._starsEarned || 0)) {
+          game._starsEarned = nowStars;
+          starToast = { n: nowStars, str: nowStars === 3 ? '3 STARS! PARADISE!' : nowStars === 2 ? '2 STARS!' : '1 STAR!', t: 1.5 };
+          beeps.star(nowStars);
+          buzz(16);
+          burst(75, 22, [P.y, '#ffffff', P.p], 14, 55, 0.55);
+        }
         if (game.done) finish();
       }
     } else if (mode === 'result') {
@@ -5141,6 +6322,7 @@ const zoomArcade = (() => {
   function render() {
     const sceneTime = reduced ? 1 : clock;
     if (mode === 'intro') drawIntro(g, sceneTime, bang);
+    else if (mode === 'passport') drawPassport(g, sceneTime);
     else if (mode === 'menu') {
       const G = PLAYS[level()];
       drawZoom(g, z, sceneTime);
@@ -5148,6 +6330,13 @@ const zoomArcade = (() => {
     } else {
       game.draw(g);
       fxDraw(g);
+      if (mode === 'play' && started && !paused && starToast) {
+        const ty = 19 + (reduced ? 0 : Math.round((1 - Math.min(1, (1.5 - starToast.t) * 6)) * -5));
+        R(g, 33, ty - 2, 84, 11, P.k);
+        R(g, 34, ty - 1, 82, 9, '#173f3d');
+        spr(g, S.star, 40, ty + 3.5);
+        text(g, starToast.str, 79, ty, P.y, { align: 'center' });
+      }
       if (mode === 'play') {
         if (!started) {
           drawHint(g, game.hint, reduced ? 0.4 : readyT);
@@ -5229,6 +6418,11 @@ const zoomArcade = (() => {
     hitBox('leave', 'Back to the zoom dial', 29, 119, 92, 26) +
     hitBox('again', 'Play again', 17, 151, 56, 20) +
     hitBox('back', 'Back to the zoom dial', 77, 151, 56, 20) +
+    hitBox('passport', 'Travel souvenir passport', 3, 111, 38, 27) +
+    hitBox('hab', 'Switch habitat', 3, 111, 38, 27) +
+    hitBox('passRoute', 'Switch shell travel route', 58, 7, 46, 17) +
+    ORIGINAL_TRIPS.map((id, i) => hitBox('p' + i, TRAVEL_PAIRS[id][0], 9 + i * 19, 26, 19, 25)).join('') +
+    hitBox('passBack', 'Back to Space menu', 41, 187, 68, 20) +
     '</div>' +
     '<div class="za-side" role="group" aria-label="The four games">' +
     PLAYS.map(
@@ -5257,10 +6451,14 @@ const zoomArcade = (() => {
     reduced = !!motionPreference?.matches;
     if (motionPreference?.addEventListener) on(motionPreference, 'change', (event) => { reduced = event.matches; });
     stage = el.querySelector('.za-stage');
+    stage.dataset.shell = activeModel();
+    stage.dataset.hab = activeField();
     view = el.querySelector('.za-screen');
     vg = view.getContext('2d');
     const q = (name) => el.querySelector('[data-za="' + name + '"]');
     hit = { play: q('play'), dial: q('dial'), out: q('out'), in: q('in'), lv: [0, 1, 2, 3].map((i) => q('l' + i)),
+      passport: q('passport'), hab: q('hab'), passRoute: q('passRoute'), passBack: q('passBack'),
+      planets: ORIGINAL_TRIPS.map((_, i) => q('p' + i)),
       quit: q('quit'), pause: q('pause'), resume: q('resume'), leave: q('leave'), again: q('again'), back: q('back') };
 
     // Paint the other levels' backdrops a moment after opening, one at a time, so that turning the dial
@@ -5304,6 +6502,11 @@ const zoomArcade = (() => {
     });
     on(hit.again, 'click', again);
     on(hit.back, 'click', toMenu);
+    on(hit.passport, 'click', () => openPassport());
+    on(hit.hab, 'click', cycleHabitat);
+    on(hit.passRoute, 'click', cyclePassportRoute);
+    on(hit.passBack, 'click', closePassport);
+    hit.planets.forEach((b, i) => on(b, 'click', () => selectPassportPlanet(i)));
     on(view, 'pointerdown', viewDown);
     on(view, 'pointermove', viewMove);
     on(view, 'pointerup', viewEnd);
@@ -5333,6 +6536,7 @@ const zoomArcade = (() => {
     trans = null;
     bang = 0;
     teach = 0;
+    starToast = null;
     started = false;
     paused = false;
     dialDrag = pinch = tap = scrub = null;
@@ -5400,11 +6604,17 @@ const zoomArcade = (() => {
     return best ? 'Best ' + best + ' ' + '★'.repeat(n) + '☆'.repeat(3 - n) : TILE_HINTS[G.hint];
   }
 
+  function refreshPics() {
+    document.querySelectorAll('zoom-pic').forEach((el) => paintPic(el));
+  }
+
   return {
     open,
     stat,
     art: (id) => '<zoom-pic data-id="' + id + '"></zoom-pic>',
     stars: totalStars,
+    gifts: giftCount,
+    refreshPics,
     // For tools/check-zoom.py, which plays each game with a simple robot.
     debug: {
       get open() {
@@ -5425,10 +6635,29 @@ const zoomArcade = (() => {
       get result() {
         return result;
       },
+      get field() {
+        return activeField();
+      },
+      get passIdx() {
+        return passIdx;
+      },
+      get passRoute() {
+        return passRoute;
+      },
+      get LINES() {
+        return linesFor(activeField());
+      },
+      linesFor,
+      ALL_TRIPS,
+      ALL_TRIP_META,
+      routeTrips,
+      cycleHabitat,
+      cyclePassportRoute,
+      openPassport,
+      closePassport,
       PLAYS,
       keys,
       TRIPS,
-      LINES,
       begin: beginRound,
       step(dt, quiet) {
         update(dt);
