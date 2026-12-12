@@ -1,5 +1,5 @@
 'use strict';
-/* My Tama card: its own page (#card), the strip of its six numbers on the homepage, and the picture to share.
+/* My Tama card: its own page (#card), a one-line link to it on the homepage, and the picture to share.
    Every number comes from elsewhere in the guide, and each one says what raises it and leads straight there:
    adults marked as raised and the collection badges (the sticker book), generations and the planet level
    (My Tama), and the best Mystery Tama and Who’s that Tama? streaks (Fun zone). Nothing new is stored.
@@ -44,7 +44,7 @@ function cardNumbers() {
 const CARD_ICONS = { raised: 'faces', badges: 'trophy', generations: 'egg', puzzle: 'flame', quiz: 'target', level: 'planet' };
 const cardMeter = ([have, need]) =>
   '<span class="card-meter" aria-hidden="true"><i style="width:' + (need ? Math.round((Math.min(have, need) / need) * 100) : 0) + '%"></i></span>';
-// For each number: what raises it, where it stands, and the way there. `hint` is the short line on the homepage.
+// For each number: what raises it, where it stands, and the way there.
 function cardGuide() {
   const { done, total } = collectionProgress('all');
   const next = nextBadge(),
@@ -61,7 +61,6 @@ function cardGuide() {
     packed('card-level', 'step', n, n < 0 ? '−' : '+', 'card-step', 'data-model="' + mid + '" aria-label="' + levelName + (n < 0 ? ' down' : ' up') + '"' + (enabled ? '' : ' disabled'));
   return {
     raised: {
-      hint: done >= total ? 'All raised' : 'Mark raised',
       how: 'Adults you have raised, on all seven shells. Tick each one off in the sticker book: tap its portrait, then <b>Mark as raised</b>.',
       now: done >= total ? 'Every adult is in your sticker book.' : total - done + ' still to raise.',
       meter: [done, total],
@@ -70,7 +69,6 @@ function cardGuide() {
         (done < total ? action('card-go', ic('dice') + ' Surprise me', 'bookmark', 'data-go="surprise" title="Open an adult you have not raised yet"') : ''),
     },
     badges: {
-      hint: next ? 'Next: ' + next[0] : 'All earned',
       how: 'Eight collection badges, all earned by raising adults.',
       now: next
         ? 'Closest: <b>' + esc(next[0]) + '</b>, ' + esc(next[1].charAt(0).toLowerCase() + next[1].slice(1)) + ' (' + next[2] + ' of ' + next[3] + ').'
@@ -79,7 +77,6 @@ function cardGuide() {
       act: action('card-go', 'See the badges', 'primary', 'data-go="badges"'),
     },
     generations: {
-      hint: !run ? (latest ? 'Track next' : 'Track one') : stage === 'young' ? 'Record adult' : stage === 'adult' ? 'Start next' : 'Keep going',
       how: 'Each adult you record in My Tama: track your Tama as it grows, then tell the tracker who it became.',
       now: !run
         ? latest
@@ -97,7 +94,6 @@ function cardGuide() {
         '</a>',
     },
     puzzle: {
-      hint: today && today.done ? (today.won ? 'Solved today' : 'Back tomorrow') : 'Play today',
       how: 'Days in a row you solve the daily Mystery Tama. Your best run is on the card.',
       now:
         today && today.done
@@ -111,14 +107,12 @@ function cardGuide() {
       act: action('card-go', today && today.done ? 'See today’s puzzle' : 'Play today’s puzzle', 'primary', 'data-go="puzzle"'),
     },
     quiz: {
-      hint: 'Play',
       how: 'Silhouettes you name in a row in Who’s that Tama? Your best run is on the card.',
       now: quiz.best >= 10 ? 'You have the Sharp eye trophy.' : 'Ten in a row earns the Sharp eye trophy.',
       meter: null,
       act: action('card-go', 'Play Who’s that Tama?', 'primary', 'data-go="quiz"'),
     },
     level: {
-      hint: 'Update',
       how:
         'Your ' + (galaxy ? 'galaxy' : 'planet') + ' level on ' + esc(modelsById[mid].name) +
         (latest ? ', the shell of your latest recorded adult' : '') +
@@ -132,34 +126,22 @@ function cardGuide() {
   };
 }
 
-/* ---------- On the homepage: the numbers, each a way to raise it ---------- */
-// Two of the six lead to another page; the rest open the game or book that raises them.
-const CARD_PAGES = { generations: '#tama', level: '#card/level' };
+/* ---------- On the homepage: one line that opens the card's page ---------- */
+// The owner asked for a shorter, simpler homepage (December 12): the six numbers and their ways to raise them are on
+// the card's page, one tap away. The line shows the first two numbers, or what the card is for until one is started.
 function cardStrip() {
   const nums = cardNumbers(),
-    guideFor = cardGuide();
+    num = (key) => nums.find((n) => n.key === key).value.replace(' / ', '/');
   const fresh = !raised.size && !tamaLog.length && !arcade.stats.best && !quiz.best && !planetProgress(cardLevelModel()).level;
-  const tiles = nums
-    .map((n) => {
-      const [have, of] = n.value.split(' / ');
-      const inner =
-        '<b>' + ic(CARD_ICONS[n.key]) + '<span>' + esc(have) + (of ? '<small>/' + esc(of) + '</small>' : '') + '</span></b><span class="card-stat-label">' + esc(n.label) +
-        '</span><em>' + esc(guideFor[n.key].hint) + '<span aria-hidden="true"> ›</span></em>';
-      return CARD_PAGES[n.key]
-        ? '<a class="card-stat" data-stat="' + n.key + '" href="' + CARD_PAGES[n.key] + '">' + inner + '</a>'
-        : '<button type="button" class="card-stat" data-action="card-go" data-go="' + n.key + '" data-stat="' + n.key + '">' + inner + '</button>';
-    })
-    .join('');
+  const line = fresh ? 'Six numbers to raise and share' : num('raised') + ' adults raised · ' + num('badges') + ' badges';
   return (
-    '<section class="card-strip" aria-labelledby="card-strip-title"><div class="card-strip-head lit"><h2 id="card-strip-title"><i class="mini-card" aria-hidden="true"><b></b>' +
+    '<a class="card-strip" href="#card"><i class="mini-card" aria-hidden="true"><b></b>' +
     nimg(cardStar().star) +
-    '<u></u><u></u></i>My Tama card</h2><a class="card-strip-all" href="#card">See and share ' +
+    '<u></u><u></u></i><span class="card-strip-text"><b>My Tama card</b><span class="card-strip-line">' +
+    esc(line) +
+    '</span></span>' +
     ic('arrow') +
-    '</a></div>' +
-    (fresh ? '<p class="card-strip-lead">Six numbers go on your card. Tap one to start raising it.</p>' : '') +
-    '<div class="card-stats">' +
-    tiles +
-    '</div></section>'
+    '</a>'
   );
 }
 
@@ -222,8 +204,9 @@ function cardPage() {
   );
 }
 // Draws the picture for the page. A picture already on show stays until the new one is ready, so a change
-// redraws it without a blank moment; only the newest of several drawings is shown.
-function paintCard() {
+// redraws it without a blank moment; only the newest of several drawings is shown. Its name is its own: the
+// pages share one global scope, and a paintCard here replaced Memory match's, so its cards never turned over.
+function paintTamaCard() {
   clearTimeout(cardTimer);
   const token = ++cardDrawing;
   const draw = async () => {
@@ -259,22 +242,22 @@ function paintCard() {
   if (cardUrl) cardTimer = setTimeout(draw, 150);
   else draw();
 }
-// After a game, the sticker book or a level sheet closes, fresh numbers: the strip's tiles and the page's boxes are
+// After a game, the sticker book or a level sheet closes, fresh numbers: the homepage line and the page's boxes are
 // drawn again, and the control that opened the sheet gets focus back.
 function refreshCardViews() {
-  const key = returnFocus && returnFocus.closest && returnFocus.closest('.card-strip, .card-page') ? cardControlKey(returnFocus) : null;
+  const key = returnFocus && returnFocus.closest && returnFocus.closest('.card-page') ? cardControlKey(returnFocus) : null;
   const strip = guide.querySelector('.card-strip');
   if (strip) strip.outerHTML = cardStrip();
   const page = state.view === 'card' && guide.querySelector('.card-page');
   if (page) {
     page.querySelector('.card-guide').outerHTML = cardRows();
     page.querySelector('.card-about').outerHTML = cardAbout();
-    paintCard();
+    paintTamaCard();
   }
   if (key) returnFocus = guide.querySelector(key) || returnFocus;
 }
 const cardControlKey = (el) =>
-  el.dataset.go ? '[data-action="' + el.dataset.action + '"][data-go="' + el.dataset.go + '"]' + (el.closest('.card-strip') ? '.card-stat' : ':not(.card-stat)')
+  el.dataset.go ? '.card-page [data-action="' + el.dataset.action + '"][data-go="' + el.dataset.go + '"]'
     : el.dataset.action ? '.card-page [data-action="' + el.dataset.action + '"]'
       : null;
 document.getElementById('sheet').addEventListener('close', () => {
@@ -338,7 +321,7 @@ function cardClick(a) {
       if (cardFile && navigator.share) navigator.share({ files: [cardFile], title: 'My Tama card', text: 'My Tamagotchi Paradise collection on Tama Atlas' }).catch(() => {});
       return;
     case 'card-retry':
-      paintCard();
+      paintTamaCard();
       return;
   }
 }

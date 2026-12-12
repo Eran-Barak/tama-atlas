@@ -17,6 +17,7 @@ computer, where nothing should have changed. dist/fold.css holds the layouts thi
   - the controls a game needs straight away are in view without scrolling;
   - the simulators' and the arcade's screens are as large as each size has room for (so they cannot
     quietly shrink again), and are drawn in whole proportions;
+  - the arcade's screen keeps one size from the dial through each game's hint, a pause and its result;
   - the Zoom Arcade's list of four games opens the game that is tapped, and does not end a round in play;
   - the evolution celebration's button can be reached on the shortest screen, and a tap beside the card closes it;
   - the Mystery Tama box for typing a name stays in the top half of a sideways screen, clear of a keyboard;
@@ -144,8 +145,7 @@ HOME = r"""() => {
     swipe: row.scrollWidth - row.clientWidth,
     dots: !dots || getComputedStyle(dots).display === 'none' ? null : [...dots.children].map((d) => d.classList.contains('on')),
     games: box(row.querySelector('.fun-minis')), gameCount: row.querySelectorAll('.fun-mini').length,
-    strip: document.querySelector('.card-strip') && { ...box(document.querySelector('.card-strip')),
-      tiles: [...document.querySelectorAll('.card-strip .card-stat')].map(box) },
+    strip: document.querySelector('.card-strip') && box(document.querySelector('.card-strip')),
     start: start && { open: start.open, ...box(start), head: box(start.querySelector('summary')),
       label: [...start.querySelectorAll('.start-toggle span')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.textContent).join('|'),
       steps: [...start.querySelectorAll('.steps li')].filter((li) => li.checkVisibility()).length } };
@@ -203,18 +203,14 @@ with sync_playwright() as p:
             bad(label, "the New here? card should start " + ("open" if roomy else "as one line"), start)
         if start["t"] < max(fun["b"], tama["b"]) - 1 or start["l"] < 0 or start["r"] > at["vw"] + 1: bad(label, "the New here? card belongs under the two cards, inside the screen", start)
         if not roomy and start["head"]["h"] < 43.9: bad(label, "the New here? title line should be fingertip-sized", start["head"]["h"])
-        # The My Tama card's six numbers: under the two cards, above New here?, inside the screen, each a fingertip target,
-        # in two columns on a narrow phone, three on the inner screen (like the card) and one row on a computer.
+        # The My Tama card: one short line under the two cards, above New here?, inside the screen and fingertip-sized.
         strip = at["strip"]
-        if not strip or len(strip["tiles"]) != 6:
-            bad(label, "the My Tama card's six numbers should follow the two cards", strip)
+        if not strip:
+            bad(label, "the My Tama card's line should follow the two cards", strip)
         else:
-            columns = len({round(t["l"]) for t in strip["tiles"]})
-            want = 6 if shape == "stack" else 3 if width >= 560 else 2
-            if strip["t"] < max(fun["b"], tama["b"]) - 1 or strip["b"] > start["t"] + 1: bad(label, "the card's numbers belong between the two cards and New here?", strip)
-            if strip["l"] < 0 or strip["r"] > at["vw"] + 1: bad(label, "the card's numbers are wider than the screen", strip)
-            if columns != want: bad(label, "the card's numbers should be in %d columns, are in" % want, columns)
-            if min(t["h"] for t in strip["tiles"]) < 43.9: bad(label, "each of the card's numbers should be fingertip-sized", [round(t["h"]) for t in strip["tiles"]])
+            if strip["t"] < max(fun["b"], tama["b"]) - 1 or strip["b"] > start["t"] + 1: bad(label, "the card's line belongs between the two cards and New here?", strip)
+            if strip["l"] < 0 or strip["r"] > at["vw"] + 1: bad(label, "the card's line is wider than the screen", strip)
+            if strip["h"] < 43.9 or strip["h"] > 80: bad(label, "the card's line should be one fingertip-sized row", round(strip["h"]))
         page.locator(".start-card > summary").click()
         page.wait_for_timeout(250)
         now = page.evaluate(HOME)["start"]
@@ -455,6 +451,38 @@ with sync_playwright() as p:
     if page.evaluate("document.activeElement.dataset.id") != next_id:
         bad("Back did not focus the character that opened the nested route")
     ctx.close()
+
+    # The arcade's screen keeps one size from the dial to each game's hint, a pause and a round's result, at its largest:
+    # the line under it keeps room for the longest line the arcade writes. On the outer screen the screen used to
+    # shrink when a round ended (a third line) and grow again on Again. December 11.
+    for step in ("outer screen, upright", "two windows side by side", "small phone", "inner screen, upright"):
+        width, height, _ = SIZES[step]
+        ctx = browser.new_context(viewport={"width": width, "height": height}, has_touch=True, is_mobile=True)
+        ctx.add_init_script("try{localStorage.setItem('paradise-theme','%s');localStorage.setItem('paradise-start-dismissed','1')}catch(e){}" % THEME)
+        page = ctx.new_page()
+        page.goto(URL + "#fun")
+        page.wait_for_timeout(400)
+        page.evaluate("try{arcade.zoom.intro=true;saveArcade()}catch(e){};openGame('zoom')")
+        page.wait_for_timeout(450)
+        stage = "Math.round(document.querySelector('dialog[open] .za-stage').getBoundingClientRect().width)"
+        seen = {"the dial": page.evaluate(stage)}
+        page.evaluate("document.querySelector('dialog[open] [data-za=passport]').click()")
+        page.wait_for_timeout(300)
+        seen["the passport"] = page.evaluate(stage)
+        page.evaluate("document.querySelector('dialog[open] [data-za=passBack]').click()")
+        for game in ("blast", "scoop", "feed", "guard"):
+            page.evaluate("closeSheet();openGame('%s')" % game)
+            page.wait_for_timeout(450)
+            seen[game + "'s hint"] = page.evaluate(stage)
+            page.evaluate("(()=>{const D=zoomArcade.debug;D.begin();D.step(1/60);document.querySelector('dialog[open] [data-za=pause]').click()})()")
+            page.wait_for_timeout(300)
+            seen[game + " paused"] = page.evaluate(stage)
+            page.evaluate("(()=>{const D=zoomArcade.debug;document.querySelector('dialog[open] [data-za=resume]').click();let n=0;while(D.mode==='play'&&n<60*400){D.step(1/60,true);n++}D.step(1/60)})()")
+            page.wait_for_timeout(450)
+            seen[game + "'s result"] = page.evaluate(stage)
+        if len(set(seen.values())) != 1 or not page.locator("dialog[open] .za-guide").is_visible():
+            bad(step, "the arcade's screen should keep one size, with the guide link in view:", seen)
+        ctx.close()
 
     # Unfolding, turning and folding with a game open. Between the two screens Safari passes through an odd size
     # for a moment (466 x 498 was measured); the sheet must come out right at the end of every step.

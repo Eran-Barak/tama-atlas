@@ -877,6 +877,21 @@ function trackerClick(a) {
       return;
     }
     case 'my-reset':
+      // One tap used to wipe the tracked Tama at once; ask first, since nothing brings it back.
+      showSheet(
+        'Reset the tracker?',
+        '<p class="sheet-p">The tracker forgets this Tama: its stage, care mistakes and Hunger and Happy counts. Your collection stays.</p><div class="tama-row">' +
+          action('my-reset-yes', 'Reset tracker', 'primary') +
+          action('my-reset-no', 'Keep tracking', 'bookmark') +
+          '</div>',
+      );
+      return;
+    case 'my-reset-no':
+      closeSheet();
+      return;
+    case 'my-reset-yes':
+      closeSheet();
+      if (!run) return;
       Object.assign(draft, { model: run.model, field: run.field, target: run.target, stage: 'baby' });
       run = null;
       goalOffer = null;
