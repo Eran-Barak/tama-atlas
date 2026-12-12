@@ -204,10 +204,10 @@ const PLANET_STEPS = [
   ['Start a new generation with Breed or New Egg', []],
   // Paradise Tools, TamaVault and the Japanese Paradise Complete Guide put cooking here; the Tamagotchi Wiki lists cooked meals at Level 6.
   ['Switch fields for the first time', ['Cooking meals']],
-  ['Raise your second adult', ['A third Egg Hunt Shirotama', 'Normal difficulty in Lab minigames', 'Selling items', 'Cooked meals in the Food menu', 'The first special snacks']],
-  ['Raise your third adult', ['More special snacks']],
-  ['Raise your fourth adult', ['More special snacks']],
-  ['Raise your fifth adult', ['Hard difficulty in Lab minigames', 'More special snacks']],
+  ['Raise your second adult', ['A third Egg Hunt Shirotama', 'Normal difficulty in Lab minigames', 'Selling items', 'Cooked meals in the Food menu']],
+  ['Raise your third adult', []],
+  ['Raise your fourth adult', []],
+  ['Raise your fifth adult', ['Hard difficulty in Lab minigames']],
   ['Raise your sixth adult', ['A fourth Egg Hunt Shirotama', 'The Lab Staff credits', 'A fully populated planet']],
 ];
 // Orange Tropics and White Glacier keep their own schedule (Paradise Tools, “Shell progression”). Fields, space travel
@@ -253,6 +253,12 @@ function planetLadder(mid) {
     unlocks.push(...step[1]);
     if (book !== 'late' && level === (book === 'jade' ? 3 : 6)) unlocks.push('Deco items and planet accessories');
     if (book === 'jade' && level === 6) unlocks.push('Random Boba replaces Random Jelly in the Lab shop');
+    // The special snacks that go on sale at this level, by name, from the Food page's Special snacks list (Paradise Tools).
+    // Orange Tropics and White Glacier name theirs in LATE_STEPS.
+    if (book !== 'late') {
+      const sold = SPECIAL_SNACKS.filter((row) => row[book === 'jade' ? 6 : 5] === level).map((row) => row[0]);
+      if (sold.length) unlocks.push('Special snacks: ' + sold.slice(0, -1).join(', ') + (sold.length > 1 ? ' and ' : '') + sold[sold.length - 1]);
+    }
     return { req: step[0], unlocks };
   });
 }

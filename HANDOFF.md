@@ -79,11 +79,11 @@ Nothing was tried on an iPhone, and the two-device choice a signed-in visitor se
 
 [PR #4](https://github.com/Eran-Barak/tama-atlas/pull/4) completed the old “First task.” [PR #5](https://github.com/Eran-Barak/tama-atlas/pull/5) introduced the Arcade and simulator improvements, including Neon Galaxy. [PR #6](https://github.com/Eran-Barak/tama-atlas/pull/6) and [PR #7](https://github.com/Eran-Barak/tama-atlas/pull/7) fixed folding and replay. [PR #8](https://github.com/Eran-Barak/tama-atlas/pull/8) added device controls, My Lab activities and phone layout improvements. Use the [gameplay handoff](HANDOFF-gameplay.md) for supporting sources and repeatable visitor journeys.
 
-### The full suite in an agent sandbox, December 11
+### The full suite in an agent sandbox, December 12
 
 Late on December 11 the owner asked for a regular review of every file that fixes failures and makes improvements without asking for approval.
 
-**What was checked, about 10 PM Eastern.** Since the [history rewrite](#history-rewrite-december-11) one GitHub run had failed, [Copilot setup](https://github.com/Eran-Barak/tama-atlas/actions/runs/48886832726), and PR #85 had already fixed it. [The newest deployment](https://github.com/Eran-Barak/tama-atlas/actions/runs/48921509897) passed 56 live checks for `tama-atlas-6d6449c02a86`, the version `main` builds. Copilot’s cloud sandbox reaches GitHub’s hosts only, so tamaatlas.com could not be opened there; that live check is the evidence for the public site.
+**What was checked, about 10 PM Eastern.** Since the [history rewrite](#history-rewrite-december-11) one GitHub run had failed, [Copilot setup](https://github.com/Eran-Barak/tama-atlas/actions/runs/48886832726), and PR #85 had already fixed it. [The newest deployment](https://github.com/Eran-Barak/tama-atlas/actions/runs/48921509897) passed 56 live checks for `tama-atlas-6d6449c02a86`, the version `main` built, and [the one after PR #98](https://github.com/Eran-Barak/tama-atlas/actions/runs/48922523642) passed 56 for `tama-atlas-d663cc719aef`. Copilot’s cloud sandbox reaches GitHub’s hosts only, so tamaatlas.com could not be opened there; those live checks are the evidence for the public site.
 
 **What failed.** In that sandbox the full suite on `main` stopped at `pr-revisions`. The sandbox sets Git’s `safe.bareRepository=explicit`, and the check named its bare test repository with `git -C`, which Git then refuses (“not in a git directory”). GitHub’s runners do not set it, so **Safe to merge?** never saw the failure. `tools/check-pr-revisions.py` now names that repository with `--git-dir`; it passes with and without the setting.
 
@@ -157,6 +157,8 @@ On December 11 the owner sent an iPhone screenshot of **Choose your model** on t
 - **Left as it was.** The **Shell simulators** picker still shows each field’s landscape behind its shell. The owner was asked whether to simplify it the same way.
 
 ### Snacks the simulators were missing, December 11
+
+For Guide Search, the three shop-level columns in `SPECIAL_SNACKS` cover the six field shells. A null entry means that shell’s shop does not sell the snack. Neon’s per-item levels remain unverified. Show its separate acquisition notes before the six-shell table when Neon is selected. The Japanese snack list marks Be Green Juice and Random Jelly as item exchanges on Neon and gives their earlier shells’ shop prices. [Paradise Complete Guide, snack table and footnote 3](https://tamapara-wiki.com/おやつリスト/)
 
 Happy Pancakes (all shells; 3,000 G, +20 Happy, Lv. 7, or Lv. 4 on Orange and White), Sunsun Orange and White Slushy (Orange and White only; 3,000 G, +1 Happy, Lv. 5, dye orange or white) joined the simulators’ snack shop. Prices: GMMan’s item list. Levels and effects: Paradise Tools’ guide page (read in a browser, December 11) and the Paradise Complete Guide’s snack list. Sources quoted in [the changelog](CHANGES.md).
 
