@@ -1922,10 +1922,11 @@ function showGenes(fid = null) {
 }
 // Choose your model stays simple, by the owner's decision of December 11, 2026: each shell is its product photo, its
 // name and "Starts on …" on a plain card, with the current model highlighted. The owner found the busier look, with each
-// shell's field landscape behind it, cluttered; the Shell simulators picker (sim-hub.js) follows the same rule. Add no
-// field landscapes (habitatPreview), scenery, background pictures, colours per shell or extra lines, and ask the owner
-// before changing how this sheet looks (HANDOFF.md, "Choose your model stays simple"). check_model_picker_simple in
-// tools/check-site.py enforces it.
+// shell's field landscape behind it, cluttered. The Shell simulators picker (sim-hub.js) opens the same way and offers
+// the landscapes only as a layout a visitor chooses; this sheet has no such choice. Add no field landscapes
+// (habitatPreview), scenery, background pictures, colours per shell or extra lines, and ask the owner before changing how
+// this sheet looks (HANDOFF.md, "Choose your model stays simple"). check_model_picker_simple in tools/check-site.py
+// enforces it.
 function showModelPicker() {
   showSheet(
     'Choose your model',

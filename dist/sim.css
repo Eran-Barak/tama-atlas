@@ -659,11 +659,22 @@ dialog:has(.ts-wait) .sheet-top h2 {
 }
 
 /* ---------- The shell picker ---------- */
-/* Plain matching cards, as in Choose your model: each shell's photo, its name and one line. The owner asked on
-   December 11, 2026 for this list to be simple too: no field landscapes, background pictures or colours per shell here
-   (HANDOFF.md, "Choose your model stays simple"). */
+/* Simple, the default layout: plain matching cards, as in Choose your model, each shell's photo, its name and one line.
+   The owner asked on December 11, 2026 for this list to be simple, then for the field landscapes as a layout visitors
+   can choose (Field pictures, below). No field landscapes, background pictures or colours per shell in Simple, and
+   Simple stays the default (HANDOFF.md, "Choose your model stays simple"). */
 .sim-pick {
   gap: 12px;
+}
+/* Layout: Simple or Field pictures, over the cards. */
+.sim-layout {
+  align-items: center;
+}
+.sim-layout-label {
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 650;
 }
 /* Two columns, as in Choose your model; the wide landscape sheet takes four (fold.css). */
 .sim-grid {
@@ -696,7 +707,7 @@ dialog:has(.ts-wait) .sheet-top h2 {
   mix-blend-mode: multiply;
 }
 /* Photos on white cannot blend into a dark card */
-html[data-theme='dark'] .sim-product {
+html[data-theme='dark'] .sim-product:not(.lit) {
   mix-blend-mode: normal;
   border-radius: 9px;
 }
@@ -713,6 +724,80 @@ html[data-theme='dark'] .sim-product {
   color: var(--muted);
   font-size: 0.77rem;
   font-style: normal;
+}
+/* Field pictures, the layout a visitor can choose instead: each shell in front of its starting or saved field's
+   landscape, as the list looked until December 11, 2026. */
+.sim-grid.is-fields {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 600px) {
+  .sim-grid.is-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .sim-grid.is-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.is-fields .sim-tile {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: 0;
+  padding: 4px;
+  border-radius: 14px;
+}
+.sim-shot {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 100%;
+  height: clamp(52px, 8vh, 70px);
+  border-radius: 10px;
+  background: var(--tile);
+  overflow: hidden;
+}
+html[data-theme='dark'] .sim-shot {
+  background: var(--tile-dark);
+}
+.sim-shot .habitat-preview, .sim-research {
+  position: absolute;
+  right: 0;
+  width: 76%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+.sim-research {
+  display: grid;
+  place-items: center end;
+  padding-right: 10%;
+  color: #3a6485;
+  background: repeating-linear-gradient(0deg, transparent 0 7px, #8bb6bc55 7px 8px),
+              repeating-linear-gradient(90deg, #def0f0 0 7px, #bddbdc 7px 8px);
+}
+.sim-research .ic { width: 26px; height: 26px; }
+.sim-shot .sim-product {
+  position: relative;
+  width: auto;
+  height: 100%;
+  max-width: 62%;
+  aspect-ratio: 1;
+  background: white;
+  border-radius: 0 48% 48% 0;
+  box-shadow: 3px 0 0 var(--tile);
+  mix-blend-mode: normal;
+}
+.is-fields .sim-caption {
+  display: grid;
+  gap: 3px;
+  padding: 6px 4px 4px;
+}
+.is-fields .sim-tile strong {
+  font: 800 0.86rem/1.15 var(--title);
+  letter-spacing: -0.01em;
+}
+.is-fields .sim-tile em {
+  margin-top: 0;
+  font-size: 0.72rem;
+  line-height: 1.2;
 }
 .sim-edition {
   display: flex;

@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Choose how the Shell simulators list looks · December 11, 2026
+
+The [Shell simulators](https://tamaatlas.com/#fun/sim) list now has **Layout** buttons over the cards. **Simple**, the default, is the plain list of photos, names and one line. **Field pictures** brings back the earlier look, each shell in front of its field’s picture, for visitors who prefer it. The guide remembers the choice in that browser. The site check still requires Simple first and plain, and now also tries Field pictures. [The owner’s rule and the checks](HANDOFF.md#choose-your-model-stays-simple-december-11)
+
 ## Simulators closer to the device’s screens · December 12, 2026
 
 The owner asked for the simulators and Zoom Arcade to be reviewed and made as close as possible to the real Tamagotchi Paradise. Each change below was compared with the pictures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/). All drawings are the guide’s own code; no Bandai picture or firmware sprite was added. [Sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)

@@ -634,20 +634,60 @@ def check_model_picker_simple(browser):
 
 
 def check_sim_picker_simple(browser):
-    """The Shell simulators picker is as simple as Choose your model, as the owner asked on December 11, 2026: each shell
-    and My Lab is its photo, its name and one line (what its save is up to, and a started shell's saved field) on a
-    plain card. Until then each card put the field's landscape behind the shell, which the owner found cluttered. This
-    fails if scenery, background pictures, more pictures or more lines come back, or if the cards take colours of their
-    own. Ask the owner before changing how the picker looks; do not loosen this check to let such a change through."""
+    """The Shell simulators picker opens simple, like Choose your model, as the owner asked on December 11, 2026: each
+    shell and My Lab is its photo, its name and one line (what its save is up to, and a started shell's saved field) on a
+    plain card. The owner then asked for the old look, each shell in front of its field's landscape, as a layout a visitor
+    can choose: Layout offers Simple (the default) and Field pictures, remembered in this browser (ta-sim-layout). This
+    fails if Simple stops being the default, if scenery, background pictures, more pictures or more lines come back to
+    Simple, or if the cards there take colours of their own; and if Field pictures stops showing the landscapes, forgets
+    the choice or does not give Simple back. Ask the owner before changing how either layout looks; do not loosen this
+    check to let such a change through."""
+    global problems
     for theme, width, height, context in picker_contexts(browser):
         page = context.new_page()
         where = "%s %dx%d" % (theme, width, height)
+        grid = page.locator("dialog[open] .sim-grid")
+        simple = page.get_by_role("button", name="Simple", exact=True)
+        fields = page.get_by_role("button", name="Field pictures", exact=True)
+
+        def fields_shown(label):
+            # Each shell in front of its field's landscape, My Lab in front of its research grid.
+            global problems
+            expect(fields).to_have_attribute("aria-pressed", "true")
+            expect(simple).to_have_attribute("aria-pressed", "false")
+            expect(grid).to_have_class("sim-grid is-fields")
+            seen = page.evaluate("""() => [...document.querySelectorAll('dialog[open] .sim-grid > .sim-tile')].map((t) =>
+              [t.dataset.game, t.querySelectorAll('.sim-shot .habitat-preview').length, t.querySelectorAll('.sim-shot .sim-research').length])""")
+            wrong = [s for s in seen if (s[1], s[2]) != ((0, 1) if s[0] == "sim-lab" else (1, 0))]
+            if len(seen) != 8 or wrong:
+                problems += 1
+                print(where, label, "Field pictures lost a shell's landscape or My Lab's grid:", seen)
+
         try:
             page.goto(URL + "#fun")
             page.locator(".sim-card").click()  # The Fun page's Shell simulators card, as the visitor opens it.
+            expect(simple).to_have_attribute("aria-pressed", "true")
+            expect(fields).to_have_attribute("aria-pressed", "false")
             inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS, where + " first visit")
+            # Field pictures redraws the cards in place, keeping focus on the button; Simple gives the plain cards back.
+            fields.click()
+            expect(fields).to_be_focused()
+            fields_shown("after choosing Field pictures")
+            if page.evaluate("localStorage.getItem('ta-sim-layout')") != "fields":
+                problems += 1
+                print(where, "Field pictures was not remembered")
+            page.goto(URL + "#growth")
+            page.goto(URL + "#fun/sim")
+            fields_shown("reopened after choosing Field pictures")
+            simple.click()
+            expect(simple).to_be_focused()
+            inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS, where + " back to Simple")
+            if page.evaluate("localStorage.getItem('ta-sim-layout')") is not None:
+                problems += 1
+                print(where, "Simple left a layout setting behind")
             if (theme, width) == ("light", 382):
-                # A started Purple Sky at Level 4 with an egg in Water: its one line says so, with no picture of Water.
+                # A started Purple Sky at Level 4 with an egg in Water: its one line says so, with no picture of Water in
+                # Simple, and Water's landscape behind it in Field pictures.
                 page.evaluate("""async () => {
                   await simHub.load();
                   const purple = TSIM.start('purple');
@@ -662,9 +702,14 @@ def check_sim_picker_simple(browser):
                 page.goto(URL + "#fun/sim")
                 inspect_simple_picker(page, "Shell simulators", ".sim-grid", "data-game", SIM_CARDS,
                                       where + " with a started Purple Sky")
-                expect(page.locator('.sim-tile[data-game="sim-purple"]')).to_contain_text("Lv. 4 · Egg · Water")
+                purple = page.locator('.sim-tile[data-game="sim-purple"]')
+                expect(purple).to_contain_text("Lv. 4 · Egg · Water")
+                fields.click()
+                expect(purple.locator(".sim-shot .hp-water")).to_have_count(1)
+                expect(purple).to_contain_text("Lv. 4 · Egg · Water")
         finally:
             context.close()
+
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
