@@ -87,6 +87,9 @@ The owner asked to “improve simplicity of Tama-atlas guide”. Asked which par
 - **Size.** At 382 × 580 the homepage went from 2,889 to 2,571 pixels tall; the line is 56 pixels on a phone and on the inner screen.
 - **Checks.** `check_tama_card` now expects one link with no buttons of its own, under 80 pixels, and drives the numbers from the card page's boxes (sticker book focus return, quiz streak, the line counting a raised adult). `check-fold.py` expects the line between the cards and New here?, inside the screen and 44 to 80 pixels tall, at seven sizes. Looked at in Chromium at 382 × 580 (light and dark) and 951 × 585; emulated, not on an iPhone.
 - **Still open from the same request:** a calmer Fun page (Trophies folded into one line), fewer top tabs (the folding check requires eight) and plainer wording on the busiest pages. Ask the owner before taking one on.
+### Simulators closer to the device’s screens, December 12
+
+In every shell simulator with guide graphics, Tama Space now has Bandai’s navy sky with a dotted Milky Way band and yellow twinkling stars, and the planet has a face that blinks, smiles while the dial turns and frowns when a Tama has died. Sleeping Tamas shut their eyes and idle ones blink (108 of the 198 character pictures; the rest stay as they were), Clean Poop’s water pushes Tamas along in front of it, and the Tama’s own cell in Cell view is pink. The owner’s Sprite Browser zip was too large for the Drive connector, so Bandai’s how-to pictures were the reference; no sprite is on the site. Zoom Arcade was not changed in this round (PR #102 was changing it). [What changed, sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)
 
 ### Merges checked and a steadier site check, December 11
 
