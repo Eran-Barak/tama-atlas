@@ -5,6 +5,7 @@
 - **The three care marks look like the toy’s own**, wherever they appear: a blue tornado for a care mistake, a white rice ball with a pale blue band for a full Hunger refill, and a yellow sun with eight round rays for a full Happiness refill (it was a heart). They were a warning sign, a bowl and a heart. See them on the [Growth](https://tamaatlas.com/#growth/neon/cosmic/0/guided) and [Food](https://tamaatlas.com/#foods/pink/land/0) pages, the Care thresholds sheet and My Tama.
 - **The same marks in the games.** The shell simulators’ Cell view, status page and Care history, and Germ Guard’s suns and rice balls, use the same drawings. A visitor’s sprite pack still shows its own.
 - **Every visitor sees the same marks.** They are drawn into the page, so a phone can no longer keep an old copy of one of them (the owner’s phone showed a tornado and a rice ball beside the new heart).
+- Live since December 11, 11:41 PM Eastern ([PR #108](https://github.com/Eran-Barak/tama-atlas/pull/108), `tama-atlas-b99a16168ff8`, 56 live checks).
 - Drawn by hand for the guide on the device’s 16 × 16 grid; no Bandai sprites are used. [Details](HANDOFF.md#care-marks-drawn-like-the-devices-december-12)
 
 ## Zoom Arcade: the rocket keeps its shape · December 11, 2026
@@ -40,6 +41,7 @@ The owner asked for the simulators and Zoom Arcade to be reviewed and made as cl
 - **Sleep and blinks.** A sleeping Tama shuts its eyes, and an idle Tama blinks now and then, on 108 of the 198 character pictures. Pictures with large or shining eyes stay as they were.
 - **Clean Poop.** The wall of water pushes any Tama in its way along in front of it, surprised, as in Bandai’s picture. Not with reduced motion.
 - **Tama Cell.** The Tama’s own little cell in the middle is pink, as on the device, and paler while it is sick.
+- **Naming screen.** The planet or galaxy naming screen shows five letters instead of seven, with more room between them, and the gold key widens to fit OK, so OK no longer runs into its neighbours. The hints sit higher, clear of the screen’s lower edge. The health check reported the crowding on Neon; every shell shares this screen. The touch check slides by the new spacing.
 
 The Zoom Arcade was left alone in this round: another pull request was changing it at the time, and its space, planet face and stars already follow the same pictures.
 

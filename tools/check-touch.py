@@ -234,12 +234,12 @@ with sync_playwright() as p:
         bad("zoom or Lab looks available before the first egg")
     F.tap(64, 64)
     if "Name your planet" not in ev("__t.said()"): bad("a tap did not start the naming", ev("__t.said()"))
-    F.tap(64, 85)  # the letter in the middle: A
-    F.drag(64, 85, 64 + 17 * 2 + 6, 85, ms=450, steps=12)  # two back: OK, then Z
+    F.tap(64, 82)  # the letter in the middle: A
+    F.drag(64, 82, 64 + 23 * 2 + 6, 82, ms=450, steps=12)  # two back: OK, then Z
     if "Name: A. Z selected." not in page.locator(".ts-say").inner_text(): bad("the selected letter and name were not reported")
-    F.tap(64, 85)
-    F.drag(64, 85, 64 - 17 - 6, 85, ms=350, steps=8)  # one on: OK
-    F.tap(64, 85)
+    F.tap(64, 82)
+    F.drag(64, 82, 64 - 23 - 6, 82, ms=350, steps=8)  # one on: OK
+    F.tap(64, 82)
     if ev("tamaSim.debug.S.planet.name") != "AZ": bad("naming the planet by touch gave", ev("tamaSim.debug.S.planet.name"))
     page.reload()
     page.wait_for_function("typeof tamaSim !== 'undefined' && tamaSim.debug.open")
