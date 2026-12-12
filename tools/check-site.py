@@ -135,6 +135,29 @@ def check_growth_back(browser):
         page.close()
 
 
+def check_growth_close_then_address(browser):
+    """Closing a character on Growth by hand takes its history entry away with a Back that arrives a moment later. If
+    the address changed first, that Back used to undo it: the next chart stayed on the old one, and the shell-secret
+    loop in this check timed out on a Claude Code cloud machine (December 12, 2026). Here the address changes inside
+    the close event, so it always comes before that Back."""
+    page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+    try:
+        open_chart(page, "jade", "forest/0/guided")
+        page.click(".shell-secret .secret-name")
+        expect(page.locator("dialog[open]")).to_be_visible()
+        page.evaluate("""() => sheet.addEventListener('close', () => { location.hash = '#growth/orange/tropical/0/guided'; },
+                                                      { once: true })""")
+        page.click("dialog .close")
+        page.wait_for_function("state.view === 'growth' && state.model === 'orange' && state.field === 'tropical'")
+        page.wait_for_timeout(500)
+        expect(page).to_have_url(URL + "#growth/orange/tropical/0/guided")
+        if page.evaluate("state.model") != "orange":
+            raise AssertionError("Closing a character on Growth undid the next address")
+        expect(page.locator("dialog[open]")).to_have_count(0)
+    finally:
+        page.close()
+
+
 def check_play_return(browser):
     page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
     try:
@@ -1460,6 +1483,7 @@ with sync_playwright() as p:
     check_planets_per_shell(browser)
     check_sheet_close_after_address(browser)
     check_growth_back(browser)
+    check_growth_close_then_address(browser)
     check_model_picker_simple(browser)
     check_sim_picker_simple(browser)
     check_play_return(browser)

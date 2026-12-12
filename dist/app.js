@@ -2447,7 +2447,7 @@ sheet.addEventListener('close', () => {
   if (!byAddress) {
     if (closePlayDestination()) return;
     // Closed by hand: take its history entry away again, so the next Back leaves the page as before.
-    if (ownEntry && history.state?.sheetDetail) history.back();
+    if (ownEntry && history.state?.sheetDetail) takeSheetEntryBack();
     if (atCharacterSheet() && (state.view === 'characters' || history.state?.fromGuideSearch)) {
       if (history.state?.fromCharacterIndex || history.state?.fromDiary || history.state?.fromGuideSearch) {
         returnFocus = null;
@@ -2460,7 +2460,31 @@ sheet.addEventListener('close', () => {
   if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
   returnFocus = null;
 });
+// history.back() arrives later. If the visitor (or a link) changes the address first, that late Back used to undo the new
+// address: closing a character on Growth and going straight to another chart stayed on the old chart (December 12).
+// sheetBack remembers where the Back should land, so a Back that lands somewhere else returns to the address the
+// visitor chose. It expires in case the browser drops the Back.
+let sheetBack = null;
+function takeSheetEntryBack() {
+  clearTimeout(sheetBack?.timer);
+  sheetBack = { from: location.href, overtaken: null, timer: setTimeout(() => { sheetBack = null; }, 2000) };
+  history.back();
+}
 window.addEventListener('popstate', () => {
+  if (sheetBack) {
+    if (!sheetBack.overtaken && location.href !== sheetBack.from) {
+      // The address changed before the Back arrived: remember the visitor's address.
+      sheetBack.overtaken = location.href;
+      return;
+    }
+    const to = sheetBack.overtaken;
+    clearTimeout(sheetBack.timer);
+    sheetBack = null;
+    if (to) {
+      if (location.href !== to) location.replace(to);
+      return;
+    }
+  }
   const entry = history.state?.sheetDetail;
   if (sheetDetailOpen && !entry && sheet.open) {
     // Back from a character opened on a page: close it and stay on the page.

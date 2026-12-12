@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## Closing a character no longer undoes the next page · December 12, 2026
+
+On [Growth](https://tamaatlas.com/#growth), closing a character and going straight to another chart or page could land back on the old chart: closing took the character’s Back entry away a moment later, after the new address. The guide now keeps the address you chose. Found when the site check failed on a Claude Code cloud machine. [Details](HANDOFF.md#second-health-check-december-11)
+
 ## Care marks drawn like the device’s · December 12, 2026
 
 - **The three care marks look like the toy’s own**, wherever they appear: a blue tornado for a care mistake, a white rice ball with a pale blue band for a full Hunger refill, and a yellow sun with eight round rays for a full Happiness refill (it was a heart). They were a warning sign, a bowl and a heart. See them on the [Growth](https://tamaatlas.com/#growth/neon/cosmic/0/guided) and [Food](https://tamaatlas.com/#foods/pink/land/0) pages, the Care thresholds sheet and My Tama.
