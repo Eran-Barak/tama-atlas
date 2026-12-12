@@ -560,18 +560,21 @@ const SNACK_SHELLS = [
   ['jade', 'Jade'],
   ['late', 'Orange, White'],
 ];
+// A snack's mark: a colour swatch for a colour drink, otherwise an icon from the site's set.
+const snackMark = (look) =>
+  look.startsWith('swatch:')
+    ? '<span class="snack-mark snack-swatch" style="background:' + esc(look.slice(7)) + '"></span>'
+    : '<span class="snack-mark">' + ic(look) + '</span>';
 function showSnacks() {
   const m = modelsById[state.model],
     book = m ? bookForModel(m.id) : 'base';
-  const mark = (look) =>
-    look.startsWith('swatch:')
-      ? '<span class="snack-mark snack-swatch" style="background:' + esc(look.slice(7)) + '"></span>'
-      : '<span class="snack-mark">' + ic(look) + '</span>';
+  const mark = snackMark;
   const levels = (row) =>
     '<span class="snack-levels">' +
     SNACK_SHELLS.map(([key, label], i) => {
       const lv = row[5 + i];
-      return '<span' + (key === book ? ' class="current"' : '') + '>' + label + ' <b>' + (lv == null ? 'not sold' : 'Lv. ' + lv) + '</b></span>';
+      const cls = [key === book ? 'current' : '', lv == null ? 'none' : ''].filter(Boolean).join(' ');
+      return '<span' + (cls ? ' class="' + cls + '"' : '') + '>' + label + ' <b>' + (lv == null ? 'not sold' : 'Lv. ' + lv) + '</b></span>';
     }).join('') +
     '</span>';
   const rows = SPECIAL_SNACKS.map(
@@ -585,12 +588,14 @@ function showSnacks() {
       : '<p class="sheet-p">On Neon Planets no source gives the level of each snack yet.</p>';
   showSheet(
     'Special snacks',
-    '<p class="sheet-p">Sold in the Lab shop once your planet reaches the level shown. The Jelly Stick is free and always there (+1 Happy). Snacks from shop codes are not listed.' +
-      (m ? ' Your shell, ' + esc(m.name) + ', is highlighted.' : '') +
-      '</p><ul class="snack-list">' + rows + '</ul>' +
+    (book === 'neon'
+      ? neon + '<p class="sheet-p">The shop levels below cover the other six shells. Prices for exchange items are their shop prices on earlier shells.</p>'
+      : '<p class="sheet-p">Sold in the Lab shop once your planet reaches the level shown. The Jelly Stick is free and always there (+1 Happy). Snacks from shop codes are not listed.' +
+        (m ? ' Your shell, ' + esc(m.name) + ', is highlighted.' : '') + '</p>') +
+      '<ul class="snack-list">' + rows + '</ul>' +
       '<p class="sheet-p"><b>Golden Peach</b> is not sold: a great Egg Hunt can give one on Orange Tropics and White Glacier. It takes away one care mistake, and the sources disagree about its Happy. ' +
       action('care', 'Care thresholds', 'text-link') + '</p>' +
-      neon +
+      (book === 'neon' ? '' : neon) +
       refs('gmItems', 'snackList', 'snackTools'),
   );
 }
