@@ -37,6 +37,10 @@ While the day’s merges were checked on tamaatlas.com, every fresh browser rece
 
 The owner asked for a simpler guide and chose a shorter home page first. The My Tama card's six-number box on the [home page](https://tamaatlas.com/) is now one line: the card's name, a short line (“Six numbers to raise and share”, then the adults raised and badges once one is started) and an arrow to the [card's page](https://tamaatlas.com/#card), which still lists all six numbers with a button to raise each. On the outer iPhone screen the home page is about 320 pixels shorter, so the growth chart starts sooner.
 
+## Zoom Arcade’s Space like the device’s Tama Space · December 12, 2026
+
+- **[Zoom Arcade](https://tamaatlas.com/#fun/zoom)**: the Space menu, Biofuel Blast-off and the passport now share the shell simulators’ sky from [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/) (TAMA SPACE and space-travel pictures, looked at again on December 12): deep navy crossed by a band of the Milky Way thick with fine star dust, rising from the lower left to the upper right, in place of the purple and teal nebula. The big stars are yellow and five-pointed; they dim to a small cross and flash pale at their brightest, and stay still with reduced motion. The band still scrolls round seamlessly in Blast-off. The same stars light the Cosmic field and the night sky. Scores, rules and controls are unchanged; the drawing is the guide’s own code.
+
 ## Simulators closer to the device’s screens · December 12, 2026
 
 The owner asked for the simulators and Zoom Arcade to be reviewed and made as close as possible to the real Tamagotchi Paradise. Each change below was compared with the pictures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/). All drawings are the guide’s own code; no Bandai picture or firmware sprite was added. [Sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)
