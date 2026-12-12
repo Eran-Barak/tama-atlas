@@ -157,48 +157,48 @@ def check_play_return(browser):
 
 
 def check_tama_card(browser):
-    """The My Tama card: the homepage shows its six numbers, each one opening what raises it, and the card has a page
-    of its own, out of the Fun zone's games."""
+    """The My Tama card: the homepage keeps it to one line that opens its page (the owner's simpler homepage,
+    December 12), and the page shows the six numbers, each with a way to raise it, out of the Fun zone's games."""
     page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce", has_touch=True)
     try:
         page.goto(URL)
-        tiles = page.locator(".card-strip .card-stat")
-        expect(tiles).to_have_count(6)
-        labels = tiles.locator(".card-stat-label").all_inner_texts()
-        want = page.evaluate("cardNumbers().map((n) => n.label)")
-        if labels != want or labels[0] != "Adults raised":
-            raise AssertionError("the homepage strip does not show the card's six numbers: " + str(labels) + " " + str(want))
+        strip = page.locator(".card-strip")
+        expect(strip).to_have_count(1)
+        expect(strip).to_have_attribute("href", "#card")
+        expect(strip).to_have_text(re.compile(r"^My Tama card\s*Six numbers to raise and share$"))
+        if page.locator(".card-strip :is(button, a), .card-stat").count():
+            raise AssertionError("the homepage line should be one link, with no numbers to tap of its own")
         if page.locator(".home-shortcuts > *").count() != 2:
-            raise AssertionError("the card strip should follow the homepage's two cards, not join them")
-        # Adults raised opens the sticker book. Ticking an adult off raises the number when the book closes, and the
-        # tile that opened it has focus again.
-        raised = page.locator('.card-stat[data-stat="raised"]')
-        expect(raised).to_contain_text("0/")
+            raise AssertionError("the card line should follow the homepage's two cards, not join them")
+        if strip.bounding_box()["height"] > 80:
+            raise AssertionError("the card line on the homepage should stay one short row: " + str(strip.bounding_box()))
+        # Adults raised opens the sticker book from the page. Ticking an adult off raises the number when the book
+        # closes, the box's button has focus again, and the homepage line counts it too.
+        strip.click()
+        expect(page).to_have_url(URL + "#card")
+        raised = page.locator('#card-raised [data-action="card-go"]').first
+        expect(page.locator("#card-raised .card-num b")).to_contain_text("0 /")
         raised.click()
         expect(page.locator("#sheet-title")).to_have_text("Sticker book")
         page.locator('dialog .sticker[data-id="mametchi"]').first.click()
         page.locator('dialog [data-action="my-raised"]').click()
         page.keyboard.press("Escape")
-        expect(page.locator('.card-stat[data-stat="raised"]')).to_contain_text("1/")
-        expect(page.locator('.card-stat[data-stat="raised"]')).to_be_focused()
-        expect(page.locator('.card-stat[data-stat="badges"]')).to_contain_text("1/8")
-        # Badges open the book at its badges; the streaks open their games.
-        page.locator('.card-stat[data-stat="badges"]').click()
-        expect(page.locator("dialog .sticker-badges")).to_have_attribute("open", "")
-        page.keyboard.press("Escape")
-        page.locator('.card-stat[data-stat="puzzle"]').click()
-        expect(page.locator("#sheet-title")).to_have_text("Mystery Tama")
-        page.keyboard.press("Escape")
-        page.locator('.card-stat[data-stat="quiz"]').click()
+        expect(page.locator("#card-raised .card-num b")).to_contain_text("1 /")
+        expect(page.locator('#card-raised [data-action="card-go"]').first).to_be_focused()
+        expect(page.locator("#card-badges .card-num b")).to_contain_text("1 / 8")
+        # The streaks open their games.
+        page.locator('#card-quiz [data-action="card-go"]').first.click()
         expect(page.locator("#sheet-title")).to_have_text("Who’s that Tama?")
         for _ in range(2):
             page.locator('dialog [data-action="fun-answer"][data-id="%s"]' % page.evaluate("quiz.target")).click()
             page.locator('dialog [data-action="fun-next"]').click()
         page.keyboard.press("Escape")
-        expect(page.locator('.card-stat[data-stat="quiz"] b')).to_have_text("2")
-        expect(page.locator('.card-stat[data-stat="generations"]')).to_have_attribute("href", "#tama")
-        # Planet level opens the card's page at its box, whose buttons save the level.
-        page.locator('.card-stat[data-stat="level"]').click()
+        expect(page.locator("#card-quiz .card-num b")).to_have_text("2")
+        page.goto(URL)
+        expect(page.locator(".card-strip")).to_contain_text("1/")
+        expect(page.locator(".card-strip")).to_contain_text("adults raised · 1/8 badges")
+        # #card/level opens the card's page at its box, whose buttons save the level.
+        page.goto(URL + "#card/level")
         expect(page).to_have_url(URL + "#card")
         expect(page.locator("#card-level")).to_be_focused()
         box = page.locator("#card-level").bounding_box()
@@ -208,8 +208,7 @@ def check_tama_card(browser):
         expect(page.locator("#card-level .card-num b")).to_have_text("1")
         # With motion allowed too (the page scrolls smoothly elsewhere), the jump leaves the whole box in view.
         moving = browser.new_page(viewport={"width": 382, "height": 580}, has_touch=True)
-        moving.goto(URL)
-        moving.locator('.card-stat[data-stat="level"]').click()
+        moving.goto(URL + "#card/level")
         expect(moving.locator("#card-level")).to_be_focused()
         moving.wait_for_timeout(600)
         box = moving.locator("#card-level").bounding_box()
