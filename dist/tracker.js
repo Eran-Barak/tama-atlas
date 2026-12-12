@@ -1704,9 +1704,18 @@ function syncRequest(path, body) {
       .catch(() => ({}))
       .then((data) => {
         if (!r.ok) {
-          const err = new Error(data.error || 'The server did not answer properly. Try again in a minute.');
+          const err = new Error(data?.error || 'The server did not answer properly. Try again in a minute.');
           err.status = r.status;
           throw err;
+        }
+        if (path === '/api/sync') {
+          // The Worker issues an eight-character code and its expiry. A proxy page can also return HTTP 200.
+          const expires = typeof data?.expires === 'string' ? Date.parse(data.expires) : NaN;
+          const serverTime = Date.parse(r.headers.get('date'));
+          if (typeof data?.code !== 'string' || !/^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/.test(data.code) ||
+              !(expires > (Number.isFinite(serverTime) ? serverTime : Date.now()))) {
+            throw Object.assign(new Error('The server did not return a usable transfer code. Your progress is still here. Try again.'), { status: r.status });
+          }
         }
         return data;
       }),
@@ -1730,7 +1739,7 @@ async function sendSync() {
   backupMessage('<p class="note">Making a code…</p>');
   syncRequest('/api/sync', backup)
     .then((res) => {
-      const code = String(res.code || '');
+      const code = res.code;
       const shown = code.slice(0, 4) + '-' + code.slice(4);
       const until = new Date(res.expires).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
       backupMessage(
@@ -1808,7 +1817,7 @@ async function wwwMove() {
     );
   wwwMessage('<p class="note">Moving your progress…</p>');
   syncRequest('/api/sync', backup)
-    .then((res) => location.replace(MAIN_SITE + '/?move=' + encodeURIComponent(String(res.code || '')) + '#tama'))
+    .then((res) => location.replace(MAIN_SITE + '/?move=' + encodeURIComponent(res.code) + '#tama'))
     .catch((err) => wwwMessage('<p class="note">' + esc(!err.status && navigator.onLine === false ? SYNC_OFFLINE : err.message) + '</p>'));
 }
 // On tamaatlas.com, ?move=<code> fetches what www sent and asks before restoring it, in My Tama's data panel.

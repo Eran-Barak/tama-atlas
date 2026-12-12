@@ -858,6 +858,11 @@ with sync_playwright() as p:
     assert saved_data['paradise-sim-v1'] == 'x' * 100001
     expect(page.locator('dialog[open] #www-move-message')).to_contain_text("Backup downloaded")
     page.evaluate("localStorage.removeItem('paradise-sim-v1')")
+    page.route("**/api/sync", lambda route: route.fulfill(status=200, content_type="text/html", body="<html>Preview</html>"))
+    page.click('dialog[open] [data-action="my-www-move"]')
+    expect(page.locator('dialog[open] #www-move-message')).to_contain_text("did not return a usable transfer code")
+    assert not gone and page.evaluate("localStorage.getItem('paradise-start-dismissed')") == '1'
+    page.unroute("**/api/sync")
     page.click('dialog[open] [data-action="my-www-move"]')
     page.wait_for_timeout(1500)
     # A request carries no #fragment, so #tama is not part of what is read here.
@@ -1196,6 +1201,13 @@ with sync_playwright() as p:
       localStorage.setItem('paradise-raised-v1', '["pochitchi"]');
       localStorage.setItem('paradise-travel-v1', '[]');
     }""")
+    for receipt in [{}, {'code': 'INVALID1', 'expires': '2099-01-01T00:00:00Z'},
+                    {'code': '4KQ7M2XP', 'expires': 'invalid'}, {'code': '4KQ7M2XP', 'expires': '2001-01-01T00:00:00Z'}]:
+        sender.route("**/api/sync", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(receipt)))
+        sender.click('[data-action="my-sync-send"]')
+        expect(sender.locator('#backup-message')).to_contain_text("did not return a usable transfer code")
+        expect(sender.locator('.sync-code')).to_have_count(0)
+        sender.unroute("**/api/sync")
     sender.click('[data-action="my-sync-send"]')
     code = sender.inner_text('.sync-code')
     receiver.evaluate("""() => {
