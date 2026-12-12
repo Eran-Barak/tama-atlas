@@ -105,6 +105,36 @@ def check_sheet_close_after_address(browser):
         page.close()
 
 
+def check_growth_back(browser):
+    """A character opened on the Growth page has no address of its own. Back used to leave the page instead of closing
+    it (found December 11, 2026). Now Back closes it and stays, Forward opens it again, and once it is closed by hand
+    the next Back leaves the page as before."""
+    page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
+    try:
+        page.goto(URL + "#compare")
+        page.wait_for_function("state.view === 'compare'")
+        open_chart(page, "pink", "land/0/guided")
+        chart = URL + "#growth/pink/land/0/guided"
+        card = page.locator('main [data-action="detail"] >> visible=true').first
+        card.click()
+        expect(page.locator("dialog[open]")).to_be_visible()
+        page.go_back()
+        expect(page.locator("dialog[open]")).to_have_count(0)
+        expect(page).to_have_url(chart)
+        if page.evaluate("state.view") != "growth":
+            raise AssertionError("Back from a character on Growth left the Growth page")
+        page.go_forward()
+        expect(page.locator("dialog[open]")).to_be_visible()
+        page.get_by_role("button", name="Close dialog").click()
+        expect(page.locator("dialog[open]")).to_have_count(0)
+        page.wait_for_function("!history.state || !history.state.sheetDetail")
+        expect(page).to_have_url(chart)
+        page.go_back()
+        expect(page).to_have_url(URL + "#compare")
+    finally:
+        page.close()
+
+
 def check_play_return(browser):
     page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
     try:
@@ -1429,6 +1459,7 @@ with sync_playwright() as p:
     check_special_snacks(browser)
     check_planets_per_shell(browser)
     check_sheet_close_after_address(browser)
+    check_growth_back(browser)
     check_model_picker_simple(browser)
     check_sim_picker_simple(browser)
     check_play_return(browser)
