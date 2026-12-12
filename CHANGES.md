@@ -20,6 +20,7 @@ The owner asked for the simulators and Zoom Arcade to be reviewed and made as cl
 - **Sleep and blinks.** A sleeping Tama shuts its eyes, and an idle Tama blinks now and then, on 108 of the 198 character pictures. Pictures with large or shining eyes stay as they were.
 - **Clean Poop.** The wall of water pushes any Tama in its way along in front of it, surprised, as in Bandai’s picture. Not with reduced motion.
 - **Tama Cell.** The Tama’s own little cell in the middle is pink, as on the device, and paler while it is sick.
+- **Naming screen.** The planet or galaxy naming screen shows five letters instead of seven, with more room between them, and the gold key widens to fit OK, so OK no longer runs into its neighbours. The hints sit higher, clear of the screen’s lower edge. The health check reported the crowding on Neon; every shell shares this screen. The touch check slides by the new spacing.
 
 The Zoom Arcade was left alone in this round: another pull request was changing it at the time, and its space, planet face and stars already follow the same pictures.
 
