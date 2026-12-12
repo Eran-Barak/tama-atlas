@@ -14,7 +14,6 @@ const CODE_LENGTH = 8;
 const TTL_SECONDS = 24 * 60 * 60;
 const MAX_BODY = 300_000;
 const MAX_VALUE = 100_000;
-const MAX_KEYS = 20;
 const KEY_PATTERN = /^paradise-[a-z0-9-]{1,60}$/;
 
 function json(body, status = 200) {
@@ -42,17 +41,17 @@ export function normalizeCode(raw) {
   return code.length === CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c)) ? code : null;
 }
 
-// Keep only the guide's own saved settings: keys starting with "paradise-", string values.
+// Ignore unrelated storage. Every guide section must fit before a transfer code can be issued.
 export function cleanBackup(parsed) {
-  if (!parsed || parsed.app !== 'tama-atlas' || !parsed.data || typeof parsed.data !== 'object') return null;
+  if (!parsed || parsed.app !== 'tama-atlas' || !parsed.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data)) return null;
   const data = {};
-  let count = 0;
   for (const [key, value] of Object.entries(parsed.data)) {
-    if (!KEY_PATTERN.test(key) || typeof value !== 'string' || value.length > MAX_VALUE) continue;
-    if (++count > MAX_KEYS) break;
+    if (!KEY_PATTERN.test(key)) continue;
+    if (typeof value !== 'string') return { error: 'A saved section is not text. No transfer code was created.', status: 400 };
+    if (value.length > MAX_VALUE) return { error: 'A saved section exceeds the transfer code limit. Use Download backup in My Tama to move the complete file.', status: 413 };
     data[key] = value;
   }
-  if (!count) return null;
+  if (!Object.keys(data).length) return null;
   return { app: 'tama-atlas', version: 1, exported: new Date().toISOString(), data };
 }
 
@@ -73,6 +72,7 @@ async function send(request, env) {
   if (body.error) return json({ error: body.error }, body.status);
   const backup = cleanBackup(body.value);
   if (!backup) return json({ error: 'There is nothing saved to send yet.' }, 400);
+  if (backup.error) return json({ error: backup.error }, backup.status);
   let code = '';
   for (let tries = 0; tries < 4 && !code; tries++) {
     const candidate = newCode();

@@ -70,7 +70,7 @@ dialog:has(.ts-wait) {
 }
 /* Safari on a phone zooms the page when a box with letters under 16px is tapped. */
 @media (pointer: coarse) {
-  .topbar .navigation a,
+  .topbar .navigation :is(a, button),
   .search-guide-link,
   .sheet-top .close,
   .sheet-top .sheet-back {
@@ -133,7 +133,7 @@ dialog:has(.ts-wait) {
     flex-wrap: wrap;
     margin-inline: calc((100% - 100vw + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)) / 2 + 1px);
   }
-  .topbar .navigation a {
+  .topbar .navigation :is(a, button) {
     flex: 1 0 auto;
     padding-inline: 1px;
     font-size: 0.75rem;
@@ -157,14 +157,14 @@ dialog:has(.ts-wait) {
     justify-content: stretch;
     margin-inline: 0;
   }
-  .topbar .navigation a {
+  .topbar .navigation :is(a, button) {
     flex-direction: row;
     gap: 3px;
     min-height: 44px;
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .navigation a .ic {
+  .navigation :is(a, button) .ic {
     width: 16px;
     height: 16px;
   }

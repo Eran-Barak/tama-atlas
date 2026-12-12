@@ -456,6 +456,30 @@ check('the address can sign up afresh afterwards', r.status === 201);
 r = await device({ DB: undefined, SYNC: null, ASSETS: null })('/me');
 check('without a database the server says accounts are not set up', r.status === 503);
 
+/* ---- one-time device transfers ---- */
+{
+  const copies = new Map();
+  const sync = { get: (code) => copies.get(code) ?? null, put: (code, value) => copies.set(code, value), delete: (code) => copies.delete(code) };
+  const post = (path, body) => worker.fetch(new Request('http://localhost/api/sync' + path, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  }), { SYNC: sync });
+  const send = (data) => post('', { app: 'tama-atlas', data });
+  for (const [value, status] of [[null, 400], ['x'.repeat(100_001), 413]]) {
+    const response = await send({ 'paradise-theme': 'dark', 'paradise-sim-v1': value });
+    const result = await response.json();
+    check('one invalid guide section rejects the whole transfer (' + status + ')',
+      response.status === status && !!result.error && !result.code && copies.size === 0);
+  }
+  const sections = Object.fromEntries(Array.from({ length: 21 }, (_, i) => ['paradise-test-' + i, String(i)]));
+  sections['paradise-sim-v1'] = 'x'.repeat(100_000);
+  const sent = await send({ ...sections, 'unrelated-setting': 'private' });
+  const receipt = await sent.json();
+  const claimed = await post('/claim', { code: receipt.code });
+  const backup = await claimed.json();
+  check('a code round-trips every guide section within the size limits and excludes unrelated storage',
+    sent.status === 201 && claimed.status === 200 && JSON.stringify(backup.data) === JSON.stringify(sections) && copies.size === 0);
+}
+
 console.log(checks + ' checks');
 console.log('problems:', problems);
 process.exit(problems ? 1 : 0);

@@ -293,7 +293,7 @@ with sync_playwright() as p:
                 page.wait_for_timeout(450)
 
         page.goto(URL + "#growth")
-        tabs = ev("""() => [...document.querySelectorAll('.navigation a')].map(a => {
+        tabs = ev("""() => [...document.querySelectorAll('.navigation [data-nav]')].map(a => {
           const b = a.getBoundingClientRect();
           return [a.textContent.trim(), b.width, b.height, b.left, b.right];
         })""")
