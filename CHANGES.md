@@ -21,6 +21,10 @@ The owner sent an iPhone screenshot of Biofuel Blast-off and wrote that the spac
 - **A screen that keeps its size.** The line under the screen keeps room for the longest thing the arcade writes there. On the outer screen the game screen used to shrink when a round ended and grow back on Again; now it stays at its largest from the dial to every game, pause and score card. The four games’ hints, the score line and the passport’s line were shortened to fit two lines on a phone with room to spare (the score and stars stay on the score card and the souvenir counts on the passport; screen readers still hear them).
 - **Also:** closing the arcade gives back the memory its screen used, which Safari limits per page.
 
+## Back closes a character opened on Growth · December 11, 2026
+
+On [Growth](https://tamaatlas.com/#growth) and other pages, Back with a character open used to leave the page. Now Back closes the character and you stay where you were; Forward opens it again. [Details](HANDOFF.md#second-health-check-december-11)
+
 ## The privacy page names what Cloudflare adds for every visitor · December 11, 2026
 
 While the day’s merges were checked on tamaatlas.com, every fresh browser received a cookie that the privacy page did not mention. Cloudflare, which hosts the site, adds a security script to its pages; the script can leave a cookie of Cloudflare’s own, `cf_clearance`, for every visitor, with or without an account. Cloudflare also counts page views and load times, without cookies. Since [PR #100](https://github.com/Eran-Barak/tama-atlas/pull/100) the privacy page calls the sign-in cookie the guide’s one cookie and has a short part, **Cloudflare security and analytics**. [Sources and settings](HANDOFF.md#operations-and-recovery)
