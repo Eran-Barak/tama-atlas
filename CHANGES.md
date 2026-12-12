@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## The Shell simulators list is simple too · December 11, 2026
+
+In the [Shell simulators](https://tamaatlas.com/#fun/sim) list, each shell and My Lab is now its photo, its name and one line on a plain card, the same as **Choose your model**, at the owner’s request. The field pictures behind the shells, the colour behind each photo and My Lab’s grid are gone. The line still says where a new shell starts or, for a started one, its level, its Tama and its saved field. Two cards across on phones and the inner screen held upright, four on the open inner screen. The site check now guards both lists. [The owner’s rule and the checks](HANDOFF.md#choose-your-model-stays-simple-december-11)
+
 ## Snacks named on each planet level, found by search · December 12, 2026
 
 - **Planet levels** (My planets › All levels) now name the special snacks each level puts on sale on Pink, Blue, Purple and Jade, in place of “More special snacks”: for example Level 7 lists Cheerful Popcorn and Happy Pancakes. The names come from the Food page’s Special snacks list (Paradise Tools’ levels); Orange Tropics and White Glacier already named theirs.
