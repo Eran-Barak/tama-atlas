@@ -1,5 +1,12 @@
 # Changes to the original guide
 
+## Care marks drawn like the device’s · December 12, 2026
+
+- **The three care marks look like the toy’s own**, wherever they appear: a blue tornado for a care mistake, a white rice ball with a pale blue band for a full Hunger refill, and a yellow sun with eight round rays for a full Happiness refill (it was a heart). They were a warning sign, a bowl and a heart. See them on the [Growth](https://tamaatlas.com/#growth/neon/cosmic/0/guided) and [Food](https://tamaatlas.com/#foods/pink/land/0) pages, the Care thresholds sheet and My Tama.
+- **The same marks in the games.** The shell simulators’ Cell view, status page and Care history, and Germ Guard’s suns and rice balls, use the same drawings. A visitor’s sprite pack still shows its own.
+- **Every visitor sees the same marks.** They are drawn into the page, so a phone can no longer keep an old copy of one of them (the owner’s phone showed a tornado and a rice ball beside the new heart).
+- Drawn by hand for the guide on the device’s 16 × 16 grid; no Bandai sprites are used. [Details](HANDOFF.md#care-marks-drawn-like-the-devices-december-12)
+
 ## Simulators closer to the device’s screens · December 12, 2026
 
 The owner asked for the simulators and Zoom Arcade to be reviewed and made as close as possible to the real Tamagotchi Paradise. Each change below was compared with the pictures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/). All drawings are the guide’s own code; no Bandai picture or firmware sprite was added. [Sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)
