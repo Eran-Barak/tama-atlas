@@ -2,6 +2,10 @@
 
 Use this note to reproduce a visitor’s route or inspect the evidence behind a simulator rule. Read the [current handoff](HANDOFF.md) for release procedures and outstanding work. The [first-task record](HANDOFF-first-task.md) covers the earlier facts and the owner’s shop-code decision.
 
+## Care marks like the device’s, December 11
+
+The rice ball, sun and tangle of the status and Cell screens (guide graphics) are now the guide’s new care marks, the same drawings as on its pages: a white rice ball with a pale blue band, a yellow sun with round rays and a blue tornado for a care mistake, after the owner’s photos of their device. They live in `CARE_ART` in `meta.js`; Germ Guard draws its suns and rice balls from it too. [What changed and why](HANDOFF.md#care-marks-drawn-like-the-devices-december-11)
+
 ## An intermittent simulator check, December 11
 
 On [PR #87](https://github.com/Eran-Barak/tama-atlas/pull/87), a notes-only change, `tools/check-sim.py` reported once: `jade with a sprite pack the Tama left the screen at zoom 1 [50.8, 30, 131, 106.5]`. Re-running the failed job passed, and it was the only failure among the 30 latest pull request check runs. The box is where `petBox(40)` saw the Tama during a 40-second stroll in Field view. Reading the code: the Tama is drawn 32 wide at `pet.x - 16 - cam.x` (`drawPet` in `dist/sim.js`), and `camera()` keeps its feet between 36 and 92 px from the left of the screen until the picture reaches the end of the 512-px field (`cam.x` at most 384). A right edge of 131 means the picture had stopped and the Tama had walked to about x = 499 on that field's ground, which `stroll` allows wherever the traced ground reaches. Open: whether the device lets a Tama walk off the side of the picture; if not, keep stroll targets within reach of the screen once the picture has stopped.
