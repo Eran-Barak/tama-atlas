@@ -3912,6 +3912,10 @@ body:has(dialog[open]) {
   html[data-theme="dark"] video {
     filter: brightness(0.93) contrast(0.96);
   }
+  /* The care-mistake tornado is the device's deep blue (CARE_ART in meta.js); lifted so it shows on a dark page */
+  html[data-theme="dark"] img.care-mark-mistakes {
+    filter: brightness(1.8) saturate(0.9);
+  }
   /* Photos on white cannot blend into a dark tile */
   html[data-theme="dark"] .model-card img,
   html[data-theme="dark"] .mode-grid img,

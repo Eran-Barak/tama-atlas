@@ -195,6 +195,8 @@ const zoomArcade = (() => {
     });
     return m.cv;
   }
+  // A care mark of Cell view from meta.js (CARE_ART), drawn as on the guide's pages and in the simulators.
+  const careSprite = (key) => (typeof CARE_ART === 'undefined' ? null : sprite(CARE_ART[key].rows, CARE_ART[key].ink));
   // Draw a sprite centred on (x, y).
   function spr(c, s, x, y, o) {
     const sc = (o && o.scale) || 1,
@@ -408,6 +410,9 @@ const zoomArcade = (() => {
       starOff: sprite(STAR, { y: '#566b78' }),
       heart: sprite(HEART),
       heartOff: sprite(HEART, { r: '#566b78' }),
+      // Germ Guard's suns and rice balls are the care marks for full Happy and Hunger refills.
+      careSun: careSprite('happy'),
+      careRice: careSprite('hunger'),
       meat: sprite([
         '...........kk.',
         '..........kwwk',
@@ -2791,8 +2796,9 @@ const zoomArcade = (() => {
     dots(c, 75, 92, 30, 'rgba(255,255,255,.35)', 44, t * 0.2);
     drawCore(c, 75, 92, 13, 'calm', t);
     const a = t * 1.3;
-    drawSun(c, 118, 58, t);
-    spr(c, S.rice, 32, 120 + Math.sin(t * 2) * 2);
+    if (S.careSun) spr(c, S.careSun, 118, 58 + Math.sin(t * 2 + 1) * 2);
+    else drawSun(c, 118, 58, t);
+    spr(c, S.careRice || S.rice, 32, 120 + Math.sin(t * 2) * 2);
     drawGerm(c, 28 + Math.sin(t) * 3, 60, t);
     drawGerm(c, 121, 118 + Math.cos(t * 1.3) * 3, t + 2);
     drawGuard(c, 75 + Math.cos(a) * 30, 92 + Math.sin(a) * 30, t, 0, a);
@@ -5124,12 +5130,15 @@ const zoomArcade = (() => {
       for (const f of this.friends) {
         if (!reduced && f.out > 0 && Math.floor(f.out * 4) % 2) continue;
         if (f.kind === 'sun') {
-          if (!packPicture(c, localArt?.role('water', 'ic_sun'), reduced ? 0 : Math.floor(t * 2), f.x, f.y, 12)) drawSun(c, f.x, f.y, t, f.out > 0);
+          if (!packPicture(c, localArt?.role('water', 'ic_sun'), reduced ? 0 : Math.floor(t * 2), f.x, f.y, 12)) {
+            if (S.careSun) spr(c, S.careSun, f.x, f.y);
+            else drawSun(c, f.x, f.y, t, f.out > 0);
+          }
         } else if (f.kind === 'vit') {
           dots(c, f.x, f.y, 8 + (Math.floor(t * 6) % 2), '#ffffff', 10, t * 2);
           const y = f.y + Math.round(Math.sin(t * 5 + f.ph));
           if (!packPicture(c, localArt?.role('water', 'vitamin'), 0, f.x, y, 14)) spr(c, S.vitamin, f.x, y);
-        } else if (!packPicture(c, localArt?.role('water', 'ic_rice'), reduced ? 0 : Math.floor(t * 2), f.x, f.y, 12)) spr(c, S.rice, f.x, f.y);
+        } else if (!packPicture(c, localArt?.role('water', 'ic_rice'), reduced ? 0 : Math.floor(t * 2), f.x, f.y, 12)) spr(c, S.careRice || S.rice, f.x, f.y);
       }
       // Faint dotted tether arcs connect active 5-germ Illness Rings so players spot the outbreak ring immediately
       {
@@ -5205,7 +5214,7 @@ const zoomArcade = (() => {
           x2 = W - 8 - i * 9;
         tri(c, x2 - 4, H - 6, x2 + 4, H - 6, x2, H - 14, on2 ? P.k : '#2a6b9c');
         tri(c, x2 - 2, H - 7, x2 + 2, H - 7, x2, H - 11, on2 ? '#ffffff' : '#3d82b3');
-        if (on2) R(c, x2 - 1, H - 8, 3, 2, P.q);
+        if (on2) R(c, x2 - 1, H - 8, 3, 2, P.s); // the pale blue band of the care mark's rice ball
       }
       if (this.suns + this.rice > 0) {
         const pw = Math.round(((this.suns + this.rice) / 10) * 44);
