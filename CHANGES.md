@@ -1,5 +1,9 @@
 # Changes to the original guide
 
+## A shorter home page · December 12, 2026
+
+The owner asked for a simpler guide and chose a shorter home page first. The My Tama card's six-number box on the [home page](https://tamaatlas.com/) is now one line: the card's name, a short line (“Six numbers to raise and share”, then the adults raised and badges once one is started) and an arrow to the [card's page](https://tamaatlas.com/#card), which still lists all six numbers with a button to raise each. On the outer iPhone screen the home page is about 320 pixels shorter, so the growth chart starts sooner.
+
 ## Simulators closer to the device’s screens · December 12, 2026
 
 The owner asked for the simulators and Zoom Arcade to be reviewed and made as close as possible to the real Tamagotchi Paradise. Each change below was compared with the pictures of the device on [Bandai’s how-to page](https://tamagotchi-official.com/us/series/paradise/howto/). All drawings are the guide’s own code; no Bandai picture or firmware sprite was added. [Sources and checks](HANDOFF-gameplay.md#simulators-closer-to-the-devices-screens-december-12)
