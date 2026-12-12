@@ -1035,6 +1035,7 @@ html[data-theme="dark"] .lit{--ink:#1b3437;--muted:#516563;--deep:#174c48;--acce
 @media screen{
 html[data-theme="dark"]:not(.lit *){color-scheme:dark;background:var(--paper)}
 html[data-theme="dark"]:not(.lit *) img, html[data-theme="dark"]:not(.lit *) video{filter:brightness(0.93) contrast(0.96)}
+html[data-theme="dark"]:not(.lit *) img.care-mark-mistakes{filter:brightness(1.8) saturate(0.9)}
 html[data-theme="dark"]:not(.lit *) .model-card img, html[data-theme="dark"]:not(.lit *) .mode-grid img, html[data-theme="dark"]:not(.lit *) .edition img, html[data-theme="dark"]:not(.lit *) .item-art{mix-blend-mode:normal}
 html[data-theme="dark"]:not(.lit *) .hero{filter:brightness(0.93) contrast(0.96)}
 html[data-theme="dark"]:not(.lit *) .hero-art img{filter:drop-shadow(0 6px 0 #102f314a)}
