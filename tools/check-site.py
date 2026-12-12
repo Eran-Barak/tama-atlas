@@ -61,6 +61,50 @@ OPENERS = [
 ]
 
 problems = 0
+
+
+def open_chart(page, model, rest):
+    """Open a growth chart and wait until the guide has read it. Two addresses set one straight after the other can
+    both arrive before the guide reads the first: it then reads only the second and never changes shell. That made the
+    Guide Search check fail now and then on December 11 (Mametchi opened on the previous step's Neon route)."""
+    page.goto(URL + "#growth/" + model + "/" + rest)
+    page.wait_for_function("([model, field]) => state.view === 'growth' && state.model === model && state.field === field",
+                           arg=[model, rest.split("/")[0]])
+
+
+def check_sheet_close_after_address(browser):
+    """Back closes an open sheet, and the sheet's close event comes a moment later. If Forward has already landed on a
+    character opened from Guide Search by then, that close is not the visitor closing the sheet: the guide used to go
+    back to the search page (app.js, sheetClosedByAddress). It made the site check fail now and then on December 11."""
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    try:
+        open_chart(page, "pink", "land/0/guided")
+        page.goto(URL + "#search/all/mametchi")
+        page.locator('#lookup-results a[data-id="mametchi"]').click()
+        expect(page.locator("dialog[open]")).to_be_visible()
+        backs = page.evaluate("""() => new Promise((resolve) => {
+          let backs = 0;
+          const realBack = history.back.bind(history);
+          history.back = () => { backs++; };
+          const characterState = history.state, characterHash = location.hash;
+          history.replaceState({ searchResult: characterHash, searchCharacter: 'mametchi' }, '', '#search/all/mametchi');
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+          history.pushState(characterState, '', characterHash);
+          setTimeout(() => { history.back = realBack; resolve(backs); }, 300);
+        })""")
+        if backs:
+            raise AssertionError("a sheet closed by Back was taken for the visitor closing it: the guide went back again")
+        # Closing it by hand still returns to the search, with the result focused.
+        page.goto(URL + "#search/all/mametchi")
+        result = page.locator('#lookup-results a[data-id="mametchi"]')
+        result.click()
+        page.get_by_role("button", name="Close dialog").click()
+        expect(page).to_have_url(URL + "#search/all/mametchi")
+        expect(result).to_be_focused()
+    finally:
+        page.close()
+
+
 def check_play_return(browser):
     page = browser.new_page(viewport={"width": 382, "height": 580}, reduced_motion="reduce")
     try:
@@ -722,7 +766,7 @@ with sync_playwright() as p:
         problems += 1
         print("A character unavailable on White Glacier did not point to its Pink Land raising route")
     # Bandai's two names for the Neon planets (HABITATS aka in meta.js): Neon's Model details shows both.
-    page.goto(URL + "#growth/neon/cosmic/0/guided")
+    open_chart(page, "neon", "cosmic/0/guided")
     page.wait_for_timeout(350)
     page.evaluate("showModelInfo()")
     page.locator("dialog[open]").wait_for()
@@ -752,7 +796,7 @@ with sync_playwright() as p:
     expect(page).to_have_url(URL + "#search/all/tchi")
 
     # An all-model search keeps both of Mametchi's routes available on return visits.
-    page.goto(URL + "#growth/pink/land/0/guided")
+    open_chart(page, "pink", "land/0/guided")
     page.goto(URL + "#search/all/mametchi")
     mametchi = page.locator('#lookup-results a[data-id="mametchi"]')
     mametchi.click()
@@ -780,7 +824,7 @@ with sync_playwright() as p:
     expect(mametchi).to_be_focused()
 
     # A refresh keeps a compatible shell chosen before the all-model search.
-    page.goto(URL + "#growth/blue/land/0/guided")
+    open_chart(page, "blue", "land/0/guided")
     page.goto(URL + "#search/all/mametchi")
     mametchi.click()
     page.reload()
@@ -916,7 +960,7 @@ with sync_playwright() as p:
         portraits: s.branches.map(id => ATLAS.names[id].img)
     }))""")
     for secret in secrets:
-        page.goto(URL + "#growth/" + secret["model"] + "/" + secret["field"] + "/0/guided")
+        open_chart(page, secret["model"], secret["field"] + "/0/guided")
         page.click(".shell-secret .secret-name")
         portraits = page.locator("dialog .growth-strip > li:nth-child(3) img").evaluate_all(
             "imgs => imgs.map(img => img.getAttribute('src'))")
@@ -925,7 +969,7 @@ with sync_playwright() as p:
             print("Shell-secret route has the wrong Young portraits:", secret["model"], portraits)
         page.click("dialog .close")
     # Neon's device tracker must not borrow the practice simulator's later adult goals.
-    page.goto(URL + "#growth/neon/cosmic/0/guided")
+    open_chart(page, "neon", "cosmic/0/guided")
     page.goto(URL + "#tama")
     for _ in range(5):
         page.get_by_role("button", name="Galaxy level up").click()
@@ -1165,7 +1209,7 @@ with sync_playwright() as p:
         print("Collector card did not download a full-size PNG")
     planner.close()
     # Track a Blue Water goal from a browser that last viewed Pink Land.
-    page.goto(URL + "#growth/pink/land/0/guided")
+    open_chart(page, "pink", "land/0/guided")
     page.goto(URL + "#tama")
     page.select_option('[data-my-change="model"]', 'blue')
     page.select_option('[data-my-change="target"]', 'irukatchi')
@@ -1244,6 +1288,7 @@ with sync_playwright() as p:
     check_sticker_album(browser)
     check_special_snacks(browser)
     check_planets_per_shell(browser)
+    check_sheet_close_after_address(browser)
     check_model_picker_simple(browser)
     check_play_return(browser)
     check_tama_card(browser)
