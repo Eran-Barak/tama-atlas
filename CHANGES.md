@@ -1,5 +1,14 @@
 # Changes to the original guide
 
+## Zoom Arcade: the rocket keeps its shape · December 11, 2026
+
+The owner sent an iPhone screenshot of Biofuel Blast-off and wrote that the spaceship smears as it moves up and down, that it was not like this before, and asked for it to keep its shape, then for any other useful improvements to the arcade. [Open Blast-off](https://tamaatlas.com/#fun/blast) · [Details and checks](HANDOFF.md#zoom-arcade-the-rocket-keeps-its-shape-december-11)
+
+- **The rocket.** It is drawn whole and level whether it climbs, sinks or flies straight. Since December 8 its hull had been sheared a column at a time as it moved (“the rocket tips into turns”), which bent the porthole and fins into steps. The see-through orange glow and ring of dots behind its tail are gone too; the flame is solid pixels, a little longer once the rocket is fast, and the exhaust puffs show where it has been. The Fun zone tile’s rocket matches.
+- **Even pixels in all four games.** The game screen is drawn a whole number of times larger than its 150 × 220 pixels and shrunk smoothly to fit, so every pixel of the art is the same size. Enlarged straight to the phone’s 5.6 to 10.8 screen pixels per art pixel, rows came out one screen pixel taller or shorter depending on where a sprite stood, so moving rockets, food, germs and Tamas flickered in their outlines.
+- **A screen that keeps its size.** The line under the screen keeps room for the longest thing the arcade writes there. On the outer screen the game screen used to shrink when a round ended and grow back on Again; now it stays at its largest from the dial to every game, pause and score card. Two hints and the score line were shortened to fit two lines on a phone (the stars stay on the score card; screen readers still hear them).
+- **Also:** closing the arcade gives back the memory its screen used, which Safari limits per page.
+
 ## Choose your model stays simple · December 11, 2026
 
 Nothing changes for visitors. The owner chose the simple **Choose your model** sheet, each shell’s photo, name and starting field on a plain card, over a look with each field’s landscape behind the shell, which they found cluttered, and asked that no AI agent bring that look back. The rule is now written in the handoff, in the Copilot, ChatGPT, Gemini and Cowork instructions and beside the sheet’s code, and the site check fails if field landscapes, background pictures, colours per shell or extra lines are added to the sheet. [The owner’s rule and the check](HANDOFF.md#choose-your-model-stays-simple-december-11)
