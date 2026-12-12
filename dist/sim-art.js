@@ -4543,7 +4543,7 @@ const simArt = (() => {
     c.drawImage(ring.cv, cx - rx, cy - ry);
   }
   // stage 0-8 grows the planet and adds its ring (3), moon (5) and satellite (7). o: { sad, plain (no ring, moon
-  // or satellite) }
+  // or satellite), face (0 calm, 1 blink, 3 happy, 4 sad: planetFace) }
   function planetLive(c, fid, stage, cx, cy, t, o = {}) {
     t = sceneryTime(t);
     const sk = planetSkin(fid),
@@ -4569,6 +4569,7 @@ const simArt = (() => {
       disc(c, cx, cy, r, r, '#7c8396');
       c.restore();
     }
+    if (o.face !== undefined) planetFace(c, Math.round(cx), Math.round(cy), r, o.sad ? 4 : o.face, t);
     if (extra && stage >= 3) ringHalf(c, cx, cy, r, sk.ring, true);
     if (extra && stage >= 5 && moonAt()[2]) moon(c, ...moonAt().slice(0, 2), 3);
     if (extra && stage >= 7) {
@@ -4583,8 +4584,10 @@ const simArt = (() => {
       c.fillRect(x, y, 1, 1);
     }
   }
-  // The sky behind: deep blue with a soft cloud of colour in the field's tones, and two layers of stars that
-  // drift at different speeds and twinkle.
+  // The sky behind, as Bandai's captures of Tama Space paint it (the how-to page's TAMA SPACE and space-travel
+  // pictures): a deep navy sky crossed from the upper right to the left by a band of the Milky Way, thick with fine
+  // star dust, and bright yellow five-pointed stars that twinkle. The guide's own drawing: the band's dust takes a
+  // little of the field's colour, and the stars sit where a seeded shuffle puts them.
   const NEBULA = {
     trees: ['#2f8fd0', '#3fd0b8'],
     sea: ['#2468d8', '#38c0f0'],
@@ -4595,78 +4598,138 @@ const simArt = (() => {
     craters: ['#c050d0', '#6040e0'],
     town: ['#e08a50', '#d060a0'],
   };
+  // Where the middle of the band crosses each column of the 128-wide screen.
+  const bandY = (x) => 86 - x * 0.42;
+  // A five-pointed star five pixels wide, and the small four-pointed glint.
+  const STAR5 = ['..#..', '.###.', '#####', '.###.', '.#.#.'];
   const skies = new Map();
   function skyOf(fid) {
     let sk = skies.get(fid);
     if (sk) return sk;
     const P = SCENES[fid] || SCENES.land,
       rnd = seeded(fid.length * 53 + 7),
-      neb = mk(256, 128),
+      neb = mk(128, 128),
       n = neb.c;
-    bands(n, 256, 0, 128, ['#0b0f3a', '#141850', '#1d1a5c', '#141850'], 12);
-    const [a, b] = NEBULA[P.deco] || NEBULA.trees;
-    // Soft clouds of colour along a band that crosses the sky, fading at their edges.
-    for (let i = 0; i < 46; i++) {
-      const x = rnd() * 256,
-        y = 64 + Math.sin((x / 256) * Math.PI * 2) * 30 + (rnd() - 0.5) * 50,
-        r = 10 + rnd() * 26,
-        col = i % 3 ? a : b;
-      for (const dx of [-256, 0, 256]) {
-        const gr = n.createRadialGradient(x + dx, y, 0, x + dx, y, r);
-        gr.addColorStop(0, col + '30');
-        gr.addColorStop(0.6, col + '14');
-        gr.addColorStop(1, col + '00');
-        n.fillStyle = gr;
-        n.fillRect(x + dx - r, y - r, r * 2, r * 2);
-      }
+    bands(n, 128, 0, 128, ['#04043f', '#07075c', '#0a0a6c', '#07075c', '#050548'], 14);
+    // The band: two lighter layers of navy with soft, uneven edges, a little wider on the left.
+    for (let x = 0; x < 128; x++) {
+      const mid = bandY(x),
+        wob = Math.sin(x / 9) * 2 + Math.sin(x / 4.3) * 1,
+        wide = 15 + (128 - x) * 0.05;
+      n.fillStyle = '#0d1080';
+      n.fillRect(x, Math.round(mid - wide + wob), 1, Math.round(wide * 2));
+      n.fillStyle = '#141a94';
+      n.fillRect(x, Math.round(mid - wide * 0.55 + wob * 0.6), 1, Math.round(wide * 1.05));
+      n.fillStyle = '#1b23a6';
+      n.fillRect(x, Math.round(mid - wide * 0.22 + wob * 0.4), 1, Math.round(wide * 0.38));
     }
-    // star dust in the band
-    for (let i = 0; i < 260; i++) {
-      const x = Math.floor(rnd() * 256),
-        y = Math.floor(64 + Math.sin((x / 256) * Math.PI * 2) * 30 + (rnd() - 0.5) * 40);
-      n.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.22)' : mix(a, '#ffffff', 0.5) + '40';
+    // Star dust, thickest along the middle of the band, with a little of the field's colour in it.
+    const [a, b] = NEBULA[P.deco] || NEBULA.trees,
+      dust = ['#ffffff', '#cfe0ff', '#8fb2ff', '#c9b6ff', mix(a, '#ffffff', 0.45), mix(b, '#ffffff', 0.5)];
+    for (let i = 0; i < 520; i++) {
+      const x = Math.floor(rnd() * 128),
+        spread = (rnd() + rnd() + rnd() - 1.5) * 15,
+        y = Math.round(bandY(x) + spread + Math.sin(x / 9) * 2);
+      n.globalAlpha = Math.abs(spread) < 6 ? 0.85 : 0.5;
+      n.fillStyle = dust[Math.floor(rnd() * dust.length)];
       n.fillRect(x, y, 1, 1);
     }
+    n.globalAlpha = 1;
+    // Faint stars all over the sky, painted once.
+    for (let i = 0; i < 46; i++) {
+      n.fillStyle = ['#7f86d8', '#a8b0f0', '#ffe9a0'][i % 3];
+      n.fillRect(Math.floor(rnd() * 128), Math.floor(rnd() * 128), 1, 1);
+    }
+    // The stars that twinkle: big yellow five-pointed ones, small glints in yellow and white, kept off one another.
     const stars = [];
-    for (let i = 0; i < 150; i++)
-      stars.push({
-        x: rnd() * 256,
-        y: rnd() * 128,
-        near: i % 4 === 0,
-        ph: rnd() * 6.3,
-        f: 1.5 + rnd() * 3,
-        col: ['#ffffff', '#fff3b0', '#b7dcff', '#ffc8e8'][Math.floor(rnd() * 4)],
-      });
+    for (let i = 0, tries = 0; stars.length < 26 && tries < 400; tries++, i++) {
+      const big = stars.length < 9,
+        x = 3 + Math.floor(rnd() * 122),
+        y = 3 + Math.floor(rnd() * 122);
+      if (stars.some((s) => Math.abs(s.x - x) < 9 && Math.abs(s.y - y) < 9)) continue;
+      stars.push({ x, y, big, ph: rnd() * 6.3, f: 1.2 + rnd() * 2.4, white: !big && rnd() < 0.4 });
+    }
     sk = { neb: neb.cv, stars };
     skies.set(fid, sk);
     return sk;
   }
   function spaceLive(c, fid, t) {
     t = sceneryTime(t);
-    const sk = skyOf(fid),
-      dx = (t * 1.5) % 256;
-    c.drawImage(sk.neb, -Math.floor(dx), 0);
-    c.drawImage(sk.neb, 256 - Math.floor(dx), 0);
+    const sk = skyOf(fid);
+    c.drawImage(sk.neb, 0, 0);
     for (const s of sk.stars) {
-      const x = Math.floor((((s.x - t * (s.near ? 4 : 1.6)) % 256) + 256) % 256);
-      if (x > 129) continue;
-      const tw = Math.sin(t * s.f + s.ph),
-        y = Math.floor(s.y);
-      if (!s.near) {
-        if (tw < -0.55) continue;
-        c.fillStyle = s.col;
-        c.fillRect(x, y, 1, 1);
+      const tw = Math.sin(t * s.f + s.ph);
+      if (s.big) {
+        // A big star dims to a small one now and then, and flashes white at its brightest.
+        if (tw < -0.7) {
+          c.fillStyle = '#e8c63a';
+          c.fillRect(s.x - 1, s.y, 3, 1);
+          c.fillRect(s.x, s.y - 1, 1, 3);
+          continue;
+        }
+        c.fillStyle = tw > 0.85 ? '#fff6c4' : '#ffe23a';
+        STAR5.forEach((row, j) => {
+          for (let i = 0; i < 5; i++) if (row[i] === '#') c.fillRect(s.x - 2 + i, s.y - 2 + j, 1, 1);
+        });
+        c.fillStyle = '#fffbe0';
+        c.fillRect(s.x, s.y, 1, 1);
         continue;
       }
-      c.fillStyle = s.col;
-      c.fillRect(x, y, 1, 1);
-      if (tw > 0.35) {
-        // a bright star sparkles
-        c.globalAlpha = 0.55;
-        c.fillRect(x - 1, y, 3, 1);
-        c.fillRect(x, y - 1, 1, 3);
+      if (tw < -0.4) continue;
+      c.fillStyle = s.white ? '#ffffff' : '#ffe766';
+      c.fillRect(s.x, s.y, 1, 1);
+      if (tw > 0.3) {
+        c.globalAlpha = 0.7;
+        c.fillRect(s.x - 1, s.y, 3, 1);
+        c.fillRect(s.x, s.y - 1, 1, 3);
         c.globalAlpha = 1;
       }
+    }
+  }
+  // The New Tamagotchi Planet is alive: Bandai's pictures of Tama Space give it a face that looks to the left. The
+  // guide's own face, the same as the Zoom Arcade's planet: two eyes that blink, pink cheeks and a small smile; wide
+  // happy eyes while the dial turns or news shows (face 3); eyes shut and a frown when a Tama has died (face 4).
+  function planetFace(c, cx, cy, r, face, t) {
+    const ink = '#1a1f5c',
+      ex = [cx - Math.round(r * 0.5), cx + Math.round(r * 0.05)],
+      ey = cy - 1;
+    c.fillStyle = ink;
+    for (const x of ex) {
+      if (face === 4) {
+        c.fillRect(x, ey + 2, 3, 1);
+        c.fillRect(x - 1, ey + 3, 1, 1);
+        c.fillRect(x + 3, ey + 3, 1, 1);
+      } else if (face === 1) c.fillRect(x, ey + 2, 3, 1);
+      else if (face === 3) {
+        c.fillRect(x, ey + 1, 1, 1);
+        c.fillRect(x + 1, ey, 1, 1);
+        c.fillRect(x + 2, ey + 1, 1, 1);
+      } else {
+        c.fillRect(x, ey, 3, 4);
+        c.fillStyle = '#ffffff';
+        c.fillRect(x + 1, ey, 1, 1);
+        c.fillStyle = ink;
+      }
+    }
+    if (face !== 4) {
+      c.fillStyle = 'rgba(255,128,176,.8)';
+      for (const x of ex) c.fillRect(x - 1, ey + 5, 4, 2);
+    }
+    const mx = Math.round((ex[0] + ex[1]) / 2) + 1,
+      my = ey + 6;
+    c.fillStyle = ink;
+    if (face === 4) {
+      c.fillRect(mx - 1, my + 1, 3, 1);
+      c.fillRect(mx - 2, my + 2, 1, 1);
+      c.fillRect(mx + 2, my + 2, 1, 1);
+    } else if (face === 3) {
+      c.fillRect(mx - 2, my, 5, 1);
+      c.fillStyle = '#e8456b';
+      c.fillRect(mx - 1, my + 1, 3, 1);
+    } else {
+      c.fillRect(mx - 2, my, 1, 1);
+      c.fillRect(mx - 1, my + 1, 3, 1);
+      c.fillRect(mx + 2, my, 1, 1);
     }
   }
 

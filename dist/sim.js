@@ -573,7 +573,7 @@ const tamaSim = (() => {
     const sad = S.tama && S.tama.stage === 'dead';
     const k = tick2();
     const face = sad ? 4 : k % 9 === 0 ? 1 : zt || banner || zoomGauge ? 3 : 0;
-    if (p.lite) A.live.planet(c, S.field, planetStage(), 64, 56 + Math.round(Math.sin(time * 1.4)), time, { sad });
+    if (p.lite) A.live.planet(c, S.field, planetStage(), 64, 56 + Math.round(Math.sin(time * 1.4)), time, { sad, face });
     else A.draw(c, sad && !spr('psad').lite ? spr('psad') : p, sad ? 0 : face, 32, 26 + (k % 2));
     // Tama Stars, upper left: Tamas remembered.
     S.stars.slice(-6).forEach((st, i) => {
@@ -2993,7 +2993,7 @@ const tamaSim = (() => {
           if (spr('title').lite) {
             // Guide graphics: the shell's own planet turning in its sky, and the shell's name.
             A.live.space(c, S.field, time);
-            A.live.planet(c, S.field, 3, 64, 54 + Math.round(Math.sin(time * 1.4)), time);
+            A.live.planet(c, S.field, 3, 64, 54 + Math.round(Math.sin(time * 1.4)), time, { face: tick2() % 9 === 0 ? 1 : 0 });
             label(c, modelsById[shell].name, W / 2, 6, { align: 'center' });
           } else put(c, 'title', 0, 0, 0);
           if (motionPreference.matches || tick2() % 2) label(c, touchy ? 'Tap or press B' : 'Press B', W / 2, 108, { align: 'center', color: GOLD });
